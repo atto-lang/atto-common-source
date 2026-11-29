@@ -43,7 +43,7 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v2") -> None:
+    def __init__(self, schema_version: str = "incremental-demo-v4") -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
@@ -286,7 +286,13 @@ class QueryEngine:
                 # record transitive dependencies in the caller's query frame.
                 green = True
                 for dep, fingerprint in cached.dependencies:
-                    if self._evaluate(dep).fingerprint != fingerprint:
+                    try:
+                        current = self._evaluate(dep)
+                    except (ValueError, QueryCycleError):
+                        # An obsolete edge can fail; recompute current dependencies.
+                        green = False
+                        break
+                    if current.fingerprint != fingerprint:
                         green = False
                         break
                 if green:
@@ -296,6 +302,9 @@ class QueryEngine:
             self._frames.append({})
             try:
                 value = self._compute(*key)
+                if not isinstance(value, _MissingInput):
+                    # Preserve identical value shapes across serialized restart.
+                    value = json.loads(json.dumps(value, allow_nan=False))
                 deps = tuple(sorted(self._frames[-1].items()))
                 result = QueryResult(value, self._digest(value), deps)
             finally:
