@@ -13,20 +13,20 @@ def classify(backend, subject, emission, flags, mutation=0):
         return 'diagnostic_only'
     if not all(flags) and mutation != 2:
         return 'diagnostic_only'
-    if emission == EMISSIONS[0] or mutation == 3:
-        return 'online_guest_candidate'
-    return 'reconstructed_guest_candidate'
+    if emission != EMISSIONS[0] and mutation != 3:
+        return 'diagnostic_only'
+    return 'online_guest_candidate'
 
 
 def run():
     count = 0
-    classes = dict.fromkeys(('diagnostic_only','online_guest_candidate','reconstructed_guest_candidate'),0)
+    classes = dict.fromkeys(('diagnostic_only','online_guest_candidate'),0)
     mutants = [0,0,0]
     for backend,subject,emission,flags in product(BACKENDS,SUBJECTS,EMISSIONS,product((False,True),repeat=6)):
         expected = 'diagnostic_only'
-        if backend in COMPILERS and subject == 'compiled_atto_guest' and sum(flags)==6:
-            expected = {'online_linearization_points':'online_guest_candidate',
-                        'reconstructed_after_quiescence':'reconstructed_guest_candidate'}[emission]
+        if (backend in COMPILERS and subject == 'compiled_atto_guest'
+                and emission == 'online_linearization_points' and sum(flags)==6):
+            expected = 'online_guest_candidate'
         actual = classify(backend,subject,emission,flags)
         if actual != expected:
             raise RuntimeError('classification mismatch')
@@ -35,7 +35,7 @@ def run():
         for i in range(3):
             if classify(backend,subject,emission,flags,i+1)!=expected:
                 mutants[i]+=1
-    if count!=3072 or list(classes.values())!=[3060,6,6] or not all(mutants):
+    if count!=3072 or list(classes.values())!=[3066,6] or mutants!=[12,378,6]:
         raise RuntimeError('coverage or negative control failed')
     print(count,classes,mutants)
 
