@@ -197,6 +197,44 @@ class IncrementalQueryTests(unittest.TestCase):
             for target in ("llvm", "wasm"):
                 self.assertEqual(q.result("link", target), cold.result("link", target))
 
+    def test_reverse_closure_excludes_unrelated_target(self):
+        q = demo()
+        q.result("link", "llvm")
+        q.result("link", "wasm")
+        before = q.validations.copy()
+        q.set_input("toolchain:wasm", "wasm@different")
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+        q.result("link", "wasm")
+        self.assertEqual(q.validations[("typed", "f")], before[("typed", "f")])
+        self.assertGreater(q.validations[("object", "wasm\0f")], before[("object", "wasm\0f")])
+
+    def test_removed_invalid_inline_edge_does_not_poison_current_query(self):
+        q = demo()
+        q.set_input("inlines:g", ["f"])
+        q.result("object", "llvm\0g")
+        q.remove_input("body:f")
+        q.set_input("inlines:g", [])
+        # Ordinary call depends on f's signature, not its missing body.
+        result = q.result("object", "llvm\0g")
+        self.assertEqual(result.value["inlines"], [])
+        before = q.validations.copy()
+        q.set_input("body:f", "return 88")
+        self.assertEqual(q.result("object", "llvm\0g"), result)
+        self.assertEqual(q.validations, before)
+
+    def test_failed_recompute_preserves_old_reverse_edges(self):
+        q = demo()
+        q.set_input("inlines:g", ["f"])
+        q.result("object", "llvm\0g")
+        q.remove_input("body:f")
+        with self.assertRaises(ValueError):
+            q.result("object", "llvm\0g")
+        q.set_input("body:f", "return 99")
+        result = q.result("object", "llvm\0g")
+        q.set_input("body:f", "return 100")
+        self.assertNotEqual(q.result("object", "llvm\0g"), result)
+
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
         with self.assertRaises(ValueError):
