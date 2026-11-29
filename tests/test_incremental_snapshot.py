@@ -30,7 +30,8 @@ import json, sys
 from experiments.incremental_snapshot import load_snapshot
 q=load_snapshot(sys.argv[1], secret=b'k'*32, context='reference-install-v3/owner/unit', current_inputs=json.loads(sys.argv[2]))
 r=q.result('link','llvm')
-assert not q.validations and not q.computations
+if q.validations or q.computations:
+    raise RuntimeError('restart unexpectedly recomputed')
 print(r.fingerprint)
 """
             child = subprocess.run([sys.executable, "-c", script, str(path), json.dumps(facts)],
@@ -104,3 +105,72 @@ print(r.fingerprint)
                     save_snapshot(path, q, **AUTH)
             self.assertEqual(path.read_bytes(), old)
             self.assertEqual(list(Path(root).iterdir()), [path])
+
+    def test_process_interruption_at_publication_boundaries(self):
+        # Actual process termination, not a filesystem power-loss simulator.
+        # Before rename the old path survives; after rename readers see a
+        # complete new generation. A killed writer may leave a staging file.
+        q = demo()
+        old_result = q.result("link", "llvm")
+        old_facts = dict(q._inputs)
+        q.set_input("body:f", "return 71")
+        new_result = q.result("link", "llvm")
+        new_facts = dict(q._inputs)
+        self.assertNotEqual(old_result, new_result)
+        script = """
+import json, os, sys
+from pathlib import Path
+from unittest.mock import patch
+from experiments.incremental_snapshot import save_snapshot, restore_snapshot
+from experiments.incremental_query import QueryEngine
+q = QueryEngine()
+for name, value in json.loads(sys.argv[2]).items():
+    q.set_input(name, value)
+q.result('link','llvm')
+stage = sys.argv[3]
+sync, replace = os.fsync, os.replace
+count = 0
+def interrupted_sync(fd):
+    global count
+    count += 1
+    if stage == 'before-file-sync' and count == 1:
+        os._exit(73)
+    sync(fd)
+    if stage == 'after-file-sync' and count == 1:
+        os._exit(73)
+    if stage == 'before-dir-sync' and count == 2:
+        os._exit(73)
+    if stage == 'after-dir-sync' and count == 2:
+        os._exit(73)
+with patch('experiments.incremental_snapshot.os.fsync', side_effect=interrupted_sync):
+    save_snapshot(Path(sys.argv[1]), q, secret=b'k'*32, context='reference-install-v3/owner/unit')
+raise RuntimeError('interruption boundary was not reached')
+"""
+        for stage, expected, facts in (
+            ("before-file-sync", old_result, old_facts),
+            ("after-file-sync", old_result, old_facts),
+            ("before-dir-sync", new_result, new_facts),
+            ("after-dir-sync", new_result, new_facts),
+        ):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as root:
+                target = Path(root) / "graph"
+                old = QueryEngine()
+                for name, value in old_facts.items():
+                    old.set_input(name, value)
+                old.result("link", "llvm")
+                save_snapshot(target, old, **AUTH)
+                before = target.read_bytes()
+                child = subprocess.run([sys.executable, "-c", script, str(target),
+                                        json.dumps(new_facts), stage],
+                                       capture_output=True, text=True, timeout=30)
+                self.assertEqual(child.returncode, 73, child.stderr)
+                if stage in ("before-file-sync", "after-file-sync"):
+                    self.assertEqual(target.read_bytes(), before)
+                else:
+                    self.assertNotEqual(target.read_bytes(), before)
+                restored = load_snapshot(target, current_inputs=facts, **AUTH)
+                self.assertEqual(restored.result("link", "llvm"), expected)
+                self.assertFalse(restored.computations)
+                # Even the old generation cannot suppress current input edits.
+                refreshed = load_snapshot(target, current_inputs=new_facts, **AUTH)
+                self.assertEqual(refreshed.result("link", "llvm"), new_result)
