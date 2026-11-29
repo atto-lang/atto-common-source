@@ -106,44 +106,67 @@ class QueryEngine:
         return sha256(encoded).hexdigest()
 
     def set_input(self, name: str, value: Any) -> bool:
-        """Update a source fact. Return True only for meaningful changes."""
-        if not isinstance(name, str) or not name:
+        """Update one source fact."""
+        if type(name) is not str or not name:
             raise ValueError("Input names must be nonempty strings")
-        snapshot = self._snapshot(value)
-        previous = self._inputs.get(name, _ABSENT)
-        if previous is not _ABSENT and self._digest(previous) == self._digest(snapshot):
-            return False
-        if self._active:
-            raise RuntimeError("Cannot mutate inputs during evaluation")
-        self._inputs[name] = snapshot
-        self._invalidate(("input", name))
-        self._cache.pop(("input", name), None)
-        return True
+        return bool(self.apply_inputs({name: value}))
 
     def remove_input(self, name: str) -> bool:
-        """Remove a fact; negative lookups use the distinct absence identity."""
-        if not isinstance(name, str) or not name:
-            raise ValueError("Input names must be nonempty strings")
+        """Remove one source fact."""
+        return bool(self.apply_inputs({}, (name,)))
+
+    def apply_inputs(self, updates: dict[str, Any],
+                     removals: tuple[str, ...] = ()) -> tuple[str, ...]:
+        """Stage a complete single-threaded input revision before publication.
+
+        Reject invalid or overlapping updates without changing inputs, cache
+        entries, validation state or counters. Walk the union of old reverse
+        cones exactly once. This is not durable or concurrent publication.
+        """
         if self._active:
             raise RuntimeError("Cannot mutate inputs during evaluation")
-        if name not in self._inputs:
-            return False
-        del self._inputs[name]
-        self._invalidate(("input", name))
-        self._cache.pop(("input", name), None)
-        return True
+        if type(updates) is not dict or type(removals) is not tuple:
+            raise TypeError("Expected update dict and removal tuple")
+        if any(type(name) is not str or not name for name in updates):
+            raise ValueError("Input names must be nonempty strings")
+        if any(type(name) is not str or not name for name in removals):
+            raise ValueError("Input names must be nonempty strings")
+        removed = set(removals)
+        if len(removed) != len(removals) or removed.intersection(updates):
+            raise ValueError("Duplicate or overlapping input operations")
+        staged = {}
+        for name, value in updates.items():
+            snapshot = self._snapshot(value)
+            previous = self._inputs.get(name, _ABSENT)
+            if previous is _ABSENT or self._digest(previous) != self._digest(snapshot):
+                staged[name] = snapshot
+        deleted = removed.intersection(self._inputs)
+        changed = tuple(sorted(set(staged).union(deleted)))
+        if not changed:
+            return ()
+        roots = {("input", name) for name in changed}
+        affected = self._affected(roots)
+        # All format checks and graph discovery precede publication. This
+        # reference is single-threaded; process failure is out of scope.
+        for name in deleted:
+            del self._inputs[name]
+        self._inputs.update(staged)
+        self._verified.difference_update(affected)
+        for root in roots:
+            self._cache.pop(root, None)
+        return changed
 
-    def _invalidate(self, key: tuple[str, str]) -> None:
-        """Conservatively revoke validation along the old reverse graph."""
-        pending = [key]
-        seen = {key}
+    def _affected(self, roots: set[tuple[str, str]]) -> set[tuple[str, str]]:
+        """Return the old reverse-reachable union, with one visit per key."""
+        pending = list(roots)
+        seen = set(roots)
         while pending:
             current = pending.pop()
-            self._verified.discard(current)
             for parent in self._reverse.get(current, ()):
                 if parent not in seen:
                     seen.add(parent)
                     pending.append(parent)
+        return seen
 
     def _publish(self, key: tuple[str, str], result: QueryResult) -> None:
         """Replace direct edges only after successful computation."""
