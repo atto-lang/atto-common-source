@@ -104,6 +104,11 @@ class GenerationStore:
         validate_manifest(evidence, self.context.schema)
         return revision, snapshot, evidence
 
+    def _facts(self, facts):
+        if (type(facts) is not dict or
+                facts.get("toolchain:" + self.context.target) != self.context.toolchain):
+            raise ValueError("Current target toolchain does not match context")
+
     def publish(self, expected, engine, roots):
         """Evaluate every required root on a detached candidate before publishing.
 
@@ -115,6 +120,7 @@ class GenerationStore:
             raise ValueError("Invalid reference engine")
         if type(roots) is not tuple or not roots or any(type(r) is not tuple or len(r)!=2 or r[0]!="link" or r[1]!=self.context.target for r in roots):
             raise ValueError("Required link root must match context target")
+        self._facts(engine._inputs)
         # Restore our own authenticated snapshot to stage a detached candidate.
         seed = encode_snapshot(engine, secret=self._secret, context=self._context)
         candidate = restore_snapshot(seed,secret=self._secret,context=self._context,
@@ -146,6 +152,7 @@ class GenerationStore:
         applying current facts. An absent or older generation is not a hit.
         """
         _revision(expected)
+        self._facts(current_inputs)
         with _Connection(self.path) as db:
             db.execute("BEGIN")
             revision,snapshot,evidence=self._read(db)
@@ -154,6 +161,7 @@ class GenerationStore:
         if revision == 0:
             return None
         old = json.loads(snapshot[32:])["inputs"]
+        self._facts(old)
         previous = restore_snapshot(snapshot,secret=self._secret,context=self._context,
                                     current_inputs=old,schema_version=self.context.schema)
         if previous.dependency_manifest() != evidence:
