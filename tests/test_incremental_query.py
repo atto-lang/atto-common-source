@@ -235,6 +235,26 @@ class IncrementalQueryTests(unittest.TestCase):
         q.set_input("body:f", "return 100")
         self.assertNotEqual(q.result("object", "llvm\0g"), result)
 
+    def test_unobserved_input_churn_does_not_retain_dirty_markers(self):
+        q = demo()
+        before = q.result("link", "llvm")
+        validations = q.validations.copy()
+        for i in range(2048):
+            key = f"unused:{i}"
+            q.set_input(key, i)
+            q.remove_input(key)
+        self.assertEqual(q._dirty, set())
+        self.assertEqual(q.result("link", "llvm"), before)
+        self.assertEqual(q.validations, validations)
+        # Evicting an observed input must still dirty all cached consumers.
+        q.set_input("body:f", "return 21")
+        self.assertIn(("link", "llvm"), q._dirty)
+        self.assertTrue(q._dirty <= q._cache.keys())
+        cold = demo()
+        cold.set_input("body:f", "return 21")
+        self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
+        self.assertEqual(q._dirty, set())
+
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
         with self.assertRaises(ValueError):
