@@ -255,6 +255,52 @@ class IncrementalQueryTests(unittest.TestCase):
         self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
         self.assertEqual(q._dirty, set())
 
+    def test_revision_validation_once_and_noop(self):
+        q = demo()
+        q.result("link", "llvm")
+        before = q.validations.copy()
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+        q.set_input("body:f", "return 9")
+        q.result("link", "llvm")
+        self.assertTrue(all(n - before[k] <= 1 for k, n in q.validations.items()))
+        before = q.validations.copy()
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+
+    def test_compact_diamond_expansion_and_cold_equivalence(self):
+        def build():
+            q = demo()
+            names = ["f", "g"] + ["layer" + str(i) for i in range(22)]
+            q.set_input("registry", names)
+            for i, name in enumerate(names[2:], 2):
+                q.set_input("signature:" + name, "fn(int) -> int")
+                q.set_input("effects:" + name, ["pure"])
+                q.set_input("body:" + name, "return 0")
+                q.set_input("calls:" + name, names[i-2:i])
+                q.set_input("inlines:" + name, names[i-2:i])
+            return q
+        q = build()
+        first = q.result("link", "llvm")
+        self.assertLess(len(json.dumps(first.value)), 3000)
+        self.assertTrue(all(n == 1 for n in q.validations.values()))
+        q.set_input("body:f", "return 77")
+        warm = q.result("link", "llvm")
+        cold = build()
+        cold.set_input("body:f", "return 77")
+        self.assertNotEqual(first.fingerprint, warm.fingerprint)
+        self.assertEqual(warm, cold.result("link", "llvm"))
+
+    def test_deleted_fact_invalidates_and_recovers(self):
+        q = demo()
+        original = q.result("link", "llvm")
+        self.assertTrue(q.remove_input("signature:f"))
+        self.assertFalse(q.remove_input("signature:f"))
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+        q.set_input("signature:f", "fn(int) -> int")
+        self.assertEqual(q.result("link", "llvm").fingerprint, original.fingerprint)
+
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
         with self.assertRaises(ValueError):
