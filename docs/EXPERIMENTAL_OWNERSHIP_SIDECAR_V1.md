@@ -74,3 +74,38 @@ and closed components.
 The existing scalar schema and language authority remain unchanged. No
 private-source export or alternate-organization CI is authorized by this
 reference contract.
+
+## Existing canonical borrow interchange and the LLVM scalar-place pilot
+
+The canonical cross-backend borrow exchange is **atto-borrow-mir-v1**,
+defined in [atto-borrow-checker.rs / WIRE_FORMAT_V1](https://github.com/atto-lang/atto-borrow-checker.rs/blob/main/docs/WIRE_FORMAT_V1.md).
+Do not replace it with this experimental sidecar. Its `UnknownEffect`
+must reject unrepresented effects, and the typed-IR instruction census
+must be independently derived. Compiler and artifact provenance is a
+separate CI responsibility.
+
+Rust already exports checker events via `attoc --borrow-report`;
+`tests/borrow_export_l3.rs` on Rust main includes branch/loop and
+loan-scope cases. The exporter does not yet prove an independently
+derived instruction census or physical destruction. Use that exporter
+rather than introduce a second Rust ownership vocabulary.
+
+LLVM #706 introduces `--experimental-scalar-place-trace`: one routine,
+source-checker-sealed scalar places, initialization/read/move-out/ordinary
+write/reinitialize, lexical source order and write-site identifiers.
+The independent replay is `node experiments/ir_v1/scalar-place-trace-v1.mjs trace.json`.
+Report identities are decimal u64 strings; places are disjoint ASCII
+paths; only SOURCE_VALIDITY_ONLY is admitted. This report does not include
+destruction, a transfer destination, physical allocation class, complete
+loan coverage, or an independent typed-IR census. A scalar move-out
+followed by initialization is not a proof of physical resource transfer.
+Reinitialization with a write ID is not equivalent to canonical Init
+of a fresh resource. Do not fabricate canonical events or append fake
+destruction at exit to make the strict sidecar pass.
+
+Next integration: derive canonical owner/loan identities from real typed
+MIR and an independent instruction inventory, define or reject moved-place
+restoration without inventing physical ownership, then compare actual
+Rust and LLVM reports for the identical pinned source/profile. Separate
+source validity, canonical MIR admission, lowered artifact evidence and
+guest execution. No cross-backend differential certification yet.
