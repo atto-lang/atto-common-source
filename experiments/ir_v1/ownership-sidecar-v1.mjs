@@ -139,7 +139,31 @@ function runTests(){
  big.entry="choice0";big.blocks.push(b("done",big.slots.map(s=>op("drop_if_owned",s.id)),exit()));
  let budgetError;try{verifyOwnershipMir(big);}catch(e){budgetError=e.message.split(" ")[0];}
  if(budgetError!=="E_STATE_BUDGET")throw Error("budget not enforced: "+budgetError);
- return {valid:checks,negative:negative.length+1};
+ // Independent truth-table oracle: all 16 subsets of four acquisitions
+ // reach one join. Every conditional drop must consume exactly its slot.
+ const matrix=clone(base);
+ matrix.slots=Array.from({length:4},(_,i)=>({id:"s"+i,type:"Buffer",allocation:"A2"}));
+ matrix.entry="choose0";matrix.blocks=[];
+ for(let i=0;i<4;i++){
+  const next=i===3?"join":"choose"+(i+1);
+  matrix.blocks.push(b("choose"+i,[],branch("take"+i,"skip"+i)),
+    b("take"+i,[op("acquire","s"+i)],jump(next)),b("skip"+i,[],jump(next)));
+ }
+ matrix.blocks.push(b("join",matrix.slots.map(s=>op("drop_if_owned",s.id)),exit()));
+ const matrixResult=verifyOwnershipMir(matrix);
+ // choose levels: 1+2+4+8; branch blocks: twice each; join: 16.
+ if(matrixResult.states!==61||matrixResult.maxLiveSlots!==4)throw Error("truth-table state coverage");
+ let differential=0;
+ // Each of 16 cleanup subsets must be accepted iff it covers all 16
+ // feasible incoming live sets. This oracle does not call the verifier.
+ for(let mask=0;mask<16;mask++){
+  const candidate=clone(matrix);candidate.blocks.at(-1).ops=matrix.slots.filter((s,i)=>mask&(1<<i)).map(s=>op("drop_if_owned",s.id));
+  let expected=true;for(let owned=0;owned<16;owned++)if(owned&~mask)expected=false;
+  let actual=true;try{verifyOwnershipMir(candidate);}catch(e){if(!e.message.startsWith("E_EXIT_OWNER "))throw e;actual=false;}
+  if(actual!==expected)throw Error("cleanup truth table mismatch: "+mask);
+  differential++;
+ }
+ return {valid:checks,negative:negative.length+1,matrix:matrixResult,differential};
 }
 export {verifyOwnershipMir,runTests};
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(runTests(),null,2));
