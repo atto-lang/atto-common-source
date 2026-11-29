@@ -50,6 +50,7 @@ jobs:
         run: |
           node --version
           node experiments/ir_v1/ownership-sidecar-v1.mjs
+          node experiments/ir_v1/scalar-place-trace-v1.mjs
       - name: Test fail-closed exact-source frontend comparison harness
         run: python -m unittest discover -s tests -p 'test_experimental_hir_source_parity.py' -v
       - name: Check JSON schemas parse
