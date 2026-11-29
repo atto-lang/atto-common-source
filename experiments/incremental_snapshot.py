@@ -55,6 +55,35 @@ def _unique(pairs):
     return value
 
 
+def _graph_index(cache):
+    # Derive reverse edges from forward edges for both publication and restore.
+    reverse = {}
+    indegree = {}
+    depth = {}
+    for key, result in cache.items():
+        indegree[key] = len(result.dependencies)
+        depth[key] = 1
+        for dep, fp in result.dependencies:
+            if dep not in cache or cache[dep].fingerprint != fp:
+                raise ValueError("missing or stale snapshot edge")
+            reverse.setdefault(dep, set()).add(key)
+    ready = deque(k for k, n in indegree.items() if n == 0)
+    visited = 0
+    while ready:
+        key = ready.popleft()
+        visited += 1
+        for parent in reverse.get(key, ()):
+            depth[parent] = max(depth[parent], depth[key] + 1)
+            if depth[parent] > 64:
+                raise ValueError("snapshot graph depth limit")
+            indegree[parent] -= 1
+            if indegree[parent] == 0:
+                ready.append(parent)
+    if visited != len(cache):
+        raise ValueError("cyclic snapshot graph")
+    return reverse
+
+
 def encode_snapshot(engine, *, secret, context):
     _authority(secret, context)
     if type(engine) is not QueryEngine or engine._active:
@@ -62,6 +91,7 @@ def encode_snapshot(engine, *, secret, context):
     clean = {k: v for k, v in engine._cache.items() if k not in engine._dirty}
     if len(clean) > MAX_NODES or len(engine._inputs) > MAX_NODES:
         raise ValueError("snapshot node limit")
+    _graph_index(clean)
     rows = []
     edge_count = 0
     for key, result in sorted(clean.items()):
@@ -74,10 +104,18 @@ def encode_snapshot(engine, *, secret, context):
         missing = isinstance(result.value, _MissingInput)
         rows.append([key, missing, result.value.name if missing else result.value,
                      result.fingerprint, result.dependencies])
-    payload = _canonical({"schema": engine.schema_version, "context": context,
-                          "inputs": engine._inputs, "nodes": rows})
-    if len(payload) > LIMIT:
-        raise ValueError("snapshot byte limit")
+    # Stream canonical encoding into a bounded buffer. No complete oversized
+    # encoded payload is created. The live reference graph is separately owned.
+    encoder = json.JSONEncoder(sort_keys=True, ensure_ascii=False,
+                               separators=(",", ":"), allow_nan=False)
+    payload = bytearray()
+    for part in encoder.iterencode({"schema": engine.schema_version, "context": context,
+                                    "inputs": engine._inputs, "nodes": rows}):
+        chunk = part.encode("utf-8")
+        if len(chunk) > LIMIT - len(payload):
+            raise ValueError("snapshot byte limit")
+        payload.extend(chunk)
+    payload = bytes(payload)
     return _tag(secret, payload) + payload
 
 
@@ -138,30 +176,7 @@ def restore_snapshot(data, *, secret, context, current_inputs, schema_version="i
             if edge_count > MAX_EDGES:
                 raise ValueError("snapshot edge limit")
         q._cache[key] = QueryResult(value, fp, tuple(sorted(edges.items())))
-    # Derive reverse edges; never trust a second independently serialized index.
-    indegree = {}
-    depth = {}
-    for key, result in q._cache.items():
-        indegree[key] = len(result.dependencies)
-        depth[key] = 1
-        for dep, fp in result.dependencies:
-            if dep not in q._cache or q._cache[dep].fingerprint != fp:
-                raise ValueError("missing or stale snapshot edge")
-            q._reverse.setdefault(dep, set()).add(key)
-    ready = deque(k for k, n in indegree.items() if n == 0)
-    visited = 0
-    while ready:
-        key = ready.popleft()
-        visited += 1
-        for parent in q._reverse.get(key, ()):
-            depth[parent] = max(depth[parent], depth[key] + 1)
-            if depth[parent] > 64:
-                raise ValueError("snapshot graph depth limit")
-            indegree[parent] -= 1
-            if indegree[parent] == 0:
-                ready.append(parent)
-    if visited != len(q._cache):
-        raise ValueError("cyclic snapshot graph")
+    q._reverse = _graph_index(q._cache)
     # Independently supplied complete facts, including removals, are authoritative.
     # Any edit from the old inventory dirties its full reverse closure before use.
     for name in sorted(old.keys() - current_inputs.keys()):

@@ -174,3 +174,37 @@ raise RuntimeError('interruption boundary was not reached')
                 # Even the old generation cannot suppress current input edits.
                 refreshed = load_snapshot(target, current_inputs=new_facts, **AUTH)
                 self.assertEqual(refreshed.result("link", "llvm"), new_result)
+
+    def test_publication_and_restore_share_graph_depth_admission(self):
+        # Build a legitimate long inline chain bottom-up so the in-memory
+        # engine can reuse already-computed children without deep recursion.
+        q = QueryEngine()
+        names = ["f" + str(i) for i in range(70)]
+        q.set_input("registry", names)
+        for i, name in enumerate(names):
+            for kind, value in (("signature", "fn() -> int"), ("effects", []),
+                                ("body", "return 1"), ("calls", []),
+                                ("inlines", [] if i == 0 else [names[i-1]])):
+                q.set_input(kind + ":" + name, value)
+            q.result("inline", name)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "graph"
+            old = demo()
+            old.result("link", "llvm")
+            save_snapshot(path, old, **AUTH)
+            before = path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "snapshot graph depth limit"):
+                save_snapshot(path, q, **AUTH)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(list(Path(root).iterdir()), [path])
+
+    def test_bounded_encoding_preserves_canonical_format(self):
+        q = demo()
+        q.result("link", "llvm")
+        data = encode_snapshot(q, **AUTH)
+        self.assertEqual(data[32:], _canonical(json.loads(data[32:])))
+        with patch("experiments.incremental_snapshot.LIMIT", len(data)-32):
+            self.assertEqual(encode_snapshot(q, **AUTH), data)
+        with patch("experiments.incremental_snapshot.LIMIT", len(data)-33):
+            with self.assertRaisesRegex(ValueError, "snapshot byte limit"):
+                encode_snapshot(q, **AUTH)

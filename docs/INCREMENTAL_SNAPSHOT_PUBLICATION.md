@@ -13,3 +13,5 @@ directory sync, and only the new generation after a durable commit. It
 assumes atomic same-directory rename and file/directory sync durability.
 Process termination is not power-loss simulation, nor a proof of those
 filesystem assumptions, concurrent writers, or rollback protection.
+
+Publication now uses the same graph closure, acyclicity and depth admission as restore. A bottom-up warm graph exceeding the persisted depth limit is a valid in-memory computation but cannot replace a restorable generation. Canonical serialization uses a bounded output buffer; this does not bound the live graph or each individual encoder chunk. The byte format remains unchanged.
