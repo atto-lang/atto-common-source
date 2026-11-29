@@ -43,13 +43,16 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v1") -> None:
+    def __init__(self, schema_version: str = "incremental-demo-v2") -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
         self._inputs: dict[str, Any] = {}
         self._cache: dict[tuple[str, str], QueryResult] = {}
         self.computations: Counter[tuple[str, str]] = Counter()
+        self.validations: Counter[tuple[str, str]] = Counter()
+        self._revision = 0
+        self._verified_revision: dict[tuple[str, str], int] = {}
         self._frames: list[dict[tuple[str, str], str]] = []
         self._active: set[tuple[str, str]] = set()
 
@@ -106,12 +109,31 @@ class QueryEngine:
         """Update a source fact. Return True only for meaningful changes."""
         if not isinstance(name, str) or not name:
             raise ValueError("Input names must be nonempty strings")
+        if self._active:
+            raise RuntimeError("Cannot mutate inputs during query evaluation")
         snapshot = self._snapshot(value)
         previous = self._inputs.get(name, _ABSENT)
         if previous is not _ABSENT and self._digest(previous) == self._digest(snapshot):
             return False
         self._inputs[name] = snapshot
+        self._invalidate_input(name)
+        return True
+
+    def _invalidate_input(self, name: str) -> None:
+        self._revision += 1
         self._cache.pop(("input", name), None)
+        self._verified_revision.pop(("input", name), None)
+
+    def remove_input(self, name: str) -> bool:
+        """Delete a fact, preserving a distinct negative lookup identity."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("Input names must be nonempty strings")
+        if self._active:
+            raise RuntimeError("Cannot mutate inputs during query evaluation")
+        if name not in self._inputs:
+            return False
+        del self._inputs[name]
+        self._invalidate_input(name)
         return True
 
     def result(self, kind: str, symbol: str) -> QueryResult:
@@ -129,12 +151,24 @@ class QueryEngine:
             self._frames[-1][key] = child.fingerprint
         return deepcopy(child.value)
 
+    def _use_fingerprint(self, kind: str, symbol: str) -> str:
+        key = (kind, symbol)
+        child = self._evaluate(key)
+        if self._frames:
+            self._frames[-1][key] = child.fingerprint
+        return child.fingerprint
+
     def _evaluate(self, key: tuple[str, str]) -> QueryResult:
         if key in self._active:
             raise QueryCycleError("Cyclic query: " + repr(key))
+        # Only successful results validated against the current immutable
+        # revision can take the fast path. Check active cycles first.
+        if self._verified_revision.get(key) == self._revision:
+            return self._cache[key]
         if len(self._active) >= 64:
             raise QueryCycleError("Query depth exceeds the reference-model limit")
         self._active.add(key)
+        self.validations[key] += 1
         try:
             cached = self._cache.get(key)
             if cached is not None:
@@ -146,6 +180,7 @@ class QueryEngine:
                         green = False
                         break
                 if green:
+                    self._verified_revision[key] = self._revision
                     return cached
 
             self._frames.append({})
@@ -157,6 +192,7 @@ class QueryEngine:
                 self._frames.pop()
             self.computations[key] += 1
             self._cache[key] = result
+            self._verified_revision[key] = self._revision
             return result
         finally:
             self._active.remove(key)
@@ -212,7 +248,8 @@ class QueryEngine:
             inlines = self.use("input", "inlines:" + identity)
             if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
                 raise ValueError("Inlining dependencies must be a list of symbols")
-            embedded = [(name, self.use("inline", name)) for name in inlines]
+            embedded = [(name, self._use_fingerprint("inline", name)) for name in inlines]
+            # Compact Merkle-style edge references; no recursive value copying.
             return {"mir": mir, "inlines": embedded}
         if kind == "object":
             # Backend and function are split with a NUL (for prototype only).
@@ -225,7 +262,7 @@ class QueryEngine:
             inlines = self.use("input", "inlines:" + function)
             if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
                 raise ValueError("Inlining dependencies must be a list of symbols")
-            embedded = [(name, self.use("inline", name)) for name in inlines]
+            embedded = [(name, self._use_fingerprint("inline", name)) for name in inlines]
             toolchain = self.use("input", "toolchain:" + target)
             if isinstance(toolchain, _MissingInput):
                 raise ValueError("Missing toolchain contract for " + target)
@@ -240,7 +277,7 @@ class QueryEngine:
             if not isinstance(symbols, list):
                 raise ValueError("Registry must be a list")
             artifacts = [
-                (name, self.use("object", identity + "\0" + name))
+                (name, self._use_fingerprint("object", identity + "\0" + name))
                 for name in sorted(symbols)
             ]
             return {"target": identity, "artifacts": artifacts}
