@@ -235,6 +235,50 @@ class IncrementalQueryTests(unittest.TestCase):
         q.set_input("body:f", "return 100")
         self.assertNotEqual(q.result("object", "llvm\0g"), result)
 
+    def test_unobserved_input_churn_does_not_retain_dirty_markers(self):
+        q = demo()
+        before = q.result("link", "llvm")
+        validations = q.validations.copy()
+        for i in range(2048):
+            key = f"unused:{i}"
+            q.set_input(key, i)
+            q.remove_input(key)
+        self.assertEqual(q._dirty, set())
+        self.assertEqual(q.result("link", "llvm"), before)
+        self.assertEqual(q.validations, validations)
+        # Evicting an observed input must still dirty all cached consumers.
+        q.set_input("body:f", "return 21")
+        self.assertIn(("link", "llvm"), q._dirty)
+        self.assertTrue(q._dirty <= q._cache.keys())
+        cold = demo()
+        cold.set_input("body:f", "return 21")
+        self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
+        self.assertEqual(q._dirty, set())
+
+    def test_revision_merkle_alternate_branch_diamond_fixture(self):
+        # Preserve the distinct #175 topology alongside #174's 36-node fixture.
+        def build():
+            q = demo()
+            names = ["f", "g"] + ["layer" + str(i) for i in range(22)]
+            q.set_input("registry", names)
+            for i, name in enumerate(names[2:], 2):
+                q.set_input("signature:" + name, "fn(int) -> int")
+                q.set_input("effects:" + name, ["pure"])
+                q.set_input("body:" + name, "return 0")
+                q.set_input("calls:" + name, names[i-2:i])
+                q.set_input("inlines:" + name, names[i-2:i])
+            return q
+        q = build()
+        first = q.result("link", "llvm")
+        self.assertLess(len(json.dumps(first.value)), 3000)
+        self.assertTrue(all(n == 1 for n in q.validations.values()))
+        q.set_input("body:f", "return 77")
+        warm = q.result("link", "llvm")
+        cold = build()
+        cold.set_input("body:f", "return 77")
+        self.assertNotEqual(first.fingerprint, warm.fingerprint)
+        self.assertEqual(warm, cold.result("link", "llvm"))
+
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
         with self.assertRaises(ValueError):
