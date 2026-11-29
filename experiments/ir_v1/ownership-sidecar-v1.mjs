@@ -1,10 +1,11 @@
 // Experimental ownership-effect sidecar for one routine; NOT a source or guest proof.
 // Run this file directly for self-tests. Input objects must already be decoded plain JSON.
+import {pathToFileURL} from "node:url";
 function verifyOwnershipMir(mir) {
   const die=(code,where)=>{throw new Error(code+" "+where);};
   const name=x=>typeof x==="string"&&/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(x);
   const shape=(x,keys,w)=>{
-    if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).sort().join(",")!==keys.slice().sort().join(","))die("E_SHAPE",w);
+    if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(x,k)))die("E_SHAPE",w);
   };
   const bounded=(x,min,max,w)=>{if(!Array.isArray(x)||x.length<min||x.length>max)die("E_BOUND",w);};
   shape(mir,["version","profile","entry","slots","blocks"],"module");
@@ -46,17 +47,17 @@ function verifyOwnershipMir(mir) {
   }
   for(const b of blocks.values())for(const o of b.ops)if(o.op==="release"&&!loanSites.has(o.loan))die("E_LOAN_SITE",b.id);
   const initial={live:0,loans:[]},seen=new Set(),q=[],reachable=new Set(),exits=new Set();
-  const budget=4096;
+  const budget=4096, predecessors=new Map(),exitStates=new Set();
   function enqueue(id,s){
     const k=JSON.stringify([id,s.live,s.loans]);
-    if(seen.has(k))return;
+    if(seen.has(k))return k;
     if(seen.size>=budget)die("E_STATE_BUDGET",id);
-    seen.add(k);q.push({id,s});
+    seen.add(k);q.push({id,s,k});return k;
   }
   enqueue(mir.entry,initial);
   let transitions=0,maxLive=0;
   for(let j=0;j<q.length;j++){
-    const {id,s:incoming}=q[j],b=blocks.get(id),s={live:incoming.live,loans:[...incoming.loans]};
+    const {id,s:incoming,k}=q[j],b=blocks.get(id),s={live:incoming.live,loans:[...incoming.loans]};
     reachable.add(id);
     const bit=x=>1<<slots.get(x).i;
     const isLive=x=>Boolean(s.live&bit(x));
@@ -83,11 +84,14 @@ function verifyOwnershipMir(mir) {
       let returned=0;
       for(const x of t.returns){live(x,id);if(slots.get(x).allocation==="A1")die("E_STACK_ESCAPE",id);returned|=bit(x);}
       if(s.live!==returned)die("E_EXIT_OWNER",id);
-      exits.add(id);
-    }else for(const dst of t.op==="jump"?[t.target]:[t.yes,t.no]){transitions++;enqueue(dst,{live:s.live,loans:[...s.loans]});}
+      exits.add(id);exitStates.add(k);
+    }else for(const dst of t.op==="jump"?[t.target]:[t.yes,t.no]){transitions++;const next=enqueue(dst,{live:s.live,loans:[...s.loans]});if(!predecessors.has(next))predecessors.set(next,new Set());predecessors.get(next).add(k);}
   }
   if(reachable.size!==blocks.size)die("E_UNREACHABLE","module");
   if(!exits.size)die("E_NO_EXIT","module");
+  const drain=[...exitStates];
+  for(let i=0;i<drain.length;i++)for(const prev of predecessors.get(drain[i])??[])if(!exitStates.has(prev)){exitStates.add(prev);drain.push(prev);}
+  if(exitStates.size!==seen.size)die("E_NO_EXIT_PATH","state graph");
   return {profile:mir.profile,states:seen.size,transitions,reachableBlocks:reachable.size,exitBlocks:exits.size,maxLiveSlots:maxLive,evidence:"REFERENCE_ONLY"};
 }
 function runTests(){
@@ -114,13 +118,28 @@ function runTests(){
  ["stack return escape",m=>{m.slots.forEach(x=>x.allocation="A1");m.blocks=[b("entry",[op("acquire","a")],exit("return",["a"]))]},"E_STACK_ESCAPE"],
  ["cancel transfers owner",m=>m.blocks[3].term=exit("cancel",["a"]),"E_RETURN"],
  ["unreachable block",m=>m.blocks.push(b("dead",[],exit())),"E_UNREACHABLE"],
- ["exclusive read",m=>m.blocks[0].ops.push({op:"borrow",slot:"a",loan:"l",mode:"write"},op("read","a")),"E_EXCLUSIVE"]
+ ["exclusive read",m=>m.blocks[0].ops.push({op:"borrow",slot:"a",loan:"l",mode:"write"},op("read","a")),"E_EXCLUSIVE"],
+ ["closed nonterminal loop",m=>m.blocks[1].term=jump("move"),"E_NOT_OWNED"],
+ ["trapped control state",m=>m.blocks[1].term=jump("trap"),"E_EDGE"],
+ ["closed component",m=>{m.blocks[1].term=jump("trap");m.blocks.push(b("trap",[],jump("trap")))},"E_NO_EXIT_PATH"],
+ ["wrong release identity",m=>m.blocks[0].ops.push({op:"release",loan:"absent"}),"E_LOAN_SITE"],
+ ["extra operation field",m=>m.blocks[0].ops[0].ignored=true,"E_SHAPE"]
  ];
  for(const [label,edit,expected] of negative){
    const m=clone(base);edit(m);let actual;
    try{verifyOwnershipMir(m);}catch(e){actual=e.message.split(" ")[0];}
    if(actual!==expected)throw Error(label+": "+actual+" != "+expected);
  }
- return {valid:checks,negative:negative.length};
+ // Each independent acquisition doubles the incoming state set.
+ const big=clone(base);big.slots=Array.from({length:13},(_,i)=>({id:"s"+i,type:"Buffer",allocation:"A2"}));big.blocks=[];
+ for(let i=0;i<13;i++){
+  const next=i===12?"done":"choice"+(i+1);
+  big.blocks.push(b("choice"+i,[],branch("yes"+i,"no"+i)),b("yes"+i,[op("acquire","s"+i)],jump(next)),b("no"+i,[],jump(next)));
+ }
+ big.entry="choice0";big.blocks.push(b("done",big.slots.map(s=>op("drop_if_owned",s.id)),exit()));
+ let budgetError;try{verifyOwnershipMir(big);}catch(e){budgetError=e.message.split(" ")[0];}
+ if(budgetError!=="E_STATE_BUDGET")throw Error("budget not enforced: "+budgetError);
+ return {valid:checks,negative:negative.length+1};
 }
-console.log(JSON.stringify(runTests(),null,2));
+export {verifyOwnershipMir,runTests};
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(runTests(),null,2));
