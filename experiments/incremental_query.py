@@ -43,7 +43,7 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v3") -> None:
+    def __init__(self, schema_version: str = "incremental-demo-v4") -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
@@ -273,6 +273,26 @@ class QueryEngine:
                 "own_interface": own_interface,
                 "callee_interfaces": dependencies,
             }
+        if kind == "checked":
+            # A modeled verifier receipt is not a verifier. Bind it to the
+            # exact typed result and current semantic policy before admission.
+            typed = self.use("typed", identity)
+            if not typed["valid"]:
+                raise ValueError("Invalid typed input for checked witness")
+            typed_fp = self._digest(typed)
+            policy = self.use("input", "verification-policy")
+            if isinstance(policy, _MissingInput):
+                raise ValueError("Missing verification policy")
+            policy_fp = self._digest(policy)
+            proof = self.use("input", "proof:" + identity)
+            fields = {"typed", "policy", "ownership", "allocation", "cleanup", "effects"}
+            if (type(proof) is not dict or set(proof) != fields
+                    or proof["typed"] != typed_fp or proof["policy"] != policy_fp
+                    or any(proof[k] != "verified" for k in
+                           ("ownership", "allocation", "cleanup", "effects"))):
+                raise ValueError("Missing, stale or incomplete semantic witness")
+            return {"typed": typed_fp, "policy": policy_fp,
+                    "witness": self._digest(proof)}
         if kind == "mir":
             typed = self.use("typed", identity)
             return {"verified": typed["valid"], "typed": typed}
