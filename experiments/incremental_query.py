@@ -51,8 +51,8 @@ class QueryEngine:
         self._cache: dict[tuple[str, str], QueryResult] = {}
         self.computations: Counter[tuple[str, str]] = Counter()
         self.validations: Counter[tuple[str, str]] = Counter()
-        self._revision = 0
-        self._verified: dict[tuple[str, str], int] = {}
+        self._verified: set[tuple[str, str]] = set()
+        self._reverse: dict[tuple[str, str], set[tuple[str, str]]] = {}
         self._frames: list[dict[tuple[str, str], str]] = []
         self._active: set[tuple[str, str]] = set()
 
@@ -116,8 +116,8 @@ class QueryEngine:
         if self._active:
             raise RuntimeError("Cannot mutate inputs during evaluation")
         self._inputs[name] = snapshot
+        self._invalidate(("input", name))
         self._cache.pop(("input", name), None)
-        self._revision += 1
         return True
 
     def remove_input(self, name: str) -> bool:
@@ -129,9 +129,36 @@ class QueryEngine:
         if name not in self._inputs:
             return False
         del self._inputs[name]
+        self._invalidate(("input", name))
         self._cache.pop(("input", name), None)
-        self._revision += 1
         return True
+
+    def _invalidate(self, key: tuple[str, str]) -> None:
+        """Conservatively revoke validation along the old reverse graph."""
+        pending = [key]
+        seen = {key}
+        while pending:
+            current = pending.pop()
+            self._verified.discard(current)
+            for parent in self._reverse.get(current, ()):
+                if parent not in seen:
+                    seen.add(parent)
+                    pending.append(parent)
+
+    def _publish(self, key: tuple[str, str], result: QueryResult) -> None:
+        """Replace direct edges only after successful computation."""
+        old = self._cache.get(key)
+        previous = {dep for dep, _ in old.dependencies} if old else set()
+        current = {dep for dep, _ in result.dependencies}
+        for dep in previous - current:
+            parents = self._reverse[dep]
+            parents.remove(key)
+            if not parents:
+                del self._reverse[dep]
+        for dep in current - previous:
+            self._reverse.setdefault(dep, set()).add(key)
+        self._cache[key] = result
+        self._verified.add(key)
 
     def result(self, kind: str, symbol: str) -> QueryResult:
         """Evaluate a query and return the value plus its semantic fingerprint."""
@@ -162,7 +189,7 @@ class QueryEngine:
         if len(self._active) >= 64:
             raise QueryCycleError("Query depth exceeds the reference-model limit")
         cached = self._cache.get(key)
-        if cached is not None and self._verified.get(key) == self._revision:
+        if cached is not None and key in self._verified:
             return cached
         self._active.add(key)
         self.validations[key] += 1
@@ -176,7 +203,7 @@ class QueryEngine:
                         green = False
                         break
                 if green:
-                    self._verified[key] = self._revision
+                    self._verified.add(key)
                     return cached
 
             self._frames.append({})
@@ -187,8 +214,7 @@ class QueryEngine:
             finally:
                 self._frames.pop()
             self.computations[key] += 1
-            self._cache[key] = result
-            self._verified[key] = self._revision
+            self._publish(key, result)
             return result
         finally:
             self._active.remove(key)
