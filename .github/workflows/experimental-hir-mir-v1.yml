@@ -7,6 +7,7 @@ on:
       - "fixtures/ir-v1/**"
       - "contracts/ores-*-v1.experimental.schema.json"
       - "docs/EXPERIMENTAL_HIR_MIR_V1.md"
+      - "docs/EXPERIMENTAL_OWNERSHIP_SIDECAR_V1.md"
       - "tests/test_ir_v1*.py"
       - "tests/test_experimental_hir_source_parity.py"
       - "scripts/experimental_hir_v1_source_parity.py"
@@ -17,6 +18,7 @@ on:
       - "fixtures/ir-v1/**"
       - "contracts/ores-*-v1.experimental.schema.json"
       - "docs/EXPERIMENTAL_HIR_MIR_V1.md"
+      - "docs/EXPERIMENTAL_OWNERSHIP_SIDECAR_V1.md"
       - "tests/test_ir_v1*.py"
       - "tests/test_experimental_hir_source_parity.py"
       - "scripts/experimental_hir_v1_source_parity.py"
@@ -44,6 +46,10 @@ jobs:
         run: python -m compileall -q experiments/ir_v1 tests/test_ir_v1.py tests/test_ir_v1_hardening.py tests/test_ir_v1_schema.py
       - name: Test all experimental IR semantics and schema conformance
         run: python -m unittest discover -s tests -p 'test_ir_v1*.py' -v
+      - name: Verify experimental ownership MIR sidecar
+        run: |
+          node --version
+          node experiments/ir_v1/ownership-sidecar-v1.mjs
       - name: Test fail-closed exact-source frontend comparison harness
         run: python -m unittest discover -s tests -p 'test_experimental_hir_source_parity.py' -v
       - name: Check JSON schemas parse
