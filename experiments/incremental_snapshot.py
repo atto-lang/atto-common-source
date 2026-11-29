@@ -18,7 +18,7 @@ from .incremental_query import QueryEngine, QueryResult, _MissingInput
 LIMIT = 8 * 1024 * 1024
 MAX_NODES = 8192
 MAX_EDGES = 65536
-KINDS = frozenset(("input", "lookup", "interface", "typed", "mir", "inline", "object", "link"))
+KINDS = frozenset(("input", "lookup", "interface", "typed", "mir", "inline", "object", "link", "checked"))
 DOMAIN = b"atto-reference-query-snapshot-v1\0"
 
 
@@ -81,7 +81,7 @@ def encode_snapshot(engine, *, secret, context):
     return _tag(secret, payload) + payload
 
 
-def restore_snapshot(data, *, secret, context, current_inputs, schema_version="incremental-demo-v3"):
+def restore_snapshot(data, *, secret, context, current_inputs, schema_version="incremental-demo-v4"):
     _authority(secret, context)
     if type(data) is not bytes or not 32 < len(data) <= LIMIT + 32:
         raise ValueError("snapshot byte limit")
