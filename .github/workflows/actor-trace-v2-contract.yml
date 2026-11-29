@@ -4,12 +4,14 @@ on:
     paths:
       - 'contracts/actor-trace-v2.json'
       - 'tests/test_actor_trace_v2_contract.py'
+      - 'tests/actor_trace_evidence_model.py'
       - '.github/workflows/actor-trace-v2-contract.yml'
   push:
     branches: [main]
     paths:
       - 'contracts/actor-trace-v2.json'
       - 'tests/test_actor_trace_v2_contract.py'
+      - 'tests/actor_trace_evidence_model.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,5 +32,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           python3 -m unittest discover -s tests -p test_actor_trace_v2_contract.py -v
+          python3 tests/actor_trace_evidence_model.py
+          python3 -O tests/actor_trace_evidence_model.py
           git hash-object contracts/actor-trace-v2.json
           echo 'ACTOR_TRACE_V2_CONTRACT_PASS host_only=1'
