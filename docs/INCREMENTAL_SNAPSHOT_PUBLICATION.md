@@ -15,3 +15,5 @@ Process termination is not power-loss simulation, nor a proof of those
 filesystem assumptions, concurrent writers, or rollback protection.
 
 Publication now uses the same graph closure, acyclicity and depth admission as restore. A bottom-up warm graph exceeding the persisted depth limit is a valid in-memory computation but cannot replace a restorable generation. Canonical serialization uses a bounded output buffer; this does not bound the live graph or each individual encoder chunk. The byte format remains unchanged.
+
+A finite exhaustive differential now enumerates all 27 ordered three-declaration graphs (each possible edge absent, ordinary or inlined), all 729 graph transitions, and 243 single body/signature/effect edits. Both target outputs are compared against fresh reference evaluation; graph transitions exercise both live and restarted engines. Semantic edit tests independently derive exact typed and inline-closure object recomputation sets. This does not enumerate arbitrary graph sizes, cycles or actual compiler semantics.
