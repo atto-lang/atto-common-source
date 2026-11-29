@@ -255,6 +255,30 @@ class IncrementalQueryTests(unittest.TestCase):
         self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
         self.assertEqual(q._dirty, set())
 
+    def test_revision_merkle_alternate_branch_diamond_fixture(self):
+        # Preserve the distinct #175 topology alongside #174's 36-node fixture.
+        def build():
+            q = demo()
+            names = ["f", "g"] + ["layer" + str(i) for i in range(22)]
+            q.set_input("registry", names)
+            for i, name in enumerate(names[2:], 2):
+                q.set_input("signature:" + name, "fn(int) -> int")
+                q.set_input("effects:" + name, ["pure"])
+                q.set_input("body:" + name, "return 0")
+                q.set_input("calls:" + name, names[i-2:i])
+                q.set_input("inlines:" + name, names[i-2:i])
+            return q
+        q = build()
+        first = q.result("link", "llvm")
+        self.assertLess(len(json.dumps(first.value)), 3000)
+        self.assertTrue(all(n == 1 for n in q.validations.values()))
+        q.set_input("body:f", "return 77")
+        warm = q.result("link", "llvm")
+        cold = build()
+        cold.set_input("body:f", "return 77")
+        self.assertNotEqual(first.fingerprint, warm.fingerprint)
+        self.assertEqual(warm, cold.result("link", "llvm"))
+
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
         with self.assertRaises(ValueError):
