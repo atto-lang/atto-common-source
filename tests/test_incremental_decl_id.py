@@ -55,3 +55,45 @@ class DeclIdTests(unittest.TestCase):
             "6174746f2e696e6372656d656e74616c2e6465636c2d69642e763100"
             "0000000e776f726b73706163653a73686f704e000000086e65742e68747470"
             "000000000000000866756e6374696f6e0000000473656e640000000100000003696e74")
+
+    def test_bounded_exhaustive_canonical_roundtrip(self):
+        # Independent, test-only decoder. The encoder's tuple framing must
+        # permit one unique interpretation; no digest assumption is needed.
+        def decode(data):
+            domain = b"atto.incremental.decl-id.v1\x00"
+            self.assertTrue(data.startswith(domain))
+            at = len(domain)
+            def take(n):
+                nonlocal at
+                self.assertLessEqual(at+n,len(data))
+                value = data[at:at+n]
+                at += n
+                return value
+            def count():
+                return int.from_bytes(take(4),"big")
+            def field():
+                return take(count()).decode("utf-8","strict")
+            def sequence():
+                return tuple(field() for _ in range(count()))
+            pkg = field()
+            tag = take(1)
+            self.assertIn(tag,(b"N",b"F"))
+            scope_kind = "namespace" if tag == b"N" else "file"
+            result = DeclId(pkg,scope_kind,field(),sequence(),field(),field(),sequence())
+            self.assertEqual(at,len(data))
+            return result
+        scopes = (("namespace","a"),("namespace","a.b"),("file","a.atto"),("file","a/b.atto"))
+        packages = ("workspace:shop","p_"+"a"*64,"p_"+"b"*64)
+        paths = ((),("a",),("a","bc"),("ab","c"))
+        kinds = ("function","method","constructor","type","field","actor","constant")
+        names = ("f","ab","a:b","é","e\u0301")
+        overloads = ((),("int",),("x","yz"),("xy","z"))
+        seen = set()
+        for pkg,(scope_kind,scope),enclosing,kind,name,overload in itertools.product(
+                packages,scopes,paths,kinds,names,overloads):
+            ident = DeclId(pkg,scope_kind,scope,enclosing,kind,name,overload)
+            encoded = ident.canonical()
+            self.assertEqual(decode(encoded),ident)
+            self.assertNotIn(encoded,seen)
+            seen.add(encoded)
+        self.assertEqual(len(seen),6720)
