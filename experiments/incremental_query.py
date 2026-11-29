@@ -43,7 +43,7 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v2") -> None:
+    def __init__(self, schema_version: str = "incremental-demo-v3") -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
@@ -205,6 +205,9 @@ class QueryEngine:
             self._frames.append({})
             try:
                 value = self._compute(*key)
+                # Canonical JSON result shape, including ordered edge pairs.
+                if not isinstance(value, _MissingInput):
+                    value = json.loads(json.dumps(value, allow_nan=False))
                 deps = tuple(sorted(self._frames[-1].items()))
                 result = QueryResult(value, self._digest(value), deps)
             finally:
