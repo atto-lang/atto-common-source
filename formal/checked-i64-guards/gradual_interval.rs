@@ -28,6 +28,10 @@ pub enum Obligation {
     Neg(Interval),
     Div(Interval, Interval),
     Index { index: Interval, length: Interval },
+    Narrow { value: Interval, destination: Interval },
+    Slice { start: Interval, stop: Interval, length: Interval },
+    Extent { count: Interval, stride: Interval },
+    Rem(Interval),
     Unsupported,
 }
 
@@ -65,6 +69,12 @@ pub fn classify(obligation: Obligation) -> Outcome {
         Neg(a) => !a.contains(i64::MIN),
         Div(a, b) => !(b.contains(0) || (a.contains(i64::MIN) && b.contains(-1))),
         Index { index, length } => length.lo >= 0 && index.lo >= 0 && index.hi < length.lo,
+        Narrow { value, destination } => destination.lo <= value.lo && value.hi <= destination.hi,
+        Slice { start, stop, length } => start.lo >= 0 && start.hi <= stop.lo && stop.hi <= length.lo,
+        Extent { count, stride } => count.lo >= 0 && stride.lo >= 0 &&
+            i128::from(count.hi) * i128::from(stride.hi) <= i128::from(i64::MAX),
+        // Atto signed remainder has no MIN / -1 overflow; divisor zero is the only arithmetic hazard.
+        Rem(divisor) => !divisor.contains(0),
         Unsupported => return Outcome::Unsupported,
     };
     if safe { Outcome::ModelSafe } else { Outcome::Unknown }
@@ -150,6 +160,25 @@ mod tests {
     }
 
     #[test]
+    fn narrowing_slice_extent_and_remainder() {
+        use Obligation::*;
+        use Outcome::*;
+        assert_eq!(classify(Narrow { value: iv(0, 255), destination: iv(0, 255) }), ModelSafe);
+        assert_eq!(classify(Narrow { value: iv(0, 256), destination: iv(0, 255) }), Unknown);
+        assert_eq!(classify(Narrow { value: iv(-1, 255), destination: iv(0, 255) }), Unknown);
+        assert_eq!(classify(Slice { start: iv(0, 2), stop: iv(2, 4), length: iv(4, 8) }), ModelSafe);
+        assert_eq!(classify(Slice { start: iv(0, 3), stop: iv(2, 4), length: iv(4, 8) }), Unknown);
+        assert_eq!(classify(Slice { start: iv(0, 0), stop: iv(0, 0), length: iv(0, 0) }), ModelSafe);
+        assert_eq!(classify(Slice { start: iv(-1, 0), stop: iv(0, 0), length: iv(0, 0) }), Unknown);
+        assert_eq!(classify(Slice { start: iv(0, 0), stop: iv(1, 1), length: iv(0, 5) }), Unknown);
+        assert_eq!(classify(Extent { count: iv(0, i64::MAX), stride: iv(0, 1) }), ModelSafe);
+        assert_eq!(classify(Extent { count: iv(0, i64::MAX), stride: iv(0, 2) }), Unknown);
+        assert_eq!(classify(Extent { count: iv(-1, 0), stride: iv(0, 0) }), Unknown);
+        assert_eq!(classify(Rem(iv(-1, -1))), ModelSafe);
+        assert_eq!(classify(Rem(iv(-1, 1))), Unknown);
+    }
+
+    #[test]
     fn policies_cannot_promote_missing_or_model_only_evidence() {
         use Disposition::*;
         for missing in [Outcome::Unknown, Outcome::Unsupported] {
@@ -180,6 +209,9 @@ mod tests {
                             (Obligation::Mul(a, b), x.checked_mul(y).is_some()),
                             (Obligation::Div(a, b), x.checked_div(y).is_some()),
                             (Obligation::Index { index: a, length: b }, x >= 0 && x < y),
+                            (Obligation::Narrow { value: a, destination: b }, b.contains(x)),
+                            (Obligation::Extent { count: a, stride: b }, x >= 0 && y >= 0 && x.checked_mul(y).is_some()),
+                            (Obligation::Rem(b), y != 0),
                         ] {
                             assert!(classify(obligation) != Outcome::ModelSafe || valid,
                                 "{obligation:?} falsely admitted {x}, {y}");
