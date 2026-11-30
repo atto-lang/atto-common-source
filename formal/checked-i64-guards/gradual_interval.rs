@@ -301,6 +301,55 @@ pub mod scalar_path {
             Ok(next)
         }
 
+        /// Join two independently validated incoming edges. Keep only values
+        /// inherited from the common predecessor; branch-local definitions
+        /// require real SSA phi validation, which this model does not supply.
+        /// Caller must establish edge completeness and matching SSA provenance.
+        pub fn merge_inherited(&self, left: &Self, right: &Self)
+            -> Result<Self, FactError>
+        {
+            let mut joined = Self::default();
+            for (&id, &base) in &self.values {
+                let a = left.interval(id)?;
+                let b = right.interval(id)?;
+                // Incoming facts must refine, never widen, inherited facts.
+                if a.lo < base.lo || a.hi > base.hi || b.lo < base.lo || b.hi > base.hi {
+                    return Err(FactError::Contradiction);
+                }
+                joined.define(id, Interval { lo: a.lo.min(b.lo), hi: a.hi.max(b.hi) })?;
+            }
+            Ok(joined)
+        }
+
+        /// Transfer a checked operation to its normal continuation, using
+        /// a fresh result SSA ID. Unknown inputs never become proof evidence;
+        /// retain the original check and use a full-width result on success.
+        /// No result fact is available on the exceptional edge.
+        pub fn checked_result(&mut self, result: ValueId, op: Arithmetic,
+            lhs: ValueId, rhs: ValueId) -> Result<Outcome, FactError>
+        {
+            let a = self.interval(lhs)?;
+            let b = self.interval(rhs)?;
+            let outcome = self.arithmetic(op, lhs, rhs)?;
+            let range = if outcome == Outcome::ModelSafe {
+                let (lo, hi) = match op {
+                    Arithmetic::Add => (i128::from(a.lo)+i128::from(b.lo), i128::from(a.hi)+i128::from(b.hi)),
+                    Arithmetic::Subtract => (i128::from(a.lo)-i128::from(b.hi), i128::from(a.hi)-i128::from(b.lo)),
+                    Arithmetic::Multiply => {
+                        let c = [i128::from(a.lo)*i128::from(b.lo), i128::from(a.lo)*i128::from(b.hi),
+                            i128::from(a.hi)*i128::from(b.lo), i128::from(a.hi)*i128::from(b.hi)];
+                        (*c.iter().min().unwrap(), *c.iter().max().unwrap())
+                    }
+                    // Quotient range is conservatively full-width in v1.
+                    Arithmetic::Divide => (i128::from(i64::MIN), i128::from(i64::MAX)),
+                };
+                Interval::new(i64::try_from(lo).map_err(|_| FactError::Contradiction)?,
+                    i64::try_from(hi).map_err(|_| FactError::Contradiction)?).ok_or(FactError::Contradiction)?
+            } else { Interval::full() };
+            self.define(result, range)?;
+            Ok(outcome)
+        }
+
         pub fn arithmetic(&self, op: Arithmetic, lhs: ValueId, rhs: ValueId)
             -> Result<Outcome, FactError>
         {
@@ -385,6 +434,70 @@ mod path_tests {
                             assert!(result.as_ref().unwrap().interval(ValueId(0)).unwrap().contains(x));
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod transfer_tests {
+    use super::{scalar_path::*, *};
+
+    #[test]
+    fn branch_join_forgets_one_sided_safety() {
+        let mut root = PathFacts::default();
+        let (a,b,z,local)=(ValueId(0),ValueId(1),ValueId(2),ValueId(3));
+        root.parameter(a).unwrap(); root.parameter(b).unwrap(); root.constant(z,0).unwrap();
+        let mut yes=root.branch(b,Compare::Gt,z,true).unwrap();
+        let no=root.branch(b,Compare::Gt,z,false).unwrap();
+        yes.constant(local,7).unwrap();
+        assert_eq!(yes.arithmetic(Arithmetic::Divide,a,b),Ok(Outcome::ModelSafe));
+        let merged=root.merge_inherited(&yes,&no).unwrap();
+        assert_eq!(merged.arithmetic(Arithmetic::Divide,a,b),Ok(Outcome::Unknown));
+        assert_eq!(merged.interval(local),Err(FactError::MissingValue));
+        assert_eq!(merged.interval(b),Ok(Interval::full()));
+    }
+
+    #[test]
+    fn join_requires_both_incoming_definitions_and_refinement() {
+        let mut root=PathFacts::default(); root.constant(ValueId(0),1).unwrap();
+        let missing=PathFacts::default();
+        assert!(matches!(root.merge_inherited(&root,&missing),Err(FactError::MissingValue)));
+        let mut unrelated=PathFacts::default(); unrelated.parameter(ValueId(0)).unwrap();
+        assert!(matches!(root.merge_inherited(&root,&unrelated),Err(FactError::Contradiction)));
+    }
+
+    #[test]
+    fn normal_continuation_propagates_safe_arithmetic_only() {
+        let mut f=PathFacts::default();
+        let (a,b,c,d,e)=(ValueId(0),ValueId(1),ValueId(2),ValueId(3),ValueId(4));
+        f.constant(a,6).unwrap(); f.constant(b,7).unwrap();
+        let exceptional=f.clone();
+        assert_eq!(f.checked_result(c,Arithmetic::Multiply,a,b),Ok(Outcome::ModelSafe));
+        assert_eq!(f.interval(c),Interval::new(42,42).ok_or(FactError::Contradiction));
+        assert_eq!(exceptional.interval(c),Err(FactError::MissingValue));
+        f.parameter(d).unwrap();
+        assert_eq!(f.checked_result(e,Arithmetic::Add,d,b),Ok(Outcome::Unknown));
+        assert_eq!(f.interval(e),Ok(Interval::full()));
+        assert_eq!(f.checked_result(c,Arithmetic::Add,a,b),Err(FactError::DuplicateValue));
+        assert_eq!(f.interval(c),Interval::new(42,42).ok_or(FactError::Contradiction));
+    }
+
+    #[test]
+    fn safe_result_interval_contains_sampled_concrete_results() {
+        for a in -8i64..=8 {
+            for b in -8i64..=8 {
+                for op in [Arithmetic::Add,Arithmetic::Subtract,Arithmetic::Multiply,Arithmetic::Divide] {
+                    let mut f=PathFacts::default();
+                    f.constant(ValueId(0),a).unwrap(); f.constant(ValueId(1),b).unwrap();
+                    let verdict=f.checked_result(ValueId(2),op,ValueId(0),ValueId(1)).unwrap();
+                    let expected=match op {
+                        Arithmetic::Add=>a.checked_add(b),Arithmetic::Subtract=>a.checked_sub(b),
+                        Arithmetic::Multiply=>a.checked_mul(b),Arithmetic::Divide=>a.checked_div(b),
+                    };
+                    if let Some(v)=expected { assert!(f.interval(ValueId(2)).unwrap().contains(v)); }
+                    else { assert_ne!(verdict,Outcome::ModelSafe); }
                 }
             }
         }
