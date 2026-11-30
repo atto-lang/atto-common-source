@@ -13,3 +13,17 @@ Java, LLVM, Forge, .NET, Wasm, Cranelift, Rust and JS should separately derive e
 ## Replay gate
 
 Run `node --test formal/checked-i64-guards/replay.test.mjs` and `node formal/checked-i64-guards/replay.mjs /absolute/path/to/trusted/z3`. The runner pins SHA-256 `460ffe9878ea2fc84e207592fae72f6c0f6b1d455dd5a65e6370daeda25c53cd`, then sends the same verified bytes to the solver on stdin. Deliberate model edits must be reviewed before updating the pin. A 12-case regression suite includes four model-byte rejection cases and six invalid-transcript rejection cases. This is a consistency gate, not a proof certificate checker or solver attestation. The solver executable and host environment remain trusted; a version string does not authenticate them. Locally the exact model and replay code ran against libz3 4.13.3.0 through a CLI-compatible adapter; official CLI and hosted execution remain unverified.
+
+
+## Gradual interval reference (proposed)
+
+Companion to [AttoSpec gradual verification #425](https://github.com/atto-lang/atto-spec/pull/425). The standalone Rust reference adds conservative rectangular interval rules for add/subtract/multiply/negate/divide and signed array indices. It complements the existing SMT guard model, rather than replacing it or the experimental typed HIR/MIR work ([#80](https://github.com/atto-lang/atto-common-source/pull/80)). Each operation is analyzed independently; intermediate overflow must never be hidden by a later in-range result. Multiplication uses all four endpoints in exact i128 arithmetic. Division excludes both zero and signed-min/-1. An index is safe only when nonnegative and strictly below the smallest possible length.
+
+```sh
+rustc --edition=2021 -D warnings --test formal/checked-i64-guards/gradual_interval.rs -o /tmp/atto-gradual-tests
+/tmp/atto-gradual-tests
+```
+
+The seven Rust tests cover malformed intervals, endpoint hazards, policy outcomes, and boundary-interval comparisons against checked Rust operations. A rectangular overapproximation that includes a hazardous input is **unknown**, not a validated source counterexample. A safe result is conditional on nonempty input intervals and all modeled operands satisfying them. Index length must describe the same collection at the access, not a stale alias or previous SSA version.
+
+Policy decisions are reference-only: checked/report retain checks when unresolved; require reports a missing proof; certify always requires separate evidence. ModelSafe only produces a candidate for source validation, including in require mode. No result authorizes code generation. Compiler fact provenance, dominance, memory stability, intermediate effects, scope selection and transitive requirements are not implemented here. Next integration: typed SSA adapters and pinned SMT replay for unresolved cases, followed by actual source-compiled positive/negative guests. No new proof IR, solver engine, runtime dependency, or source grammar. Rust compilation and tests are NOT_EXECUTED locally at initial submission (rustc unavailable); hosted evidence requires actual steps.
