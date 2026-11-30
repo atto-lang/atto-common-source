@@ -38,7 +38,64 @@ function run(solver, args, input) {
   if (r.error || r.status !== 0 || r.signal || r.stderr !== '') throw new Error('solver execution failed');
   return r.stdout;
 }
+// Fixed reviewed model inventory; never derive expected results from untrusted
+// solver output or a caller-supplied model.
+const gradualModels = Object.freeze({
+  'interval-model.smt2': {
+    digest: '1a1b82c39fb204c9ff97b5c147ce218e63e9e1c6ce9f0607023ab5c41dcb9ccc',
+    labels: ['P01 add','P02 subtract','P03 multiply','P04 negate','P05 division guard','P06 index',
+      'M01 omit cross corners','M02 omit signed division overflow','M03 index uses non-strict bound'],
+  },
+  'gradual-extra.smt2': {
+    digest: 'a651979ecd7fa0cb9dad4d99bbc9e5366513e6207b1b84dd21052f4a2c6caae1',
+    labels: ['P07 narrowing','P08 half-open slice','P09 checked extent',
+      'M04 missing upper narrowing bound','M05 missing slice order','M06 missing extent multiplication bound'],
+  },
+  'relational-order.smt2': {
+    digest: '1ad33ebebd78877e896d1a30a4a65a07678b90e89980b96677f245d3d5fedb23',
+    labels: ['P01 nonnegative strict bound','P02 transitive strict bound','P03 false greater-equal edge',
+      'P04 strict cycle inconsistent','M01 missing nonnegative guard','M02 nonstrict endpoint','M03 stale length identity'],
+  },
+});
+function gradualSpec(name) {
+  if (!Object.hasOwn(gradualModels,name)) throw Error('unknown gradual model');
+  return gradualModels[name];
+}
+export function validateGradualModel(name,bytes) {
+  if (createHash('sha256').update(bytes).digest('hex') !== gradualSpec(name).digest)
+    throw Error('unreviewed gradual SMT model bytes');
+}
+export function validateGradualTranscript(name,output) {
+  const wanted=gradualSpec(name).labels.flatMap(label=>[label,label.startsWith('P')?'unsat':'sat']).join('\n')+'\n';
+  if (output!==wanted) throw Error('incorrect gradual solver result');
+}
+function checkedVersion(solver) {
+  const version=run(solver,['-version']);
+  if (!/^Z3 version 4\.13\.3(?:\.0)?(?: - [^\r\n]+)?\r?\n$/.test(version))
+    throw Error('expected Z3 version 4.13.3');
+  return version;
+}
+function replayGradual(solver) {
+  const models=Object.keys(gradualModels).map(name=>{
+    const bytes=readFileSync(new URL('./'+name,import.meta.url));
+    validateGradualModel(name,bytes);
+    return [name,bytes];
+  });
+  const version=checkedVersion(solver);
+  const transcripts=models.map(([name,bytes])=>{
+    const output=run(solver,['-in','-smt2'],bytes);
+    validateGradualTranscript(name,output);
+    return name+'\n'+output;
+  });
+  process.stdout.write(version+transcripts.join('')+'MODEL_PROVED_ONLY: 13 UNSAT, 9 mutant SAT; NOT_COMPILER_CERTIFIED\n');
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--gradual') {
+    if (process.argv.length !== 4) throw Error('usage: node replay.mjs --gradual /absolute/path/to/trusted/z3');
+    replayGradual(process.argv[3]);
+    process.exit(0);
+  }
   const solver = process.argv[2] ?? 'z3';
   const model = process.argv[3] ?? fileURLToPath(new URL('./model.smt2', import.meta.url));
   const bytes = readFileSync(model);
