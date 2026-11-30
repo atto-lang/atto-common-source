@@ -2,7 +2,7 @@ name: Gradual interval reference tests
 on:
   pull_request:
     paths:
-      - 'formal/checked-i64-guards/gradual_interval.rs'
+      - 'formal/checked-i64-guards/**'
       - '.github/workflows/gradual-interval-reference.yml'
 permissions:
   contents: read
@@ -27,3 +27,9 @@ jobs:
           rustc --edition=2021 -D warnings -O --test formal/checked-i64-guards/gradual_interval.rs -o "$RUNNER_TEMP/gradual-interval-tests-opt"
           "$RUNNER_TEMP/gradual-interval-tests-opt"
           echo HOST_REFERENCE_ONLY_NOT_BACKEND_CERTIFIED
+      - name: Execute strict pinned-model and transcript regression tests
+        run: |
+          set -euo pipefail
+          node --version
+          node --test formal/checked-i64-guards/replay.test.mjs formal/checked-i64-guards/gradual-replay.test.mjs
+          echo TRANSCRIPT_VALIDATOR_TESTS_ONLY_NOT_SOLVER_EXECUTION
