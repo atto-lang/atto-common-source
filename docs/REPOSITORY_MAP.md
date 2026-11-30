@@ -2,7 +2,9 @@
 
 Internal cross-repository routing index, audited **2026-11-08**. This directory lives in a private repository because it names repositories that may not be public. Do not copy this complete inventory into the public `.github` profile or marketing site.
 
-The table states the **intended owner** of work, not whether code exists or the feature is complete. Each repository's root README defines its own inclusion/exclusion and security boundaries. Issue/PR changes should link to the proper owner, not fork normative contracts across backends.
+The table states the **intended owner** of work, not whether code exists or the feature is complete.
+
+**Historical snapshot boundary (2026-11-30 audit):** the 68-row map and its pinned governance manifest describe the 2026-11-08 inventory, not current exhaustive coverage. In particular, the current source family also includes the Atto-authored compiler `atto-source.atto`, whose external Stage-0 bootstrap is not a self-hosting or independent compiler parity proof. The [dated 11-source inventory](https://github.com/atto-lang/atto-compilers-parity-testing/blob/main/contracts/v1/atto-backend-inventory-v1.json) is a separate snapshot. Treat its historical Wasm label as inventory metadata, not an independent compiler claim; the current Wasm repository documents delegated Rust compiler artifacts. Do not use the fixed 68-row validator as proof of live organization completeness. Any refreshed inventory must verify repository identities and visibility and preserve the privacy boundary. Each repository's root README defines its own inclusion/exclusion and security boundaries. Issue/PR changes should link to the proper owner, not fork normative contracts across backends.
 
 ## Routing principles
 
