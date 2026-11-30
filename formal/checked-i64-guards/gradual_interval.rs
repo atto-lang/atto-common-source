@@ -503,3 +503,133 @@ mod transfer_tests {
         }
     }
 }
+
+ 
+/// Reference selection model, not a manifest parser or compiler authorization.
+/// Scope identities must originate in the independently resolved compiler tree.
+pub mod scoped_policy {
+    use std::collections::BTreeSet;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct ScopeId(pub u32);
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum Property { Arithmetic, Bounds, Conversion }
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+    pub enum Enforcement { #[default] Checked, Require, Certify }
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub struct Selection {
+        pub enforcement: Enforcement,
+        pub report: bool,
+        pub search: bool,
+    }
+
+    impl Selection {
+        // A child or reporting rule cannot silently weaken inherited admission.
+        pub fn combine(self, other: Self) -> Self {
+            let enforcement = self.enforcement.max(other.enforcement);
+            Self {
+                enforcement,
+                report: self.report || other.report,
+                search: self.search || other.search || enforcement != Enforcement::Checked,
+            }
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct Rule {
+        pub scope: ScopeId,
+        pub property: Property,
+        pub selection: Selection,
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum SelectionError { EmptyChain, DuplicateScope, DuplicateRule, Budget }
+
+    /// The chain contains exact resolved IDs from root to selected obligation.
+    /// This model cannot authenticate that the caller supplied the real chain.
+    /// Rules outside that chain or for another property have no effect.
+    pub fn select(chain: &[ScopeId], property: Property, rules: &[Rule], minimum: Selection)
+        -> Result<Selection, SelectionError>
+    {
+        if chain.is_empty() { return Err(SelectionError::EmptyChain); }
+        if chain.len() > 256 || rules.len() > 4096 { return Err(SelectionError::Budget); }
+        let mut scopes = BTreeSet::new();
+        for id in chain {
+            if !scopes.insert(*id) { return Err(SelectionError::DuplicateScope); }
+        }
+        let mut unique = BTreeSet::new();
+        let mut result = Selection::default().combine(minimum);
+        for rule in rules {
+            if !unique.insert((rule.scope,rule.property)) { return Err(SelectionError::DuplicateRule); }
+            if rule.property == property && scopes.contains(&rule.scope) {
+                result = result.combine(rule.selection);
+            }
+        }
+        Ok(result)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        fn rule(scope: u32, property: Property, enforcement: Enforcement, report: bool) -> Rule {
+            Rule { scope: ScopeId(scope), property, selection: Selection { enforcement, report, search: false } }
+        }
+
+        #[test]
+        fn selected_callable_only_and_unannotated_default() {
+            let rules=[rule(2,Property::Arithmetic,Enforcement::Require,false)];
+            let root=[ScopeId(0),ScopeId(1)];
+            assert_eq!(select(&root,Property::Arithmetic,&rules,Selection::default()),Ok(Selection::default()));
+            let chain=[ScopeId(0),ScopeId(1),ScopeId(2)];
+            let required=select(&chain,Property::Arithmetic,&rules,Selection::default()).unwrap();
+            assert_eq!(required.enforcement,Enforcement::Require);
+            assert!(required.search);
+            assert_eq!(select(&chain,Property::Bounds,&rules,Selection::default()),Ok(Selection::default()));
+        }
+
+        #[test]
+        fn report_cannot_downgrade_parent_or_release_minimum() {
+            let rules=[rule(0,Property::Bounds,Enforcement::Require,false),rule(2,Property::Bounds,Enforcement::Checked,true)];
+            let chain=[ScopeId(0),ScopeId(2)];
+            let actual=select(&chain,Property::Bounds,&rules,Selection::default()).unwrap();
+            assert_eq!(actual,Selection { enforcement: Enforcement::Require, report:true,search:true });
+            let minimum=Selection { enforcement: Enforcement::Certify, report:false,search:false };
+            assert_eq!(select(&chain,Property::Bounds,&rules,minimum).unwrap().enforcement,Enforcement::Certify);
+        }
+
+        #[test]
+        fn malformed_scope_and_duplicate_rules_reject() {
+            let r=rule(0,Property::Arithmetic,Enforcement::Require,false);
+            assert_eq!(select(&[],Property::Arithmetic,&[],Selection::default()),Err(SelectionError::EmptyChain));
+            assert_eq!(select(&[ScopeId(0),ScopeId(0)],Property::Arithmetic,&[],Selection::default()),Err(SelectionError::DuplicateScope));
+            assert_eq!(select(&[ScopeId(0)],Property::Arithmetic,&[r,r],Selection::default()),Err(SelectionError::DuplicateRule));
+            assert_eq!(select(&[ScopeId(0);257],Property::Arithmetic,&[],Selection::default()),Err(SelectionError::Budget));
+        }
+
+        #[test]
+        fn combination_is_monotonic_commutative_and_idempotent_after_normalization() {
+            let mut options=Vec::new();
+            for enforcement in [Enforcement::Checked,Enforcement::Require,Enforcement::Certify] {
+                for report in [false,true] {
+                    for search in [false,true] {
+                        options.push(Selection::default().combine(Selection{enforcement,report,search}));
+                    }
+                }
+            }
+            for &a in &options {
+                assert_eq!(a.combine(a),a);
+                for &b in &options {
+                    let c=a.combine(b);
+                    assert_eq!(c,b.combine(a));
+                    assert!(c.enforcement>=a.enforcement && c.enforcement>=b.enforcement);
+                    for &d in &options {
+                        assert_eq!(a.combine(b).combine(d),a.combine(b.combine(d)));
+                    }
+                }
+            }
+        }
+    }
+}
