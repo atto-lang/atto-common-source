@@ -190,3 +190,171 @@ mod tests {
         }
     }
 }
+
+
+/// Reference path-local facts for immutable scalar SSA values. A real producer
+/// must independently establish function identity, SSA validity, dominance,
+/// branch polarity and reachability. No memory, calls or loops are modeled.
+pub mod scalar_path {
+    use super::{classify, Interval, Obligation, Outcome};
+    use std::collections::BTreeMap;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct ValueId(pub u32);
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Compare { Lt, Le, Gt, Ge, Eq, Ne }
+
+    impl Compare {
+        fn negate(self) -> Self {
+            match self {
+                Self::Lt => Self::Ge, Self::Le => Self::Gt,
+                Self::Gt => Self::Le, Self::Ge => Self::Lt,
+                Self::Eq => Self::Ne, Self::Ne => Self::Eq,
+            }
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum FactError { DuplicateValue, MissingValue, Contradiction, Budget }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct PathFacts {
+        values: BTreeMap<ValueId, Interval>,
+    }
+
+    impl PathFacts {
+        // Inputs are full-width parameters or literal definitions only.
+        // No external range assertion API.
+        pub fn parameter(&mut self, id: ValueId) -> Result<(), FactError> {
+            self.define(id, Interval::full())
+        }
+        pub fn constant(&mut self, id: ValueId, n: i64) -> Result<(), FactError> {
+            self.define(id, Interval { lo: n, hi: n })
+        }
+        fn define(&mut self, id: ValueId, range: Interval) -> Result<(), FactError> {
+            if self.values.contains_key(&id) { return Err(FactError::DuplicateValue); }
+            if self.values.len() >= 4096 { return Err(FactError::Budget); }
+            self.values.insert(id, range);
+            Ok(())
+        }
+        pub fn interval(&self, id: ValueId) -> Result<Interval, FactError> {
+            self.values.get(&id).copied().ok_or(FactError::MissingValue)
+        }
+        // Refine a cloned path on a comparison with an actual constant SSA
+        // operand. False edges use the exact logical complement. Interior
+        // holes from != are conservatively kept; contradictory paths return
+        // an error, never a proof or an empty interval.
+        pub fn branch(&self, id: ValueId, cmp: Compare, literal: ValueId, taken: bool)
+            -> Result<Self, FactError>
+        {
+            let r = self.interval(id)?;
+            let c = self.interval(literal)?;
+            if c.lo != c.hi { return Ok(self.clone()); }
+            let k = c.lo;
+            let cmp = if taken { cmp } else { cmp.negate() };
+            let (lo, hi) = match cmp {
+                Compare::Lt => (r.lo, r.hi.min(k.checked_sub(1).ok_or(FactError::Contradiction)?)),
+                Compare::Le => (r.lo, r.hi.min(k)),
+                Compare::Gt => (r.lo.max(k.checked_add(1).ok_or(FactError::Contradiction)?), r.hi),
+                Compare::Ge => (r.lo.max(k), r.hi),
+                Compare::Eq => (r.lo.max(k), r.hi.min(k)),
+                Compare::Ne if r.lo == k => (r.lo.checked_add(1).ok_or(FactError::Contradiction)?, r.hi),
+                Compare::Ne if r.hi == k => (r.lo, r.hi.checked_sub(1).ok_or(FactError::Contradiction)?),
+                Compare::Ne => (r.lo, r.hi),
+            };
+            let refined = Interval::new(lo, hi).ok_or(FactError::Contradiction)?;
+            let mut next = self.clone();
+            next.values.insert(id, refined);
+            Ok(next)
+        }
+
+        pub fn arithmetic(&self, op: Arithmetic, lhs: ValueId, rhs: ValueId)
+            -> Result<Outcome, FactError>
+        {
+            let a = self.interval(lhs)?;
+            let b = self.interval(rhs)?;
+            Ok(classify(match op {
+                Arithmetic::Add => Obligation::Add(a, b),
+                Arithmetic::Subtract => Obligation::Sub(a, b),
+                Arithmetic::Multiply => Obligation::Mul(a, b),
+                Arithmetic::Divide => Obligation::Div(a, b),
+            }))
+        }
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    pub enum Arithmetic { Add, Subtract, Multiply, Divide }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::{scalar_path::*, *};
+
+    #[test]
+    fn true_false_edges_are_separate_and_guarded_division_is_safe() {
+        let mut facts = PathFacts::default();
+        let (a,b,z) = (ValueId(0),ValueId(1),ValueId(2));
+        facts.parameter(a).unwrap(); facts.parameter(b).unwrap(); facts.constant(z,0).unwrap();
+        let positive = facts.branch(b,Compare::Gt,z,true).unwrap();
+        let nonpositive = facts.branch(b,Compare::Gt,z,false).unwrap();
+        assert_eq!(positive.arithmetic(Arithmetic::Divide,a,b), Ok(Outcome::ModelSafe));
+        assert_eq!(nonpositive.arithmetic(Arithmetic::Divide,a,b), Ok(Outcome::Unknown));
+        assert_eq!(facts.arithmetic(Arithmetic::Divide,a,b), Ok(Outcome::Unknown));
+    }
+
+    #[test]
+    fn reassignment_requires_new_identity_and_missing_values_fail_closed() {
+        let mut facts = PathFacts::default();
+        let (a,b,z,new_b) = (ValueId(0),ValueId(1),ValueId(2),ValueId(3));
+        facts.parameter(a).unwrap(); facts.parameter(b).unwrap(); facts.constant(z,0).unwrap();
+        let mut path = facts.branch(b,Compare::Gt,z,true).unwrap();
+        assert_eq!(path.constant(b,0), Err(FactError::DuplicateValue));
+        path.constant(new_b,0).unwrap();
+        assert_eq!(path.arithmetic(Arithmetic::Divide,a,new_b), Ok(Outcome::Unknown));
+        assert_eq!(path.arithmetic(Arithmetic::Divide,a,ValueId(99)), Err(FactError::MissingValue));
+    }
+
+    #[test]
+    fn strict_boundaries_and_contradictions_never_wrap() {
+        let mut f = PathFacts::default();
+        let (a,min,max) = (ValueId(0),ValueId(1),ValueId(2));
+        f.parameter(a).unwrap(); f.constant(min,i64::MIN).unwrap(); f.constant(max,i64::MAX).unwrap();
+        assert!(matches!(f.branch(a,Compare::Lt,min,true), Err(FactError::Contradiction)));
+        assert!(matches!(f.branch(a,Compare::Gt,max,true), Err(FactError::Contradiction)));
+        let p=f.branch(a,Compare::Eq,min,true).unwrap();
+        assert!(matches!(p.branch(a,Compare::Ne,min,true), Err(FactError::Contradiction)));
+    }
+
+    #[test]
+    fn interior_not_equal_does_not_create_unsound_interval() {
+        let mut f=PathFacts::default();
+        let (a,b,z)=(ValueId(0),ValueId(1),ValueId(2));
+        f.parameter(a).unwrap(); f.parameter(b).unwrap(); f.constant(z,0).unwrap();
+        let p=f.branch(b,Compare::Ne,z,true).unwrap();
+        assert_eq!(p.arithmetic(Arithmetic::Divide,a,b),Ok(Outcome::Unknown));
+    }
+
+    #[test]
+    fn refinement_contains_every_concrete_value_satisfying_edge() {
+        let points=[i64::MIN,i64::MIN+1,-2,-1,0,1,2,i64::MAX-1,i64::MAX];
+        for k in points {
+            for cmp in [Compare::Lt,Compare::Le,Compare::Gt,Compare::Ge,Compare::Eq,Compare::Ne] {
+                for taken in [false,true] {
+                    let mut f=PathFacts::default();
+                    f.parameter(ValueId(0)).unwrap(); f.constant(ValueId(1),k).unwrap();
+                    let result=f.branch(ValueId(0),cmp,ValueId(1),taken);
+                    for x in points {
+                        let predicate=match cmp {
+                            Compare::Lt=>x<k,Compare::Le=>x<=k,Compare::Gt=>x>k,
+                            Compare::Ge=>x>=k,Compare::Eq=>x==k,Compare::Ne=>x!=k,
+                        };
+                        if predicate==taken {
+                            assert!(result.as_ref().unwrap().interval(ValueId(0)).unwrap().contains(x));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
