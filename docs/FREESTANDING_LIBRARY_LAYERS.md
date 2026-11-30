@@ -45,3 +45,9 @@ The narrow structural scanner now handles balanced nested `/* ... */` comments u
 ## Allocation-free measurement and sign refinement candidate
 
 `stdlib/core/measure.atto` defines seven SI base dimensions, common exact linear units and an independent Information dimension with decimal/binary storage units. Its signed int/i32 interval aliases use the existing file-local Verified Core syntax. It is a shared reference prelude, not yet an importable public library: nominal cross-package identity, public type exports, generic and non-interval refinements, compound named units, absolute/affine temperature, and real guest execution are separately gated. No allocator or host dependency is required. Never add a sign as a dimension or unit. Production backend implementations remain independently owned. See atto-spec proposals/verified-core-quantities-v1.md and proposals/verified-core-refinements-v1.md. The byte and layer checks remain HOST_ONLY.
+
+## Existing published paths and complete inventory (candidate)
+
+The library inventory now registers all 15 existing checked-in `.atto` paths, including the three existing `stdlib/net/` modules and `stdlib/test.atto` as hosted std. These four paths are exact compatibility entries, not a new library layer or a general directory alias. Unknown paths remain rejected, and core/alloc cannot import these std entries. The test module declares allocator use; the three network policy/codec modules and two std policy modules declare pure source-level candidates. The derived linear measure declaration fragment is classified in core; structural admission does not establish independent compilation or resolution of its preceding declarations.
+
+No source files are moved, no networking, host authority, allocator, or actor rules are changed, and no compilation or guest execution is certified. Every entry remains NOT_EXECUTED. The previous 8-entry inventory was stale relative to the current tree.
