@@ -6,8 +6,9 @@ const cases=[
  ['interval-model.smt2',6,3],
  ['gradual-extra.smt2',3,3],
  ['relational-order.smt2',4,3],
+ ['loop-induction.smt2',6,4,2],
 ];
-for(const [name,proofs,mutants] of cases){
+for(const [name,proofs,mutants,reachable=0] of cases){
  const model=readFileSync(new URL('./'+name,import.meta.url));
  const labels=[...model.toString().matchAll(/\(echo "([^"\n]+)"\)/g)].map(m=>m[1]);
  const transcript=labels.flatMap(s=>[s,s.startsWith('P')?'unsat':'sat']).join('\n')+'\n';
@@ -15,6 +16,7 @@ for(const [name,proofs,mutants] of cases){
    validateGradualModel(name,model);
    assert.equal(labels.filter(s=>s.startsWith('P')).length,proofs);
    assert.equal(labels.filter(s=>s.startsWith('M')).length,mutants);
+   assert.equal(labels.filter(s=>s.startsWith('R')).length,reachable);
    validateGradualTranscript(name,transcript);
  });
  test(name+' reject changed and swapped model bytes',()=>{
