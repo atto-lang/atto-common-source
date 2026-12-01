@@ -62,7 +62,7 @@ inline std::string canonical(const DeclId& d) {
         if (first) deny();
         tag='N';
     } else if (d.scope_kind=="file") {
-        if (!d.scope.ends_with(".atto") || d.scope.find('\\')!=d.scope.npos || d.scope.find(':')!=d.scope.npos) deny();
+        if ((d.scope.size() < 5 || d.scope.substr(d.scope.size() - 5) != ".atto") || d.scope.find('\\')!=d.scope.npos || d.scope.find(':')!=d.scope.npos) deny();
         auto remain=d.scope;
         for (;;) {
             auto end=remain.find('/');
