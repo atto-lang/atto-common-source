@@ -403,8 +403,8 @@ pub mod scalar_path {
         {
             let a = self.interval(lhs)?;
             let b = self.interval(rhs)?;
-            let outcome = self.arithmetic(op, lhs, rhs)?;
-            let range = if outcome == Outcome::ModelSafe {
+            let ordinary = op.classify(a, b);
+            let (outcome, range) = if ordinary == Outcome::ModelSafe {
                 let (lo, hi) = match op {
                     Arithmetic::Add => (i128::from(a.lo)+i128::from(b.lo), i128::from(a.hi)+i128::from(b.hi)),
                     Arithmetic::Subtract => (i128::from(a.lo)-i128::from(b.hi), i128::from(a.hi)-i128::from(b.lo)),
@@ -416,11 +416,37 @@ pub mod scalar_path {
                     // Quotient range is conservatively full-width in v1.
                     Arithmetic::Divide => (i128::from(i64::MIN), i128::from(i64::MAX)),
                 };
-                Interval::new(i64::try_from(lo).map_err(|_| FactError::Contradiction)?,
-                    i64::try_from(hi).map_err(|_| FactError::Contradiction)?).ok_or(FactError::Contradiction)?
-            } else { Interval::full() };
+                let range = Interval::new(i64::try_from(lo).map_err(|_| FactError::Contradiction)?,
+                    i64::try_from(hi).map_err(|_| FactError::Contradiction)?).ok_or(FactError::Contradiction)?;
+                (Outcome::ModelSafe, range)
+            } else if let Some(range) = self.relational_result(op, lhs, rhs, a, b) {
+                (Outcome::ModelSafe, range)
+            } else {
+                (ordinary, Interval::full())
+            };
             self.define(result, range)?;
             Ok(outcome)
+        }
+
+        fn relational_result(&self, op: Arithmetic, lhs: ValueId, rhs: ValueId,
+            a: Interval, b: Interval) -> Option<Interval>
+        {
+            if !matches!(op, Arithmetic::Subtract) {
+                return None;
+            }
+            if lhs == rhs {
+                return Interval::new(0, 0);
+            }
+            // The nonnegative difference of two nonpositive operands can
+            // exceed MAX only at 0 - MIN. Exclude that pair explicitly.
+            let fits_nonnegative = b.lo >= 0 || a.hi < 0 || (a.hi == 0 && b.lo > i64::MIN);
+            if fits_nonnegative && self.ordered(rhs, lhs, false) {
+                return Interval::new(0, i64::MAX);
+            }
+            if (a.lo >= 0 || b.hi <= 0) && self.ordered(lhs, rhs, false) {
+                return Interval::new(i64::MIN, 0);
+            }
+            None
         }
 
         pub fn arithmetic(&self, op: Arithmetic, lhs: ValueId, rhs: ValueId)
@@ -428,17 +454,27 @@ pub mod scalar_path {
         {
             let a = self.interval(lhs)?;
             let b = self.interval(rhs)?;
-            Ok(classify(match op {
-                Arithmetic::Add => Obligation::Add(a, b),
-                Arithmetic::Subtract => Obligation::Sub(a, b),
-                Arithmetic::Multiply => Obligation::Mul(a, b),
-                Arithmetic::Divide => Obligation::Div(a, b),
-            }))
+            let ordinary = op.classify(a, b);
+            if ordinary == Outcome::Unknown && self.relational_result(op, lhs, rhs, a, b).is_some() {
+                return Ok(Outcome::ModelSafe);
+            }
+            Ok(ordinary)
         }
     }
 
     #[derive(Clone, Copy, Debug)]
     pub enum Arithmetic { Add, Subtract, Multiply, Divide }
+
+    impl Arithmetic {
+        fn classify(self, a: Interval, b: Interval) -> Outcome {
+            classify(match self {
+                Arithmetic::Add => Obligation::Add(a, b),
+                Arithmetic::Subtract => Obligation::Sub(a, b),
+                Arithmetic::Multiply => Obligation::Mul(a, b),
+                Arithmetic::Divide => Obligation::Div(a, b),
+            })
+        }
+    }
 }
 
 #[cfg(test)]
@@ -516,6 +552,48 @@ mod path_tests {
 #[cfg(test)]
 mod transfer_tests {
     use super::{scalar_path::*, *};
+
+    #[test]
+    fn ordered_same_sign_subtraction_contains_concrete_results() {
+        let (a, b, zero, result) = (ValueId(0), ValueId(1), ValueId(2), ValueId(3));
+        let mut facts = PathFacts::default();
+        facts.parameter(a).unwrap();
+        facts.parameter(b).unwrap();
+        facts.constant(zero, 0).unwrap();
+        let points = [i64::MIN, i64::MIN + 1, -1, 0, 1, i64::MAX - 1, i64::MAX];
+        for (lower, higher, nonpositive_bound) in [(a, b, Compare::Le), (b, a, Compare::Lt)] {
+            for (signed_operand, sign) in [(lower, Compare::Ge), (higher, nonpositive_bound)] {
+                let order = facts.relational_branch(lower, Compare::Le, higher, true).unwrap();
+                assert_eq!(order.arithmetic(Arithmetic::Subtract, a, b), Ok(Outcome::Unknown));
+                let mut path = order.relational_branch(signed_operand, sign, zero, true).unwrap();
+                let opposite = order.relational_branch(signed_operand, sign, zero, false).unwrap();
+                assert_eq!(opposite.arithmetic(Arithmetic::Subtract, a, b), Ok(Outcome::Unknown));
+                assert_eq!(path.arithmetic(Arithmetic::Subtract, a, b), Ok(Outcome::ModelSafe));
+                assert_eq!(path.checked_result(result, Arithmetic::Subtract, a, b), Ok(Outcome::ModelSafe));
+                let range = path.interval(result).unwrap();
+                for x in points {
+                    for y in points {
+                        let (low, high) = if lower == a { (x, y) } else { (y, x) };
+                        let same_sign = match sign {
+                            Compare::Ge => low >= 0,
+                            Compare::Le => high <= 0,
+                            Compare::Lt => high < 0,
+                            _ => unreachable!(),
+                        };
+                        if low <= high && same_sign {
+                            assert!(range.contains(x.checked_sub(y).unwrap()));
+                        }
+                    }
+                }
+            }
+        }
+        let risky = facts.relational_branch(b, Compare::Le, a, true).unwrap()
+            .relational_branch(a, Compare::Le, zero, true).unwrap();
+        assert_eq!(risky.arithmetic(Arithmetic::Subtract, a, b), Ok(Outcome::Unknown));
+        assert_eq!(0_i64.checked_sub(i64::MIN), None);
+        assert_eq!(facts.checked_result(result, Arithmetic::Subtract, a, a), Ok(Outcome::ModelSafe));
+        assert_eq!(facts.interval(result).unwrap(), Interval::new(0, 0).unwrap());
+    }
 
     #[test]
     fn branch_join_forgets_one_sided_safety() {
