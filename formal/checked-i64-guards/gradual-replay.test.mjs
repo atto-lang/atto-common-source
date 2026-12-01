@@ -7,6 +7,7 @@ const cases=[
  ['gradual-extra.smt2',3,3],
  ['relational-order.smt2',4,3],
  ['loop-induction.smt2',6,4,2],
+ ['modular-call.smt2',5,4,2],
 ];
 for(const [name,proofs,mutants,reachable=0] of cases){
  const model=readFileSync(new URL('./'+name,import.meta.url));
