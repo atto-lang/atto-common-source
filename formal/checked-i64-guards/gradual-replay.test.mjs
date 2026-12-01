@@ -5,7 +5,7 @@ import {validateGradualModel,validateGradualTranscript} from './replay.mjs';
 const cases=[
  ['interval-model.smt2',6,3],
  ['gradual-extra.smt2',3,3],
- ['relational-order.smt2',4,3],
+ ['relational-order.smt2',7,5],
  ['loop-induction.smt2',6,4,2],
  ['modular-call.smt2',5,4,2],
 ];
