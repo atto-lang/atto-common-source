@@ -65,6 +65,15 @@ const gradualModels = Object.freeze({
       'M03 stale length invalidates access','M04 stride two invalidates backedge',
       'R01 nonempty guarded iteration reachable','R02 empty exit reachable'],
   },
+  'modular-call.smt2': {
+    digest: 'c0ccf51bd93cbf2a23e12ba5262d141fc287baca4c3694889430c67e402ac257',
+    labels: ['P01 caller guard establishes callee precondition','P02 callee checked increment is representable',
+      'P03 callee establishes postcondition','P04 caller decrement is representable',
+      'P05 composition preserves original input','M01 weakened call guard admits overflow',
+      'M02 stale argument does not establish precondition','M03 range only postcondition loses result identity',
+      'M04 missing return range permits decrement overflow','R01 contract has a successful boundary call',
+      'R02 rejected caller guard reachable'],
+  },
 });
 function gradualSpec(name) {
   if (!Object.hasOwn(gradualModels,name)) throw Error('unknown gradual model');
@@ -96,7 +105,7 @@ function replayGradual(solver) {
     validateGradualTranscript(name,output);
     return name+'\n'+output;
   });
-  process.stdout.write(version+transcripts.join('')+'MODEL_PROVED_ONLY: 19 UNSAT, 13 mutant SAT, 2 reachability SAT; NOT_COMPILER_CERTIFIED\n');
+  process.stdout.write(version+transcripts.join('')+'MODEL_PROVED_ONLY: 24 UNSAT, 17 mutant SAT, 4 reachability SAT; NOT_COMPILER_CERTIFIED\n');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
