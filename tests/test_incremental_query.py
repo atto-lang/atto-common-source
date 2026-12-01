@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from experiments.incremental_query import QueryEngine
+from experiments.incremental_query import QueryEngine, QueryCycleError
 
 
 def demo() -> QueryEngine:
@@ -61,6 +61,52 @@ class IncrementalQueryTests(unittest.TestCase):
         q.result("link", "llvm")
         self.assertEqual(q.computations[("typed", "g")], old[("typed", "g")])
         self.assertGreater(q.computations[("object", "llvm\0g")], old[("object", "llvm\0g")])
+
+    def test_transitive_inlining_invalidates_outer_codegen_only(self):
+        q = demo()
+        q.set_input("registry", ["f", "g", "h"])
+        q.set_input("signature:h", "fn(int) -> int")
+        q.set_input("effects:h", ["pure"])
+        q.set_input("body:h", "return g(1)")
+        q.set_input("calls:h", ["g"])
+        q.set_input("inlines:h", ["g"])
+        q.set_input("inlines:g", ["f"])
+        q.result("link", "llvm")
+        old = q.computations.copy()
+        old_object = q.result("object", "llvm\0h").fingerprint
+        q.set_input("body:f", "return 9")
+        q.result("link", "llvm")
+        self.assertNotEqual(q.result("object", "llvm\0h").fingerprint, old_object)
+        self.assertGreater(q.computations[("object", "llvm\0h")], old[("object", "llvm\0h")])
+        self.assertEqual(q.computations[("typed", "h")], old[("typed", "h")])
+        self.assertEqual(q.computations[("typed", "g")], old[("typed", "g")])
+
+    def test_inline_cycle_fails_closed_and_recovers(self):
+        q = demo()
+        q.set_input("inlines:g", ["f"])
+        q.result("link", "llvm")
+        q.set_input("inlines:f", ["g"])
+        with self.assertRaises(QueryCycleError):
+            q.result("link", "llvm")
+        q.set_input("inlines:f", [])
+        self.assertEqual(q.result("link", "llvm").value["target"], "llvm")
+
+    def test_nested_inline_edge_removal_updates_dependencies(self):
+        q = demo()
+        q.set_input("registry", ["f", "g", "h"])
+        q.set_input("signature:h", "fn(int) -> int")
+        q.set_input("effects:h", ["pure"])
+        q.set_input("body:h", "return g(1)")
+        q.set_input("calls:h", ["g"])
+        q.set_input("inlines:h", ["g"])
+        q.set_input("inlines:g", ["f"])
+        q.result("object", "llvm\0h")
+        q.set_input("inlines:g", [])
+        removed = q.result("object", "llvm\0h").fingerprint
+        count = q.computations[("object", "llvm\0h")]
+        q.set_input("body:f", "return 7")
+        self.assertEqual(q.result("object", "llvm\0h").fingerprint, removed)
+        self.assertEqual(q.computations[("object", "llvm\0h")], count)
 
     def test_negative_resolution_dependency_recovers_when_symbol_appears(self):
         q = demo()

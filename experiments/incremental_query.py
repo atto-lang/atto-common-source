@@ -203,6 +203,17 @@ class QueryEngine:
         if kind == "mir":
             typed = self.use("typed", identity)
             return {"verified": typed["valid"], "typed": typed}
+        if kind == "inline":
+            # An embedded body depends on its entire nested inline expansion,
+            # not only its own MIR. Ordinary non-inlined call edges remain ABI-only.
+            mir = self.use("mir", identity)
+            if not mir["verified"]:
+                raise ValueError("Invalid inline dependency")
+            inlines = self.use("input", "inlines:" + identity)
+            if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
+                raise ValueError("Inlining dependencies must be a list of symbols")
+            embedded = [(name, self.use("inline", name)) for name in inlines]
+            return {"mir": mir, "inlines": embedded}
         if kind == "object":
             # Backend and function are split with a NUL (for prototype only).
             target, _, function = identity.partition("\0")
@@ -214,9 +225,7 @@ class QueryEngine:
             inlines = self.use("input", "inlines:" + function)
             if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
                 raise ValueError("Inlining dependencies must be a list of symbols")
-            embedded = [(name, self.use("mir", name)) for name in inlines]
-            if any(not inline["verified"] for _, inline in embedded):
-                raise ValueError("Invalid inline dependency")
+            embedded = [(name, self.use("inline", name)) for name in inlines]
             toolchain = self.use("input", "toolchain:" + target)
             if isinstance(toolchain, _MissingInput):
                 raise ValueError("Missing toolchain contract for " + target)
