@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'contracts/perf-probes-aot-v1.json'
+      - 'contracts/perf-probe-counter-v1.proposed.json'
+      - 'tests/perf-probe-counter-v1.test.mjs'
+      - 'contracts/PERF_PROBE_COUNTER_V1.md'
       - 'contracts/perf-sites-v1.example.json'
       - 'tools/generate-perf-probes.mjs'
       - 'tools/plan-perf-sites.mjs'
@@ -12,6 +15,9 @@ on:
   push:
     paths:
       - 'contracts/perf-probes-aot-v1.json'
+      - 'contracts/perf-probe-counter-v1.proposed.json'
+      - 'tests/perf-probe-counter-v1.test.mjs'
+      - 'contracts/PERF_PROBE_COUNTER_V1.md'
       - 'contracts/perf-sites-v1.example.json'
       - 'tools/generate-perf-probes.mjs'
       - 'tools/plan-perf-sites.mjs'
@@ -36,6 +42,6 @@ jobs:
       - name: Validate deterministic probe/site plans (NOT compiled guest)
         run: |
           set -euo pipefail
-          node --test tests/perf-probes-aot-v1.test.mjs tests/perf-site-plan.test.mjs
+          node --test tests/perf-probes-aot-v1.test.mjs tests/perf-site-plan.test.mjs tests/perf-probe-counter-v1.test.mjs
           node tools/generate-perf-probes.mjs contracts/perf-probes-aot-v1.json /tmp/PerfIds.atto /tmp/perf-plan.json
           node tools/plan-perf-sites.mjs contracts/perf-sites-v1.example.json contracts/perf-probes-aot-v1.json /tmp/perf-sites.json
