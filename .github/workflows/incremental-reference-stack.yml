@@ -44,7 +44,7 @@ jobs:
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           python tests/generate_incremental_decl_id_vectors.py > "$work/vectors.tsv"
-          test "$(wc -l < "$work/vectors.tsv")" -eq 9408
+          test "$(wc -l < "$work/vectors.tsv")" -eq 13440
           node tests/check-incremental-decl-id.mjs "$work/vectors.tsv"
           g++ -std=c++17 -O2 -Wall -Wextra -Werror tests/check_incremental_decl_id.cpp -o "$work/cpp"
           "$work/cpp" "$work/vectors.tsv"
