@@ -120,5 +120,45 @@ os._exit(23)
         self.assertEqual(self.store.publish(1,engine("return 43"),ROOTS),2)
 
 
+    def test_competing_processes_only_one_expected_revision_wins(self):
+        self.store.publish(0,engine(),ROOTS)
+        code = """
+import sys
+from test_incremental_generation import CTX, KEY, ROOTS, engine
+from experiments.incremental_generation import GenerationStore
+from experiments.incremental_evidence_store import RevisionConflict
+store=GenerationStore(sys.argv[1],secret=KEY,context=CTX)
+try:
+    result=store.publish(1,engine(sys.argv[2]),ROOTS)
+    if result!=2: raise RuntimeError("unexpected generation")
+except RevisionConflict:
+    sys.exit(7)
+"""
+        import os
+        env=dict(os.environ)
+        env["PYTHONPATH"]=str(Path(__file__).resolve().parent.parent)+os.pathsep+str(Path(__file__).resolve().parent)
+        children=[subprocess.Popen([sys.executable,"-c",code,str(self.path),body],env=env)
+                  for body in ("return 43","return 44")]
+        try:
+            self.assertEqual(sorted(p.wait(timeout=15) for p in children),[0,7])
+        finally:
+            for p in children:
+                if p.poll() is None:
+                    p.kill()
+                    p.wait()
+        # A stale expected revision must not overwrite either winner.
+        with self.assertRaises(RevisionConflict):
+            self.store.publish(1,engine("return 45"),ROOTS)
+        with sqlite3.connect(self.path) as db:
+            rev, snapshot = db.execute("SELECT revision,snapshot FROM generation").fetchone()
+        self.assertEqual(rev,2)
+        import json
+        recorded=json.loads(snapshot[32:])["inputs"]
+        self.assertIn(recorded["body:"+query_identity(DECL)],("return 43","return 44"))
+        restored=self.store.load(current_inputs=recorded,expected=2)
+        self.assertFalse(restored.computations)
+        self.assertEqual(restored.result(*ROOTS[0]),engine(recorded["body:"+query_identity(DECL)]).result(*ROOTS[0]))
+
+
 if __name__ == "__main__":
     unittest.main()
