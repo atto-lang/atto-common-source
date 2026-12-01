@@ -43,13 +43,16 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v1") -> None:
+    def __init__(self, schema_version: str = "incremental-demo-v4") -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
         self._inputs: dict[str, Any] = {}
         self._cache: dict[tuple[str, str], QueryResult] = {}
         self.computations: Counter[tuple[str, str]] = Counter()
+        self.validations: Counter[tuple[str, str]] = Counter()
+        self._verified: set[tuple[str, str]] = set()
+        self._reverse: dict[tuple[str, str], set[tuple[str, str]]] = {}
         self._frames: list[dict[tuple[str, str], str]] = []
         self._active: set[tuple[str, str]] = set()
 
@@ -103,16 +106,146 @@ class QueryEngine:
         return sha256(encoded).hexdigest()
 
     def set_input(self, name: str, value: Any) -> bool:
-        """Update a source fact. Return True only for meaningful changes."""
-        if not isinstance(name, str) or not name:
+        """Update one source fact."""
+        if type(name) is not str or not name:
             raise ValueError("Input names must be nonempty strings")
-        snapshot = self._snapshot(value)
-        previous = self._inputs.get(name, _ABSENT)
-        if previous is not _ABSENT and self._digest(previous) == self._digest(snapshot):
-            return False
-        self._inputs[name] = snapshot
-        self._cache.pop(("input", name), None)
-        return True
+        return bool(self.apply_inputs({name: value}))
+
+    def remove_input(self, name: str) -> bool:
+        """Remove one source fact."""
+        return bool(self.apply_inputs({}, (name,)))
+
+    def apply_inputs(self, updates: dict[str, Any],
+                     removals: tuple[str, ...] = ()) -> tuple[str, ...]:
+        """Stage a complete single-threaded input revision before publication.
+
+        Reject invalid or overlapping updates without changing inputs, cache
+        entries, validation state or counters. Walk the union of old reverse
+        cones exactly once. This is not durable or concurrent publication.
+        """
+        if self._active:
+            raise RuntimeError("Cannot mutate inputs during evaluation")
+        if type(updates) is not dict or type(removals) is not tuple:
+            raise TypeError("Expected update dict and removal tuple")
+        if any(type(name) is not str or not name for name in updates):
+            raise ValueError("Input names must be nonempty strings")
+        if any(type(name) is not str or not name for name in removals):
+            raise ValueError("Input names must be nonempty strings")
+        removed = set(removals)
+        if len(removed) != len(removals) or removed.intersection(updates):
+            raise ValueError("Duplicate or overlapping input operations")
+        staged = {}
+        for name, value in updates.items():
+            snapshot = self._snapshot(value)
+            previous = self._inputs.get(name, _ABSENT)
+            if previous is _ABSENT or self._digest(previous) != self._digest(snapshot):
+                staged[name] = snapshot
+        deleted = removed.intersection(self._inputs)
+        changed = tuple(sorted(set(staged).union(deleted)))
+        if not changed:
+            return ()
+        roots = {("input", name) for name in changed}
+        affected = self._affected(roots)
+        # All format checks and graph discovery precede publication. This
+        # reference is single-threaded; process failure is out of scope.
+        for name in deleted:
+            del self._inputs[name]
+        self._inputs.update(staged)
+        self._verified.difference_update(affected)
+        for root in roots:
+            self._cache.pop(root, None)
+        return changed
+
+    def build_revision(self, updates: dict[str, Any],
+                       removals: tuple[str, ...],
+                       requests: tuple[tuple[str, str], ...]) -> tuple[QueryResult, ...]:
+        """Publish inputs and query state only after every requested root succeeds.
+
+        Single-threaded reference transaction. The candidate shares immutable
+        cached records but owns its input table, reverse sets and counters.
+        Format errors or failed root evaluation leave the original untouched.
+        The caller must request every root required for its build; this is not
+        a durable store, concurrent protocol, or general compiler proof.
+        """
+        if self._active:
+            raise RuntimeError("Cannot build a revision during evaluation")
+        if type(requests) is not tuple or not requests or any(
+            type(key) is not tuple or len(key) != 2 or
+            any(type(part) is not str or not part for part in key)
+            for key in requests
+        ):
+            raise ValueError("Expected nonempty tuple of query keys")
+        candidate = QueryEngine(self.schema_version)
+        candidate._inputs = self._inputs.copy()
+        candidate._cache = self._cache.copy()
+        candidate._verified = self._verified.copy()
+        candidate._reverse = {key: parents.copy()
+                              for key, parents in self._reverse.items()}
+        candidate.computations = self.computations.copy()
+        candidate.validations = self.validations.copy()
+        candidate.apply_inputs(updates, removals)
+        results = tuple(candidate.result(*key) for key in requests)
+        # Rejected edits never reach this point. All tables remain owned by
+        # this engine; returned query values are already defensive copies.
+        self._inputs = candidate._inputs
+        self._cache = candidate._cache
+        self._verified = candidate._verified
+        self._reverse = candidate._reverse
+        self.computations = candidate.computations
+        self.validations = candidate.validations
+        return results
+
+    def dependency_manifest(self) -> bytes:
+        """Canonical portable evidence for currently verified query records.
+
+        Intended for persistence and differential audit, never cache admission.
+        Omit stale records; do not serialize executable code or query values.
+        Reverse edges can be reconstructed from the direct dependency records.
+        """
+        if self._active:
+            raise RuntimeError("Cannot export evidence during evaluation")
+        records = []
+        for key in sorted(self._verified):
+            result = self._cache[key]
+            records.append({
+                "key": list(key),
+                "fingerprint": result.fingerprint,
+                "dependencies": [[list(dep), fingerprint]
+                                 for dep, fingerprint in result.dependencies],
+            })
+        return json.dumps({
+            "format": "atto-incremental-reference-evidence-v1",
+            "schema": self.schema_version,
+            "records": records,
+        }, sort_keys=True, ensure_ascii=True,
+            separators=(",", ":")).encode("ascii")
+
+    def _affected(self, roots: set[tuple[str, str]]) -> set[tuple[str, str]]:
+        """Return the old reverse-reachable union, with one visit per key."""
+        pending = list(roots)
+        seen = set(roots)
+        while pending:
+            current = pending.pop()
+            for parent in self._reverse.get(current, ()):
+                if parent not in seen:
+                    seen.add(parent)
+                    pending.append(parent)
+        return seen
+
+    def _publish(self, key: tuple[str, str], result: QueryResult) -> None:
+        """Replace direct edges only after successful computation."""
+        old = self._cache.get(key)
+        previous = {dep for dep, _ in old.dependencies} if old else set()
+        current = {dep for dep, _ in result.dependencies}
+        for dep in previous - current:
+            parents = self._reverse[dep]
+            parents.remove(key)
+            if not parents:
+                del self._reverse[dep]
+        for dep in current - previous:
+            self._reverse.setdefault(dep, set()).add(key)
+        self._cache[key] = result
+        self._verified.add(key)
 
     def result(self, kind: str, symbol: str) -> QueryResult:
         """Evaluate a query and return the value plus its semantic fingerprint."""
@@ -129,34 +262,55 @@ class QueryEngine:
             self._frames[-1][key] = child.fingerprint
         return deepcopy(child.value)
 
+    def use_fingerprint(self, kind: str, symbol: str) -> str:
+        """Record the edge without copying its potentially large value."""
+        key = (kind, symbol)
+        child = self._evaluate(key)
+        if self._frames:
+            self._frames[-1][key] = child.fingerprint
+        return child.fingerprint
+
     def _evaluate(self, key: tuple[str, str]) -> QueryResult:
         if key in self._active:
             raise QueryCycleError("Cyclic query: " + repr(key))
         if len(self._active) >= 64:
             raise QueryCycleError("Query depth exceeds the reference-model limit")
+        cached = self._cache.get(key)
+        if cached is not None and key in self._verified:
+            return cached
         self._active.add(key)
+        self.validations[key] += 1
         try:
-            cached = self._cache.get(key)
             if cached is not None:
                 # Validation uses _evaluate, not use: we must not accidentally
                 # record transitive dependencies in the caller's query frame.
                 green = True
                 for dep, fingerprint in cached.dependencies:
-                    if self._evaluate(dep).fingerprint != fingerprint:
+                    try:
+                        current = self._evaluate(dep)
+                    except (ValueError, QueryCycleError):
+                        # An obsolete edge can fail; recompute current dependencies.
+                        green = False
+                        break
+                    if current.fingerprint != fingerprint:
                         green = False
                         break
                 if green:
+                    self._verified.add(key)
                     return cached
 
             self._frames.append({})
             try:
                 value = self._compute(*key)
+                if not isinstance(value, _MissingInput):
+                    # Preserve identical value shapes across serialized restart.
+                    value = json.loads(json.dumps(value, allow_nan=False))
                 deps = tuple(sorted(self._frames[-1].items()))
                 result = QueryResult(value, self._digest(value), deps)
             finally:
                 self._frames.pop()
             self.computations[key] += 1
-            self._cache[key] = result
+            self._publish(key, result)
             return result
         finally:
             self._active.remove(key)
@@ -203,6 +357,17 @@ class QueryEngine:
         if kind == "mir":
             typed = self.use("typed", identity)
             return {"verified": typed["valid"], "typed": typed}
+        if kind == "inline":
+            # An embedded body depends on its entire nested inline expansion,
+            # not only its own MIR. Ordinary non-inlined call edges remain ABI-only.
+            mir = self.use("mir", identity)
+            if not mir["verified"]:
+                raise ValueError("Invalid inline dependency")
+            inlines = self.use("input", "inlines:" + identity)
+            if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
+                raise ValueError("Inlining dependencies must be a list of symbols")
+            embedded = [(name, self.use_fingerprint("inline", name)) for name in inlines]
+            return {"mir": self.use_fingerprint("mir", identity), "inlines": embedded}
         if kind == "object":
             # Backend and function are split with a NUL (for prototype only).
             target, _, function = identity.partition("\0")
@@ -214,16 +379,14 @@ class QueryEngine:
             inlines = self.use("input", "inlines:" + function)
             if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
                 raise ValueError("Inlining dependencies must be a list of symbols")
-            embedded = [(name, self.use("mir", name)) for name in inlines]
-            if any(not inline["verified"] for _, inline in embedded):
-                raise ValueError("Invalid inline dependency")
+            embedded = [(name, self.use_fingerprint("inline", name)) for name in inlines]
             toolchain = self.use("input", "toolchain:" + target)
             if isinstance(toolchain, _MissingInput):
                 raise ValueError("Missing toolchain contract for " + target)
             return {
                 "target": target,
                 "toolchain": toolchain,
-                "mir": mir,
+                "mir": self.use_fingerprint("mir", function),
                 "inlines": embedded,
             }
         if kind == "link":
@@ -231,7 +394,7 @@ class QueryEngine:
             if not isinstance(symbols, list):
                 raise ValueError("Registry must be a list")
             artifacts = [
-                (name, self.use("object", identity + "\0" + name))
+                (name, self.use_fingerprint("object", identity + "\0" + name))
                 for name in sorted(symbols)
             ]
             return {"target": identity, "artifacts": artifacts}
