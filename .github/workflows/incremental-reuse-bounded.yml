@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'verification/formal/incremental-reuse-bounded.*'
+      - 'verification/formal/incremental-reuse-reordered.mjs'
       - '.github/workflows/incremental-reuse-bounded.yml'
   workflow_dispatch:
 permissions: {contents: read}
@@ -27,3 +28,4 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node verification/formal/incremental-reuse-bounded.mjs
+      - run: node verification/formal/incremental-reuse-reordered.mjs
