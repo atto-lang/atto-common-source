@@ -50,3 +50,16 @@ The previous scoped-policy head `0136147a1b1b860eaae552cc622a8b65240f835f` passe
 The next revision adds a bounded relational ordering graph for immutable scalar SSA IDs (256 explicit edges). A path containing a strict comparison establishes a strict endpoint ordering; cycles with a strict edge reject as contradictory, not as proof coverage. True/false edge polarity is explicit. Nonnegative index plus strict ordering against the *same* length value produces a ModelSafe index candidate even when interval analysis alone cannot. Joins conservatively drop relational facts; new SSA identities cannot inherit old edges. No memory, phi, loop or opaque-call analysis; the actual collection-length identity, scope, dominance, complete incoming edges and reachability must be independently established by a source adapter. Five new tests include a concrete-edge oracle, stale identity, branch join, contradictory cycle and budget cases. This is not check-elision authority.
 
 [relational-order.smt2](relational-order.smt2) was executed locally via a minimal libz3 4.13.3.0 C API adapter, with exact committed blob `72468c2d6bf646dc7abd92819e2d4872c00c3570` (SHA-256 `1ad33ebebd78877e896d1a30a4a65a07678b90e89980b96677f245d3d5fedb23`): P01–P04 UNSAT; M01–M03 SAT. These are source-free mathematical queries, not a proof of the Rust implementation, authenticated compiler facts or guest execution. Latest 26-test Rust revision requires exact-head CI. No Python added.
+
+### Strict gradual SMT replay gate
+
+All three gradual models now have fixed SHA-256 pins and independently enumerated ordered result labels in the existing replay runner:
+
+```sh
+node --test formal/checked-i64-guards/gradual-replay.test.mjs
+node formal/checked-i64-guards/replay.mjs --gradual /absolute/path/to/trusted/z3
+```
+
+Local Node 22.16.0 executed all 10/10 new validator test groups. The replay script (Git blob 1ecb3871c111bab9c29fc98ffbffeb401a35b7c1), test script (25e37610b58c616ce7deda6a7f0e47d5ab610d5b) and all three SMT files were independently matched to committed Git blobs before execution. The actual installed libz3 4.13.3.0 ran via a local CLI-compatible C API adapter; the complete strict replay passed: interval 6 UNSAT + 3 SAT, extra 3 UNSAT + 3 SAT, relational 4 UNSAT + 3 SAT, total 22 queries. The official Z3 CLI was not installed and this is not solver-binary authentication or compiler/guest qualification. New hosted workflow triggers on all guard-model changes and executes the transcript and model-byte validation tests, explicitly not solver execution.
+
+The pre-replay exact head 605d0f33d6795e3a9daeb36c4f3d035fd22b672d passed 26/26 debug and optimized Rust reference tests (run 46537869578), common contracts (46537869559) and library boundary (46537869408) after the #192 library repair. The new head requires fresh hosted execution.
