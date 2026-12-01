@@ -56,6 +56,15 @@ const gradualModels = Object.freeze({
     labels: ['P01 nonnegative strict bound','P02 transitive strict bound','P03 false greater-equal edge',
       'P04 strict cycle inconsistent','M01 missing nonnegative guard','M02 nonstrict endpoint','M03 stale length identity'],
   },
+  'loop-induction.smt2': {
+    digest: 'fdbc77ad7c11e5c86d398a01b55fe2131818f9631235605203ae68b665f6c33d',
+    labels: ['P01 initialization establishes invariant','P02 guarded access in bounds',
+      'P03 guarded update cannot overflow','P04 invariant preserved on backedge',
+      'P05 exit equals length','P06 ranking decreases and stays nonnegative',
+      'M01 missing nonnegative invariant','M02 nonstrict guard permits overflow',
+      'M03 stale length invalidates access','M04 stride two invalidates backedge',
+      'R01 nonempty guarded iteration reachable','R02 empty exit reachable'],
+  },
 });
 function gradualSpec(name) {
   if (!Object.hasOwn(gradualModels,name)) throw Error('unknown gradual model');
@@ -87,7 +96,7 @@ function replayGradual(solver) {
     validateGradualTranscript(name,output);
     return name+'\n'+output;
   });
-  process.stdout.write(version+transcripts.join('')+'MODEL_PROVED_ONLY: 13 UNSAT, 9 mutant SAT; NOT_COMPILER_CERTIFIED\n');
+  process.stdout.write(version+transcripts.join('')+'MODEL_PROVED_ONLY: 19 UNSAT, 13 mutant SAT, 2 reachability SAT; NOT_COMPILER_CERTIFIED\n');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
