@@ -52,9 +52,12 @@ const gradualModels = Object.freeze({
       'M04 missing upper narrowing bound','M05 missing slice order','M06 missing extent multiplication bound'],
   },
   'relational-order.smt2': {
-    digest: '1ad33ebebd78877e896d1a30a4a65a07678b90e89980b96677f245d3d5fedb23',
+    digest: 'e52ab304572d79dd97eea4e3ab9ae273bd965080cb33aff2550e2f24e8a2e498',
     labels: ['P01 nonnegative strict bound','P02 transitive strict bound','P03 false greater-equal edge',
-      'P04 strict cycle inconsistent','M01 missing nonnegative guard','M02 nonstrict endpoint','M03 stale length identity'],
+      'P04 strict cycle inconsistent','M01 missing nonnegative guard','M02 nonstrict endpoint','M03 stale length identity',
+      'P05 identical operands subtract to zero','P06 ordered nonnegative difference fits',
+      'P07 ordered nonpositive difference fits','M04 nonpositive operand guard admits zero minus min',
+      'M05 missing ordering permits underflow'],
   },
   'loop-induction.smt2': {
     digest: 'fdbc77ad7c11e5c86d398a01b55fe2131818f9631235605203ae68b665f6c33d',
@@ -105,7 +108,7 @@ function replayGradual(solver) {
     validateGradualTranscript(name,output);
     return name+'\n'+output;
   });
-  process.stdout.write(version+transcripts.join('')+'MODEL_PROVED_ONLY: 24 UNSAT, 17 mutant SAT, 4 reachability SAT; NOT_COMPILER_CERTIFIED\n');
+  process.stdout.write(version+transcripts.join('')+'MODEL_PROVED_ONLY: 27 UNSAT, 19 mutant SAT, 4 reachability SAT; NOT_COMPILER_CERTIFIED\n');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

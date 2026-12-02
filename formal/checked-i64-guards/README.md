@@ -71,3 +71,9 @@ The new `loop-induction.smt2` (SHA-256 `fdbc77ad7c11e5c86d398a01b55fe2131818f963
 ### Modular checked call contracts
 
 `modular-call.smt2` (Git blob `7b817b2e2aa3932da5af2753176030ac229dcf88`, SHA-256 `c0ccf51bd93cbf2a23e12ba5262d141fc287baca4c3694889430c67e402ac257`) proves the modeled caller guard, callee increment, postcondition, downstream checked decrement and composition identity. Exact bytes executed locally via libz3 4.13.3.0 C API: 5 UNSAT, 4 mutant SAT, 2 reachability SAT. The replay inventory now contains 24 UNSAT, 17 mutant SAT and 4 reachability SAT across five models. Call contracts require independent proof against the actual callee body, exact dependency and argument/result SSA identities, and normal return; not a proof of arbitrary call termination or effect safety. A range-only return summary is insufficient for relational identity. No trusted compiler admission or check elimination. Hosted validator tests pending.
+
+### Ordered subtraction
+
+The scalar model first checks operand intervals. If they are insufficient for subtraction, it consults branch-local ordering of the exact operand SSA IDs. For example, `0 <= b <= a` implies `0 <= a - b <= INT64_MAX`. A nonpositive difference can reach `INT64_MIN`; a nonnegative difference of two nonpositive values must exclude `0 - INT64_MIN`. The model carries the proven range on normal continuation. The audited compiler still emits checked arithmetic.
+
+The pinned [relational-order model](relational-order.smt2) includes three subtraction implications and two weakened-premise controls. The replay inventory now contains 27 proof queries, 19 mutant controls and four reachability controls. [Pia's verifier](https://github.com/deanberris/pia-lang/blob/main/docs/verification.md) uses compiler-generated goals with an interval fast path and SMT for the remainder. Atto's model supports gradual adoption by reporting a candidate while keeping the checked execution path.
