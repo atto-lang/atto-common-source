@@ -5,6 +5,7 @@ on:
       - 'formal/check-temporal-handle-lease-v1.mjs'
       - 'formal/check-temporal-handle-linearizability-v1.mjs'
       - 'formal/check-temporal-two-slot-isolation-v1.mjs'
+      - 'formal/check-temporal-multi-loan-release-v1.mjs'
       - 'docs/TEMPORAL_HANDLE_LEASE_V1.md'
       - '.github/workflows/temporal-handle-lease-v1.yml'
 permissions:
@@ -31,3 +32,5 @@ jobs:
           node formal/check-temporal-handle-linearizability-v1.mjs
           sha256sum formal/check-temporal-two-slot-isolation-v1.mjs
           node formal/check-temporal-two-slot-isolation-v1.mjs
+          sha256sum formal/check-temporal-multi-loan-release-v1.mjs
+          node formal/check-temporal-multi-loan-release-v1.mjs
