@@ -620,6 +620,74 @@ function compactGuest(core, negativeControl) {
   lines.push('  return 0;','}');
   return lines.join('\n')+'\n';
 }
+// Supplemental portable scalar profile: one source per case, with no
+// recursion or large per-function local arrays. The original source remains
+// the authoritative identical-source gate. All byte inputs come from cases.
+function boundedCore(unicode,zorde) {
+  const marker='  if state == 0 then\n', end='\n  fi\n';
+  const i=unicode.indexOf(marker), j=unicode.indexOf(end,i);
+  assert.ok(i>=0 && j>i && unicode.endsWith('}\n'));
+  const lead=unicode.slice(i+marker.length,j).replace(/^  /gm,'');
+  const tail=unicode.slice(j+end.length,-2);
+  assert.ok(lead.includes('octet == 237') && tail.includes('state == 7'));
+  const split=[
+    'fnc utf8_lead(int octet) -> int {',lead,'}',
+    'fnc utf8_continue(int state, int octet) -> int {',tail.trimEnd(),'}',
+    unicode.slice(0,i).trimEnd(),
+    '  if state == 0 then return utf8_lead(octet); fi',
+    '  return utf8_continue(state, octet);','}',zorde.trimEnd()
+  ];
+  return split.join('\n')+'\n';
+}
+function boundedGuests(unicode,zorde) {
+  const original=guest(unicode+'\n'+zorde,false);
+  const entry=original.indexOf('pub fnc main()');
+  assert.ok(entry>=0);
+  const assertions=original.slice(entry).split('\n').filter(x=>x.startsWith('  if '));
+  assert.equal(assertions.length,cases.length+7);
+  // Pack scan metrics into one integer: count*20 + (asciiBad?10:0) + state+1.
+  // Count <= admitted byte length, state -1..7. The input fixtures use <=33
+  // bytes; no overflow or recursion is needed. Decode before original finish.
+  const helpers=[
+    'fnc scan_state(int packed) -> int { const low = packed - (packed / 20) * 20; if low >= 10 then return low - 11; fi return low - 1; }',
+    'fnc scan_ascii(int packed) -> bool { return packed - (packed / 20) * 20 < 10; }',
+    'fnc scan_encode(int count, int state, bool ascii_ok) -> int { if ascii_ok then return count * 20 + state + 1; fi return count * 20 + state + 11; }',
+    'fnc scan_count(int count, int state) -> int { if state == 0 then return count + 1; fi return count; }',
+    'fnc scan_step(int packed, int policy, int octet) -> int { const state = utf8_step(scan_state(packed), octet); return scan_encode(scan_count(packed / 20, state), state, scan_ascii(packed) && zorde_ascii_octet(policy, octet)); }',
+    'fnc scan_four(int packed, int p, int a, int b, int c, int d) -> int { return scan_step(scan_step(scan_step(scan_step(packed,p,a),p,b),p,c),p,d); }'
+  ];
+  const core=boundedCore(unicode,zorde)+helpers.join('\n')+'\n';
+  const output=[];
+  function addCase(c,i,negative) {
+    const {bytes,min,max,p,status}=c;
+    assert.ok(bytes.length<=65536);
+    let packed='1';
+    let j=0;
+    for(;j+4<=bytes.length;j+=4)
+      packed='scan_four('+[packed,p,...bytes.slice(j,j+4)].join(',')+')';
+    for(;j<bytes.length;j++)packed='scan_step('+[packed,p,bytes[j]].join(',')+')';
+    const expected=negative?(status+1)%8:status;
+    const body=[
+      'fnc case_test() -> int {',
+      '  const pre = zorde_string_preflight('+[min,max,p,bytes.length,65536].join(',')+');',
+      '  if pre != 0 then return pre; fi',
+      '  const packed = '+packed+';',
+      '  return zorde_string_finish('+[min,max,'packed / 20','scan_state(packed)','scan_ascii(packed)'].join(', ')+');',
+      '}',
+      'pub fnc main() -> int { if case_test() != '+expected+' then return '+(i+1)+'; fi return 0; }'
+    ].join('\n')+'\n';
+    output.push({name:negative?'negative-control':'case-'+String(i).padStart(2,'0'),expected:negative?i+1:0,source:core+body});
+  }
+  cases.forEach((c,i)=>addCase(c,i,false));
+  for(let i=cases.length;i<assertions.length;i++) {
+    const body='pub fnc main() -> int {\n'+assertions[i]+'\n  return 0;\n}\n';
+    output.push({name:'case-'+String(i).padStart(2,'0'),expected:0,source:core+body});
+  }
+  addCase(cases[0],0,true);
+  assert.equal(output.length,48);
+  assert.equal(new Set(output.map(x=>x.name)).size,48);
+  return output;
+}
 function compile(compiler, input, output) {
   const run=spawnSync(compiler,[input,'-o',output],{timeout:120000,maxBuffer:2**20,encoding:'utf8'});
   if(run.error || run.status!==0) throw Error('Compiler did not produce a qualified guest: '+String(run.error??run.stderr).slice(0,4096));
@@ -643,6 +711,20 @@ if(!isMainThread) {
   const result=instance.exports.main();
   assert.equal(typeof result,'bigint');
   parentPort.postMessage(result);
+} else if(process.env.ATTO_GUEST_BOUNDED_EMIT_DIR) {
+  assert.ok(!process.env.ATTO_GUEST_COMPACT_EMIT_DIR && !process.env.ATTO_GUEST_EMIT_DIR,'choose exactly one emission profile');
+  const dir=process.env.ATTO_GUEST_BOUNDED_EMIT_DIR;
+  assert.ok(isAbsolute(dir),'absolute output directory required');
+  const unicode=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8');
+  const zorde=readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
+  const manifest=[];
+  for(const {name,expected,source} of boundedGuests(unicode,zorde)) {
+    writeFileSync(join(dir,name+'.atto'),source,{flag:'wx'});
+    manifest.push({name,expected,sourceSha256:sha(source)});
+  }
+  const receipt={scope:'BOUNDED_SOURCE_EMITTED_ONLY',originalSha256:sha(guest(unicode+'\n'+zorde,false)),evidence:manifest};
+  writeFileSync(join(dir,'manifest.json'),JSON.stringify(receipt)+'\n',{flag:'wx'});
+  console.log(JSON.stringify({scope:receipt.scope,guests:manifest.length,originalSha256:receipt.originalSha256}));
 } else if(process.env.ATTO_GUEST_COMPACT_EMIT_DIR) {
   assert.ok(!process.env.ATTO_GUEST_EMIT_DIR,'choose exactly one emission profile');
   const dir=process.env.ATTO_GUEST_COMPACT_EMIT_DIR;
