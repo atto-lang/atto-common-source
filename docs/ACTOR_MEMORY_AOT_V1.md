@@ -111,3 +111,8 @@ Actual compilation and execution of common source fixtures must subsequently dem
 | Realtime | Bootstrap repository; no compiler execution evidence established |
 
 The table is a work-routing inventory, not a test result matrix. No lane is marked fully conformant. Use the normative spec and target profiles, and retain exact compiler/tree/fixture/toolchain/artifact receipts in platform conformance. Any restricted checker or diagnostic census remains non-authoritative for general code generation until its emitted IR correspondence is independently established.
+
+
+## Reference-model lifetime and failure-atomicity hardening (candidate)
+
+The sequential C++ actor-memory model now uses nonzero, monotonically increasing invocation IDs within one incarnation; admission rejects reuse, including after the last ID is exhausted. This avoids revival of a retired turn's scratch allocations while a sibling keeps the scratch epoch live. The last-turn retirement checks scratch epoch exhaustion before scrubbing/resetting or removing the turn; failure preserves the turn and backing, and the caller must quarantine rather than claim quiescence. This is one reference profile, not a universal invocation encoding. Allocation IDs and frame charges are committed only after potentially allocating metadata operations succeed; exhausted frame slots are skipped, and loan counters reject overflow. These reorderings improve exception safety but no deterministic allocator fault injection is claimed yet. Four added regression tests cover stale scratch, turn exhaustion, scratch epoch exhaustion and failed serial admission retry. The actual compiled reference model is distinct from any backend guest implementation; no GC/AOT/cross-backend claim.
