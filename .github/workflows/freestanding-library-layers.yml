@@ -26,6 +26,8 @@ jobs:
           node-version: '22'
       - name: Unit test dependency and import rules with negative mutations
         run: node --test tests/library-layers.test.mjs tests/zorde-core-primitives.test.mjs tests/zorde-borrowed-view-model.test.mjs
+      - name: Explore checked promotion transaction and negative mutations
+        run: node tests/zorde-promotion-transaction-model.mjs
       - name: Audit every canonical Atto source in the current tree
         run: node src/library-layers.mjs .
 
