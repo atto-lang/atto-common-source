@@ -1,0 +1,25 @@
+name: General temporal handle reference model
+on:
+  pull_request:
+    paths:
+      - 'formal/check-temporal-handle-lease-v1.mjs'
+      - 'docs/TEMPORAL_HANDLE_LEASE_V1.md'
+      - '.github/workflows/temporal-handle-lease-v1.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Execute bounded state-space model
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          sha256sum formal/check-temporal-handle-lease-v1.mjs
+          node --version
+          node formal/check-temporal-handle-lease-v1.mjs
