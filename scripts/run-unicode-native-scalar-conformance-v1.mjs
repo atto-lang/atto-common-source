@@ -7,7 +7,8 @@ import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 const [profile,rootArg,head,tree,compilerArg,cxx='c++']=process.argv.slice(2);
-if(!['forge','cranelift'].includes(profile)||!rootArg||!compilerArg||![head,tree].every(x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x)))throw Error('usage: runner forge|cranelift ROOT HEAD TREE COMPILER [CXX]');
+if(!['forge','forge-call','cranelift'].includes(profile)||!rootArg||!compilerArg||![head,tree].every(x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x)))throw Error('usage: runner forge|forge-call|cranelift ROOT HEAD TREE COMPILER [CXX]');
+const isForge=profile==='forge'||profile==='forge-call';
 const root=resolve(rootArg),compiler=resolve(compilerArg),hash=b=>createHash('sha256').update(b).digest('hex');
 const run=(cmd,args,timeout=30000)=>spawnSync(cmd,args,{cwd:root,encoding:null,timeout,maxBuffer:16*1024*1024});
 const str=b=>b?.toString('utf8').trim() ?? '';
@@ -22,12 +23,12 @@ try{
  const driver=join(tmp,'driver.c');
  const forgeDriver=join(tmp,'forge-driver.c');
  writeFileSync(forgeDriver,'#include <stdint.h>\n#include <stdio.h>\nextern int64_t oresforge_entry(void);\nint main(void){printf("%lld\\n",(long long)oresforge_entry());return 0;}\n');
- const emit=source=>run(compiler,profile==='forge'?['emit-asm','x86_64',source]:['emit-object',source]);
- const link=(output,app)=>checked(run(profile==='forge'?cxx:'cc',profile==='forge'?['-x','c',forgeDriver,'-x','assembler',output,'-o',app]:[driver,output,'-o',app]),'native link');
+ const emit=source=>run(compiler,isForge?[profile==='forge-call'?'emit-call-asm':'emit-asm','x86_64',source]:['emit-object',source]);
+ const link=(output,app)=>checked(run(isForge?cxx:'cc',isForge?['-x','c',forgeDriver,'-x','assembler',output,'-o',app]:[driver,output,'-o',app]),'native link');
  writeFileSync(driver,'#include <stdint.h>\n#include <stdio.h>\nextern int32_t oreslang_scalar_entry(int64_t,int64_t,int64_t,int64_t,int64_t*);\nint main(void){int64_t out=0;int32_t s=oreslang_scalar_entry(0,0,0,0,&out);if(s!=0)return 70;printf("%lld\\n",(long long)out);return 0;}\n');
  for(const c of m.cases){
   if(!/^[a-z0-9-]+$/.test(c.id)||typeof c.source!=='string'||!(Number.isSafeInteger(c.expect)||c.expect==='reject'&&typeof c.diagnostic==='string'))throw Error('invalid case');
-  const source=join(tmp,c.id+'.atto'),output=join(tmp,c.id+(profile==='forge'?'.s':'.o'));
+  const source=join(tmp,c.id+'.atto'),output=join(tmp,c.id+(isForge?'.s':'.o'));
   writeFileSync(source,c.source,'utf8');
   const r=emit(source);
   const artifact=Boolean(r.stdout?.length);
@@ -46,7 +47,7 @@ try{
       const at=Buffer.byteLength(c.source.slice(0,c.source.indexOf('¬')),'utf8');
       const reported=d.match(/\bbyte(?:=|\s+)(\d+)\b/i);
       if(!reported||Number(reported[1])<at)throw Error('operator site not reached');
-      const control=join(tmp,c.id+'-control.atto'),controlOut=join(tmp,c.id+'-control'+(profile==='forge'?'.s':'.o'));
+      const control=join(tmp,c.id+'-control.atto'),controlOut=join(tmp,c.id+'-control'+(isForge?'.s':'.o'));
       writeFileSync(control,'pub fnc main(): int { val bool b = true; if b then return 42; else return 0; fi }');
       const w=emit(control);
       if(w.error||w.signal||w.status!==0||!w.stdout?.length)throw Error('bound Boolean control not admitted: '+str(w.stderr));
