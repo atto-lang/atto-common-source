@@ -89,3 +89,48 @@ pub fnc utf8_scalar_decode(int width, int b0, int b1, int b2, int b3) -> int {
   fi
   return -1;
 }
+
+// Numeric envelope only. Does not grant a borrow or authorize an address.
+// The trusted caller must independently check allocation identity and loan stability.
+pub fnc utf8_view_extent(int heap_capacity, int base, int allocation_extent, int relative, int length) -> bool {
+  if heap_capacity < 0 || heap_capacity > 4294967296 then return false; fi
+  if base < 0 || base > heap_capacity then return false; fi
+  if allocation_extent < 0 || allocation_extent > heap_capacity - base then return false; fi
+  if relative < 0 || relative > allocation_extent then return false; fi
+  if length < 0 || length > allocation_extent - relative then return false; fi
+  return true;
+}
+
+// Before any read, prove that the cursor is strictly inside the admitted view.
+// -1 invalid numeric range; 0 end; 1 a first octet may be staged.
+pub fnc utf8_cursor_probe(int length, int cursor) -> int {
+  if length < 0 || length > 4294967296 || cursor < 0 || cursor > length then return -1; fi
+  if cursor == length then return 0; fi
+  return 1;
+}
+
+// After staging exactly the first octet, determine required total width.
+// -1 invalid/truncated; never authorizes reads beyond the remaining extent.
+pub fnc utf8_cursor_width(int length, int cursor, int lead) -> int {
+  if utf8_cursor_probe(length,cursor) != 1 then return -1; fi
+  if utf8_step(0,lead) < 0 then return -1; fi
+  if lead <= 127 then return 1; fi
+  if lead <= 223 then
+    if length - cursor < 2 then return -1; fi
+    return 2;
+  fi
+  if lead <= 239 then
+    if length - cursor < 3 then return -1; fi
+    return 3;
+  fi
+  if length - cursor < 4 then return -1; fi
+  return 4;
+}
+
+// Commit only a decoded scalar with exact padding and an admitted width.
+// Returns a widened exclusive byte cursor, or -1 without cursor advancement.
+pub fnc utf8_cursor_advance(int length, int cursor, int width, int b0, int b1, int b2, int b3) -> int {
+  if utf8_cursor_width(length,cursor,b0) != width || width < 1 then return -1; fi
+  if utf8_scalar_decode(width,b0,b1,b2,b3) < 0 then return -1; fi
+  return cursor + width;
+}
