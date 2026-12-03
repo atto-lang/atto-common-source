@@ -569,6 +569,14 @@ function guest(core, negativeControl) {
     ['zorde_string_preflight(0,4,6,0,65536)',2],
     ['utf8_step(-1,65)',-1],
     ['utf8_step(0,256)',-1],
+    ["utf8_destination_width(4,0,128512)",4],
+    ["utf8_destination_width(3,0,128512)",-1],
+    ["utf8_destination_width(4294967296,4294967295,65)",1],
+    ["utf8_destination_width(4294967296,4294967295,233)",-1],
+    ["utf8_destination_width(4,0,55296)",-1],
+    ["utf8_destination_width(0,0,0)",-1],
+    ["utf8_destination_width(4,-1,65)",-1],
+    ["utf8_destination_width(4294967297,0,65)",-1],
     ["utf8_cursor_probe(0,0)",0],
     ["utf8_cursor_probe(1,0)",1],
     ["utf8_cursor_probe(4294967296,4294967296)",0],
@@ -685,6 +693,6 @@ if(!isMainThread) {
       evidence.push({name,sourceSha256:sha(text),guestSha256:sha(artifact),result:String(result)});
     }
     assert.equal(sha(readFileSync(compiler)),compilerSha,'compiler changed during qualification');
-    console.log(JSON.stringify({scope:'source-compiled import-free Wasm guest; not physical noalloc or bare-metal proof',compilerSha256:compilerSha,unicodeSha256:sha(unicode),zordeSha256:sha(zorde),assertions:cases.length+57,negativeControl:true,evidence}));
+    console.log(JSON.stringify({scope:'source-compiled import-free Wasm guest; not physical noalloc or bare-metal proof',compilerSha256:compilerSha,unicodeSha256:sha(unicode),zordeSha256:sha(zorde),assertions:cases.length+65,negativeControl:true,evidence}));
   } finally {rmSync(dir,{recursive:true,force:true});}
 }
