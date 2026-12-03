@@ -28,6 +28,25 @@ jobs:
         run: node --test tests/library-layers.test.mjs tests/zorde-core-primitives.test.mjs tests/zorde-borrowed-view-model.test.mjs
       - name: Explore checked promotion transaction and negative mutations
         run: node tests/zorde-promotion-transaction-model.mjs
+      - name: Verify original and compact emission profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          mkdir "$work/original" "$work/compact" "$work/repeat"
+          ATTO_GUEST_EMIT_DIR="$work/original" node tests/zorde-core-guest.mjs
+          test "$(sha256sum "$work/original/positive.atto" | cut -d' ' -f1)" = 594ffafa8a3bc23d5d280d008c7b7d0c73b3dc58f6d6b55b024bcad5da6dcccb
+          test "$(sha256sum "$work/original/negative-control.atto" | cut -d' ' -f1)" = 3fda8d78bc9ca272fd461b8a15c98ee0dc5a17d9c3b5af8178a3e8cda5fe5895
+          ATTO_GUEST_COMPACT_EMIT_DIR="$work/compact" node tests/zorde-core-guest.mjs
+          ATTO_GUEST_COMPACT_EMIT_DIR="$work/repeat" node tests/zorde-core-guest.mjs
+          for name in positive negative-control; do
+            cmp "$work/compact/$name.atto" "$work/repeat/$name.atto"
+            test "$(grep -c '^fnc case_' "$work/compact/$name.atto")" = 40
+            test "$(grep -c '^fnc compact_group_' "$work/compact/$name.atto")" = 6
+            sha256sum "$work/compact/$name.atto"
+          done
+          if cmp -s "$work/compact/positive.atto" "$work/compact/negative-control.atto"; then exit 1; fi
       - name: Audit every canonical Atto source in the current tree
         run: node src/library-layers.mjs .
 
