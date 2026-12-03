@@ -3,7 +3,7 @@
 import {spawnSync} from 'node:child_process';
 import {classifyNativeCompilerResult} from './native-compiler-result-v1.mjs';
 import {createHash} from 'node:crypto';
-import {readFileSync,writeFileSync,mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 const [profile,rootArg,head,tree,compilerArg,cxx='c++']=process.argv.slice(2);
@@ -20,21 +20,25 @@ if(m.schema!=='atto.unicode-identifiers-negation.v1'||m.cases.length!==19||new S
 const tmp=mkdtempSync(join(tmpdir(),'atto-native-scalar-')),rows=[];
 try{
  const driver=join(tmp,'driver.c');
+ const forgeDriver=join(tmp,'forge-driver.c');
+ writeFileSync(forgeDriver,'#include <stdint.h>\n#include <stdio.h>\nextern int64_t oresforge_entry(void);\nint main(void){printf("%lld\\n",(long long)oresforge_entry());return 0;}\n');
+ const emit=source=>run(compiler,profile==='forge'?['emit-asm','x86_64',source]:['emit-object',source]);
+ const link=(output,app)=>checked(run(profile==='forge'?cxx:'cc',profile==='forge'?['-x','c',forgeDriver,'-x','assembler',output,'-o',app]:[driver,output,'-o',app]),'native link');
  writeFileSync(driver,'#include <stdint.h>\n#include <stdio.h>\nextern int32_t oreslang_scalar_entry(int64_t,int64_t,int64_t,int64_t,int64_t*);\nint main(void){int64_t out=0;int32_t s=oreslang_scalar_entry(0,0,0,0,&out);if(s!=0)return 70;printf("%lld\\n",(long long)out);return 0;}\n');
  for(const c of m.cases){
   if(!/^[a-z0-9-]+$/.test(c.id)||typeof c.source!=='string'||!(Number.isSafeInteger(c.expect)||c.expect==='reject'&&typeof c.diagnostic==='string'))throw Error('invalid case');
-  const source=join(tmp,c.id+'.atto'),output=join(tmp,c.id+(profile==='forge'?'.cpp':'.o'));
+  const source=join(tmp,c.id+'.atto'),output=join(tmp,c.id+(profile==='forge'?'.s':'.o'));
   writeFileSync(source,c.source,'utf8');
-  const r=run(compiler,profile==='forge'?[source,'-o',output]:['emit-object',source]);
-  const artifact=profile==='forge'?existsSync(output):Boolean(r.stdout?.length);
+  const r=emit(source);
+  const artifact=Boolean(r.stdout?.length);
   const outcome=classifyNativeCompilerResult(r,artifact);
   const row={id:c.id,expected:c.expect,sourceSha256:hash(readFileSync(source)),compilerExit:r.status,artifact,processOutcome:outcome.status,status:'FAIL'};
   try{
-   if(outcome.status==='INFRASTRUCTURE_FAILURE')throw Error('compiler infrastructure failure: '+(r.error?.message||r.signal||'missing process status'));
+   if(outcome.status==='INFRASTRUCTURE_FAILURE')throw Error('compiler infrastructure failure: '+(r.error?.message||r.signal||(Number.isInteger(r.status)?'exit '+r.status+': '+str(r.stderr):'missing process status')));
    if(c.expect==='reject'){
     const d=str(r.stderr).replace(/\s*\[file: [^\r\n]*\]\s*$/,'');
     row.diagnostic=d;
-    if(r.status!==(profile==='forge'?2:1)||row.artifact||!d||!new RegExp(c.diagnostic,'i').test(d)||/entrypoint|main must|unsupported|limit|budget|panic|usage|file not found/i.test(d))throw Error('rejection reason not demonstrated');
+    if(r.status!==1||row.artifact||!d||!new RegExp(c.diagnostic,'i').test(d)||/entrypoint|main must|unsupported|limit|budget|panic|usage|file not found/i.test(d))throw Error('rejection reason not demonstrated');
     // Malformed operator cases must have reached the operator, not failed on
     // the earlier typed Boolean declaration. The companion source also
     // demonstrates the declaration and condition are actually supported.
@@ -42,23 +46,23 @@ try{
       const at=Buffer.byteLength(c.source.slice(0,c.source.indexOf('¬')),'utf8');
       const reported=d.match(/\bbyte(?:=|\s+)(\d+)\b/i);
       if(!reported||Number(reported[1])<at)throw Error('operator site not reached');
-      const control=join(tmp,c.id+'-control.atto'),controlOut=join(tmp,c.id+'-control'+(profile==='forge'?'.cpp':'.o'));
+      const control=join(tmp,c.id+'-control.atto'),controlOut=join(tmp,c.id+'-control'+(profile==='forge'?'.s':'.o'));
       writeFileSync(control,'pub fnc main(): int { val bool b = true; if b then return 42; else return 0; fi }');
-      const w=run(compiler,profile==='forge'?[control,'-o',controlOut]:['emit-object',control]);
-      if(w.error||w.signal||w.status!==0||(profile==='forge'?!existsSync(controlOut):!w.stdout?.length))throw Error('bound Boolean control not admitted: '+str(w.stderr));
-      if(profile==='cranelift')writeFileSync(controlOut,w.stdout);
+      const w=emit(control);
+      if(w.error||w.signal||w.status!==0||!w.stdout?.length)throw Error('bound Boolean control not admitted: '+str(w.stderr));
+      writeFileSync(controlOut,w.stdout,{flag:'wx'});
       const app=join(tmp,c.id+'-control-guest');
-      checked(run(profile==='forge'?cxx:'cc',profile==='forge'?['-std=c++20','-O2','-I'+join(root,'include'),controlOut,'-o',app]:[driver,controlOut,'-o',app]),'bound Boolean control link');
+      link(controlOut,app);
       const actual=checked(run(app,[],20000),'bound Boolean control execution');
       if(actual!=='42')throw Error('bound Boolean control wrong result');
       row.operatorControl={actual,sourceSha256:hash(readFileSync(control)),artifactSha256:hash(readFileSync(controlOut)),guestSha256:hash(readFileSync(app))};
     }
    }else{
     if(r.status!==0||!row.artifact)throw Error('compiler rejected positive: '+str(r.stderr));
-    if(profile==='cranelift')writeFileSync(output,r.stdout);
+    writeFileSync(output,r.stdout,{flag:'wx'});
     row.artifactSha256=hash(readFileSync(output));
     const app=join(tmp,c.id+'-guest');
-    checked(run(profile==='forge'?cxx:'cc',profile==='forge'?['-std=c++20','-O2','-I'+join(root,'include'),output,'-o',app]:[driver,output,'-o',app]),'native link');
+    link(output,app);
     const g=run(app,[],20000);
     row.actual=checked(g,'guest execution');
     if(row.actual!==String(c.expect))throw Error('wrong full-width guest result');
