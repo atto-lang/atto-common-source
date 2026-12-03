@@ -4,8 +4,10 @@ on:
     paths:
       - 'stdlib/core/unicode.atto'
       - 'tests/unicode-scalar-codec.test.mjs'
+      - 'tests/unicode-cursor.test.mjs'
       - 'tests/zorde-core-guest.mjs'
       - 'verification/formal/unicode-scalar-codec.smt2'
+      - 'verification/formal/unicode-cursor.smt2'
       - '.github/workflows/unicode-scalar-codec.yml'
   workflow_dispatch:
 permissions:
@@ -26,7 +28,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           git rev-parse HEAD^{tree}
-          node --test tests/unicode-scalar-codec.test.mjs tests/zorde-core-primitives.test.mjs
+          node --test tests/unicode-scalar-codec.test.mjs tests/unicode-cursor.test.mjs tests/zorde-core-primitives.test.mjs
           node src/library-layers.mjs .
       - name: Formal scalar arithmetic
         run: |
@@ -36,3 +38,5 @@ jobs:
           z3 verification/formal/unicode-scalar-codec.smt2 | tee "$RUNNER_TEMP/proof"
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' > "$RUNNER_TEMP/expected"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/proof"
+          z3 verification/formal/unicode-cursor.smt2 | tee "$RUNNER_TEMP/cursor-proof"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/cursor-proof"
