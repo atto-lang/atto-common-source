@@ -25,6 +25,6 @@ jobs:
         with:
           node-version: '22'
       - name: Unit test dependency and import rules with negative mutations
-        run: node --test tests/library-layers.test.mjs
+        run: node --test tests/library-layers.test.mjs tests/zorde-core-primitives.test.mjs
       - name: Audit every canonical Atto source in the current tree
         run: node src/library-layers.mjs .
