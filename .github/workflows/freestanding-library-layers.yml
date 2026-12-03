@@ -81,7 +81,12 @@ jobs:
           model=tests/formal/zorde-chunk-accounting.smt2
           git hash-object "$model"
           timeout 60 z3 -smt2 "$model" | tee "$output"
-          diff -u <(printf '%s\n' unsat unsat unsat unsat sat sat sat sat) <(grep -E '^(sat|unsat|unknown)
+          diff -u <(printf '%s\n' unsat unsat unsat unsat sat sat sat sat) <(grep -E '^(sat|unsat|unknown)$' "$output")
+          if grep -Eiq '^\(error|^error|^unsupported' "$output"; then exit 1; fi
+          model=tests/formal/zorde-utf8-transition.smt2
+          git hash-object "$model"
+          timeout 60 z3 -smt2 "$model" | tee "$output"
+          diff -u <(printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat sat sat) <(grep -E '^(sat|unsat|unknown)
  "$output")
           if grep -Eiq '^\(error|^error|^unsupported' "$output"; then exit 1; fi
           git diff --exit-code HEAD --
