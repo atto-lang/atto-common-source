@@ -648,19 +648,23 @@ function boundedGuests(unicode,zorde) {
   // Pack scan metrics into one integer: count*20 + (asciiBad?10:0) + state+1.
   // Count <= admitted byte length, state -1..7. The input fixtures use <=33
   // bytes; no overflow or recursion is needed. Decode before original finish.
+  // Quotient is only defined on [0,800): the fixture count is <=33.
+  // Avoid cross-backend differences in the type/result of '/'.
   const helpers=[
-    'fnc scan_state(int packed) -> int { const low = packed - (packed / 20) * 20; if low >= 10 then return low - 11; fi return low - 1; }',
-    'fnc scan_ascii(int packed) -> bool { return packed - (packed / 20) * 20 < 10; }',
+    'fnc scan_minor(int p) -> int { if p >= 140 then return 7; fi if p >= 120 then return 6; fi if p >= 100 then return 5; fi if p >= 80 then return 4; fi if p >= 60 then return 3; fi if p >= 40 then return 2; fi if p >= 20 then return 1; fi return 0; }',
+    'fnc scan_quotient(int p) -> int { if p >= 640 then return 32 + scan_minor(p - 640); fi if p >= 480 then return 24 + scan_minor(p - 480); fi if p >= 320 then return 16 + scan_minor(p - 320); fi if p >= 160 then return 8 + scan_minor(p - 160); fi return scan_minor(p); }',
+    'fnc scan_state(int packed) -> int { const low = packed - (scan_quotient(packed)) * 20; if low >= 10 then return low - 11; fi return low - 1; }',
+    'fnc scan_ascii(int packed) -> bool { return packed - (scan_quotient(packed)) * 20 < 10; }',
     'fnc scan_encode(int count, int state, bool ascii_ok) -> int { if ascii_ok then return count * 20 + state + 1; fi return count * 20 + state + 11; }',
     'fnc scan_count(int count, int state) -> int { if state == 0 then return count + 1; fi return count; }',
-    'fnc scan_step(int packed, int policy, int octet) -> int { const state = utf8_step(scan_state(packed), octet); return scan_encode(scan_count(packed / 20, state), state, scan_ascii(packed) && zorde_ascii_octet(policy, octet)); }',
+    'fnc scan_step(int packed, int policy, int octet) -> int { const state = utf8_step(scan_state(packed), octet); return scan_encode(scan_count(scan_quotient(packed), state), state, scan_ascii(packed) && zorde_ascii_octet(policy, octet)); }',
     'fnc scan_four(int packed, int p, int a, int b, int c, int d) -> int { return scan_step(scan_step(scan_step(scan_step(packed,p,a),p,b),p,c),p,d); }'
   ];
   const core=boundedCore(unicode,zorde)+helpers.join('\n')+'\n';
   const output=[];
   function addCase(c,i,negative) {
     const {bytes,min,max,p,status}=c;
-    assert.ok(bytes.length<=65536);
+    assert.ok(bytes.length<=33,'bounded fixture exceeds proved scan domain');
     let packed='1';
     let j=0;
     for(;j+4<=bytes.length;j+=4)
@@ -672,7 +676,7 @@ function boundedGuests(unicode,zorde) {
       '  const pre = zorde_string_preflight('+[min,max,p,bytes.length,65536].join(',')+');',
       '  if pre != 0 then return pre; fi',
       '  const packed = '+packed+';',
-      '  return zorde_string_finish('+[min,max,'packed / 20','scan_state(packed)','scan_ascii(packed)'].join(', ')+');',
+      '  return zorde_string_finish('+[min,max,'scan_quotient(packed)','scan_state(packed)','scan_ascii(packed)'].join(', ')+');',
       '}',
       'pub fnc main() -> int { if case_test() != '+expected+' then return '+(i+1)+'; fi return 0; }'
     ].join('\n')+'\n';
