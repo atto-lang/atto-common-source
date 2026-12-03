@@ -312,3 +312,49 @@ test('finite product certificate and five negative controls',()=>{
   ];
   for(const mutant of mutants)assert.throws(()=>certifyTrie(rows,mutant));
 });
+
+/* Java #2797 portable policy domain. Mechanical source translation only:
+ * no native guest, descriptor minting, allocation, or resource claim. */
+test('portable scalar and UTF-8 string policy correspondence',()=>{
+  const alphabet=[['A',[65]],['Z',[90]],['a',[97]],['z',[122]],['0',[48]],
+    ['é',[195,169]],['😀',[240,159,152,128]]];
+  const strings=[];
+  function gen(s,bs,n){
+    strings.push([s,bs]);
+    if(n)for(const [c,b] of alphabet)gen(s+c,bs.concat(b),n-1);
+  }
+  gen('',[],4);
+  const schemas=[];
+  for(let a=0;a<=4;a++)for(let b=a;b<=4;b++)for(let p=0;p<4;p++)schemas.push([a,b,p]);
+  let comparisons=0,accepted=0,implications=0,malformed=0;
+  for(const [s,bs] of strings){
+    const n=Array.from(s).length;
+    const vals=schemas.map(q=>{
+      const [a,b,p]=q;
+      const expected=n>=a&&n<=b&&(p===0||
+        (p===1?/^[A-Za-z]*$/:p===2?/^[A-Z]*$/:/^[a-z]*$/).test(s));
+      const got=validate(bs,a,b,p)===0;
+      assert.equal(got,expected,JSON.stringify([s,q]));
+      comparisons++;
+      if(got)accepted++;
+      return got;
+    });
+    for(let i=0;i<schemas.length;i++)if(vals[i])for(let j=0;j<schemas.length;j++){
+      const [a,b,p]=schemas[i],[c,d,q]=schemas[j];
+      if(a>=c&&b<=d&&(q===0||p===q||q===1&&(p===2||p===3))){
+        assert.equal(vals[j],true,JSON.stringify([s,schemas[i],schemas[j]]));
+        implications++;
+      }
+    }
+  }
+  // UTF-8 byte sequences representing invalid surrogate code points, analogous
+  // to the five malformed UTF-16 Java inputs (not identical wire encodings).
+  for(const bs of [[237,160,128],[237,176,128],[65,237,160,128],
+      [237,176,128,97],[237,160,128,237,160,128]])
+    for(const [a,b,p] of schemas){
+      assert.equal(validate(bs,a,b,p),4);
+      malformed++;
+    }
+  assert.deepEqual({inputs:strings.length,schemas:schemas.length,comparisons,accepted,implications,malformed},
+    {inputs:2801,schemas:60,comparisons:168060,accepted:17626,implications:65430,malformed:300});
+});
