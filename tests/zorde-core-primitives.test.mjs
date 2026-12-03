@@ -248,3 +248,67 @@ test('AttoSpec string-refinement corpus: all literals and malformed inputs for e
   for(const bytes of specCorpus.malformedUtf8) for(const rule of Object.values(specCorpus.rules))
     assert.equal(validate(bytes,rule.min,rule.max,policy(rule)),4);
 });
+
+/* Finite product certificate: reference trie built from all valid scalar
+ * encodings, not from the authored transition conditions. Completing a
+ * scalar returns to root; invalid input enters an absorbing sink. */
+function scalarTrie() {
+  const rows=[new Int32Array(256).fill(-1)], encoder=new TextEncoder();
+  for(let cp=0;cp<=0x10ffff;cp++){
+    if(cp>=0xd800&&cp<=0xdfff)continue;
+    const bytes=encoder.encode(String.fromCodePoint(cp));
+    let node=0;
+    for(let i=0;i<bytes.length;i++){
+      let next=rows[node][bytes[i]];
+      if(i===bytes.length-1){
+        assert.ok(next===-1||next===0,'prefix-free encoding');
+        rows[node][bytes[i]]=0;
+      }else{
+        if(next===-1){
+          next=rows.length;
+          rows.push(new Int32Array(256).fill(-1));
+          rows[node][bytes[i]]=next;
+        }
+        assert.ok(next>0,'nonterminal prefix');
+        node=next;
+      }
+    }
+  }
+  return rows;
+}
+function certifyTrie(rows, transition) {
+  const relation=new Int32Array(rows.length).fill(-2);
+  relation[0]=0;
+  let checked=0;
+  for(let node=0;node<rows.length;node++){
+    assert.notEqual(relation[node],-2,'unreachable reference node');
+    for(let octet=0;octet<256;octet++){
+      const expected=rows[node][octet], actual=transition(relation[node],octet);
+      checked++;
+      if(expected===-1)assert.equal(actual,-1,'invalid edge');
+      else if(expected===0)assert.equal(actual,0,'scalar completion');
+      else {
+        assert.ok(actual>0&&actual<=7,'partial edge');
+        if(relation[expected]!==-2)assert.equal(relation[expected],actual,'functional relation');
+        relation[expected]=actual;
+      }
+    }
+  }
+  for(let octet=0;octet<256;octet++){
+    checked++;
+    assert.equal(transition(-1,octet),-1,'absorbing rejection');
+  }
+  return {states:rows.length,checked,implementationStates:[...new Set(relation)].sort()};
+}
+test('finite product certificate and five negative controls',()=>{
+  const rows=scalarTrie();
+  assert.deepEqual(certifyTrie(rows,step),{states:17652,checked:4519168,implementationStates:[0,1,2,3,4,5,6,7]});
+  const mutants=[
+    (s,b)=>s===0&&b===192?1:step(s,b),
+    (s,b)=>s===5&&b===160?1:step(s,b),
+    (s,b)=>s===7&&b===144?2:step(s,b),
+    (s,b)=>s===-1&&b===65?0:step(s,b),
+    (s,b)=>s===1&&b===128?1:step(s,b)
+  ];
+  for(const mutant of mutants)assert.throws(()=>certifyTrie(rows,mutant));
+});
