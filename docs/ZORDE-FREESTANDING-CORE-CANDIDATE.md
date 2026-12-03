@@ -11,3 +11,15 @@ Integration: consolidate Zorde #101 and #102 rather than merging both implementa
 The layer inventory includes both units as CANDIDATE_NOT_EXECUTED. The existing eight-module canonical byte replication profile is intentionally unchanged until the new core units have independent approval and backend import/guest evidence.
 
 Host test: node --test tests/zorde-core-primitives.test.mjs. This mechanically translates the small authored source into JS and compares scanner results to strict TextDecoder, plus every Unicode scalar and boundary/precedence checks. It is not actual Atto compiler execution. Guest and physical allocation verification remain NOT_EXECUTED.
+
+## Executable guest qualification gate (candidate)
+
+Build the Rust source-to-Wasm compiler from a separately pinned, authorized checkout (`cargo build --locked --release --bin attoc`). From this repository run:
+
+```sh
+ATTOC=/absolute/path/to/attoc node tests/zorde-core-guest.mjs
+```
+
+The runner concatenates the two actual checked-in core modules without editing their code and generates a scalar-only guest from the 40 pinned AttoSpec input/rule cases (22 literals and six malformed sequences against three rules), plus seven state/resource checks. It requires both a genuine compilation to Wasm and a bounded execution of the exported main in an isolated worker with zero host imports. The deliberately false expected result must return 1 in a second freshly compiled guest; a trap or compiler failure is not a passing negative control. The runner records SHA-256 of the executable compiler, both core units, source and emitted guests, and checks that the executable did not change. Operator must separately record the compiler source/tree, toolchain, target, runtime version and authenticated CI run.
+
+This is an import-free Wasm **guest** gate, not a proof that the compiler or guest makes no physical allocations, a bare-metal native link, typed refinement construction, module-import support, or Han migration. The 65,536 boundary here tests preflight metadata, not a scan of an entire 65,536-byte input. Separate exact-target allocation-census or instrumentation and linker/relocation/runtime evidence remain required. No compiler executable is present in the authoring environment. Host mechanical translation of generated source returned 0/1 for the positive/negative guests; actual compiler and guest execution remain NOT_EXECUTED. No external source export.
