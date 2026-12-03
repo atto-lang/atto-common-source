@@ -575,6 +575,51 @@ function guest(core, negativeControl) {
   out.push('  return 0;','}');
   return out.join('\n')+'\n';
 }
+// Supplemental bounded source profile. Do not substitute it for the
+// pinned original corpus. Uniform runs use a real byte-by-byte recursive scan;
+// all other cases retain the original expressions. Group the entry checks
+// without changing their first-failure indices.
+function compactGuest(core, negativeControl) {
+  const original=guest(core, negativeControl);
+  const start=original.indexOf('fnc case_0()');
+  const main=original.indexOf('pub fnc main()');
+  assert.ok(start>=0 && main>start);
+  const prefix=original.slice(0,start);
+  const lines=[prefix.trimEnd(),
+    'fnc compact_count(int n, int state, int octet) -> int { if n == 0 then return 0; fi const next = utf8_step(state, octet); return scalar_increment(next) + compact_count(n - 1, next, octet); }',
+    'fnc compact_state(int n, int state, int octet) -> int { if n == 0 then return state; fi return compact_state(n - 1, utf8_step(state, octet), octet); }',
+    'fnc compact_ascii(int n, int p, int octet) -> bool { if n == 0 then return true; fi return zorde_ascii_octet(p, octet) && compact_ascii(n - 1, p, octet); }'];
+  let rewritten=0;
+  for(const [i,c] of cases.entries()) {
+    const begin=original.indexOf('fnc case_'+i+'()',start);
+    const end=i+1<cases.length?original.indexOf('fnc case_'+(i+1)+'()',begin):main;
+    assert.ok(begin>=start && end>begin);
+    const {bytes,min,max,p}=c;
+    if(bytes.length>=16 && bytes.every(b=>b===bytes[0])) {
+      const n=bytes.length, b=bytes[0];
+      lines.push('fnc case_'+i+'() -> int {',
+        '  const pre = zorde_string_preflight('+[min,max,p,n,65536].join(',')+');',
+        '  if pre != 0 then return pre; fi',
+        '  return zorde_string_finish('+[min,max,'compact_count('+n+',0,'+b+')','compact_state('+n+',0,'+b+')','compact_ascii('+n+','+p+','+b+')'].join(', ')+');','}');
+      rewritten++;
+    } else lines.push(original.slice(begin,end).trimEnd());
+  }
+  assert.equal(rewritten,4);
+  const assertions=original.slice(main).split('\n').filter(line=>line.startsWith('  if '));
+  assert.equal(assertions.length,cases.length+7);
+  const groups=[];
+  for(let i=0;i<assertions.length;i+=8) {
+    const name='compact_group_'+groups.length;
+    groups.push(name);
+    lines.push('fnc '+name+'() -> int {',...assertions.slice(i,i+8),'  return 0;','}');
+  }
+  lines.push('pub fnc main() -> int {');
+  for(const [i,name] of groups.entries()) {
+    lines.push('  const group'+i+' = '+name+'();','  if group'+i+' != 0 then return group'+i+'; fi');
+  }
+  lines.push('  return 0;','}');
+  return lines.join('\n')+'\n';
+}
 function compile(compiler, input, output) {
   const run=spawnSync(compiler,[input,'-o',output],{timeout:120000,maxBuffer:2**20,encoding:'utf8'});
   if(run.error || run.status!==0) throw Error('Compiler did not produce a qualified guest: '+String(run.error??run.stderr).slice(0,4096));
@@ -598,6 +643,19 @@ if(!isMainThread) {
   const result=instance.exports.main();
   assert.equal(typeof result,'bigint');
   parentPort.postMessage(result);
+} else if(process.env.ATTO_GUEST_COMPACT_EMIT_DIR) {
+  assert.ok(!process.env.ATTO_GUEST_EMIT_DIR,'choose exactly one emission profile');
+  const dir=process.env.ATTO_GUEST_COMPACT_EMIT_DIR;
+  assert.ok(isAbsolute(dir),'absolute output directory required');
+  const core=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
+  const evidence=[];
+  for(const negative of [false,true]) {
+    const name=negative?'negative-control':'positive';
+    const source=compactGuest(core,negative);
+    writeFileSync(join(dir,name+'.atto'),source,{flag:'wx'});
+    evidence.push({name,sourceSha256:sha(source)});
+  }
+  console.log(JSON.stringify({scope:'COMPACT_SOURCE_EMITTED_ONLY',evidence}));
 } else if(process.env.ATTO_GUEST_EMIT_DIR) {
   // Emit identical source for independently implemented compilers.
   // This mode MUST NOT be reported as compiler or guest execution.
