@@ -569,6 +569,27 @@ function guest(core, negativeControl) {
     ['zorde_string_preflight(0,4,6,0,65536)',2],
     ['utf8_step(-1,65)',-1],
     ['utf8_step(0,256)',-1],
+    ["utf8_cursor_probe(0,0)",0],
+    ["utf8_cursor_probe(1,0)",1],
+    ["utf8_cursor_probe(4294967296,4294967296)",0],
+    ["utf8_cursor_probe(4294967297,0)",-1],
+    ["utf8_cursor_probe(2,-1)",-1],
+    ["utf8_cursor_width(1,0,65)",1],
+    ["utf8_cursor_width(1,0,194)",-1],
+    ["utf8_cursor_width(4,0,240)",4],
+    ["utf8_cursor_width(4,0,192)",-1],
+    ["utf8_cursor_width(0,0,65)",-1],
+    ["utf8_cursor_advance(4294967296,4294967292,4,244,143,191,191)",4294967296],
+    ["utf8_cursor_advance(3,0,4,244,143,191,191)",-1],
+    ["utf8_cursor_advance(4,0,4,244,144,128,128)",-1],
+    ["utf8_cursor_advance(2,0,1,65,0,-1,-1)",-1],
+    ["utf8_cursor_advance(2,1,1,65,-1,-1,-1)",2],
+    ["utf8_cursor_advance(0,0,1,65,-1,-1,-1)",-1],
+    ["utf8_view_extent(4294967296,4294967292,4,3,1)",true],
+    ["utf8_view_extent(4294967296,4294967292,4,4,0)",true],
+    ["utf8_view_extent(4294967296,4294967292,4,4,1)",false],
+    ["utf8_view_extent(4294967296,4294967293,4,0,1)",false],
+    ["utf8_view_extent(4294967297,0,0,0,0)",false],
     ["utf8_scalar_width(0)",1],
     ["utf8_scalar_width(127)",1],
     ["utf8_scalar_width(128)",2],
@@ -664,6 +685,6 @@ if(!isMainThread) {
       evidence.push({name,sourceSha256:sha(text),guestSha256:sha(artifact),result:String(result)});
     }
     assert.equal(sha(readFileSync(compiler)),compilerSha,'compiler changed during qualification');
-    console.log(JSON.stringify({scope:'source-compiled import-free Wasm guest; not physical noalloc or bare-metal proof',compilerSha256:compilerSha,unicodeSha256:sha(unicode),zordeSha256:sha(zorde),assertions:cases.length+36,negativeControl:true,evidence}));
+    console.log(JSON.stringify({scope:'source-compiled import-free Wasm guest; not physical noalloc or bare-metal proof',compilerSha256:compilerSha,unicodeSha256:sha(unicode),zordeSha256:sha(zorde),assertions:cases.length+57,negativeControl:true,evidence}));
   } finally {rmSync(dir,{recursive:true,force:true});}
 }
