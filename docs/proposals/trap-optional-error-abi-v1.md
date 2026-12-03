@@ -1,0 +1,5 @@
+# Proposed NoneError guest identity
+
+Companion to [trap v2](https://github.com/atto-lang/atto-spec/pull/468) and [conformance v7](https://github.com/atto-lang/atto-platform-conformance/pull/929).
+
+Reserve candidate guest-value identity 0x00020001 (131073) in a new optional-success namespace, disjoint from the numeric registry. This is a proposed language identity, not an allocated std/error wire-catalog code, and not an extension of the exceptional native error slot protocol. Normal optional absence produces a fresh nominal Error subtype as returned Err data, not a pending Throw/Raise/Panic effect; an implementation may elide allocation only when identity and ownership are unobservable. Do not set the native exceptional slot to a nonzero code on normal completion. Explicit unwrap remains distinct, with its own error identity; do not reuse old Java compatibility unwrap codes. Existing catalog and historical receipts remain unchanged. Native, JVM and Wasm representations must be reviewed and tested before claiming parity. A future std/error catalog revision needs explicit mapping/version negotiation; unknown identities must fail closed rather than be downgraded.
