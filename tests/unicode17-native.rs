@@ -9,7 +9,7 @@ fn verify(ranges:&[(u32,u32)], lookup:fn(u32)->bool, expected:usize){
     for (cp,want) in oracle.into_iter().enumerate(){
         let actual=lookup(cp as u32);
         assert_eq!(actual,want);
-        count+=usize::from(actual);
+        if actual { count+=1; }
     }
     assert_eq!(count,expected);
     assert!(!lookup(0x110000));assert!(!lookup(u32::MAX));
