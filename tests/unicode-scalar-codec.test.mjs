@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8');
 // Host translation restricted to checked scalar source. Not guest lowering.
-const js=source.replace(/^\/\/.*$/gm,'')
+const js=source.replace('return value / 64;', 'return Math.trunc(value / 64);').replace(/^\/\/.*$/gm,'')
  .replace(/pub fnc (\w+)\(([^)]*)\) -> int \{/g,(_,n,args)=>'function '+n+'('+args.replace(/\bint /g,'')+') {')
  .replace(/if (.*?) then return (.*?); fi/g,'if ($1) { return $2; }')
  .replace(/if (.*?) then/g,'if ($1) {').replace(/\bfi\b/g,'}');
