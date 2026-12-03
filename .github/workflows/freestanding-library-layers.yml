@@ -28,3 +28,33 @@ jobs:
         run: node --test tests/library-layers.test.mjs tests/zorde-core-primitives.test.mjs tests/zorde-borrowed-view-model.test.mjs
       - name: Audit every canonical Atto source in the current tree
         run: node src/library-layers.mjs .
+
+  zorde-checked-promotion-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Execute abstract promotion model and check ordered solver results
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse 'HEAD^{tree}'
+          if ! command -v z3 >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y z3
+          fi
+          z3 --version
+          model=tests/formal/zorde-checked-promotion.smt2
+          git hash-object "$model"
+          output="$(mktemp)"
+          trap 'rm -f "$output"' EXIT
+          timeout 60 z3 -smt2 "$model" | tee "$output"
+          diff -u <(printf '%s\n' unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat sat sat sat sat) <(grep -E '^(sat|unsat|unknown)$' "$output")
+          if grep -Eiq '^\(error|^error|^unsupported' "$output"; then exit 1; fi
+          git diff --exit-code HEAD --
