@@ -41,7 +41,13 @@ pub fnc utf8_scalar_width(int scalar) -> int {
 // Exact nonnegative quotient by 64; operand is bounded before use.
 pub fnc utf8_scalar_q64(int value) -> int {
   if value < 0 || value > 1114111 then return -1; fi
-  return (value - value % 64) / 64;
+  return value / 64;
+}
+
+// Portable nonnegative remainder from the checked integer quotient.
+pub fnc utf8_scalar_r64(int value) -> int {
+  if value < 0 || value > 1114111 then return -1; fi
+  return value - utf8_scalar_q64(value) * 64;
 }
 
 pub fnc utf8_scalar_octet(int scalar, int index) -> int {
@@ -49,17 +55,17 @@ pub fnc utf8_scalar_octet(int scalar, int index) -> int {
   if scalar <= 127 then return scalar; fi
   if utf8_scalar_width(scalar) == 2 then
     if index == 0 then return 192 + utf8_scalar_q64(scalar); fi
-    return 128 + scalar % 64;
+    return 128 + utf8_scalar_r64(scalar);
   fi
   if utf8_scalar_width(scalar) == 3 then
     if index == 0 then return 224 + utf8_scalar_q64(utf8_scalar_q64(scalar)); fi
-    if index == 1 then return 128 + utf8_scalar_q64(scalar) % 64; fi
-    return 128 + scalar % 64;
+    if index == 1 then return 128 + utf8_scalar_r64(utf8_scalar_q64(scalar)); fi
+    return 128 + utf8_scalar_r64(scalar);
   fi
   if index == 0 then return 240 + utf8_scalar_q64(utf8_scalar_q64(utf8_scalar_q64(scalar))); fi
-  if index == 1 then return 128 + utf8_scalar_q64(utf8_scalar_q64(scalar)) % 64; fi
-  if index == 2 then return 128 + utf8_scalar_q64(scalar) % 64; fi
-  return 128 + scalar % 64;
+  if index == 1 then return 128 + utf8_scalar_r64(utf8_scalar_q64(utf8_scalar_q64(scalar))); fi
+  if index == 2 then return 128 + utf8_scalar_r64(utf8_scalar_q64(scalar)); fi
+  return 128 + utf8_scalar_r64(scalar);
 }
 
 // Reuse the canonical transition kernel, not a second UTF-8 admission grammar.
