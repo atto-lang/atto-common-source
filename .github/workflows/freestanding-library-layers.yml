@@ -88,4 +88,10 @@ jobs:
           timeout 60 z3 -smt2 "$model" | tee "$output"
           diff -u <(printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat sat sat) <(grep -xE 'sat|unsat|unknown' "$output")
           if grep -Eiq '^\(error|^error|^unsupported' "$output"; then exit 1; fi
+          model=tests/formal/zorde-packed-scan.smt2
+          git hash-object "$model"
+          test "$(sha256sum "$model" | cut -d' ' -f1)" = 8fc6e99b43bcab10603a9ecfa112e247be8a4fe217d47fcdc073bee7725ea7eb
+          timeout 60 z3 -smt2 "$model" | tee "$output"
+          diff -u <(printf '%s\n' unsat unsat unsat unsat unsat unsat sat sat sat) <(grep -xE 'sat|unsat|unknown' "$output")
+          if grep -Eiq '^\(error|^error|^unsupported' "$output"; then exit 1; fi
           git diff --exit-code HEAD --
