@@ -134,3 +134,13 @@ pub fnc utf8_cursor_advance(int length, int cursor, int width, int b0, int b1, i
   if utf8_scalar_decode(width,b0,b1,b2,b3) < 0 then return -1; fi
   return cursor + width;
 }
+
+// Destination-passing numerical preflight: no writes or allocation here.
+// -1 invalid scalar/range or insufficient capacity; otherwise encoded width.
+// The runtime must hold an exclusive write loan over the entire destination.
+pub fnc utf8_destination_width(int capacity, int cursor, int scalar) -> int {
+  if utf8_cursor_probe(capacity,cursor) != 1 then return -1; fi
+  if utf8_scalar_width(scalar) < 1 then return -1; fi
+  if utf8_scalar_width(scalar) > capacity - cursor then return -1; fi
+  return utf8_scalar_width(scalar);
+}
