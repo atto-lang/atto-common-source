@@ -569,6 +569,35 @@ function guest(core, negativeControl) {
     ['zorde_string_preflight(0,4,6,0,65536)',2],
     ['utf8_step(-1,65)',-1],
     ['utf8_step(0,256)',-1],
+    ["utf8_scalar_width(0)",1],
+    ["utf8_scalar_width(127)",1],
+    ["utf8_scalar_width(128)",2],
+    ["utf8_scalar_width(2047)",2],
+    ["utf8_scalar_width(2048)",3],
+    ["utf8_scalar_width(55296)",-1],
+    ["utf8_scalar_width(57343)",-1],
+    ["utf8_scalar_width(65536)",4],
+    ["utf8_scalar_width(1114111)",4],
+    ["utf8_scalar_width(1114112)",-1],
+    ["utf8_scalar_octet(233,0)",195],
+    ["utf8_scalar_octet(233,1)",169],
+    ["utf8_scalar_octet(128512,0)",240],
+    ["utf8_scalar_octet(128512,1)",159],
+    ["utf8_scalar_octet(128512,2)",152],
+    ["utf8_scalar_octet(128512,3)",128],
+    ["utf8_scalar_octet(128512,4)",-1],
+    ["utf8_scalar_decode(1,0,-1,-1,-1)",0],
+    ["utf8_scalar_decode(2,195,169,-1,-1)",233],
+    ["utf8_scalar_decode(3,239,187,191,-1)",65279],
+    ["utf8_scalar_decode(4,240,159,152,128)",128512],
+    ["utf8_scalar_decode(4,244,143,191,191)",1114111],
+    ["utf8_scalar_decode(4,244,144,128,128)",-1],
+    ["utf8_scalar_decode(3,237,160,128,-1)",-1],
+    ["utf8_scalar_decode(3,224,159,191,-1)",-1],
+    ["utf8_scalar_decode(2,193,191,-1,-1)",-1],
+    ["utf8_scalar_decode(2,194,128,0,-1)",-1],
+    ["utf8_scalar_decode(1,65,-1,-1,0)",-1],
+    ["utf8_scalar_decode(4,240,159,152,-1)",-1],
   ];
   for(const [i,[expr,expected]] of checks.entries())
     out.push('  if '+expr+' != '+expected+' then return '+(cases.length+i+1)+'; fi');
@@ -635,6 +664,6 @@ if(!isMainThread) {
       evidence.push({name,sourceSha256:sha(text),guestSha256:sha(artifact),result:String(result)});
     }
     assert.equal(sha(readFileSync(compiler)),compilerSha,'compiler changed during qualification');
-    console.log(JSON.stringify({scope:'source-compiled import-free Wasm guest; not physical noalloc or bare-metal proof',compilerSha256:compilerSha,unicodeSha256:sha(unicode),zordeSha256:sha(zorde),assertions:cases.length+7,negativeControl:true,evidence}));
+    console.log(JSON.stringify({scope:'source-compiled import-free Wasm guest; not physical noalloc or bare-metal proof',compilerSha256:compilerSha,unicodeSha256:sha(unicode),zordeSha256:sha(zorde),assertions:cases.length+36,negativeControl:true,evidence}));
   } finally {rmSync(dir,{recursive:true,force:true});}
 }
