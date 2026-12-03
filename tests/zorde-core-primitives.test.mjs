@@ -75,3 +75,176 @@ test('ASCII policy, length and resource status precedence',()=>{
   assert.equal(pre(0,4,0,-1,65536),3);
   assert.equal(pre(0,4,0,0,-1),3);
 });
+
+// AttoSpec #465 pinned corpus: a860b83955154ee1e9b55b17e762485e55a5efb1
+// Fixture blob 4c4d1d22f24ed28b7206ca25731e1fef07d8c8da. Same-org target vectors; host-only.
+const specCorpus = {
+  "rules": {
+    "Z": {
+      "min": 2,
+      "max": 3,
+      "chars": "any"
+    },
+    "Username": {
+      "min": 3,
+      "max": 32,
+      "chars": "any"
+    },
+    "ASCIIName": {
+      "min": 2,
+      "max": 20,
+      "chars": "ascii_letters"
+    }
+  },
+  "cases": [
+    [
+      "Z",
+      "",
+      false
+    ],
+    [
+      "Z",
+      "a",
+      false
+    ],
+    [
+      "Z",
+      "ab",
+      true
+    ],
+    [
+      "Z",
+      "hey",
+      true
+    ],
+    [
+      "Z",
+      "four",
+      false
+    ],
+    [
+      "Z",
+      "é😀",
+      true
+    ],
+    [
+      "Z",
+      "😀😀😀",
+      true
+    ],
+    [
+      "Z",
+      "🇵🇪",
+      true
+    ],
+    [
+      "Z",
+      "é",
+      true
+    ],
+    [
+      "Z",
+      "é",
+      false
+    ],
+    [
+      "Z",
+      "﻿a",
+      true
+    ],
+    [
+      "Username",
+      "ab",
+      false
+    ],
+    [
+      "Username",
+      "abc",
+      true
+    ],
+    [
+      "Username",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      true
+    ],
+    [
+      "Username",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      false
+    ],
+    [
+      "ASCIIName",
+      "Az",
+      true
+    ],
+    [
+      "ASCIIName",
+      "A_",
+      false
+    ],
+    [
+      "ASCIIName",
+      "A1",
+      false
+    ],
+    [
+      "ASCIIName",
+      "Aé",
+      false
+    ],
+    [
+      "ASCIIName",
+      "Ａb",
+      false
+    ],
+    [
+      "ASCIIName",
+      "aaaaaaaaaaaaaaaaaaaa",
+      true
+    ],
+    [
+      "ASCIIName",
+      "aaaaaaaaaaaaaaaaaaaaa",
+      false
+    ]
+  ],
+  "malformedUtf8": [
+    [
+      192,
+      175
+    ],
+    [
+      237,
+      160,
+      128
+    ],
+    [
+      244,
+      144,
+      128,
+      128
+    ],
+    [
+      240,
+      159
+    ],
+    [
+      128
+    ],
+    [
+      255
+    ]
+  ]
+};
+test('AttoSpec string-refinement corpus: all literals and malformed inputs for each rule',()=>{
+  const enc=new TextEncoder();
+  const policy=r=>r.chars==='any'?0:r.chars==='ascii_letters'?1:assert.fail('unrecognized policy');
+  assert.equal(specCorpus.cases.length,22);
+  assert.equal(specCorpus.malformedUtf8.length,6);
+  for(const [name,value,expected] of specCorpus.cases){
+    const rule=specCorpus.rules[name];
+    assert.equal(validate(enc.encode(value),rule.min,rule.max,policy(rule))===0,expected,JSON.stringify([name,value]));
+  }
+  for(const bytes of specCorpus.malformedUtf8) for(const rule of Object.values(specCorpus.rules))
+    assert.equal(validate(bytes,rule.min,rule.max,policy(rule)),4);
+});
