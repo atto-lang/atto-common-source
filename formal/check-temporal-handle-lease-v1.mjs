@@ -50,7 +50,7 @@ const verify = function verify(){
     assert(s.heap!=="retired"||(s.obj==="vacant"&&s.leases.length===0),"retired heap with live storage");
     assert(s.leases.filter(l=>l.mode==="write").length===0||s.leases.length===1,"exclusive writer");
     assert(new Set(s.leases.map(l=>l.id)).size===s.leases.length,"lease uniqueness");
-    const admitted=[];
+    const before=key(s);
     const enqueue=(a,n)=>{
       if(!n)return;
       count.transitions++;
@@ -100,7 +100,7 @@ const verify = function verify(){
       if(op==="restart"&&s.epoch===MAX)assert(n===null,"epoch wrap");
     }
     // Rejection must leave the input untouched; each successor has its own copy.
-    assert(seen.has(key(s)),"input state mutated");
+    assert(key(s)===before,"input state mutated");
   }
   for(const k of ["restarts","dropTransitions","exhaustedRejects","writeConflictRejects","foreignRejects","drainingAccesses"])assert(count[k]>0,"missing coverage "+k);
   // Negative controls: removing provenance, generation, or lease guard must admit a counterexample.
@@ -119,3 +119,70 @@ const verify = function verify(){
   return count;
 };
 console.log(JSON.stringify(verify()));
+
+// Guard removal must produce the named counterexample; unexpected failures are not passes.
+const mutations = [
+  [
+    "owner",
+    "h.owner===1&&",
+    "",
+    "acquire oracle mismatch"
+  ],
+  [
+    "epoch",
+    "h.epoch===s.epoch&&",
+    "",
+    "acquire oracle mismatch"
+  ],
+  [
+    "generation",
+    "h.gen===s.gen&&",
+    "",
+    "acquire oracle mismatch"
+  ],
+  [
+    "authentication",
+    "auth&&h.owner===1",
+    "h.owner===1",
+    "acquire oracle mismatch"
+  ],
+  [
+    "lease compatibility",
+    "if(s.leases.some(l=>l.mode===\"write\"||a.mode===\"write\"))return null;",
+    "",
+    "acquire oracle mismatch"
+  ],
+  [
+    "premature reclaim",
+    "s.obj===\"draining\"&&s.leases.length===0",
+    "s.obj===\"draining\"",
+    "premature reclaim"
+  ],
+  [
+    "read lease write",
+    "&&(!a.write||a.mode===\"write\")",
+    "",
+    "access oracle mismatch"
+  ],
+  [
+    "lease release identity",
+    "l.id===a.id&&l.mode===a.mode",
+    "l.mode===a.mode",
+    "release oracle mismatch"
+  ],
+  [
+    "new loan during draining",
+    "s.heap!==\"open\"||s.obj!==\"live\"||s.next===MAX",
+    "s.heap===\"retired\"||s.obj===\"vacant\"||s.next===MAX",
+    "acquire oracle mismatch"
+  ]
+];
+const source = verify.toString();
+const killed = [];
+for (const [name, from, to, expected] of mutations) {
+  if (!source.includes(from)) throw Error("missing mutation target: " + name);
+  const mutant = new Function("return (" + source.replace(from, to) + ")();");
+  try { mutant(); throw Error("survived mutation: " + name); }
+  catch (e) { if (e.message !== expected) throw Error(name + ": unexpected failure: " + e.message); killed.push(name); }
+}
+console.log(JSON.stringify({mutantsKilled:killed.length, names:killed}));
