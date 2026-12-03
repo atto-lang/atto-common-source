@@ -22,8 +22,17 @@ const exact=(o,keys,where)=>{
   }))
     FAIL('E_LIBRARY_MANIFEST',where+' has missing/extra/accessor fields');
 };
-const canonical=p=>typeof p==='string' && /^stdlib\/(core|alloc|std)\/[A-Za-z0-9_/-]+\.atto$/.test(p)
- && !p.split('/').includes('..') && !p.includes('//');
+// Preserve published legacy module paths without making arbitrary stdlib
+// directories canonical. These exact paths belong to hosted std, not core.
+const LEGACY_STD = Object.freeze(["stdlib/net/http3_frames.atto","stdlib/net/http_policy.atto","stdlib/net/quic_varint.atto","stdlib/test.atto"]);
+const layerOf=p=>{
+  if(typeof p!=='string')return null;
+  if(LEGACY_STD.includes(p))return 'std';
+  if(/^stdlib\/(core|alloc|std)\/[A-Za-z0-9_/-]+\.atto$/.test(p)
+     && !p.split('/').includes('..') && !p.includes('//'))return p.split('/')[1];
+  return null;
+};
+const canonical=p=>layerOf(p)!==null;
 const uniqueArray=(v,where)=>{
   const reject=()=>FAIL('E_LIBRARY_MANIFEST',where+' is not dense, ordinary and unique');
   if (!Array.isArray(v)||Object.getPrototypeOf(v)!==Array.prototype ||
@@ -146,7 +155,7 @@ export function validateLibraryLayers(manifest,sources){
   const byPath=new Map;
   for(const e of manifest.sources){
     exact(e,['path','layer','imports','capabilities','execution'],'source');
-    if(!canonical(e.path)||e.path.split('/')[1]!==e.layer)
+    if(!canonical(e.path)||layerOf(e.path)!==e.layer)
       FAIL('E_LIBRARY_MANIFEST','invalid source path/layer');
     if(byPath.has(e.path))FAIL('E_LIBRARY_MANIFEST','duplicate source path');
     if(e.execution!=='NOT_EXECUTED')FAIL('E_LIBRARY_EVIDENCE','backend execution unverified');

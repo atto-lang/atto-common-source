@@ -43,7 +43,7 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v2") -> None:
+    def __init__(self, schema_version: str = "incremental-demo-v4") -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
@@ -156,6 +156,70 @@ class QueryEngine:
             self._cache.pop(root, None)
         return changed
 
+    def build_revision(self, updates: dict[str, Any],
+                       removals: tuple[str, ...],
+                       requests: tuple[tuple[str, str], ...]) -> tuple[QueryResult, ...]:
+        """Publish inputs and query state only after every requested root succeeds.
+
+        Single-threaded reference transaction. The candidate shares immutable
+        cached records but owns its input table, reverse sets and counters.
+        Format errors or failed root evaluation leave the original untouched.
+        The caller must request every root required for its build; this is not
+        a durable store, concurrent protocol, or general compiler proof.
+        """
+        if self._active:
+            raise RuntimeError("Cannot build a revision during evaluation")
+        if type(requests) is not tuple or not requests or any(
+            type(key) is not tuple or len(key) != 2 or
+            any(type(part) is not str or not part for part in key)
+            for key in requests
+        ):
+            raise ValueError("Expected nonempty tuple of query keys")
+        candidate = QueryEngine(self.schema_version)
+        candidate._inputs = self._inputs.copy()
+        candidate._cache = self._cache.copy()
+        candidate._verified = self._verified.copy()
+        candidate._reverse = {key: parents.copy()
+                              for key, parents in self._reverse.items()}
+        candidate.computations = self.computations.copy()
+        candidate.validations = self.validations.copy()
+        candidate.apply_inputs(updates, removals)
+        results = tuple(candidate.result(*key) for key in requests)
+        # Rejected edits never reach this point. All tables remain owned by
+        # this engine; returned query values are already defensive copies.
+        self._inputs = candidate._inputs
+        self._cache = candidate._cache
+        self._verified = candidate._verified
+        self._reverse = candidate._reverse
+        self.computations = candidate.computations
+        self.validations = candidate.validations
+        return results
+
+    def dependency_manifest(self) -> bytes:
+        """Canonical portable evidence for currently verified query records.
+
+        Intended for persistence and differential audit, never cache admission.
+        Omit stale records; do not serialize executable code or query values.
+        Reverse edges can be reconstructed from the direct dependency records.
+        """
+        if self._active:
+            raise RuntimeError("Cannot export evidence during evaluation")
+        records = []
+        for key in sorted(self._verified):
+            result = self._cache[key]
+            records.append({
+                "key": list(key),
+                "fingerprint": result.fingerprint,
+                "dependencies": [[list(dep), fingerprint]
+                                 for dep, fingerprint in result.dependencies],
+            })
+        return json.dumps({
+            "format": "atto-incremental-reference-evidence-v1",
+            "schema": self.schema_version,
+            "records": records,
+        }, sort_keys=True, ensure_ascii=True,
+            separators=(",", ":")).encode("ascii")
+
     def _affected(self, roots: set[tuple[str, str]]) -> set[tuple[str, str]]:
         """Return the old reverse-reachable union, with one visit per key."""
         pending = list(roots)
@@ -222,7 +286,13 @@ class QueryEngine:
                 # record transitive dependencies in the caller's query frame.
                 green = True
                 for dep, fingerprint in cached.dependencies:
-                    if self._evaluate(dep).fingerprint != fingerprint:
+                    try:
+                        current = self._evaluate(dep)
+                    except (ValueError, QueryCycleError):
+                        # An obsolete edge can fail; recompute current dependencies.
+                        green = False
+                        break
+                    if current.fingerprint != fingerprint:
                         green = False
                         break
                 if green:
@@ -232,6 +302,9 @@ class QueryEngine:
             self._frames.append({})
             try:
                 value = self._compute(*key)
+                if not isinstance(value, _MissingInput):
+                    # Preserve identical value shapes across serialized restart.
+                    value = json.loads(json.dumps(value, allow_nan=False))
                 deps = tuple(sorted(self._frames[-1].items()))
                 result = QueryResult(value, self._digest(value), deps)
             finally:
