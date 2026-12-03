@@ -47,6 +47,8 @@ jobs:
             sha256sum "$work/compact/$name.atto"
           done
           if cmp -s "$work/compact/positive.atto" "$work/compact/negative-control.atto"; then exit 1; fi
+      - name: Execute bounded source equivalence certificate
+        run: node --test tests/zorde-packed-source-equivalence.test.mjs
       - name: Audit every canonical Atto source in the current tree
         run: node src/library-layers.mjs .
 
