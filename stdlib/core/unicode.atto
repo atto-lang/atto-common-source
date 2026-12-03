@@ -25,3 +25,61 @@ pub fnc utf8_step(int state, int octet) -> int {
   if state == 7 && octet <= 143 then return 2; fi
   return -1;
 }
+
+// Scalar codec candidate. Numeric values only; no references or heap allocation.
+// Caller stages exactly width octets, using -1 for unused positions.
+// Results: -1 invalid; otherwise exact scalar or octet. NUL is ordinary data.
+pub fnc utf8_scalar_width(int scalar) -> int {
+  if scalar < 0 || scalar > 1114111 then return -1; fi
+  if scalar >= 55296 && scalar <= 57343 then return -1; fi
+  if scalar <= 127 then return 1; fi
+  if scalar <= 2047 then return 2; fi
+  if scalar <= 65535 then return 3; fi
+  return 4;
+}
+
+// Exact nonnegative quotient by 64; operand is bounded before use.
+pub fnc utf8_scalar_q64(int value) -> int {
+  if value < 0 || value > 1114111 then return -1; fi
+  return (value - value % 64) / 64;
+}
+
+pub fnc utf8_scalar_octet(int scalar, int index) -> int {
+  if utf8_scalar_width(scalar) < 1 || index < 0 || index >= utf8_scalar_width(scalar) then return -1; fi
+  if scalar <= 127 then return scalar; fi
+  if utf8_scalar_width(scalar) == 2 then
+    if index == 0 then return 192 + utf8_scalar_q64(scalar); fi
+    return 128 + scalar % 64;
+  fi
+  if utf8_scalar_width(scalar) == 3 then
+    if index == 0 then return 224 + utf8_scalar_q64(utf8_scalar_q64(scalar)); fi
+    if index == 1 then return 128 + utf8_scalar_q64(scalar) % 64; fi
+    return 128 + scalar % 64;
+  fi
+  if index == 0 then return 240 + utf8_scalar_q64(utf8_scalar_q64(utf8_scalar_q64(scalar))); fi
+  if index == 1 then return 128 + utf8_scalar_q64(utf8_scalar_q64(scalar)) % 64; fi
+  if index == 2 then return 128 + utf8_scalar_q64(scalar) % 64; fi
+  return 128 + scalar % 64;
+}
+
+// Reuse the canonical transition kernel, not a second UTF-8 admission grammar.
+pub fnc utf8_scalar_decode(int width, int b0, int b1, int b2, int b3) -> int {
+  if width == 1 then
+    if b1 != -1 || b2 != -1 || b3 != -1 || utf8_step(0,b0) != 0 then return -1; fi
+    return b0;
+  fi
+  if width == 2 then
+    if b2 != -1 || b3 != -1 || utf8_step(0,b0) != 1 || utf8_step(1,b1) != 0 then return -1; fi
+    return (b0 - 192) * 64 + b1 - 128;
+  fi
+  if width == 3 then
+    if b3 != -1 || utf8_step(utf8_step(0,b0),b1) != 1 || utf8_step(1,b2) != 0 then return -1; fi
+    if b0 < 224 || b0 > 239 then return -1; fi
+    return ((b0 - 224) * 64 + b1 - 128) * 64 + b2 - 128;
+  fi
+  if width == 4 then
+    if b0 < 240 || b0 > 244 || utf8_step(utf8_step(0,b0),b1) != 2 || utf8_step(2,b2) != 1 || utf8_step(1,b3) != 0 then return -1; fi
+    return (((b0 - 240) * 64 + b1 - 128) * 64 + b2 - 128) * 64 + b3 - 128;
+  fi
+  return -1;
+}
