@@ -598,6 +598,21 @@ if(!isMainThread) {
   const result=instance.exports.main();
   assert.equal(typeof result,'bigint');
   parentPort.postMessage(result);
+} else if(process.env.ATTO_GUEST_EMIT_DIR) {
+  // Emit identical source for independently implemented compilers.
+  // This mode MUST NOT be reported as compiler or guest execution.
+  const dir=process.env.ATTO_GUEST_EMIT_DIR;
+  if(!isAbsolute(dir))throw Error('absolute output directory required');
+  const unicode=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8');
+  const zorde=readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
+  const evidence=[];
+  for(const negative of [false,true]){
+    const name=negative?'negative-control':'positive';
+    const source=guest(unicode+'\n'+zorde,negative);
+    writeFileSync(join(dir,name+'.atto'),source,{flag:'wx'});
+    evidence.push({name,sourceSha256:sha(source)});
+  }
+  console.log(JSON.stringify({scope:'SOURCE_EMITTED_ONLY',evidence}));
 } else {
   const arg=process.env.ATTOC;
   if(!arg || !isAbsolute(arg)) throw Error('NOT_EXECUTED: set ATTOC to an absolute path to an independently built attoc');
