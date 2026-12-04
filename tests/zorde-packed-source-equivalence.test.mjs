@@ -99,3 +99,27 @@ test('four-byte grouping and final status agree for deterministic streams',()=>{
   console.log('PACKED_GROUPED_EQUIVALENCE schedules='+checked);
   assert.ok(checked>16000);
 });
+
+test('all emitted bounded guest bodies execute with expected result',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'atto-zorde-body-'));
+  try {
+    execFileSync(process.execPath,[fileURLToPath(new URL('./zorde-core-guest.mjs',import.meta.url))],{
+      env:{...process.env,ATTO_GUEST_EMIT_DIR:'',ATTO_GUEST_COMPACT_EMIT_DIR:'',ATTO_GUEST_BOUNDED_EMIT_DIR:dir},
+      timeout:30000,stdio:'pipe'
+    });
+    const manifest=JSON.parse(readFileSync(join(dir,'manifest.json'),'utf8'));
+    assert.equal(manifest.evidence.length,48);
+    let checkpoints=0;
+    for(const row of manifest.evidence){
+      const source=readFileSync(join(dir,row.name+'.atto'),'utf8');
+      if(source.includes('const packed_prefix =')) {
+        checkpoints++;
+        assert.equal(row.name,'case-14');
+        assert.equal((source.match(/const packed_prefix =/g)||[]).length,1);
+      }
+      assert.equal(translate(source,['main']).main(),row.expected,row.name);
+    }
+    assert.equal(checkpoints,1);
+    console.log('PACKED_GENERATED_BODY_PASS guests=48 checkpoints='+checkpoints);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
