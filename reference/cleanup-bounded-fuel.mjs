@@ -15,21 +15,35 @@ function boundedCleanup(graph,roots,fuel,stackBudget,workBudget){
  for(const g of graph)for(const e of g.calls)if(e.decrement===0&&graph[e.to].rank>=g.rank)bad("rank");
  const add=(a,b,limit)=>{if(a>limit||b>limit-a)bad("budget");return a+b};
  const mul=(a,b,limit)=>{if(b&&a>Math.floor(limit/b))bad("budget");return a*b};
- const memo=new Map();
- function visit(i,k){
-   const key=i+":"+k;if(memo.has(key))return memo.get(key);
+ // Discover only states reachable from requested roots. Then evaluate in
+ // ascending (fuel, rank), so verification never recurses on the host stack.
+ const width=graph.length, size=(fuel+1)*width;
+ const key=(i,k)=>k*width+i;
+ const seen=new Uint8Array(size),queue=[];
+ const mark=(i,k)=>{const id=key(i,k);if(!seen[id]){seen[id]=1;queue.push(id)}};
+ for(const i of roots)mark(i,fuel);
+ for(let q=0;q<queue.length;q++){
+   const id=queue[q],i=id%width,k=Math.floor(id/width);
+   for(const e of graph[i].calls)if(k>=e.minFuel)mark(e.to,k-e.decrement);
+ }
+ const byRank=Array.from({length:width},()=>[]);
+ for(let i=0;i<width;i++)byRank[graph[i].rank].push(i);
+ const costs=new Array(size);
+ for(let k=0;k<=fuel;k++)for(const bucket of byRank)for(const i of bucket){
+   const id=key(i,k);if(!seen[id])continue;
    const g=graph[i];let nested=0,work=add(0,g.localWork,workBudget);
    for(const e of g.calls){
      if(k<e.minFuel)continue;
-     const c=visit(e.to,k-e.decrement);
+     const c=costs[key(e.to,k-e.decrement)];
+     if(!c)bad("rank");
      nested=Math.max(nested,add(e.overhead,c.stack,stackBudget));
      work=add(work,mul(e.maxCalls,c.work,workBudget),workBudget);
    }
-   const out={stack:add(g.frame,nested,stackBudget),work};memo.set(key,out);return out;
+   costs[id]={stack:add(g.frame,nested,stackBudget),work};
  }
  // Roots are alternatives or sequential independent handlers; per-root work only.
- let stack=0,work=0;for(const i of roots){const r=visit(i,fuel);stack=Math.max(stack,r.stack);work=Math.max(work,r.work)}
- return {stack,work,states:memo.size};
+ let stack=0,work=0;for(const i of roots){const r=costs[key(i,fuel)];stack=Math.max(stack,r.stack);work=Math.max(work,r.work)}
+ return {stack,work,states:queue.length};
 }
 
 function tests(){
@@ -58,7 +72,18 @@ function tests(){
  no([n(0,1,0xffffffff,[e(0,1,1,2)])],[0],1,10,0xffffffff,"budget");
  yes([n(0,1,1,[e(0,1,1)])],[0],32,65,33);
  yes([n(0,0xffffffff,0xffffffff)],[0],0,0xffffffff,0xffffffff);
- return {accepted,denied,comparisons};
+ // Maximum legal depth: 64 local ranks at each of 33 fuel levels.
+ const chain=Array.from({length:64},(_,i)=>n(i,1,1,i?[e(i-1,0,0)]:[e(63,1,1)]));
+ const deep=boundedCleanup(chain,[63],32,4223,2112);
+ assert(deep.stack===4223&&deep.work===2112&&deep.states===2112,"max rank chain");
+ accepted++;
+ no(chain,[63],32,4222,2112,"budget");no(chain,[63],32,4223,2111,"budget");
+ // Unreachable over-budget state must not poison a reachable root.
+ const isolated=[n(0,1,1),n(0,0xffffffff,0xffffffff)];
+ yes(isolated,[0],32,1,1);no(isolated,[0,1],32,1,1,"budget");
+ const roots=[n(0,3,1),n(0,1,4)];
+ yes(roots,[0,1],0,3,4);
+ return {accepted,denied,comparisons,maxReachableStates:deep.states};
 }
 
 console.log(JSON.stringify(tests()));
