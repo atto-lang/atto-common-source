@@ -50,7 +50,7 @@ For the audited 68-repository routing index and distinctions between compiler ba
 
 ## Organization boundary and migration safeguards
 
-`atto-lang` owns language semantics, compiler backends, conformance and portable libraries. Hosted product infrastructure, deployment, identity and billing belong to separately governed product repositories. This repository is already maintained in `atto-lang`; historical migration proposals are not instructions to transfer, rename or overwrite it. Preserve explicit legacy `.ores` compatibility profiles and existing exported identifiers until a separately validated migration.
+`atto-lang` owns language semantics, compiler backends, conformance and portable libraries. Hosted product infrastructure, deployment, identity and billing belong to separately governed product repositories. This repository is already maintained in `atto-lang`; historical migration proposals are not instructions to transfer, rename or overwrite it. AttoLang (formerly Oreslang / ores-lang) uses `.atto` source and the `atto` developer CLI and `attoc` compiler CLI where implemented. Preserve explicit legacy Oreslang `.ores` compatibility profiles and existing exported identifiers until a separately validated migration.
 
 Any future repository transfer requires explicit authorization, verified repository identity and exact tree, consumer and workflow inventory, access/ruleset review, rollback planning and post-transfer verification. A mirror must be separately authorized; exact-tree identity alone does not confer permission to copy confidential source. A zero-step job is `NOT_EXECUTED`, not a pass.
 
