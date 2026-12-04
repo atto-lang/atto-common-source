@@ -27,8 +27,8 @@ class Stack {
     struct Record {
         std::optional<Owned> first,second;
         std::uint32_t serial=0;
-        bool eligible=false, invoked=false;
-        void clear() { second.reset(); first.reset(); serial=0; eligible=false; invoked=false; }
+        bool eligible=false, invoked=false, pin_used=false;
+        void clear() { second.reset(); first.reset(); serial=0; eligible=false; invoked=false; pin_used=false; }
     };
     std::array<Record,2> records{};
     const std::uint64_t context;
@@ -57,7 +57,8 @@ public:
     }
     bool commit(Ticket& t) { if(!pending||!records[count].first||!records[count].second) return false; t={context,generation,records[count].serial};++count;pending=false;return true; }
     bool rollback() { if(!pending) return false;records[count].clear();pending=false;return true; }
-    bool pin(Ticket t) { if(!match(t)||pins) return false; ++pins;return true; }
+    // Restricted one-shot pin per record; multiple leases need independent identities.
+    bool pin(Ticket t) { if(!match(t)||pins||records[count-1].pin_used) return false; records[count-1].pin_used=true; ++pins;return true; }
     bool unpin(Ticket t) { if(!match(t)||!pins) return false; --pins;return true; }
     bool invoke(Ticket t) { if(!match(t)) return false;auto& r=records[count-1];if(!r.eligible||r.invoked) return false;r.invoked=true;return true; }
     bool retire(Ticket t) { if(!match(t)||pins) return false;auto& r=records[count-1];if(r.eligible&&!r.invoked)return false;r.clear();--count;return true; }
@@ -82,7 +83,7 @@ int main() {
                 deny(a.retire(x));deny(a.release());
                 if(fail<2) { deny(a.commit(z));require(a.rollback());if(fail)require(l.drops[id(4)]==1);require(l.drops[id(5)]==0); }
                 else { require(a.commit(z));deny(a.retire(x));deny(a.invoke(z));require(a.retire(z));require(l.drops[id(4)]==1&&l.drops[id(5)]==1);require(l.order[0]==id(5)&&l.order[1]==id(4)); }
-                require(a.pin(x));deny(a.pin(x));deny(a.reserve(false));deny(a.retire(x));require(a.unpin(x));deny(a.unpin(x));
+                require(a.pin(x));deny(a.pin(x));deny(a.reserve(false));deny(a.retire(x));require(a.unpin(x));deny(a.unpin(x));deny(a.pin(x));
                 if(mask&1){deny(a.retire(x));require(a.invoke(x));deny(a.invoke(x));}else deny(a.invoke(x));
                 const auto before=l.used;require(a.retire(x));require(l.order[before]==id(1)&&l.order[before+1]==id(0));deny(a.retire(x));
                 require(a.release());require(a.admit());require(a.reserve(false));require(a.init(r6)&&a.init(r7));require(a.commit(z));
