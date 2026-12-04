@@ -2,12 +2,12 @@
 function boundedCleanup(graph,roots,fuel,stackBudget,workBudget){
  const bad=m=>{throw Error(m)};
  const u=x=>Number.isSafeInteger(x)&&x>=0&&x<=0xffffffff;
- const dense=a=>Array.isArray(a)&&Array.from({length:a.length},(_,i)=>Object.hasOwn(a,i)).every(Boolean);
+ const dense=a=>Array.isArray(a)&&a.length<=64&&Array.from({length:a.length},(_,i)=>Object.hasOwn(a,i)).every(Boolean);
  if(!dense(graph)||!graph.length||graph.length>64||!dense(roots)||!roots.length||roots.length>64||!u(fuel)||fuel>32||!u(stackBudget)||!u(workBudget))bad("shape");
  const idx=i=>Number.isInteger(i)&&i>=0&&i<graph.length;
  if(roots.some(i=>!idx(i))||new Set(roots).size!==roots.length)bad("roots");
  for(const g of graph){
-   if(!g||!u(g.rank)||g.rank>=graph.length||!u(g.frame)||!u(g.localWork)||!dense(g.calls)||g.calls.length>64||g.complete!==true||g.noalloc!==true||g.nosuspend!==true||g.nounwind!==true||g.boundsProved!==true)bad("node");
+   if(!g||!u(g.rank)||g.rank>=graph.length||!u(g.frame)||!u(g.localWork)||g.localWork===0||!dense(g.calls)||g.calls.length>64||g.complete!==true||g.noalloc!==true||g.nosuspend!==true||g.nounwind!==true||g.boundsProved!==true)bad("node");
    for(const e of g.calls){
      if(!e||!idx(e.to)||!u(e.overhead)||!u(e.maxCalls)||e.maxCalls===0||!u(e.minFuel)||e.minFuel>32||!u(e.decrement)||e.decrement>e.minFuel)bad("edge");
    }
@@ -52,6 +52,9 @@ function tests(){
  no([n(0,1,1,[e(0,0,0)])],[0],0,10,10,"rank");
  no([n(0,1,1,[e(0,1,0)])],[0],0,10,10,"edge");
  no([{...n(0,1,1),boundsProved:false}],[0],0,10,10,"node");
+ no([n(0,1,0)],[0],0,10,10,"node");
+ no(new Array(65),[0],0,10,10,"shape");
+ no([n(0,1,1,new Array(2))],[0],0,10,10,"node");
  no([n(0,1,0xffffffff,[e(0,1,1,2)])],[0],1,10,0xffffffff,"budget");
  yes([n(0,1,1,[e(0,1,1)])],[0],32,65,33);
  yes([n(0,0xffffffff,0xffffffff)],[0],0,0xffffffff,0xffffffff);
