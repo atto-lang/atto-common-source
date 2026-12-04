@@ -68,6 +68,24 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/unicode.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/zorde.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/net/http3_frames.atto",
       "layer": "std",
       "imports": [],
