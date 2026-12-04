@@ -15,8 +15,12 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete[](void* p) noexcept { std::free(p); }
 void operator delete(void* p,std::size_t) noexcept { std::free(p); }
 void operator delete[](void* p,std::size_t) noexcept { std::free(p); }
-struct Ticket { std::uint32_t generation,serial; };
+struct Ticket { std::uint32_t context,generation,serial; };
 struct Stack {
+    const std::uint32_t context;
+    explicit Stack(std::uint32_t id) : context(id) { require(id!=0); }
+    Stack(const Stack&)=delete;
+    Stack& operator=(const Stack&)=delete;
     struct Record { std::uint32_t old,start,end,serial; bool eligible,invoked; };
     alignas(64) std::array<std::byte,128> bytes{};
     std::array<Record,4> records{};
@@ -39,14 +43,14 @@ struct Stack {
     }
     bool commit(Ticket& out) {
         if(!reserved||initialized!=pending.end-pending.start) return false;
-        records[count++]=pending; top=pending.end; out={generation,pending.serial}; pending={}; initialized=0; reserved=false; return true;
+        records[count++]=pending; top=pending.end; out={context,generation,pending.serial}; pending={}; initialized=0; reserved=false; return true;
     }
     bool rollback() {
         if(!reserved) return false;
         for(auto i=pending.start;i<pending.start+initialized;++i) bytes[i]=std::byte{};
         pending={}; initialized=0; reserved=false; return true;
     }
-    bool matches(Ticket t) const { return live&&!reserved&&count&&t.generation==generation&&t.serial==records[count-1].serial; }
+    bool matches(Ticket t) const { return live&&!reserved&&count&&t.context==context&&t.generation==generation&&t.serial==records[count-1].serial; }
     bool invoke(Ticket t) {
         if(!matches(t)) return false;
         auto& r=records[count-1]; if(!r.eligible||r.invoked) return false;
@@ -71,7 +75,7 @@ int main() {
     const auto deny=[&](bool result){require(!result);++denials;};
     for(unsigned a=1;a<=64;a*=2) for(unsigned size=0;size<=64;++size)
      for(unsigned fail=0;fail<=size;++fail) for(unsigned mask=0;mask<4;++mask) {
-        Stack s{}; Ticket first{},second{},third{},fourth{};
+        Stack s{1}; Ticket first{},second{},third{},fourth{};
         require(s.admit()); require(s.reserve(3,1,mask&1));
         for(unsigned i=0;i<3;++i) require(s.append(std::byte{7}));
         require(s.commit(first)); require(s.reserve(size,a,mask&2));
@@ -100,7 +104,32 @@ int main() {
         for(auto b:s.bytes) require(b==std::byte{});
         ++cases;
      }
-    Stack s{}; s.generation=std::numeric_limits<std::uint32_t>::max(); deny(s.admit());
+    Stack s{1}; s.generation=std::numeric_limits<std::uint32_t>::max(); deny(s.admit());
+    // Distinct simultaneously live contexts with deliberately colliding local ticket fields.
+    std::uint64_t cross=0;
+    for(unsigned a=1;a<=64;a*=2) for(unsigned size=0;size<=64;++size)
+      for(unsigned mask=0;mask<4;++mask) {
+        Stack left{1},right{2}; Ticket l{},r{};
+        require(left.admit()&&right.admit());
+        require(left.reserve(size,a,mask&1)&&right.reserve(size,a,mask&2));
+        for(unsigned i=0;i<size;++i) {
+            require(left.append(std::byte{7})); require(right.append(std::byte{9}));
+        }
+        require(left.commit(l)&&right.commit(r));
+        require(l.generation==r.generation&&l.serial==r.serial&&l.context!=r.context);
+        deny(left.invoke(r)); deny(right.invoke(l));
+        deny(left.retire(r)); deny(right.retire(l));
+        require(left.count==1&&right.count==1);
+        for(unsigned i=0;i<size;++i) {
+            require(left.bytes[i]==std::byte{7}); require(right.bytes[i]==std::byte{9});
+        }
+        if(mask&1) require(left.invoke(l)); else deny(left.invoke(l));
+        if(mask&2) require(right.invoke(r)); else deny(right.invoke(r));
+        require(left.retire(l)&&right.retire(r));
+        require(left.release()&&right.release());
+        ++cross;
+      }
+    std::printf("cross_context_cases=%llu\n",(unsigned long long)cross);
     require(allocations==baseline); forbidden=false;
     std::printf("cases=%llu denials=%llu ordinary_new_trap=1 unexpected_new=%u\n",(unsigned long long)cases,(unsigned long long)denials,allocations-baseline);
 }
