@@ -15,10 +15,10 @@ class SnapshotBudgetTests(unittest.TestCase):
             "x" * (LIMIT - 2),
             "é" * ((LIMIT - 2) // 2),
             ["x" * (LIMIT - 4)],
-            {"x" * (LIMIT - 8): 0},
+            {"x" * (LIMIT - 6): 0},
         ):
             size = len(encoded(value))
-            self.assertLessEqual(size, LIMIT)
+            self.assertEqual(size, LIMIT)
             self.assertEqual(QueryEngine._snapshot(value), value)
         for value in ("x" * (LIMIT - 1), "é" * (LIMIT // 2),
                       ["x" * (LIMIT - 3)], {"x" * LIMIT: 0},
