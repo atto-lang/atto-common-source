@@ -1,7 +1,7 @@
 // Candidate portable reference. Input must be plain decoded JSON, not hostile JS objects.
 function makeCertificateApi(){
  const VERSION="atto-closure-frame-pair-certificate-v1", MAX=(1n<<64n)-1n;
- const dense=a=>Array.isArray(a)&&Array.from(a).every((_,i)=>Object.hasOwn(a,i));
+ const dense=(a,max)=>Array.isArray(a)&&a.length<=max&&Array.from(a).every((_,i)=>Object.hasOwn(a,i));
  const keys=(o,w)=>o!==null&&typeof o==="object"&&!Array.isArray(o)&&
    Object.keys(o).length===w.length&&w.every(k=>Object.hasOwn(o,k));
  const uint=x=>typeof x==="string"&&/^(0|[1-9][0-9]{0,19})$/.test(x)&&BigInt(x)<=MAX;
@@ -9,8 +9,8 @@ function makeCertificateApi(){
  const cellOps=["begin","use","drop"], otherOps=["nop","suspend","exit"];
  function parse(p){
   if(!keys(p,["capacity","baseAlignment","cells","nodes"])||!uint(p.capacity)||!uint(p.baseAlignment)||
-    !power(BigInt(p.baseAlignment))||!dense(p.cells)||p.cells.length<1||p.cells.length>32||
-    !dense(p.nodes)||p.nodes.length<1||p.nodes.length>128)return null;
+    !power(BigInt(p.baseAlignment))||!dense(p.cells,32)||p.cells.length<1||
+    !dense(p.nodes,128)||p.nodes.length<1)return null;
   const capacity=BigInt(p.capacity),base=BigInt(p.baseAlignment),cells=[];
   for(const c of p.cells){
    if(!keys(c,["offset","size","align"])||!uint(c.offset)||!uint(c.size)||!uint(c.align))return null;
@@ -24,7 +24,7 @@ function makeCertificateApi(){
    if(!withCell&&!otherOps.includes(n.op))return null;
    if(!keys(n,withCell?["op","cell","next"]:["op","next"])||
       (withCell&&(!Number.isInteger(n.cell)||n.cell<0||n.cell>=cells.length))||
-      !dense(n.next)||n.next.length>p.nodes.length||new Set(n.next).size!==n.next.length||
+      !dense(n.next,p.nodes.length)||new Set(n.next).size!==n.next.length||
       !n.next.every(j=>Number.isInteger(j)&&j>=0&&j<p.nodes.length)||
       (n.op==="exit"?n.next.length!==0:n.next.length===0))return null;
   }
@@ -50,10 +50,10 @@ function makeCertificateApi(){
  function check(problem,cert,mutation=0){
   const q=parse(problem);
   if(!q||!keys(cert,["version","masks"])||cert.version!==VERSION||
-    !dense(cert.masks)||cert.masks.length!==q.projections.length)return false;
+    !dense(cert.masks,q.projections.length)||cert.masks.length!==q.projections.length)return false;
   for(let k=0;k<q.projections.length;k++){
    const p=q.projections[k],masks=cert.masks[k],lim=(1<<p.count)-1;
-   if(!dense(masks)||masks.length!==q.nodes.length||
+   if(!dense(masks,q.nodes.length)||masks.length!==q.nodes.length||
      !masks.every(x=>Number.isInteger(x)&&x>=0&&x<=lim)||!(masks[0]&1))return false;
    for(let i=0;i<q.nodes.length;i++)for(let m=0;m<p.count;m++)if(masks[i]&(1<<m)){
     if(mutation!==1&&p.overlap&&m===3)return false;
