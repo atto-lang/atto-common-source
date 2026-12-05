@@ -163,6 +163,9 @@ def restore_snapshot(data, *, secret, context, current_inputs, schema_version="i
         raise ValueError("cyclic snapshot graph")
     # Independently supplied complete facts, including removals, are authoritative.
     # Any edit from the old inventory dirties its full reverse closure before use.
+    # The validated topological pass already derived exact graph heights.
+    # Restore them before any record becomes eligible for a warm cache hit.
+    q._heights = depth
     q._verified.update(q._cache)
     q.apply_inputs(current_inputs, tuple(sorted(old.keys() - current_inputs.keys())))
     return q

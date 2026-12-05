@@ -59,6 +59,29 @@ class QueryDepthTests(unittest.TestCase):
         self.assertEqual(actual, expected)
         self.assertEqual(q._heights[("inline", "0")], 64)
 
+    def test_restored_suffix_preserves_height_admission(self):
+        from experiments.incremental_snapshot import encode_snapshot, restore_snapshot
+        auth = dict(secret=b"k" * 32, context="depth-regression")
+        data = facts(60)
+        q = QueryEngine()
+        q.apply_inputs(data)
+        expected = q.result("inline", "1")
+        self.assertEqual(q._heights[("inline", "1")], 64)
+        snapshot = encode_snapshot(q, **auth)
+        restored = restore_snapshot(snapshot, current_inputs=data, **auth)
+        self.assertEqual(restored._heights, q._heights)
+        self.assertEqual(restored.result("inline", "1"), expected)
+        self.assertFalse(restored.computations)
+        self.assertFalse(restored.validations)
+        with self.assertRaisesRegex(QueryCycleError, "depth"):
+            restored.result("inline", "0")
+        edited = dict(data, **{"inlines:0": ["2"]})
+        recovered = restore_snapshot(snapshot, current_inputs=edited, **auth)
+        fresh = QueryEngine()
+        fresh.apply_inputs(edited)
+        self.assertEqual(recovered.result("inline", "0"), fresh.result("inline", "0"))
+        self.assertEqual(recovered._heights[("inline", "0")], 64)
+
     def test_green_revalidation_refreshes_height_without_value_change(self):
         class StableValueEngine(QueryEngine):
             def _compute(self, kind, identity):
