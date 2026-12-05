@@ -27,3 +27,27 @@ function differential(inspect){
  return compared;
 }
 test("recursive effect closure agrees with independent graph reachability",()=>assert.equal(differential(checkCriticalEffectClosure),41472));
+
+test("unknown metadata dominates known blocking and suspension, independent of dispatch order",()=>{
+ const n=(name,effects,calls=[])=>({name,effects,calls,trusted:true});
+ let comparisons=0;
+ // All directed edges for 3 vertices; all subsets of two forbidden effects.
+ // Independently compute reachability by enumerating simple paths.
+ for(let mask=0;mask<512;mask++)for(let mode=0;mode<64;mode++){
+  const adj=Array.from({length:3},(_,i)=>[0,1,2].filter(j=>mask&(1<<(3*i+j))));
+  const nodes=adj.map((targets,i)=>n("f"+i,["pure",...(mode&(1<<(2*i))?["block"]:[]),...(mode&(2<<(2*i))?["suspend"]:[])],targets.length?[{sealed:true,targets:targets.map(j=>"f"+j)}]:[]));
+  for(let root=0;root<3;root++){
+   const reach=new Set();
+   function visit(i,path){if(path.has(i))return;reach.add(i);for(const j of adj[i])visit(j,new Set([...path,i]));}
+   visit(root,new Set());
+   const effects=[...reach].flatMap(i=>nodes[i].effects);
+   const expected=effects.includes("suspend")?"E_CRITICAL_SUSPENSION":effects.includes("block")?"E_CRITICAL_BLOCKING":"accept";
+   assert.deepEqual(checkCriticalEffectClosure(nodes,"f"+root),{diagnostic:expected,reachable:[...reach].sort().map(i=>"f"+i)});comparisons++;
+  }
+ }
+ assert.equal(comparisons,98304);
+ for(const effects of [["block"],["suspend"],["block","suspend"]])for(const targets of [["known","missing"],["missing","known"]]){
+  const nodes=[n("root",effects,[{sealed:true,targets}]),n("known",["pure"])];
+  assert.equal(checkCriticalEffectClosure(nodes,"root").diagnostic,"E_EFFECT_UNKNOWN");
+ }
+});
