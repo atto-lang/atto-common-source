@@ -1,0 +1,22 @@
+P01 retired turn cannot be readmitted
+unsat
+P02 rejected admission preserves high-water mark
+unsat
+P03 exhausted invocation identity cannot wrap
+unsat
+P04 zero invocation identity cannot be admitted
+unsat
+P05 exhausted epoch preserves last turn and scratch top
+unsat
+P06 successful retirement cannot wrap epoch
+unsat
+P07 frame charge remains bounded
+unsat
+P08 failed metadata preparation cannot charge frame
+unsat
+N01 missing nonreuse guard permits retired identity
+sat
+N02 premature scratch reset violates failure preservation
+sat
+N03 premature frame charge can mutate on metadata failure
+sat
