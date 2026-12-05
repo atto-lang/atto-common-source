@@ -7,6 +7,9 @@ on:
       - 'tests/unicode17-xid.test.mjs'
       - 'scripts/emit-unicode17-native.mjs'
       - 'tests/unicode17-native.*'
+      - 'scripts/emit-unicode17-managed.mjs'
+      - 'tests/unicode17-managed-host.mjs'
+      - 'verification/formal/unicode-xid-decision-tree.smt2'
       - '.github/workflows/unicode17-xid.yml'
   workflow_dispatch:
 permissions:
@@ -52,3 +55,25 @@ jobs:
           rustc --version
           rustc --edition=2021 -D warnings -O tests/unicode17-native.rs -o "$RUNNER_TEMP/xid-rust"
           "$RUNNER_TEMP/xid-rust"
+      - name: Managed JS and JVM host classification
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/xid-managed"
+          node tests/unicode17-managed-host.mjs "$RUNNER_TEMP/xid-managed"
+          javac -d "$RUNNER_TEMP/xid-managed" "$RUNNER_TEMP/xid-managed/Xid17.java" "$RUNNER_TEMP/xid-managed/CheckXid.java"
+          java -cp "$RUNNER_TEMP/xid-managed" CheckXid "$RUNNER_TEMP/xid-managed/oracle.bin"
+      - name: Managed CLR host classification
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/xid-managed/csharp"
+          dotnet new console --framework net8.0 --no-restore --output "$RUNNER_TEMP/xid-managed/csharp"
+          cp "$RUNNER_TEMP/xid-managed/Xid17.cs" "$RUNNER_TEMP/xid-managed/Program.cs" "$RUNNER_TEMP/xid-managed/csharp/"
+          dotnet run --project "$RUNNER_TEMP/xid-managed/csharp" --configuration Release -- "$RUNNER_TEMP/xid-managed/oracle.bin"
+      - name: Verify decision-tree model and mutants
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          z3 verification/formal/unicode-xid-decision-tree.smt2 | tee "$RUNNER_TEMP/xid-proof"
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\n' > "$RUNNER_TEMP/xid-expected"
+          diff -u "$RUNNER_TEMP/xid-expected" "$RUNNER_TEMP/xid-proof"
