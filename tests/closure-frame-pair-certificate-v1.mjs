@@ -73,7 +73,8 @@ function exercise(api){
   {...cleanup,nodes:[{op:"begin",cell:3,next:[0]}]},
   {...cleanup,nodes:[{op:"nop",next:[0,0]}]},
   {...cleanup,nodes:[{op:"exit",next:[0]}]},
-  {...cleanup,nodes:Array(1)},{...cleanup,nodes:[{op:"nop",next:Array(1)}]}
+  {...cleanup,nodes:Array(1)},{...cleanup,nodes:[{op:"nop",next:Array(1)}]},
+  {...cleanup,nodes:Array(129)},{...cleanup,cells:Array(33)},{...cleanup,nodes:[{op:"nop",next:Array(129)}]}
  ];
  for(const p of malformed)if(propose(p)!==null||verify(p,cert))throw Error("malformed problem");
  const badCertificates=[null,{...cert,version:"wrong"},{...cert,masks:cert.masks.slice(1)},
@@ -84,6 +85,6 @@ function exercise(api){
   cells:[cell("18446744073709551614",1)],nodes:[{op:"exit",next:[]}]};
  if(!verify(high,propose(high)))throw Error("high boundary");
  if(cases!==3*(34**2+12**3*8)||accepted===0||accepted===cases||overlapMutations===0)throw Error("vacuous");
- return {cases,accepted,rejected:cases-accepted,overlapMutations,omissionMutations:1,malformed:16,directed:3};
+ return {cases,accepted,rejected:cases-accepted,overlapMutations,omissionMutations:1,malformed:19,directed:3};
 }
 console.log(JSON.stringify(exercise({verify,propose,mutationCheck})));
