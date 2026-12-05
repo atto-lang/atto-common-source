@@ -10,6 +10,16 @@ import {tmpdir} from 'node:os';
 import {join, isAbsolute} from 'node:path';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 
+// Keep the three historical guest emission profiles byte-for-byte stable.
+ // The separate unicode-codec-guest.mjs owns the extended 105-check corpus.
+function legacyUnicode() {
+  const full=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8');
+  const marker='\n// Scalar codec candidate.';
+  const at=full.indexOf(marker);
+  assert.ok(at>0 && full.slice(0,at).endsWith('}\n'),'legacy UTF-8 kernel boundary changed');
+  return full.slice(0,at);
+}
+
 const cases = [
   {
     "bytes": [],
@@ -729,7 +739,7 @@ if(!isMainThread) {
   assert.ok(!process.env.ATTO_GUEST_COMPACT_EMIT_DIR && !process.env.ATTO_GUEST_EMIT_DIR,'choose exactly one emission profile');
   const dir=process.env.ATTO_GUEST_BOUNDED_EMIT_DIR;
   assert.ok(isAbsolute(dir),'absolute output directory required');
-  const unicode=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8');
+  const unicode=legacyUnicode();
   const zorde=readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
   const manifest=[];
   for(const {name,expected,source} of boundedGuests(unicode,zorde)) {
@@ -743,7 +753,7 @@ if(!isMainThread) {
   assert.ok(!process.env.ATTO_GUEST_EMIT_DIR,'choose exactly one emission profile');
   const dir=process.env.ATTO_GUEST_COMPACT_EMIT_DIR;
   assert.ok(isAbsolute(dir),'absolute output directory required');
-  const core=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
+  const core=legacyUnicode()+'\n'+readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
   const evidence=[];
   for(const negative of [false,true]) {
     const name=negative?'negative-control':'positive';
@@ -757,7 +767,7 @@ if(!isMainThread) {
   // This mode MUST NOT be reported as compiler or guest execution.
   const dir=process.env.ATTO_GUEST_EMIT_DIR;
   if(!isAbsolute(dir))throw Error('absolute output directory required');
-  const unicode=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8');
+  const unicode=legacyUnicode();
   const zorde=readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
   const evidence=[];
   for(const negative of [false,true]){
@@ -771,7 +781,7 @@ if(!isMainThread) {
   const arg=process.env.ATTOC;
   if(!arg || !isAbsolute(arg)) throw Error('NOT_EXECUTED: set ATTOC to an absolute path to an independently built attoc');
   const compiler=realpathSync(arg);
-  const unicode=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url),'utf8');
+  const unicode=legacyUnicode();
   const zorde=readFileSync(new URL('../stdlib/core/zorde.atto',import.meta.url),'utf8');
   const core=unicode+'\n'+zorde;
   const compilerSha=sha(readFileSync(compiler));
