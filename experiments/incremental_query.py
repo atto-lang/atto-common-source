@@ -63,31 +63,59 @@ class QueryEngine:
     @staticmethod
     def _snapshot(value: Any) -> Any:
         """Accept only bounded canonical JSON, and take a defensive snapshot."""
+        # Charge canonical JSON bytes before copying each occurrence. Shared
+        # Python objects are expanded as JSON values, not as graph references;
+        # the old post-copy size check could allocate an exponential DAG.
+        remaining = 1_048_576
+
+        def charge(count: int) -> None:
+            nonlocal remaining
+            if count > remaining:
+                raise ValueError("Input exceeds the 1 MiB reference-model limit")
+            remaining -= count
+
+        def scalar_bytes(v: Any) -> None:
+            # A JSON string cannot be shorter than its code point count.
+            # Bound the temporary serialization even before escaping.
+            if type(v) is str and len(v) + 2 > remaining:
+                raise ValueError("Input exceeds the 1 MiB reference-model limit")
+            charge(len(json.dumps(v, ensure_ascii=False, separators=(",", ":"),
+                                  allow_nan=False).encode("utf-8")))
+
         def walk(v: Any, depth: int = 0) -> Any:
             if depth > 64:
                 raise ValueError("Input nesting exceeds 64 levels")
             if v is None or type(v) in (str, int, bool):
+                scalar_bytes(v)
                 return v
             if type(v) is float:
                 if not math.isfinite(v):
                     raise ValueError("Nonfinite numbers are not valid inputs")
+                scalar_bytes(v)
                 return v
             if type(v) is list:
-                return [walk(item, depth + 1) for item in v]
+                charge(2)
+                out = []
+                for i, item in enumerate(v):
+                    if i:
+                        charge(1)
+                    out.append(walk(item, depth + 1))
+                return out
             if type(v) is dict:
-                if not all(type(key) is str for key in v):
-                    raise TypeError("Every JSON object key must be a string")
-                return {key: walk(item, depth + 1) for key, item in v.items()}
+                charge(2)
+                out = {}
+                for i, (key, item) in enumerate(v.items()):
+                    if type(key) is not str:
+                        raise TypeError("Every JSON object key must be a string")
+                    if i:
+                        charge(1)
+                    scalar_bytes(key)
+                    charge(1)
+                    out[key] = walk(item, depth + 1)
+                return out
             raise TypeError("Inputs must be canonical JSON values")
 
-        snapshot = walk(value)
-        data = json.dumps(
-            snapshot, sort_keys=True, ensure_ascii=False,
-            separators=(",", ":"), allow_nan=False,
-        ).encode("utf-8")
-        if len(data) > 1_048_576:
-            raise ValueError("Input exceeds the 1 MiB reference-model limit")
-        return snapshot
+        return walk(value)
 
     def _digest(self, value: Any) -> str:
         # Tagged envelopes make missing facts impossible to forge with JSON.
