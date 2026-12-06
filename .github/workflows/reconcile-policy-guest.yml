@@ -1,0 +1,85 @@
+name: Reconciliation policy real guest qualification
+on:
+  pull_request:
+    paths:
+      - 'stdlib/std/reconcile_policy.atto'
+      - 'fixtures/reconcile-policy-v1/**'
+      - 'tests/reconcile-policy-*.mjs'
+      - 'verification/reconcile-policy-v1.smt2'
+      - '.github/workflows/reconcile-policy-guest.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Host byte and arithmetic reference; no guest claim
+        run: |
+          git rev-parse HEAD
+          git rev-parse HEAD^{tree}
+          node --version
+          node --test tests/reconcile-policy-reference.test.mjs
+          node --test tests/library-layers.test.mjs
+          node src/library-layers.mjs .
+      - name: SMT proof and satisfiable negative controls
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          z3 -smt2 verification/reconcile-policy-v1.smt2 > /tmp/reconcile-smt.out
+          cat /tmp/reconcile-smt.out
+          node -e 'const fs=require("node:fs"),assert=require("node:assert/strict");const a=fs.readFileSync("/tmp/reconcile-smt.out","utf8").trim().split(/\r?\n/);assert.deepEqual(a,["subtraction-1-safe","unsat","subtraction-2-safe","unsat","live-addition-safe","unsat","oracle-equivalence","unsat","start-preserves-quota","unsat","stop-requires-surplus","unsat","fixed-point-equivalence","unsat","wait-means-pending-or-full","unsat","mutant-ignore-starting","sat","mutant-release-stopping","sat","mutant-fixed-with-pending","sat"])'
+  js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.js
+          ref: 369c2e548fb0c4b70ef8a6dd3860dcc7c8eafd7a
+          path: compiler-js
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Execute real generated ESM and compare all tuples
+        run: |
+          test "$(git -C compiler-js rev-parse HEAD)" = 369c2e548fb0c4b70ef8a6dd3860dcc7c8eafd7a
+          git -C compiler-js rev-parse HEAD^{tree}
+          node --version
+          node tests/reconcile-policy-guest.mjs js compiler-js/src/program-v2.mjs
+  rs-wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.rs
+          ref: 45386811ef1063da1f6f1b6fa20e0e3abdabcdbb
+          path: compiler-rs
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build pinned Rust compiler and execute real Wasm guest
+        run: |
+          test "$(git -C compiler-rs rev-parse HEAD)" = 45386811ef1063da1f6f1b6fa20e0e3abdabcdbb
+          git -C compiler-rs rev-parse HEAD^{tree}
+          rustc --version
+          cargo build --manifest-path compiler-rs/Cargo.toml --locked --release --bin attoc
+          node --version
+          node tests/reconcile-policy-guest.mjs rs-wasm compiler-rs/target/release/attoc
