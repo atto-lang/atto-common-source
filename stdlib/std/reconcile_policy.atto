@@ -1,0 +1,24 @@
+// Candidate portable std reconciliation policy. No allocation, I/O, actor effects or authority.
+// Counts are one coherent observation; STARTING and STOPPING retain reservations.
+// -2 invalid counts, -1 request one stop, 0 quiescent, 1 request one start, 2 wait/resnapshot.
+// The lifecycle authority must revalidate revision/epoch and reserve atomically before applying.
+pub fnc reconcile_action(int desired, int ready, int starting, int stopping, int capacity) -> int {
+  if desired < 0 then return -2; fi
+  if ready < 0 then return -2; fi
+  if starting < 0 then return -2; fi
+  if stopping < 0 then return -2; fi
+  if capacity < 0 then return -2; fi
+  if desired > capacity then return -2; fi
+  if ready > capacity then return -2; fi
+  if starting > capacity - ready then return -2; fi
+  if stopping > capacity - ready - starting then return -2; fi
+  // After checked subtraction guards, ready + starting is representable.
+  if ready + starting > desired then return -1; fi
+  if ready + starting < desired then
+    if stopping < capacity - ready - starting then return 1; fi
+    return 2;
+  fi
+  if starting > 0 then return 2; fi
+  if stopping > 0 then return 2; fi
+  return 0;
+}
