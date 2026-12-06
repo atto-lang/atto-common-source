@@ -1,0 +1,40 @@
+// Candidate portable std reconciliation policy. No allocation, I/O, actor effects or authority.
+// Counts are one coherent observation; STARTING and STOPPING retain reservations.
+// -2 invalid counts, -1 request one stop, 0 quiescent, 1 request one start, 2 wait/resnapshot.
+// The lifecycle authority must revalidate revision/epoch and reserve atomically before applying.
+pub fnc reconcile_action(int desired, int ready, int starting, int stopping, int capacity) -> int {
+  if desired < 0 then return -2; fi
+  if ready < 0 then return -2; fi
+  if starting < 0 then return -2; fi
+  if stopping < 0 then return -2; fi
+  if capacity < 0 then return -2; fi
+  if desired > capacity then return -2; fi
+  if ready > capacity then return -2; fi
+  if starting > capacity - ready then return -2; fi
+  if stopping > capacity - ready - starting then return -2; fi
+  // After checked subtraction guards, ready + starting is representable.
+  if ready + starting > desired then return -1; fi
+  if ready + starting < desired then
+    if stopping < capacity - ready - starting then return 1; fi
+    return 2;
+  fi
+  if starting > 0 then return 2; fi
+  if stopping > 0 then return 2; fi
+  return 0;
+}
+
+// Source candidate only; expected executed exit 42 after all controls.
+pub fnc main() -> int {
+  if reconcile_action(2, 1, 0, 0, 2) != 1 then return 1; fi
+  if reconcile_action(2, 1, 1, 0, 2) != 2 then return 2; fi
+  if reconcile_action(2, 1, 0, 1, 2) != 2 then return 3; fi
+  if reconcile_action(1, 2, 0, 0, 2) != -1 then return 4; fi
+  if reconcile_action(2, 2, 0, 0, 2) != 0 then return 5; fi
+  if reconcile_action(0, 0, 0, 1, 2) != 2 then return 6; fi
+  if reconcile_action(2, 2, 1, 0, 2) != -2 then return 7; fi
+  if reconcile_action(-1, 0, 0, 0, 2) != -2 then return 8; fi
+  if reconcile_action(3, 0, 0, 0, 2) != -2 then return 9; fi
+  if reconcile_action(9223372036854775807, 9223372036854775806, 1, 0, 9223372036854775807) != 2 then return 10; fi
+  if reconcile_action(9223372036854775807, 9223372036854775807, 1, 0, 9223372036854775807) != -2 then return 11; fi
+  return 42;
+}
