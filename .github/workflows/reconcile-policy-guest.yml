@@ -5,6 +5,7 @@ on:
       - 'stdlib/std/reconcile_policy.atto'
       - 'fixtures/reconcile-policy-v1/**'
       - 'tests/reconcile-policy-*.mjs'
+      - 'tests/java/ReconcilePolicySharedGuestTest.java'
       - 'verification/reconcile-policy-v1.smt2'
       - '.github/workflows/reconcile-policy-guest.yml'
   workflow_dispatch:
@@ -129,3 +130,36 @@ jobs:
           cargo build --manifest-path compiler-cranelift/Cargo.toml --locked --release --bin attoc-cranelift
           node --version
           node tests/reconcile-policy-native.mjs cranelift compiler-cranelift/target/release/attoc-cranelift
+  java-jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.java
+          ref: 86b5a2da6d18f22d2a6c4812678b4dd1a3636d57
+          path: compiler-java
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Execute JVM linked guest with pinned compiler (not Native Image)
+        run: |
+          set -euo pipefail
+          test "$(git -C compiler-java rev-parse HEAD)" = 86b5a2da6d18f22d2a6c4812678b4dd1a3636d57
+          git -C compiler-java log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test "$(git hash-object fixtures/reconcile-policy-v1/smoke.atto)" = bc4eee426239a579468023066c6d5cf3690f577a
+          test ! -e compiler-java/src/test/java/dev/oreslang/ReconcilePolicySharedGuestTest.java
+          test ! -e compiler-java/fixtures/reconcile-policy-v1
+          mkdir -p compiler-java/fixtures/reconcile-policy-v1
+          cp fixtures/reconcile-policy-v1/smoke.atto compiler-java/fixtures/reconcile-policy-v1/
+          cp tests/java/ReconcilePolicySharedGuestTest.java compiler-java/src/test/java/dev/oreslang/
+          java -version
+          cd compiler-java
+          mvn -B -ntp -Dtest=ReconcilePolicySharedGuestTest -DfailIfNoTests=true test | tee "$RUNNER_TEMP/reconcile-java.log"
+          grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=bc4eee426239a579468023066c6d5cf3690f577a' "$RUNNER_TEMP/reconcile-java.log"
