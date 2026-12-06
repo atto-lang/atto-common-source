@@ -117,3 +117,5 @@ Each operation has **one authoritative semantic owner**. HTTP protocol layer own
 7. Compare stripped/off/boundaries/calls/full measured per-operation CPU, allocation, memory, latency and bounded pressure; make no zero-overhead claim until measured.
 
 Authoritative references: [OpenTelemetry Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/), [SDK configuration](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/), [W3C Trace Context](https://www.w3.org/TR/trace-context/) and the existing [core logging contract](CORE_LOGGING_AND_OTEL.md).
+
+For file/line-selective core runtime diagnostics and the bounded critical-section trace model, see [Selective core diagnostics v1](SELECTIVE_CORE_DIAGNOSTICS_V1.md). Its source-free model evidence does not qualify a compiler, guest, or physical trace.
