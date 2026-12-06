@@ -5,6 +5,7 @@ on:
       - 'stdlib/std/reconcile_policy.atto'
       - 'fixtures/reconcile-policy-v1/**'
       - 'tests/reconcile-policy-*.mjs'
+      - 'tests/reconcile-policy-net-aot.sh'
       - 'tests/java/ReconcilePolicySharedGuestTest.java'
       - 'verification/reconcile-policy-v1.smt2'
       - '.github/workflows/reconcile-policy-guest.yml'
@@ -163,3 +164,32 @@ jobs:
           cd compiler-java
           mvn -B -ntp -Dtest=ReconcilePolicySharedGuestTest -DfailIfNoTests=true test | tee "$RUNNER_TEMP/reconcile-java.log"
           grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=bc4eee426239a579468023066c6d5cf3690f577a' "$RUNNER_TEMP/reconcile-java.log"
+  net-native-aot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.net
+          ref: d1cac2e12bef6aaa5a5b5646a93a9a8a7bc3d8eb
+          path: compiler-net
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Native AOT dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev binutils jq
+      - name: Publish and execute exact native compiler and guest
+        run: |
+          set -euo pipefail
+          test "$(git -C compiler-net rev-parse HEAD)" = d1cac2e12bef6aaa5a5b5646a93a9a8a7bc3d8eb
+          git -C compiler-net log -1 --format='SOURCE_HEAD_TREE %H %T'
+          dotnet --version
+          cd compiler-net
+          bash ../tests/reconcile-policy-net-aot.sh ../fixtures/reconcile-policy-v1/smoke.atto
