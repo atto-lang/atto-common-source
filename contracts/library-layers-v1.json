@@ -86,7 +86,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/net/http3_frames.atto",
+      "path": "stdlib/net/http_policy.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -95,7 +95,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/net/http_policy.atto",
+      "path": "stdlib/net/http3_frames.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -147,6 +147,24 @@
     },
     {
       "path": "stdlib/std/http_response_policy.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/reconcile_policy.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/reconcile_retry_policy.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [

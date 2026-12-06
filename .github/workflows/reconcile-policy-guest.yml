@@ -1,0 +1,204 @@
+name: Reconciliation policy real guest qualification
+on:
+  pull_request:
+    paths:
+      - 'stdlib/std/reconcile_policy.atto'
+      - 'fixtures/reconcile-policy-v1/**'
+      - 'fixtures/reconcile-retry-v1/**'
+      - 'stdlib/std/reconcile_retry_policy.atto'
+      - 'verification/reconcile-retry-v1.smt2'
+      - 'tests/reconcile-policy-*.mjs'
+      - 'tests/reconcile-policy-net-aot.sh'
+      - 'tests/java/ReconcilePolicySharedGuestTest.java'
+      - 'verification/reconcile-policy-v1.smt2'
+      - '.github/workflows/reconcile-policy-guest.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Host byte and arithmetic reference; no guest claim
+        run: |
+          git rev-parse HEAD
+          git rev-parse HEAD^{tree}
+          node --version
+          node --test tests/reconcile-policy-reference.test.mjs
+          node --test tests/library-layers.test.mjs
+          node src/library-layers.mjs .
+      - name: SMT proof and satisfiable negative controls
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          z3 -smt2 verification/reconcile-policy-v1.smt2 > /tmp/reconcile-smt.out
+          cat /tmp/reconcile-smt.out
+          node -e 'const fs=require("node:fs"),assert=require("node:assert/strict");const a=fs.readFileSync("/tmp/reconcile-smt.out","utf8").trim().split(/\r?\n/);assert.deepEqual(a,["subtraction-1-safe","unsat","subtraction-2-safe","unsat","live-addition-safe","unsat","oracle-equivalence","unsat","start-preserves-quota","unsat","stop-requires-surplus","unsat","fixed-point-equivalence","unsat","wait-means-pending-or-full","unsat","mutant-ignore-starting","sat","mutant-release-stopping","sat","mutant-fixed-with-pending","sat"])'
+      - name: Whole-domain retry decision obligations
+        run: |
+          z3 -smt2 verification/reconcile-retry-v1.smt2 > /tmp/reconcile-retry.out
+          cat /tmp/reconcile-retry.out
+          printf '%s\n' invalid unsat unknown-holds unsat old-settled-reschedules unsat current-success unsat exhaustion unsat cooldown unsat mutant-unknown-cleared-by-new-generation sat mutant-exhausted-retry sat mutant-old-success-clears-new sat | diff -u - /tmp/reconcile-retry.out
+  js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.js
+          ref: 369c2e548fb0c4b70ef8a6dd3860dcc7c8eafd7a
+          path: compiler-js
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Execute real generated ESM and compare all tuples
+        run: |
+          test "$(git -C compiler-js rev-parse HEAD)" = 369c2e548fb0c4b70ef8a6dd3860dcc7c8eafd7a
+          git -C compiler-js rev-parse HEAD^{tree}
+          node --version
+          node tests/reconcile-policy-guest.mjs js compiler-js/src/program-v2.mjs
+          node tests/reconcile-policy-retry-guest.mjs compiler-js/src/program-v2.mjs
+  rs-wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.rs
+          ref: 45386811ef1063da1f6f1b6fa20e0e3abdabcdbb
+          path: compiler-rs
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build pinned Rust compiler and execute real Wasm guest
+        run: |
+          test "$(git -C compiler-rs rev-parse HEAD)" = 45386811ef1063da1f6f1b6fa20e0e3abdabcdbb
+          git -C compiler-rs rev-parse HEAD^{tree}
+          rustc --version
+          cargo build --manifest-path compiler-rs/Cargo.toml --locked --release --bin attoc
+          node --version
+          node tests/reconcile-policy-guest.mjs rs-wasm compiler-rs/target/release/attoc
+  llvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.llvm
+          ref: e99fb2027b0cf457da90846b687ef3b941edd233
+          path: compiler-llvm
+          persist-credentials: false
+      - name: Build pinned compiler and execute exact native guest
+        run: |
+          test "$(git -C compiler-llvm rev-parse HEAD)" = e99fb2027b0cf457da90846b687ef3b941edd233
+          git -C compiler-llvm rev-parse HEAD^{tree}
+          rustc --version
+          clang --version
+          cargo build --manifest-path compiler-llvm/Cargo.toml --locked --release --bin atto-llvm --offline
+          node --version
+          node tests/reconcile-policy-native.mjs llvm compiler-llvm/target/release/atto-llvm
+  cranelift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.cranelift
+          ref: 192a1f9a42d99b693a4edb82f6064b2d60db0874
+          path: compiler-cranelift
+          persist-credentials: false
+      - name: Build pinned compiler and execute exact native guest
+        run: |
+          test "$(git -C compiler-cranelift rev-parse HEAD)" = 192a1f9a42d99b693a4edb82f6064b2d60db0874
+          git -C compiler-cranelift rev-parse HEAD^{tree}
+          rustc --version
+          clang --version
+          cargo build --manifest-path compiler-cranelift/Cargo.toml --locked --release --bin attoc-cranelift
+          node --version
+          node tests/reconcile-policy-native.mjs cranelift compiler-cranelift/target/release/attoc-cranelift
+  java-jvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.java
+          ref: 86b5a2da6d18f22d2a6c4812678b4dd1a3636d57
+          path: compiler-java
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Execute JVM linked guest with pinned compiler (not Native Image)
+        run: |
+          set -euo pipefail
+          test "$(git -C compiler-java rev-parse HEAD)" = 86b5a2da6d18f22d2a6c4812678b4dd1a3636d57
+          git -C compiler-java log -1 --format='SOURCE_HEAD_TREE %H %T'
+          test "$(git hash-object fixtures/reconcile-policy-v1/smoke.atto)" = bc4eee426239a579468023066c6d5cf3690f577a
+          test ! -e compiler-java/src/test/java/dev/oreslang/ReconcilePolicySharedGuestTest.java
+          test ! -e compiler-java/fixtures/reconcile-policy-v1
+          mkdir -p compiler-java/fixtures/reconcile-policy-v1
+          cp fixtures/reconcile-policy-v1/smoke.atto compiler-java/fixtures/reconcile-policy-v1/
+          cp tests/java/ReconcilePolicySharedGuestTest.java compiler-java/src/test/java/dev/oreslang/
+          java -version
+          cd compiler-java
+          mvn -B -ntp -Dtest=ReconcilePolicySharedGuestTest -DfailIfNoTests=true test | tee "$RUNNER_TEMP/reconcile-java.log"
+          grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=bc4eee426239a579468023066c6d5cf3690f577a' "$RUNNER_TEMP/reconcile-java.log"
+  net-native-aot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.net
+          ref: d1cac2e12bef6aaa5a5b5646a93a9a8a7bc3d8eb
+          path: compiler-net
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Native AOT dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev binutils jq
+      - name: Publish and execute exact native compiler and guest
+        run: |
+          set -euo pipefail
+          test "$(git -C compiler-net rev-parse HEAD)" = d1cac2e12bef6aaa5a5b5646a93a9a8a7bc3d8eb
+          git -C compiler-net log -1 --format='SOURCE_HEAD_TREE %H %T'
+          dotnet --version
+          cd compiler-net
+          bash ../tests/reconcile-policy-net-aot.sh ../fixtures/reconcile-policy-v1/smoke.atto
