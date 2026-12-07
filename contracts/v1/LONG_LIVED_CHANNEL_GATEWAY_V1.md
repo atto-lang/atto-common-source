@@ -138,6 +138,14 @@ See [long-lived channel gateway registry v1](https://github.com/atto-lang/atto-p
 
 Statuses are `PASSED`, `FAILED`, `EXPECTED_REJECT`, `UNSUPPORTED`, `NOT_EXECUTED`. A host TCP pool test, source parser test, model, synthetic receipt or zero-step job cannot be promoted to compiled guest/provider evidence. Record exact source commit/tree, compiler binary digest, runtime/provider versions, test IDs, runner and raw stepful receipts.
 
+## AttoCo deployment companions
+
+- [Provider-matched control-plane intent v1 — atto-co/atto-cloud-control-plane.rs #10](https://github.com/atto-co/atto-cloud-control-plane.rs/pull/10).
+- [Network ingress/drain boundaries — atto-co/atto-network.rs #5](https://github.com/atto-co/atto-network.rs/pull/5).
+- [AWS/GCP deployment blueprints — atto-co/atto-infra #3](https://github.com/atto-co/atto-infra/pull/3).
+
+The AttoCo documents describe optional deployment infrastructure and do not add hosted-service dependencies to the language/runtime contract.
+
 ## 10. Non-goals
 
 No guarantee of unbounded socket lifetime, exactly-once side effects, transparent physical TCP migration, a universal WebSocket/TCP listener on every target, provider-independent retry order, or automatic conversion of a browser/worker WebSocket into a raw TCP socket. The contract standardizes semantics and evidence, not provider implementation.
