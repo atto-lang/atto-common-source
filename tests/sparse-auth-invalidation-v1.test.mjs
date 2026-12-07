@@ -62,3 +62,19 @@ test('malformed or missing scope and absent freshness fail closed',()=>{
  for(const scopes of [[],undefined,[['a',Infinity]],[['a',-1]],[['a',NaN]],[['a','2']]]) assert.equal(check(s,{valid:true,scopes},true),'INVALID');
  assert.equal(check(s,token('a',0)),'CHECK_AUTHORITY');
 });
+
+test('negative controls detect defective authorization decisions',()=>{
+ const cases=[
+  {name:'ignore revocation', setup:s=>apply(s,1,'a',2), t:token('a',1), fresh:true},
+  {name:'ignore gap', setup:s=>apply(s,2,'a',2), t:token('a',0), fresh:true},
+  {name:'ignore freshness', setup:s=>{}, t:token('a',0), fresh:false},
+  {name:'evict on exhaustion', setup:s=>{apply(s,1,'a',2);apply(s,2,'b',2)}, t:token('a',0), fresh:true},
+ ];
+ for(const c of cases){
+  const s=initial(1); c.setup(s);
+  const expected='CHECK_AUTHORITY';
+  assert.equal(check(s,c.t,c.fresh),expected,c.name);
+  const defective=()=> 'CLAIMS_ELIGIBLE';
+  assert.throws(()=>assert.equal(defective(),expected),{code:'ERR_ASSERTION'},c.name);
+ }
+});
