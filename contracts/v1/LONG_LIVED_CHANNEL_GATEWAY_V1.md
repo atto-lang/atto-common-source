@@ -58,6 +58,21 @@ Never serialize sockets, file descriptors, TLS keys, pointers, raw actor referen
 - If no session is live, result policy must be explicit: retain for reconnect/resume, persist for retrieval, expire with a result receipt, or route to a dead-letter/reconciliation path.
 - Do not synchronously await an ephemeral worker while holding a session read/write operation or scarce listener credit.
 
+## 4A. Queue activation and pull ownership modes
+
+A deployment selects one activation mode per subscription/consumer group unless explicit competing-consumer or fanout behavior is part of the design.
+
+1. **Provider-managed activation:** SQS event source mapping invokes Lambda, or Pub/Sub push invokes Cloud Run. Atto publishes durable requests and consumes correlated results. No Atto queue poller must remain alive.
+2. **Atto-resident pull dispatcher:** one configured ChannelActor/dispatcher per queue, channel or partition remains running, pulls a bounded batch, forwards it to an asynchronous worker endpoint, and settles the source delivery only after durable next-hop acceptance. This actor is a shared channel consumer, not one actor per message or client socket.
+
+The resident puller is an independently budgeted service. Its minimum replica count must be at least one while pull consumption is promised. A suspended process does not poll. It must stop pulling when downstream credits are exhausted, extend source visibility/ack leases only while bounded work is in flight, and settle/release on a known outcome. A late/uncertain handoff uses an idempotency receipt and reconciliation; it must not be acknowledged as successful merely because an HTTP connection was opened.
+
+AWS SQS pull mode: the Atto dispatcher receives with a bounded wait/batch, asynchronously invokes the approved Lambda or worker target, and deletes only after the invocation handoff is durably accepted. A Lambda async acceptance receipt is not a worker-effect receipt.
+
+GCP Pub/Sub pull mode: the Atto dispatcher pulls a bounded batch, calls the configured authenticated Cloud Run worker endpoint, and ACKs only after the worker or downstream durable inbox has accepted the request. Extend ack deadlines within a bounded policy; NACK/allow expiry on known transient failure. The result path remains separate.
+
+Do not run provider-managed activation and an Atto puller against the same subscription unless the deployment deliberately declares competing consumers. Raw listener minimum replicas and queue-dispatcher minimum replicas are independent: a managed WebSocket provider edge may need zero Atto raw-listener replicas while an Atto queue pull dispatcher still needs one live replica.
+
 ## 5. Session and channel leases
 
 ### Session identity
