@@ -1,0 +1,22 @@
+name: Sparse authorization invalidation reference
+on:
+  pull_request:
+  push:
+    branches: [feat/sparse-auth-invalidation-v1]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - name: Execute reference model and negative tests
+        run: node --test tests/sparse-auth-invalidation-v1.test.mjs
