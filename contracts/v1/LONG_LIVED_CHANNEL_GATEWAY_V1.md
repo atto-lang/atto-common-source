@@ -1,6 +1,6 @@
 # Long-lived channel gateway contract v1
 
-**Status: PROPOSED / NOT RATIFIED.** This shared contract defines provider-neutral connection/session ownership and queue-to-worker dispatch semantics. The language architecture is proposed in [atto-spec long-lived channel gateway v1](https://github.com/atto-lang/atto-spec/pull/NEW). This contract composes with the existing [TCP shared-pool capabilities v1](TCP_SHARED_POOL_CAPABILITIES_V1.md), [durable mailbox contract](ACTOR_ACTIVATION_DURABLE_MAILBOX_V1.md), [actor pub/sub v1](https://github.com/atto-lang/atto-spec/blob/main/language/actor-pubsub-v1.md), and Async TCP chapter 26. It must not redefine socket pooling, actor identity, durable activation, or topic semantics.
+**Status: PROPOSED / NOT RATIFIED.** This shared contract defines provider-neutral connection/session ownership and queue-to-worker dispatch semantics. The language architecture is proposed in [atto-spec long-lived channel gateway v1](https://github.com/atto-lang/atto-spec/pull/586). This contract composes with the existing [TCP shared-pool capabilities v1](TCP_SHARED_POOL_CAPABILITIES_V1.md), [durable mailbox contract](ACTOR_ACTIVATION_DURABLE_MAILBOX_V1.md), [actor pub/sub v1](https://github.com/atto-lang/atto-spec/blob/main/language/actor-pubsub-v1.md), and Async TCP chapter 26. It must not redefine socket pooling, actor identity, durable activation, or topic semantics.
 
 ## 1. Logical components and ownership
 
@@ -126,7 +126,7 @@ Provider limits are external service contracts, not portable Atto guarantees; de
 
 ## 9. Qualification and evidence
 
-See [long-lived channel gateway registry v1](https://github.com/atto-lang/atto-platform-conformance/pull/NEW). Each backend/provider pair reports separately:
+See [long-lived channel gateway registry v1](https://github.com/atto-lang/atto-platform-conformance/pull/1561). Each backend/provider pair reports separately:
 - listener accept/bind profile;
 - TLS/auth boundary;
 - active session ownership;
