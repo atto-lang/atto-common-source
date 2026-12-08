@@ -421,3 +421,44 @@ test('set-only packed bitmap preserves concurrent updates and tail bounds',async
  Atomics.store(w,0,a|1n);Atomics.store(w,0,b|2n);
  assert.notEqual(Atomics.load(w,0),3n); // scheduled non-RMW mutant witness
 });
+
+
+test('generation-safe rotating bitmap reference',()=>{
+ // Serialized synthetic actor; trusted monotonic ticks and bounded stale-token lifetime.
+ const W=2,H=3,N=Math.ceil(H/W)+1;
+ class RotationIndex {
+  constructor(){this.now=0;this.cursor=0;this.ready=true;this.slots=Array(N).fill(null);}
+  advance(now){if(!Number.isSafeInteger(now)||now<this.now){this.ready=false;return false;}this.now=now;return true;}
+  mark(seq,key,captured){
+   if(!this.ready||!Number.isSafeInteger(seq)||seq!==this.cursor+1||!Number.isInteger(key)||key<0||key>1||captured!==Math.floor(this.now/W)){this.ready=false;return false;}
+   const g=captured,i=g%N,old=this.slots[i];
+   if(old&&old.g!==g&&this.now-old.g*W<W+H){this.ready=false;return false;}
+   if(!old||old.g!==g)this.slots[i]={g,bits:0};
+   this.slots[i].bits|=1<<key;this.cursor=seq;return true;
+  }
+  check(key){if(!this.ready||!Number.isInteger(key)||key<0||key>1)return 'CHECK_AUTHORITY';return this.slots.some(s=>s&&this.now-s.g*W<W+H&&(s.bits&(1<<key)))?'CHECK_AUTHORITY':'CLAIMS_ELIGIBLE';}
+ }
+ let decisions=0,stale=0;
+ for(let history=0;history<5**7;history++){
+  const s=new RotationIndex(),truth=[-100,-100];let n=history,seq=0;
+  for(let j=0;j<7;j++,n=Math.floor(n/5)){
+   const a=n%5;
+   if(a===0)s.advance(s.now+1);
+   else if(a===1||a===2){const k=a-1;truth[k]=s.now;s.mark(++seq,k,Math.floor(s.now/W));}
+   else if(a===3)s.mark(seq+2,0,Math.floor(s.now/W));
+   else s.mark(seq+1,0,Math.floor(s.now/W)-1);
+   for(let k=0;k<2;k++){
+    if(truth[k]+H>s.now){assert.equal(s.check(k),'CHECK_AUTHORITY');stale++;}
+    if(!s.ready)assert.equal(s.check(k),'CHECK_AUTHORITY');
+    decisions++;
+   }
+  }
+ }
+ assert.equal(decisions,1093750);assert.equal(stale,593364);
+ const s=new RotationIndex();s.advance(1);assert.ok(s.mark(1,0,0));
+ s.advance(4);assert.equal(s.check(0),'CHECK_AUTHORITY');
+ s.advance(5);assert.equal(s.check(0),'CLAIMS_ELIGIBLE');
+ s.advance(6);assert.ok(s.mark(2,1,3));assert.equal(s.check(1),'CHECK_AUTHORITY');
+ assert.equal(s.mark(3,0,0),false);assert.equal(s.check(0),'CHECK_AUTHORITY');
+ const t=new RotationIndex();t.advance(1);assert.equal(t.advance(0),false);assert.equal(t.check(0),'CHECK_AUTHORITY');
+});
