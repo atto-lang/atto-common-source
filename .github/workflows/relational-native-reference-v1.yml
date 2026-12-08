@@ -1,0 +1,56 @@
+name: Relational bounded native host reference
+on:
+  pull_request:
+    paths:
+      - 'formal/relational-native-v1/**'
+      - '.github/workflows/relational-native-reference-v1.yml'
+permissions:
+  contents: read
+jobs:
+  native-reference-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [clang++, g++]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact head and local-source blob identities
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse HEAD 'HEAD^{tree}'
+          test "$(git hash-object --no-filters 'formal/relational-native-v1/fixed_index.hpp')" = 'd1d7bef01237de232d3656fccd0a74d834f8f2dd'
+          test "$(git hash-object --no-filters 'formal/relational-native-v1/verify_owner.cpp')" = '14329ff7d6fffeeb3eb7ca63864eb147d569a39e'
+          test "$(git hash-object --no-filters 'formal/relational-native-v1/verify_cursor.cpp')" = 'ca558597ccbf280cff1a1c223cb1474ab52d0a64'
+          test "$(git hash-object --no-filters 'formal/relational-native-v1/verify_sqlite.cpp')" = '04a2fc90153963a8fd304d322f980ddc6ea61bbe'
+          test "$(git hash-object --no-filters 'formal/relational-native-v1/compile_only.cpp')" = 'fbed938a26014e0382e56089838ca776eb00ea34'
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libsqlite3-dev clang g++
+      - name: Execute native owner, cursor and SQLite host-reference suites
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: |
+          set -euo pipefail
+          "$CXX" --version
+          cd formal/relational-native-v1
+          flags=(-std=c++20 -Wall -Wextra -Werror -pthread)
+          if [[ "$CXX" == clang++ ]]; then
+            flags+=(-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer)
+          else
+            flags+=(-O2)
+          fi
+          for name in owner cursor sqlite; do
+            libs=()
+            if [[ "$name" == sqlite ]]; then libs+=(-lsqlite3); fi
+            "$CXX" "${flags[@]}" "verify_$name.cpp" "${libs[@]}" -o "$RUNNER_TEMP/rel-$name"
+            "$RUNNER_TEMP/rel-$name"
+          done
+          clang++ -std=c++20 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -ffreestanding -c compile_only.cpp -o "$RUNNER_TEMP/cursor.o"
+          test -z "$(nm -u "$RUNNER_TEMP/cursor.o")"
+          echo 'NATIVE_HOST_REFERENCE_ONLY_NO_ATTO_GUEST_EXECUTION'
