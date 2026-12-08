@@ -277,7 +277,24 @@
       "faultAssertions": 17,
       "scope": "one shared run for byte-identical JS and WASM files; independent Node SQLite storage format, not canonical C provider; hand-encoded Wasm module, no generated Atto guest, browser, async or sync transport",
       "pr": "atto-lang/atto-source.js#912",
-      "head": "1da627346f11e515444a0213f0fb6ec4940f1482"
+      "head": "1ce05a1dbed48def597793ff1fb0ad6611d1a3f0",
+      "nativeDifferential": {
+        "run": "https://github.com/praxonne/atto-ci/actions/runs/48116350236",
+        "job": 147654686451,
+        "runner": 1000002990,
+        "carrierCommit": "cc3f8804ad3445a1f54124966765a410225ac3e9",
+        "provider": "72a78b82f57f25788572b9ed740622c277ff281b",
+        "providerTree": "6ddca80e673b4de39e3544e406fe6603cc071e4b",
+        "testBlobs": [
+          "8359543dd0936f287a87995043d7dd0bfa89817d",
+          "d95d0f60553ab2e55df52d20d7693329a151b739"
+        ],
+        "traces": 2592,
+        "transitions": 10368,
+        "comparedFields": 31104,
+        "mismatches": 0,
+        "scope": "Actual native C and Node provider, all length-four histories over six operations and two budget profiles; before ACK only. Shared run counted once. No schema or generated guest equivalence."
+      }
     },
     "wasm": {
       "status": "HOSTED_EXACT_FILE_HOST_AND_HAND_ENCODED_WASM_TESTS_PASSED",
@@ -295,7 +312,24 @@
       "faultAssertions": 17,
       "scope": "one shared run for byte-identical JS and WASM files; independent Node SQLite storage format, not canonical C provider; hand-encoded Wasm module, no generated Atto guest, browser, async or sync transport",
       "pr": "atto-lang/atto-source.wasm#824",
-      "head": "9118cc9ae4accc3da3c360dd4ce125e1e1a857ed"
+      "head": "41676b628a4abdd3eee0fbe7276953e81f9ef418",
+      "nativeDifferential": {
+        "run": "https://github.com/praxonne/atto-ci/actions/runs/48116350236",
+        "job": 147654686451,
+        "runner": 1000002990,
+        "carrierCommit": "cc3f8804ad3445a1f54124966765a410225ac3e9",
+        "provider": "72a78b82f57f25788572b9ed740622c277ff281b",
+        "providerTree": "6ddca80e673b4de39e3544e406fe6603cc071e4b",
+        "testBlobs": [
+          "8359543dd0936f287a87995043d7dd0bfa89817d",
+          "d95d0f60553ab2e55df52d20d7693329a151b739"
+        ],
+        "traces": 2592,
+        "transitions": 10368,
+        "comparedFields": 31104,
+        "mismatches": 0,
+        "scope": "Actual native C and Node provider, all length-four histories over six operations and two budget profiles; before ACK only. Shared run counted once. No schema or generated guest equivalence."
+      }
     },
     "forge": {
       "status": "HOSTED_EXACT_FILE_HOST_TESTS_PASSED",
