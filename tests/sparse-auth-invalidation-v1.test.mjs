@@ -84,12 +84,13 @@ function lifecycleCases(assert) {
   // Synthetic, authenticated inputs only. One fixed authority/identity, four mandatory scopes.
   const scopes = ['user','session','tenant','policy'];
   const max = 18446744073709551615n;
+  const epoch = v => typeof v === 'bigint' && v >= 0n && v <= max;
+  const counter = v => Number.isSafeInteger(v) && v >= 0;
+  const complete = v => v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === scopes.length && scopes.every(k => Object.hasOwn(v,k) && epoch(v[k]));
   function eligible(state, token, now) {
-    if (!token.valid || Object.keys(token.versions).length !== scopes.length ||
-        scopes.some(k => !Object.hasOwn(token.versions,k) ||
-          typeof token.versions[k] !== 'bigint' || token.versions[k] < 0n || token.versions[k] > max))
+    if (!token || token.valid !== true || !complete(token.versions))
       return 'INVALID';
-    if (!state.ready || token.strong || !state.cert || state.cert.generation !== state.generation ||
+    if (!counter(now) || !state.ready || token.strong || !state.cert || state.cert.generation !== state.generation ||
         state.cert.cursor !== state.cursor || now >= state.cert.expires)
       return 'CHECK_AUTHORITY';
     return scopes.every(k => token.versions[k] >= state.floors[k]) ? 'CLAIMS_ELIGIBLE' : 'CHECK_AUTHORITY';
@@ -98,19 +99,20 @@ function lifecycleCases(assert) {
   const zeros = () => Object.fromEntries(scopes.map(k=>[k,0n]));
   const state = () => ({ready:false,generation:1,cursor:0,floors:zeros(),cert:null});
   function install(s, snapshot, now) {
-    if (snapshot.generation !== s.generation || snapshot.cursor < s.cursor ||
+    if (!snapshot || !counter(now) || !counter(snapshot.cursor) || !counter(snapshot.expires) ||
+        snapshot.generation !== s.generation || snapshot.cursor < s.cursor || !complete(snapshot.floors) ||
         snapshot.expires <= now || scopes.some(k=>snapshot.floors[k] < s.floors[k])) return false;
     s.cursor=snapshot.cursor; s.floors={...snapshot.floors};
     s.cert={generation:snapshot.generation,cursor:snapshot.cursor,expires:snapshot.expires};
     s.ready=true; return true;
   }
   function update(s,generation,seq,key,v) {
-    if (!s.ready || generation!==s.generation || seq!==s.cursor+1 ||
-        !scopes.includes(key) || v<s.floors[key] || v>max) {s.ready=false;s.cert=null;return false;}
+    if (!s.ready || generation!==s.generation || !counter(seq) || seq!==s.cursor+1 ||
+        !scopes.includes(key) || !epoch(v) || v<s.floors[key]) {s.ready=false;s.cert=null;return false;}
     s.floors[key]=v;s.cursor=seq;s.cert=null;return true;
   }
   function certify(s,c,now) {
-    if (!s.ready || c.generation!==s.generation || c.cursor!==s.cursor || c.expires<=now) return false;
+    if (!s.ready || !c || !counter(now) || !counter(c.cursor) || !counter(c.expires) || c.generation!==s.generation || c.cursor!==s.cursor || c.expires<=now) return false;
     s.cert={...c};return true;
   }
   let checks=0, stale=0, omissions=0;
@@ -156,6 +158,30 @@ function lifecycleCases(assert) {
       fences++;
     }
   }
+  // Reject malformed authority-boundary inputs before altering live floors.
+  const malformed=[null,undefined,NaN,Infinity,-1n,max+1n,1,'1'];
+  for(const k of scopes) {
+    for(const bad of malformed) {
+      const t=state();
+      assert.equal(install(t,{generation:1,cursor:0,floors:{...zeros(),[k]:bad},expires:3},0),false);
+      assert.equal(t.ready,false);
+      assert.equal(install(t,{generation:1,cursor:0,floors:zeros(),expires:3},0),true);
+      assert.equal(update(t,1,1,k,bad),false);
+      assert.equal(t.floors[k],0n);
+      assert.equal(eligible(t,token(zeros()),0),'CHECK_AUTHORITY');
+    }
+    const t=state(); const incomplete=zeros();delete incomplete[k];
+    assert.equal(install(t,{generation:1,cursor:0,floors:incomplete,expires:3},0),false);
+    assert.equal(eligible(t,token(incomplete),0),'INVALID');
+  }
+  for(const bad of [NaN,Infinity,-1,Number.MAX_SAFE_INTEGER+1,'1',null]) {
+    const t=state();
+    assert.equal(install(t,{generation:1,cursor:bad,floors:zeros(),expires:3},0),false);
+    assert.equal(install(t,{generation:1,cursor:0,floors:zeros(),expires:bad},0),false);
+    assert.equal(install(t,{generation:1,cursor:0,floors:zeros(),expires:3},0),true);
+    assert.equal(eligible(t,token(zeros()),bad),'CHECK_AUTHORITY');
+    assert.equal(certify(t,{generation:1,cursor:0,expires:bad},0),false);
+  }
   return {checks,stale,omissions,fences,mutantWitnesses};
 }
 
@@ -173,10 +199,17 @@ test('four-scope snapshot lifecycle and commit-time fence',()=>{
      cert.issued <= cert.expires;
  }
  function requiredScopes(claims, required) {
-   return Array.isArray(claims) && claims.length === required.length &&
-     claims.every(x => Array.isArray(x) && x.length === 2) &&
-     new Set(claims.map(x => x[0])).size === required.length &&
-     required.every(k => claims.some(([key, v]) => key === k && typeof v === 'bigint' && v >= 0n && v <= 0xffffffffffffffffn));
+   if (!Array.isArray(claims) || claims.length !== required.length) return false;
+   const seen = new Set();
+   for (let i=0;i<claims.length;i++) {
+     if (!Object.hasOwn(claims,i)) return false;
+     const x=claims[i];
+     if (!Array.isArray(x) || x.length!==2 || !Object.hasOwn(x,0) || !Object.hasOwn(x,1)) return false;
+     const [key,v]=x;
+     if (!required.includes(key) || seen.has(key) || typeof v!=='bigint' || v<0n || v>0xffffffffffffffffn) return false;
+     seen.add(key);
+   }
+   return seen.size===required.length;
  }
  function fence(admitted, committed) {
    return admitted === committed;
@@ -319,4 +352,28 @@ function atomicRemovalAudit(require) {
 
 test('reclamation is fenced by partition, scope, floor, generation, cursor and policy',()=>{
   assert.deepEqual(atomicRemovalAudit(assert.ok),{"comparisons":24576,"successes":24,"rejections":24552,"mutantWitnesses":24,"raceChecks":49152});
+});
+
+test('scope arrays reject missing slots, duplicate identities and unknown scope types',()=>{
+ const required=['user','session','tenant','policy'];
+ const good=required.map(k=>[k,1n]);
+ for(let i=0;i<4;i++){
+   const hole=good.slice();delete hole[i];
+   assert.equal(requiredScopes(hole,required),false);
+   const tuple=good.map(x=>x.slice());delete tuple[i][1];
+   assert.equal(requiredScopes(tuple,required),false);
+   const unknown=good.map(x=>x.slice());unknown[i][0]='unknown';
+   assert.equal(requiredScopes(unknown,required),false);
+ }
+ assert.equal(requiredScopes(good.slice().reverse(),required),true);
+});
+function parseCanonicalEpoch(s){
+ if(typeof s!=='string'||s.length===0||s.length>20||/[^0-9]/.test(s)||(s.length>1&&s[0]==='0')) return null;
+ const v=BigInt(s);return v<=0xffffffffffffffffn?v:null;
+}
+test('canonical epoch wire encoding never narrows through IEEE-754',()=>{
+ for(const v of [0n,1n,4294967295n,4294967296n,9007199254740991n,9007199254740992n,9007199254740993n,9223372036854775808n,18446744073709551615n])
+   assert.equal(parseCanonicalEpoch(v.toString()),v);
+ for(const s of ['', '00','01','-1','+1',' 1','1 ','1\n','1\r','1e3','1.0','0x1','18446744073709551616','999999999999999999999',1,1n,null,'１','1\u2028','1\u2029'])
+   assert.equal(parseCanonicalEpoch(s),null);
 });

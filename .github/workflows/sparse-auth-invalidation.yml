@@ -31,3 +31,5 @@ jobs:
         run: node --test tests/sparse-auth-commit-fence-v1.test.mjs
       - name: Execute authenticated effect receipt fixture
         run: node --test tests/auth-receipt-v1.test.mjs
+      - name: Execute signing key rotation and nonce isolation fixture
+        run: node --test tests/auth-key-rotation-v1.test.mjs
