@@ -99,3 +99,9 @@ JS #912 `31c7e034` and WASM #824 `1a0a3c2b` share exact admission/test files. Ho
 ## First literal-only source-compiled SQLite profile
 
 Rust #1630 `e2bb6b56` adds an explicit opt-in source parser/emitter and attoc flag, requiring SQLITE_DISK and FILESYSTEM_WRITE compiler grants separately from host authorization. [Scoped hosted run 48148212789](https://github.com/praxonne/atto-ci/actions/runs/48148212789) passed five compiler/lexer tests and 32 actual source-to-WASM-to-SQLite assertions via standalone driver, including denial/no artifact, commit, replay, collision and revocation. Full attoc build/CLI run 48148126581 queued zero steps. No ordinary compiler lowering, general guest API, or backendStatus promotion. The fixture ABI is experimental.
+
+## Immutable binding and mutation sensitivity extension
+
+The scoped Rust source profile accepts at most sixteen typed immutable literal bindings, with byte-identical emission to direct literals. [Run 48150607518](https://github.com/praxonne/atto-ci/actions/runs/48150607518) passed 6 compiler/lexer tests, 132 execution assertions and rejected four strictly compiled defective checkers. The initial duplicate mutant survived due to a confounded fixture; the corrected independent duplicate fixture rejected it. Full attoc and ordinary typed IR remain unqualified. The subsequent ABI observer is separately submitted; no guest status promoted. The new machine-readable profile is experimental, not normative.
+
+The final ABI observer [run 48150826792](https://github.com/praxonne/atto-ci/actions/runs/48150826792) passed 328 execution assertions and all four compiled mutants, including exact emitted i64/UTF-8 fields and maximum text bounds.
