@@ -398,3 +398,26 @@ test('legacy decision model rejects sparse claims rather than accepting vacuous 
   assert.equal(check(s,{valid:true,scopes:[['a',1],['b',0]]},true),'CHECK_AUTHORITY');
   assert.equal(check(s,{valid:true,scopes:[['a',2],['b',0]]},true),'CLAIMS_ELIGIBLE');
 });
+
+test('set-only packed bitmap preserves concurrent updates and tail bounds',async()=>{
+ const {Worker}=await import('node:worker_threads');
+ const size=4099,workers=8,rounds=4;
+ const source=`const {workerData,parentPort}=require('node:worker_threads');
+ const {buffer,id,size,workers}=workerData;const words=new BigUint64Array(buffer);
+ for(let k=id;k<size;k+=workers){const mask=1n<<BigInt(k%64);Atomics.or(words,k>>>6,mask);if(!(Atomics.load(words,k>>>6)&mask))throw Error('lost bit');}
+ parentPort.postMessage('done');`;
+ for(let r=0;r<rounds;r++){
+  const words=new BigUint64Array(new SharedArrayBuffer(Math.ceil(size/64)*8));
+  await Promise.all(Array.from({length:workers},(_,id)=>new Promise((resolve,reject)=>{
+   const w=new Worker(source,{eval:true,workerData:{buffer:words.buffer,id,size,workers}});
+   let done=false;w.on('message',m=>{if(m==='done')done=true;});w.on('error',reject);
+   w.on('exit',code=>code===0&&done?resolve():reject(Error('worker did not finish')));
+  })));
+  for(let k=0;k<size;k++)assert.ok(Atomics.load(words,k>>>6)&(1n<<BigInt(k%64)));
+  assert.equal(Atomics.load(words,words.length-1),7n);
+ }
+ const w=new BigUint64Array(new SharedArrayBuffer(8));
+ const a=Atomics.load(w,0),b=Atomics.load(w,0);
+ Atomics.store(w,0,a|1n);Atomics.store(w,0,b|2n);
+ assert.notEqual(Atomics.load(w,0),3n); // scheduled non-RMW mutant witness
+});
