@@ -462,3 +462,27 @@ test('generation-safe rotating bitmap reference',()=>{
  assert.equal(s.mark(3,0,0),false);assert.equal(s.check(0),'CHECK_AUTHORITY');
  const t=new RotationIndex();t.advance(1);assert.equal(t.advance(0),false);assert.equal(t.check(0),'CHECK_AUTHORITY');
 });
+
+
+test('generation validation and publication must be indivisible',()=>{
+ // Synthetic serialized model; actual memory ordering and clocks are outside scope.
+ const schedules=[['capture','rotate','apply'],['capture','apply','rotate'],['rotate','capture','apply']];
+ const split=[['rotate','capture','validate','write'],['capture','rotate','validate','write'],['capture','validate','rotate','write'],['capture','validate','write','rotate']];
+ function run(actions){
+   let now=0,ticket=null,validated=false,ready=true,mark=null,truth=null,violation=false;
+   for(const a of actions){
+     if(a==='capture')ticket=Math.floor(now/2);
+     else if(a==='rotate')now=6;
+     else if(a==='validate')validated=ticket===Math.floor(now/2);
+     else {
+       truth=now;
+       const current=a==='apply'?ticket===Math.floor(now/2):validated;
+       if(current)mark=ticket;else ready=false;
+     }
+     if(truth!==null&&now<truth+3&&ready&&(mark===null||now-mark*2>=5))violation=true;
+   }
+   return violation;
+ }
+ assert.deepEqual(schedules.map(run),[false,false,false]);
+ assert.deepEqual(split.map(run),[false,false,true,false]);
+});
