@@ -5,6 +5,7 @@ on:
       - 'stdlib/core/query_bounds.atto'
       - 'stdlib/core/query_truth.atto'
       - 'stdlib/core/query_range.atto'
+      - 'stdlib/core/query_key.atto'
       - 'stdlib/alloc/selection_mask.atto'
       - 'stdlib/std/query_selection.atto'
       - 'formal/relational-selection-v1.*'
@@ -18,6 +19,7 @@ on:
       - 'formal/relational-transaction-v1.*'
       - 'formal/relational-publication-v1.*'
       - 'formal/relational-interleavings-v1.py'
+      - 'formal/relational-key-order-v1.*'
       - 'formal/relational-source-v1.mjs'
       - 'conformance/relational/**'
       - 'contracts/library-layers-v1.json'
@@ -46,6 +48,7 @@ jobs:
           node formal/relational-fusion-v1.mjs
           node formal/relational-range-v1.mjs
           node formal/relational-source-v1.mjs
+          node formal/relational-key-order-v1.mjs
           python3 formal/relational-publication-v1.py
           python3 formal/relational-interleavings-v1.py
           node src/library-layers.mjs .
@@ -73,7 +76,7 @@ jobs:
           sha256sum formal/relational-index-partition-v1.smt2
           z3 -T:30 -smt2 formal/relational-index-partition-v1.smt2 | tee "$RUNNER_TEMP/partition.out"
           diff -u formal/relational-index-partition-v1.expected "$RUNNER_TEMP/partition.out"
-          for proof in composite transaction publication; do
+          for proof in composite transaction publication key-order; do
             sha256sum "formal/relational-$proof-v1.smt2"
             z3 -T:30 -smt2 "formal/relational-$proof-v1.smt2" | tee "$RUNNER_TEMP/$proof.out"
             diff -u "formal/relational-$proof-v1.expected" "$RUNNER_TEMP/$proof.out"

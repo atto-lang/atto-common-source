@@ -31,6 +31,16 @@
         "core-query-range"
       ],
       "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "conformance/relational/query_key.atto",
+      "entry": "main",
+      "expectedReturn": 0,
+      "requires": [
+        "module-imports",
+        "core-query-key"
+      ],
+      "execution": "NOT_EXECUTED"
     }
   ],
   "targets": [
