@@ -12,7 +12,16 @@ function apply(s, seq, key, version) {
   s.entries.set(key,version); s.cursor=seq;
 }
 function check(s, token, fresh=false) {
-  if (token.valid !== true || !Array.isArray(token.scopes) || token.scopes.length === 0 || token.scopes.some(p => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'string' || !p[0] || !Number.isSafeInteger(p[1]) || p[1] < 0)) return 'INVALID';
+  if (!token || token.valid !== true || !Array.isArray(token.scopes) || token.scopes.length === 0) return 'INVALID';
+  const seen = new Set();
+  for (let i=0;i<token.scopes.length;i++) {
+    if (!Object.hasOwn(token.scopes,i)) return 'INVALID';
+    const p=token.scopes[i];
+    if (!Array.isArray(p) || p.length!==2 || !Object.hasOwn(p,0) || !Object.hasOwn(p,1) ||
+        typeof p[0]!=='string' || !p[0] || seen.has(p[0]) ||
+        !Number.isSafeInteger(p[1]) || p[1]<0) return 'INVALID';
+    seen.add(p[0]);
+  }
   if (!s.ready || fresh !== true || token.strong) return 'CHECK_AUTHORITY';
   return token.scopes.every(([k,v])=>v >= (s.entries.get(k) ?? 0))
     ? 'CLAIMS_ELIGIBLE' : 'CHECK_AUTHORITY';
@@ -376,4 +385,80 @@ test('canonical epoch wire encoding never narrows through IEEE-754',()=>{
    assert.equal(parseCanonicalEpoch(v.toString()),v);
  for(const s of ['', '00','01','-1','+1',' 1','1 ','1\n','1\r','1e3','1.0','0x1','18446744073709551616','999999999999999999999',1,1n,null,'１','1\u2028','1\u2029'])
    assert.equal(parseCanonicalEpoch(s),null);
+});
+
+test('legacy decision model rejects sparse claims rather than accepting vacuous every',()=>{
+  const s=initial(2); apply(s,1,'a',2);
+  assert.equal(check(s,null,true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:Array(1)},true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:[['b',0],,]},true),'INVALID');
+  const tuple=['a',2];delete tuple[1];
+  assert.equal(check(s,{valid:true,scopes:[tuple]},true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:[['a',2],['a',2]]},true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:[['a',1],['b',0]]},true),'CHECK_AUTHORITY');
+  assert.equal(check(s,{valid:true,scopes:[['a',2],['b',0]]},true),'CLAIMS_ELIGIBLE');
+});
+
+test('set-only packed bitmap preserves concurrent updates and tail bounds',async()=>{
+ const {Worker}=await import('node:worker_threads');
+ const size=4099,workers=8,rounds=4;
+ const source=`const {workerData,parentPort}=require('node:worker_threads');
+ const {buffer,id,size,workers}=workerData;const words=new BigUint64Array(buffer);
+ for(let k=id;k<size;k+=workers){const mask=1n<<BigInt(k%64);Atomics.or(words,k>>>6,mask);if(!(Atomics.load(words,k>>>6)&mask))throw Error('lost bit');}
+ parentPort.postMessage('done');`;
+ for(let r=0;r<rounds;r++){
+  const words=new BigUint64Array(new SharedArrayBuffer(Math.ceil(size/64)*8));
+  await Promise.all(Array.from({length:workers},(_,id)=>new Promise((resolve,reject)=>{
+   const w=new Worker(source,{eval:true,workerData:{buffer:words.buffer,id,size,workers}});
+   let done=false;w.on('message',m=>{if(m==='done')done=true;});w.on('error',reject);
+   w.on('exit',code=>code===0&&done?resolve():reject(Error('worker did not finish')));
+  })));
+  for(let k=0;k<size;k++)assert.ok(Atomics.load(words,k>>>6)&(1n<<BigInt(k%64)));
+  assert.equal(Atomics.load(words,words.length-1),7n);
+ }
+ const w=new BigUint64Array(new SharedArrayBuffer(8));
+ const a=Atomics.load(w,0),b=Atomics.load(w,0);
+ Atomics.store(w,0,a|1n);Atomics.store(w,0,b|2n);
+ assert.notEqual(Atomics.load(w,0),3n); // scheduled non-RMW mutant witness
+});
+
+
+test('generation-safe rotating bitmap reference',()=>{
+ // Serialized synthetic actor; trusted monotonic ticks and bounded stale-token lifetime.
+ const W=2,H=3,N=Math.ceil(H/W)+1;
+ class RotationIndex {
+  constructor(){this.now=0;this.cursor=0;this.ready=true;this.slots=Array(N).fill(null);}
+  advance(now){if(!Number.isSafeInteger(now)||now<this.now){this.ready=false;return false;}this.now=now;return true;}
+  mark(seq,key,captured){
+   if(!this.ready||!Number.isSafeInteger(seq)||seq!==this.cursor+1||!Number.isInteger(key)||key<0||key>1||captured!==Math.floor(this.now/W)){this.ready=false;return false;}
+   const g=captured,i=g%N,old=this.slots[i];
+   if(old&&old.g!==g&&this.now-old.g*W<W+H){this.ready=false;return false;}
+   if(!old||old.g!==g)this.slots[i]={g,bits:0};
+   this.slots[i].bits|=1<<key;this.cursor=seq;return true;
+  }
+  check(key){if(!this.ready||!Number.isInteger(key)||key<0||key>1)return 'CHECK_AUTHORITY';return this.slots.some(s=>s&&this.now-s.g*W<W+H&&(s.bits&(1<<key)))?'CHECK_AUTHORITY':'CLAIMS_ELIGIBLE';}
+ }
+ let decisions=0,stale=0;
+ for(let history=0;history<5**7;history++){
+  const s=new RotationIndex(),truth=[-100,-100];let n=history,seq=0;
+  for(let j=0;j<7;j++,n=Math.floor(n/5)){
+   const a=n%5;
+   if(a===0)s.advance(s.now+1);
+   else if(a===1||a===2){const k=a-1;truth[k]=s.now;s.mark(++seq,k,Math.floor(s.now/W));}
+   else if(a===3)s.mark(seq+2,0,Math.floor(s.now/W));
+   else s.mark(seq+1,0,Math.floor(s.now/W)-1);
+   for(let k=0;k<2;k++){
+    if(truth[k]+H>s.now){assert.equal(s.check(k),'CHECK_AUTHORITY');stale++;}
+    if(!s.ready)assert.equal(s.check(k),'CHECK_AUTHORITY');
+    decisions++;
+   }
+  }
+ }
+ assert.equal(decisions,1093750);assert.equal(stale,593364);
+ const s=new RotationIndex();s.advance(1);assert.ok(s.mark(1,0,0));
+ s.advance(4);assert.equal(s.check(0),'CHECK_AUTHORITY');
+ s.advance(5);assert.equal(s.check(0),'CLAIMS_ELIGIBLE');
+ s.advance(6);assert.ok(s.mark(2,1,3));assert.equal(s.check(1),'CHECK_AUTHORITY');
+ assert.equal(s.mark(3,0,0),false);assert.equal(s.check(0),'CHECK_AUTHORITY');
+ const t=new RotationIndex();t.advance(1);assert.equal(t.advance(0),false);assert.equal(t.check(0),'CHECK_AUTHORITY');
 });
