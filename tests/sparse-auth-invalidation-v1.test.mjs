@@ -566,3 +566,34 @@ test('one-shot reader cancellation preserves pins and rejects stale registration
  assert.deepEqual(explore('early_free'),[147,554,true]);
  assert.deepEqual(explore('stale'),[243,968,true]);
 });
+
+// Abstract single-slot model: trusted unique process-local incarnation issuer;
+// persistence across process restart and cryptographic ticket authenticity not modeled.
+function incarnationModel(ignoreOwner) {
+ // One slot, three registry incarnations, two registrations each.
+ // Phase: 0 free, 1 registered, 2 reading, 3 retiring.
+ const start=[1,0,0], q=[start], seen=new Set([JSON.stringify(start)]);
+ let edges=0, stale=0, violations=0;
+ for(let i=0;i<q.length;i++){
+  const [o,g,p]=q[i], next=[];
+  if(p===0&&g<2)next.push([o,g+1,1]);
+  if(p===0&&o<3)next.push([o+1,0,0]);
+  for(let owner=1;owner<=o;owner++)for(let gen=1;gen<=(owner===o?g:2);gen++)
+  for(const op of ['begin','cancel','finish']){
+   const active=p!==0&&gen===g&&(ignoreOwner||owner===o);
+   let phase=p;
+   if(active&&op==='begin'&&p===1)phase=2;
+   if(active&&op==='cancel')phase=p===1?0:3;
+   if(active&&op==='finish'&&p>=2)phase=0;
+   const foreign=owner!==o||gen!==g;
+   if(foreign){stale++;if(phase!==p)violations++;}
+   next.push([o,g,phase]);
+  }
+  for(const t of next){edges++;const k=JSON.stringify(t);if(!seen.has(k)){seen.add(k);q.push(t);}}
+ }
+ return {states:seen.size,edges,stale,violations};
+}
+test('registry incarnation must fence otherwise identical slot-generation tickets',()=>{
+ assert.deepEqual(incarnationModel(false),{"states":27,"edges":282,"stale":198,"violations":0});
+ assert.deepEqual(incarnationModel(true),{"states":27,"edges":282,"stale":198,"violations":30});
+});
