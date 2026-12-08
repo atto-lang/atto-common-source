@@ -50,3 +50,5 @@ exact-head real positive/negative guest receipts, never simulated byte parity.
 - Keep all backend guest cells NOT_EXECUTED until real guest receipts exist.
   The next source-level milestone remains snapshot capability binding and
   borrowed typed cursor; never substitute caller-supplied integer identity.
+
+The three source candidates are now registered in the full structural layer inventory (20 entries); the narrower canonical-byte registry remains unchanged. A shared scalar guest candidate and 12-target NOT_EXECUTED matrix are in conformance/relational/. This is a new guest target, not an execution claim.

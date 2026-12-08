@@ -1,0 +1,67 @@
+{
+  "schema": "atto.relational.guest-candidate.v1",
+  "status": "NOT_EXECUTED",
+  "cases": [
+    {
+      "path": "conformance/relational/query_bounds.atto",
+      "entry": "main",
+      "expectedReturn": 0,
+      "requires": [
+        "module-imports",
+        "core-query-bounds"
+      ],
+      "execution": "NOT_EXECUTED"
+    }
+  ],
+  "targets": [
+    {
+      "backend": "java",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "rs",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "llvm",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "net",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "cranelift",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "js",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "wasm",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "forge",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "wasmtime",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "atto",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "hdl",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "realtime",
+      "execution": "NOT_EXECUTED"
+    }
+  ],
+  "notes": "Compile exact shared modules and execute actual guest; not a source-only check. Allocation, typed predicates and negative compile cases are separate pending gates."
+}
