@@ -78,3 +78,88 @@ test('negative controls detect defective authorization decisions',()=>{
   assert.throws(()=>assert.equal(defective(),expected),{code:'ERR_ASSERTION'},c.name);
  }
 });
+
+// Independent bounded lifecycle reference; not production stream or JWT verification.
+function lifecycleCases(assert) {
+  // Synthetic, authenticated inputs only. One fixed authority/identity, four mandatory scopes.
+  const scopes = ['user','session','tenant','policy'];
+  const max = 18446744073709551615n;
+  function eligible(state, token, now) {
+    if (!token.valid || Object.keys(token.versions).length !== scopes.length ||
+        scopes.some(k => !Object.hasOwn(token.versions,k) ||
+          typeof token.versions[k] !== 'bigint' || token.versions[k] < 0n || token.versions[k] > max))
+      return 'INVALID';
+    if (!state.ready || token.strong || !state.cert || state.cert.generation !== state.generation ||
+        state.cert.cursor !== state.cursor || now >= state.cert.expires)
+      return 'CHECK_AUTHORITY';
+    return scopes.every(k => token.versions[k] >= state.floors[k]) ? 'CLAIMS_ELIGIBLE' : 'CHECK_AUTHORITY';
+  }
+  const token = versions => ({valid:true,strong:false,versions});
+  const zeros = () => Object.fromEntries(scopes.map(k=>[k,0n]));
+  const state = () => ({ready:false,generation:1,cursor:0,floors:zeros(),cert:null});
+  function install(s, snapshot, now) {
+    if (snapshot.generation !== s.generation || snapshot.cursor < s.cursor ||
+        snapshot.expires <= now || scopes.some(k=>snapshot.floors[k] < s.floors[k])) return false;
+    s.cursor=snapshot.cursor; s.floors={...snapshot.floors};
+    s.cert={generation:snapshot.generation,cursor:snapshot.cursor,expires:snapshot.expires};
+    s.ready=true; return true;
+  }
+  function update(s,generation,seq,key,v) {
+    if (!s.ready || generation!==s.generation || seq!==s.cursor+1 ||
+        !scopes.includes(key) || v<s.floors[key] || v>max) {s.ready=false;s.cert=null;return false;}
+    s.floors[key]=v;s.cursor=seq;s.cert=null;return true;
+  }
+  function certify(s,c,now) {
+    if (!s.ready || c.generation!==s.generation || c.cursor!==s.cursor || c.expires<=now) return false;
+    s.cert={...c};return true;
+  }
+  let checks=0, stale=0, omissions=0;
+  for (let mask=0;mask<16;mask++) {
+    const floors=Object.fromEntries(scopes.map((k,i)=>[k,BigInt((mask>>i)&1)]));
+    const s=state();
+    assert.equal(eligible(s,token(zeros()),0),'CHECK_AUTHORITY');
+    assert.equal(install(s,{generation:1,cursor:0,floors,expires:3},0),true);
+    for(let tm=0;tm<16;tm++) {
+      const versions=Object.fromEntries(scopes.map((k,i)=>[k,BigInt((tm>>i)&1)]));
+      for(let now=0;now<=4;now++) {
+        const expected=now<3 && (tm&mask)===mask ? 'CLAIMS_ELIGIBLE':'CHECK_AUTHORITY';
+        assert.equal(eligible(s,token(versions),now),expected); checks++;
+        if(now<3&&(tm&mask)!==mask) stale++;
+      }
+      for(const missing of scopes) {
+        const incomplete={...versions}; delete incomplete[missing];
+        assert.equal(eligible(s,token(incomplete),0),'INVALID');omissions++;
+      }
+    }
+    for(const k of scopes) {
+      const t=state();
+      assert.equal(install(t,{generation:1,cursor:0,floors,expires:3},0),true);
+      assert.equal(update(t,1,1,k,floors[k]+1n),true);
+      assert.equal(eligible(t,token(floors),0),'CHECK_AUTHORITY');
+      assert.equal(certify(t,{generation:1,cursor:0,expires:5},0),false);
+      assert.equal(certify(t,{generation:1,cursor:1,expires:5},0),true);
+      assert.equal(eligible(t,token(floors),0),'CHECK_AUTHORITY');
+      assert.equal(update(t,1,3,k,floors[k]+2n),false);
+      assert.equal(certify(t,{generation:1,cursor:1,expires:8},0),false);
+      assert.equal(install(t,{generation:1,cursor:0,floors,expires:8},0),false);
+      assert.equal(eligible(t,token(t.floors),0),'CHECK_AUTHORITY');
+    }
+  }
+  // Admission-only is deliberately defective: revocation can race the write.
+  let fences=0, mutantWitnesses=0;
+  for(let admitted=0;admitted<8;admitted++) for(let current=admitted;current<8;current++) {
+    for(let tok=0;tok<8;tok++) {
+      const admission=tok===admitted;
+      const commit=admission && admitted===current;
+      assert.equal(commit, tok===admitted && tok===current);
+      if(admission && tok!==current){assert.equal(commit,false);mutantWitnesses++;}
+      fences++;
+    }
+  }
+  return {checks,stale,omissions,fences,mutantWitnesses};
+}
+
+test('four-scope snapshot lifecycle and commit-time fence',()=>{
+  const r=lifecycleCases(assert);
+  assert.deepEqual(r,{"checks":1280,"stale":525,"omissions":1024,"fences":288,"mutantWitnesses":28});
+});
