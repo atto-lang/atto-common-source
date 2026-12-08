@@ -1,0 +1,145 @@
+{
+  "schema": "atto.std.sqlite.host.v1",
+  "status": "PROPOSED_NOT_GUEST_EXECUTED",
+  "authority": "atto-lang/atto-db#45",
+  "related": [
+    "contracts/actor-persistence-interfaces-v1.json",
+    "contracts/hosted-async-io-abi-v1.json"
+  ],
+  "owner": {
+    "identity": [
+      "runtime_issuer",
+      "tenant",
+      "actor",
+      "incarnation"
+    ],
+    "guest": "opaque nontransferable resource; no raw host pointer, serialization, actor message, or borrowed row across suspension",
+    "runtime": "check identity on every operation, completion and release; use unique issuer per instance; retire irreversibly"
+  },
+  "operations": {
+    "open_memory": {
+      "durability": "volatile",
+      "capabilities": [
+        "SQLITE_MEMORY"
+      ]
+    },
+    "open_disk": {
+      "durability": "local_commit",
+      "capabilities": [
+        "SQLITE_DISK",
+        "FILESYSTEM_WRITE"
+      ]
+    },
+    "snapshot": {
+      "durability": "local_snapshot",
+      "capabilities": [
+        "SQLITE_DISK",
+        "FILESYSTEM_WRITE"
+      ],
+      "limits": [
+        "pages"
+      ]
+    },
+    "restore": {
+      "durability": "volatile",
+      "limits": [
+        "pages"
+      ]
+    },
+    "push": {
+      "capabilities": [
+        "SQLITE_SYNC",
+        "NETWORK_CONNECT",
+        "TLS"
+      ],
+      "limits": [
+        "inflight_count",
+        "request_bytes",
+        "response_bytes"
+      ],
+      "require": "durable operation only; release DB transaction and borrowed data before suspension"
+    },
+    "prepare": {
+      "status": "PENDING",
+      "require": "typed parameters; bounded statements and result bytes; no untrusted raw SQL authority"
+    },
+    "transaction": {
+      "status": "PENDING",
+      "require": "scoped, serialized owner; rollback on cancellation before commit; UNKNOWN on ambiguous commit"
+    }
+  },
+  "sync": {
+    "receipt": [
+      "stream",
+      "operation_id",
+      "request_digest",
+      "record_key",
+      "result_revision",
+      "remote_sequence",
+      "status"
+    ],
+    "auth": "trusted verifier binds all fields and tenant; compare owner and pending identity atomically at durable acknowledgement",
+    "conflict": "no ACK; current remote revision; null sequence",
+    "cancellation": "cancelled or stale completion cannot acknowledge; do not reuse in-flight credit before transport retirement",
+    "unknown": "retain operation and reconcile same identity",
+    "ordering": "at-least-once; no quorum or exactly-once network claim"
+  },
+  "acceptance": [
+    {
+      "id": "SQLITE-OWN-01",
+      "check": "same owner can use handle"
+    },
+    {
+      "id": "SQLITE-OWN-02",
+      "check": "foreign tenant or actor denied"
+    },
+    {
+      "id": "SQLITE-OWN-03",
+      "check": "old incarnation and foreign issuer denied"
+    },
+    {
+      "id": "SQLITE-OWN-04",
+      "check": "retire invalidates handle and tickets"
+    },
+    {
+      "id": "SQLITE-SYNC-01",
+      "check": "one active push; cancellation retains credit until drain"
+    },
+    {
+      "id": "SQLITE-SYNC-02",
+      "check": "stale or forged completion never acknowledges"
+    },
+    {
+      "id": "SQLITE-SYNC-03",
+      "check": "volatile operation never sent"
+    },
+    {
+      "id": "SQLITE-SYNC-04",
+      "check": "lost ACK retries same operation identity"
+    },
+    {
+      "id": "SQLITE-SNAP-01",
+      "check": "page budget abort retains prior durable image"
+    },
+    {
+      "id": "SQLITE-SNAP-02",
+      "check": "restore publishes only complete image"
+    },
+    {
+      "id": "SQLITE-GUEST-01",
+      "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
+    }
+  ],
+  "backendStatus": {
+    "java": "NOT_VERIFIED",
+    "rs": "NOT_VERIFIED",
+    "llvm": "NOT_VERIFIED",
+    "net": "NOT_VERIFIED",
+    "cranelift": "NOT_VERIFIED",
+    "wasm": "NOT_VERIFIED",
+    "js": "NOT_VERIFIED",
+    "forge": "NOT_VERIFIED",
+    "wasmtime": "NOT_VERIFIED"
+  },
+  "evidenceRule": "Host reference, abstract models, and static contracts never qualify compiler-owned guest execution; exact head, toolchain, generated guest and positive/negative receipts required. Browser may require distinct storage provider; unsupported is not pass."
+}
