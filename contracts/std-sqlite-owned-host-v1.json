@@ -353,6 +353,30 @@
       "pr": "atto-lang/atto-source.wasmtime#53",
       "head": "d87241a7582bc233e428e1e637ab0cbe53d655c3",
       "scope": "private integrated batch; prior native and SQLite issuer runs zero steps; main sync adds six disjoint proof paths, not SQLite host import; no private export authorized in this pass"
+    },
+    "postgresAuthority": {
+      "status": "HOSTED_EXACT_TREE_HOST_TESTS_PASSED",
+      "pr": "atto-lang/atto-db#45",
+      "head": "acee201e8adc05588268e898cfed01548d5c9ef2",
+      "tree": "cfbe6d8e3d2a261691ceb377b1cd3ac04b4ddd73",
+      "blobs": 151,
+      "treeEntries": 194,
+      "carrierCommit": "aa59c576075e4637b28434056b4153fa184a7d71",
+      "carrierRun": "https://github.com/praxonne/atto-ci/actions/runs/48116560293",
+      "carrierJob": 147655450255,
+      "carrierRunner": 1000002991,
+      "carrierSteps": 14,
+      "sourceRun": "https://github.com/atto-lang/atto-db/actions/runs/48116494588",
+      "sourceJob": 147655206555,
+      "sourceRunner": 1000536283,
+      "sourceSteps": 21,
+      "authorityDifferentialAssertions": 726,
+      "roleAssertions": 20,
+      "rotationApplyHistories": 32,
+      "rotationApplyAssertions": 224,
+      "competingRotationHistories": 16,
+      "competingRotationAssertions": 96,
+      "scope": "Actual PostgreSQL 17, SQLite receiver differential, native C SQLite authenticated ACK, restricted trusted service roles, key rotation and prior native regression. Not tenant authentication, deployed network, HA or guest qualification."
     }
   }
 }
