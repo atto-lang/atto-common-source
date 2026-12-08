@@ -146,25 +146,59 @@
     "java": {
       "status": "LOCAL_EXACT_FILE_HOST_TESTS_PASSED",
       "pr": "atto-lang/atto-source.java#3352",
-      "head": "4c26c3aefaafd74610ddb229087a583fd93c7dc7",
-      "traces": 32768,
-      "assertions": 327685,
-      "sourceBlob": "556772ab7d5fcd0dd604d2139eb412d5762ca434",
-      "testBlob": "00d6bc1ebb84df0a9d3826ce17684f7635397e13",
-      "scope": "bounded serial gate, not provider, concurrency, full compiler, or guest"
+      "head": "41da90e00717426314b6be5ed6e7d51ad846fdfe",
+      "provider": "72a78b82f57f25788572b9ed740622c277ff281b",
+      "jniAssertions": 16,
+      "receiptAssertions": 4096,
+      "keyComparisons": 512,
+      "sourceBlobs": [
+        "156ca7f13400f74019556a1c5ff0b599751a602e",
+        "38c9a7e77200ec466a693637b14cf989c62aebfa",
+        "23ac9660d076fef62deace8d2fbf6644a273c78f",
+        "5bc6483b4a907fbe2148f1580c9838958618bc6a",
+        "2341fa7e4a3d38ab75c0a5b61398efad16a4fb3b"
+      ],
+      "previousGate": {
+        "traces": 32768,
+        "assertions": 327685,
+        "head": "4c26c3aefaafd74610ddb229087a583fd93c7dc7"
+      },
+      "scope": "exact imported host files; full Java compiler, guest and network not qualified"
     },
     "rs": {
-      "status": "HOST_IMPLEMENTED_NOT_EXECUTED",
+      "status": "HOSTED_EXACT_FILE_HOST_TESTS_PASSED",
       "pr": "atto-lang/atto-source.rs#1630",
-      "head": "4e4d8c0747a065934bbd241ce389302f33fe6ca7"
+      "head": "8782e6efefc0d85081e3fc0072b980998db3f8fe",
+      "provider": "72a78b82f57f25788572b9ed740622c277ff281b",
+      "run": "https://github.com/praxonne/atto-ci/actions/runs/47985862438",
+      "runner": 1000002898,
+      "job": 147206028935,
+      "gateTests": 3,
+      "nativeTests": 2,
+      "sourceBlobs": [
+        "1d1c1bc9755c299a43b63652fe966ff63750db49",
+        "38dcc8cc679b4a89c0a3a4593390501fad6e8bcf"
+      ],
+      "scope": "two exact Rust files and full pinned public provider; not full Rust compiler build or generated guest"
     },
     "sqlite": {
-      "status": "LOCAL_EXACT_FILE_NATIVE_TESTS_PASSED",
+      "status": "HOSTED_EXACT_TREE_HOST_TESTS_PASSED",
       "pr": "atto-lang/atto-db#45",
-      "head": "aa831f2e4e5f260fa0367fabb86e3fd9d415f0b5",
+      "head": "72a78b82f57f25788572b9ed740622c277ff281b",
+      "tree": "6ddca80e673b4de39e3544e406fe6603cc071e4b",
+      "blobs": 145,
+      "treeEntries": 188,
+      "carrierCommit": "8a63110f13987e574b4ae95593c3358032169cda",
+      "run": "https://github.com/praxonne/atto-ci/actions/runs/47985385608",
+      "job": 147204440571,
+      "runner": 1000002891,
+      "executedSteps": 13,
+      "ownershipAssertions": 54976,
+      "snapshotAssertions": 160000,
+      "receiverAssertions": 13856,
+      "rotationAssertions": 6961,
       "abiTransitions": 1351,
-      "ackFailureTestBlob": "d7b3fe1719549dbeae0d09189f81ba6728677a8c",
-      "scope": "native store ordered ACK, injected statement failure and post-commit process death; not authenticated network or guest"
+      "scope": "exact provider tree; SQLite, bounded models, JNI and codecs, existing PostgreSQL receiver tests; no authenticated PostgreSQL authority, deployed network or guest"
     }
   }
 }
