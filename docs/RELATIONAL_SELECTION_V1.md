@@ -157,3 +157,7 @@ Added core query_index.atto pure guards for insertion, erasure, cursor interval 
 ## Selection storage capability boundary
 
 SelectionMask now composes alloc.ByteRegion, following the existing std.buffer storage pattern, instead of using OwnedBytes directly. The exact repository structural validator accepted its four-source dependency closure and rejected undeclared-edge and wrong-layer mutants. This is a targeted structural check, not full-tree admission or compiler proof. No new sealed-primitive access, no canonical source registry change. Compilation, move/loan behavior, allocation failure and guest verification remain NOT_EXECUTED.
+
+## External owner-bound staging workspace
+
+Host-only C++20 variant of the fixed-index reference, under formal/relational-workspace-v1. Explicit noncopyable workspace bound to table owner, caller supplies exclusive storage; staging overwrites prior scratch before applying each batch. Both native toolchains passed 4096 rollback/retry pairs and 9604 SQLite steps / 172872 indexed queries each; 182476 ordinary C++ allocation-monitored calls per run. Capacity-64 workspace occupies 3104 bytes. Clang O2 workspace implementation frame 216 bytes vs stack wrapper 3144; GCC 56 vs 3120. Reports exclude caller workspace, external callees and whole-stack proof. Z3 4.13.3.0: 4 UNSAT, 2 SAT conditional publication model, exact SMT blob 670ba2ef732f7732af24c4a8bc21d699bbd1fd3a. No secure erasure, simultaneous access, production Atto compilation or runtime integration claim. Hosted CI pending.

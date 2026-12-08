@@ -9,6 +9,7 @@ on:
       - 'stdlib/core/query_index.atto'
       - 'formal/relational-index-guard-v1.*'
       - 'formal/relational-layout-budget-v1.*'
+      - 'formal/relational-workspace-v1.*'
       - 'stdlib/alloc/selection_mask.atto'
       - 'stdlib/std/query_selection.atto'
       - 'formal/relational-selection-v1.*'
@@ -85,7 +86,7 @@ jobs:
           sha256sum formal/relational-index-partition-v1.smt2
           z3 -T:30 -smt2 formal/relational-index-partition-v1.smt2 | tee "$RUNNER_TEMP/partition.out"
           diff -u formal/relational-index-partition-v1.expected "$RUNNER_TEMP/partition.out"
-          for proof in composite transaction publication key-order incremental owner-identity fixed-index-bounds native-cursor-bounds index-guard layout-budget; do
+          for proof in composite transaction publication key-order incremental owner-identity fixed-index-bounds native-cursor-bounds index-guard layout-budget workspace; do
             sha256sum "formal/relational-$proof-v1.smt2"
             z3 -T:30 -smt2 "formal/relational-$proof-v1.smt2" | tee "$RUNNER_TEMP/$proof.out"
             diff -u "formal/relational-$proof-v1.expected" "$RUNNER_TEMP/$proof.out"

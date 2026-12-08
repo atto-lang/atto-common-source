@@ -1,0 +1,45 @@
+name: Relational external workspace host reference
+on:
+  pull_request:
+    paths:
+      - 'formal/relational-workspace-v1/**'
+      - '.github/workflows/relational-workspace-v1.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [clang++, g++]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clang g++ libsqlite3-dev
+      - name: Execute workspace rollback and SQLite differential tests
+        env:
+          CXX: ${{ matrix.cxx }}
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse HEAD 'HEAD^{tree}'
+          cd formal/relational-workspace-v1
+          test "$(git hash-object --no-filters 'fixed_index.hpp')" = 'ffd4e65853d88a80f89ea644ec93b4194c511bcf'
+          test "$(git hash-object --no-filters 'verify_workspace.cpp')" = '1f7f96798dd5bc89d7acccf04377f1619e841a37'
+          test "$(git hash-object --no-filters 'verify_sqlite.cpp')" = '59d54c811a052454b0408958d42d0f701ab1d899'
+          test "$(git hash-object --no-filters 'stack.cpp')" = 'c226e2aab07f03d3561654a1b42cd9d0a65cf8dc'
+          flags=(-std=c++20 -O2 -Wall -Wextra -Werror -pthread)
+          if [[ "$CXX" == clang++ ]]; then flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer); fi
+          "$CXX" "${flags[@]}" verify_workspace.cpp -o "$RUNNER_TEMP/workspace"
+          "$RUNNER_TEMP/workspace"
+          "$CXX" "${flags[@]}" verify_sqlite.cpp -lsqlite3 -o "$RUNNER_TEMP/sqlite"
+          "$RUNNER_TEMP/sqlite"
+          "$CXX" -std=c++20 -O2 -Wall -Wextra -Werror -ffreestanding -fno-exceptions -fno-rtti -fstack-usage -c stack.cpp -o "$RUNNER_TEMP/stack.o"
+          cat "$RUNNER_TEMP/stack.su"
+          nm -u "$RUNNER_TEMP/stack.o"
+          echo HOST_REFERENCE_ONLY
