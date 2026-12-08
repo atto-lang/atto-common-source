@@ -11,3 +11,7 @@ pub fnc query_flag(bool selected) -> int {
   if selected then return 1; fi
   return 0;
 }
+
+pub fnc query_flag_valid(int flag) -> bool {
+  return flag == 0 || flag == 1;
+}
