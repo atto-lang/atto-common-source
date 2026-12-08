@@ -45,6 +45,36 @@ print(r.fingerprint)
                 self.assertEqual(warm.result("link", target), cold.result("link", target))
             self.assertEqual(warm.computations[("typed", "g")], 0)
 
+    def test_current_default_and_retired_snapshot_namespace(self):
+        q = QueryEngine()
+        q.set_input("registry", [])
+        q.set_input("toolchain:llvm", "llvm@1")
+        current = q.result("link", "llvm")
+        facts = dict(q._inputs)
+        restored = restore_snapshot(encode_snapshot(q, **AUTH),
+                                    current_inputs=facts, **AUTH)
+        self.assertEqual(restored.result("link", "llvm"), current)
+        self.assertFalse(restored.validations)
+        for version in range(1, 5):
+            label = f"incremental-demo-v{version}"
+            legacy = QueryEngine(label)
+            for key, value in facts.items():
+                legacy.set_input(key, value)
+            legacy.result("link", "llvm")
+            snapshot = encode_snapshot(legacy, **AUTH)
+            with self.assertRaisesRegex(ValueError, "schema"):
+                restore_snapshot(snapshot, current_inputs=facts, **AUTH)
+            with self.assertRaisesRegex(ValueError, "retired"):
+                restore_snapshot(snapshot, current_inputs=facts,
+                                 schema_version=label, **AUTH)
+        custom = QueryEngine("installation-specific-v5")
+        for key, value in facts.items():
+            custom.set_input(key, value)
+        custom_link = custom.result("link", "llvm")
+        self.assertEqual(restore_snapshot(encode_snapshot(custom, **AUTH),
+            current_inputs=facts, schema_version=custom.schema_version,
+            **AUTH).result("link", "llvm"), custom_link)
+
     def test_negative_facts_and_deletions(self):
         q = demo()
         q.set_input("calls:g", ["later"])
