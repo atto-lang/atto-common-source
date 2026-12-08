@@ -236,3 +236,41 @@ test('malformed scope tuple cannot throw or confer eligibility',()=>{
   for(const bad of [null,42,{},[],['user'],['user',1n,0n]])
     assert.equal(requiredScopes([bad,['session',1n],['tenant',1n],['policy',1n]],['user','session','tenant','policy']),false);
 });
+
+// Abstract bounded reclamation model. No production eviction or time provenance claim.
+function retentionAudit(require) {
+ const MAX=2n**64n-1n;
+ // All inputs must come from the same authenticated issuance policy and time domain.
+ function reclaim(x) {
+  if (!x.verified || !x.clockTrusted || !x.issuanceFenced || !x.watermarkCurrent) return false;
+  const ns=[x.revoked,x.delay,x.lifetime,x.skew,x.now];
+  if (ns.some(n=>typeof n!=='bigint'||n<0n||n>MAX)) return false;
+  const deadline=x.revoked+x.delay+x.lifetime+x.skew;
+  return deadline<=MAX && x.now>=deadline;
+ }
+ let comparisons=0, admitted=0, staleChecks=0, earlyMutants=0;
+ for(let r=0n;r<4n;r++) for(let d=0n;d<4n;d++) for(let l=1n;l<5n;l++) for(let s=0n;s<3n;s++)
+ for(let n=0n;n<16n;n++) for(let flags=0;flags<16;flags++){
+  const x={revoked:r,delay:d,lifetime:l,skew:s,now:n,verified:!!(flags&1),clockTrusted:!!(flags&2),issuanceFenced:!!(flags&4),watermarkCurrent:!!(flags&8)};
+  const result=reclaim(x);
+  // Independent enumeration: every possible issuance and acceptance deadline of a stale token.
+  let live=false;
+  for(let issued=0n;issued<=r+d;issued++) {
+   if(n<issued+l+s) live=true;
+   if(result){require(n>=issued+l+s);staleChecks++;}
+  }
+  require(result===(flags===15&&!live));comparisons++;
+  if(result)admitted++;
+  if(flags===15&&live&&n>=r+l+s)earlyMutants++;
+ }
+ for(const k of ['revoked','delay','lifetime','skew','now']){
+  const x={revoked:0n,delay:0n,lifetime:1n,skew:0n,now:MAX,verified:true,clockTrusted:true,issuanceFenced:true,watermarkCurrent:true};
+  require(!reclaim({...x,[k]:-1n}));require(!reclaim({...x,[k]:MAX+1n}));
+ }
+ require(!reclaim({revoked:MAX,delay:1n,lifetime:1n,skew:0n,now:MAX,verified:true,clockTrusted:true,issuanceFenced:true,watermarkCurrent:true}));
+ return {comparisons,admitted,staleChecks,earlyMutants};
+}
+
+test('reclamation requires every potentially stale token to be expired',()=>{
+  assert.deepEqual(retentionAudit(assert.ok),{"comparisons":49152,"admitted":1824,"staleChecks":6816,"earlyMutants":288});
+});
