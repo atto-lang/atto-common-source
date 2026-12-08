@@ -620,3 +620,28 @@ test('durable incarnation reservation must commit before identity exposure',()=>
  assert.deepEqual(explore(false),[46,60,0]);
  assert.deepEqual(explore(true),[76,150,30]);
 });
+
+// Abstract authoritative floor survives restore and is advanced atomically before exposure.
+// The floor is not supplied by an untrusted caller or by the restored database.
+// This is NOT an implementation of a distributed monotonic authority.
+function rangeRollbackModel(ignoreFloor){
+ const start=[0,0,[]],q=[start],seen=new Set([JSON.stringify(start)]);let edges=0,duplicates=0;
+ for(let i=0;i<q.length;i++){
+  const [high,floor,used]=q[i],moves=[];
+  for(let old=0;old<high;old++)moves.push([old,floor,used]);
+  if(high>=floor||ignoreFloor)for(let n=1;n<=Math.min(3,5-high);n++){
+   const end=high+n,nextFloor=Math.max(floor,end);
+   moves.push([end,nextFloor,used],[end,nextFloor,[...used,...Array.from({length:n},(_,j)=>high+j+1)]]);
+  }
+  for(const t of moves){
+   edges++;
+   if(new Set(t[2]).size!==t[2].length){duplicates++;continue;}
+   const k=JSON.stringify(t);if(!seen.has(k)){seen.add(k);q.push(t);}
+  }
+ }
+ return [seen.size,edges,duplicates];
+}
+test('range allocation requires a non-rollbackable external witness',()=>{
+ assert.deepEqual(rangeRollbackModel(false),[321,808,0]);
+ assert.deepEqual(rangeRollbackModel(true),[2365,15509,4254]);
+});
