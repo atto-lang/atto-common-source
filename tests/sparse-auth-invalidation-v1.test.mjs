@@ -529,3 +529,40 @@ test('bounded multi-reader publication requires every reader acknowledgement',()
  assert.deepEqual(explore('one_ack'),[55,80,true]);
  assert.deepEqual(explore('early_publish'),[58,81,true]);
 });
+
+
+test('one-shot reader cancellation preserves pins and rejects stale registrations',()=>{
+ // Finite model, two slots/two registrations per slot/two publications.
+ // Phase 0 free, 1 idle, 2 reading, 3 retiring; pin is payload epoch+1.
+ function explore(mode){
+  const start=[0,[[0,0,0],[0,0,0]]],queue=[start],seen=new Set([JSON.stringify(start)]);
+  let edges=0,violation=false;
+  for(let i=0;i<queue.length;i++){
+   const [epoch,slots]=queue[i],moves=[];
+   function change(r,next,stale=false){const t=slots.map(x=>x.slice());t[r]=next;moves.push({s:[epoch,t],stale});}
+   if(epoch<2&&(mode==='overwrite'||slots.every(x=>x[1]<2)))moves.push({s:[epoch+1,slots]});
+   for(let r=0;r<2;r++){
+    const [g,p,pin]=slots[r];
+    if(p===0&&g<2)change(r,[g+1,1,pin]);
+    if(p===1)change(r,[g,2,epoch+1]);
+    if(p===2||p===3)change(r,[g,0,0]);
+    if(p!==0)for(let ticket=1;ticket<=g;ticket++){
+     const valid=ticket===g||mode==='stale';
+     const next=!valid?slots[r]:p===1||mode==='early_free'?[g,0,pin]:[g,3,pin];
+     change(r,next,ticket!==g);
+    }
+   }
+   for(const m of moves){
+    edges++;
+    const key=JSON.stringify(m.s),bad=m.s[1].some(([g,p,pin])=>((p>=2)!==(pin!==0))||(pin!==0&&pin!==m.s[0]+1))||(m.stale&&key!==JSON.stringify([epoch,slots]));
+    if(bad)violation=true;
+    if(!bad&&!seen.has(key)){seen.add(key);queue.push(m.s);}
+   }
+  }
+  return [seen.size,edges,violation];
+ }
+ assert.deepEqual(explore('correct'),[243,968,false]);
+ assert.deepEqual(explore('overwrite'),[243,1080,true]);
+ assert.deepEqual(explore('early_free'),[147,554,true]);
+ assert.deepEqual(explore('stale'),[243,968,true]);
+});
