@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'reference/branching-scope-quiescence-v1.mjs'
+      - 'reference/dynamic-scope-admission-v1.mjs'
       - '.github/workflows/branching-scope-quiescence-v1.yml'
 permissions:
   contents: read
@@ -22,3 +23,4 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           node reference/branching-scope-quiescence-v1.mjs
+          node reference/dynamic-scope-admission-v1.mjs
