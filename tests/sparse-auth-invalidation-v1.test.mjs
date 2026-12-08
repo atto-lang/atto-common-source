@@ -486,3 +486,23 @@ test('generation validation and publication must be indivisible',()=>{
  assert.deepEqual(schedules.map(run),[false,false,false]);
  assert.deepEqual(split.map(run),[false,false,true,false]);
 });
+
+
+test('shared-memory payload publication with acknowledged reuse',async()=>{
+ const {Worker}=await import('node:worker_threads');
+ const N=100000;
+ const buffer=new SharedArrayBuffer(5*8), a=new BigInt64Array(buffer);
+ const source=`const {workerData}=require('node:worker_threads'); const {buffer,N,writer}=workerData;const a=new BigInt64Array(buffer);
+ for(let i=1n;i<=BigInt(N);i++){
+   if(writer){while(Atomics.load(a,1)!==i-1n){}; a[2]=i;a[3]=1n<<(i%63n);a[4]=~i;Atomics.store(a,0,i);}
+   else{while(Atomics.load(a,0)!==i){};if(a[2]!==i||a[3]!==1n<<(i%63n)||a[4]!==~i)throw Error('payload');Atomics.store(a,1,i);}
+ }`;
+ const workers=[];
+ try{
+  await Promise.race([
+   Promise.all([true,false].map(writer=>new Promise((resolve,reject)=>{const w=new Worker(source,{eval:true,workerData:{buffer,N,writer}});workers.push(w);w.on('error',reject);w.on('exit',c=>c===0?resolve():reject(Error('worker failed')));}))),
+   new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('handoff timed out')),10000);timer.unref();})
+  ]);
+  assert.equal(Atomics.load(a,1),BigInt(N));
+ }finally{await Promise.all(workers.map(w=>w.terminate()));}
+});
