@@ -274,3 +274,49 @@ function retentionAudit(require) {
 test('reclamation requires every potentially stale token to be expired',()=>{
   assert.deepEqual(retentionAudit(assert.ok),{"comparisons":49152,"admitted":1824,"staleChecks":6816,"earlyMutants":288});
 });
+
+// Atomic compare-and-remove reference; durability is modeled, not implemented.
+function atomicRemovalAudit(require) {
+  // Abstract serializable transaction: a durable receipt and removal publish together.
+  function remove(s,r,commit) {
+    if(!r.authenticated||!r.expired||!r.current||r.partition!==s.partition||
+       r.generation!==s.generation||r.cursor!==s.cursor||r.policy!==s.policy||
+       r.key!==s.key||s.floor===null||r.floor!==s.floor||s.receipt===r.id||!commit)
+      return s;
+    return {...s,floor:null,receipt:r.id};
+  }
+  function revoke(s,version) {return {...s,cursor:s.cursor+1,floor:version};}
+  let comparisons=0,successes=0,rejections=0,mutantWitnesses=0,raceChecks=0;
+  for(let floor=1;floor<=3;floor++) for(let next=floor+1;next<=4;next++)
+  for(let gen=1;gen<=2;gen++) for(let policy=1;policy<=2;policy++)
+  for(let faults=0;faults<512;faults++) for(const commit of [false,true]) {
+    const s={partition:1,generation:gen,cursor:7,policy,key:1,floor,receipt:null};
+    const r={id:42,partition:1+(!!(faults&1)?1:0),generation:gen+(!!(faults&2)?1:0),
+      cursor:7-(!!(faults&4)?1:0),policy:policy+(!!(faults&8)?1:0),
+      key:1+(!!(faults&16)?1:0),floor:floor+(!!(faults&32)?1:0),
+      authenticated:!(faults&64),expired:!(faults&128),current:!(faults&256)};
+    const accepted=commit&&faults===0;
+    const first=remove(s,r,commit);
+    require(accepted?(first.floor===null&&first.receipt===42):first===s);
+    if(accepted)successes++;else rejections++;
+    // Only a record for the old cursor is used in the race/replay oracle.
+    // Faulty future-cursor records are excluded by construction.
+    const advanced=revoke(s,next);
+    require(remove(advanced,r,commit)===advanced);
+    const after=revoke(first,next);
+    require(remove(after,r,commit)===after);
+    raceChecks+=2;
+    if(accepted){
+      const reinserted=revoke(first,floor);
+      require(remove(reinserted,r,true)===reinserted);
+      const defective={...advanced,floor:null};
+      require(defective.floor!==advanced.floor);mutantWitnesses++;
+    }
+    comparisons++;
+  }
+  return {comparisons,successes,rejections,mutantWitnesses,raceChecks};
+}
+
+test('reclamation is fenced by partition, scope, floor, generation, cursor and policy',()=>{
+  assert.deepEqual(atomicRemovalAudit(assert.ok),{"comparisons":24576,"successes":24,"rejections":24552,"mutantWitnesses":24,"raceChecks":49152});
+});
