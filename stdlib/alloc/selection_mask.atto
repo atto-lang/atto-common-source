@@ -1,24 +1,25 @@
 // Candidate actor-owned byte-per-ordinal selection vector.
-// Same sealed allocator boundary as ByteRegion; alloc imports only core.
+// Compose the existing alloc ByteRegion facade; never use the sealed primitive directly.
 // Never expose OwnedBytes or accept a caller-supplied storage handle.
 import module query from "stdlib/core/query_bounds.atto";
+import module alloc_bytes from "stdlib/alloc/byte_region.atto";
 
 define class SelectionMask as
-  private let mut OwnedBytes storage = OwnedBytes.empty();
+  private let mut alloc_bytes.ByteRegion storage = alloc_bytes.ByteRegion.empty();
 
   constructor(int count) throws Error {
     if count < 0 then
       throw BufferAllocationError("negative selection length");
     fi
-    self.storage = OwnedBytes.allocate_zeroed(count);
+    self.storage = alloc_bytes.ByteRegion.allocate_zeroed(count);
   }
 
   pub length() -> int {
-    return self.storage.length;
+    return self.storage.length();
   }
 
   pub selected(int ordinal) -> bool throws Error {
-    if !query.query_row_valid(self.storage.length, ordinal) then
+    if !query.query_row_valid(self.storage.length(), ordinal) then
       throw BufferBoundsError("selection ordinal out of bounds");
     fi
     const flag = self.storage.read_byte(ordinal);
@@ -30,7 +31,7 @@ define class SelectionMask as
 end
 
 pub mtd (mut self: SelectionMask) set_selected(int ordinal, bool selected) -> void throws Error {
-  if !query.query_row_valid(self.storage.length, ordinal) then
+  if !query.query_row_valid(self.storage.length(), ordinal) then
     throw BufferBoundsError("selection ordinal out of bounds");
   fi
   self.storage.write_byte(ordinal, query.query_flag(selected));

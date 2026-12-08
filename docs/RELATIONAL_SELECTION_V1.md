@@ -153,3 +153,7 @@ The five exact C++20 source files and a separate native host-reference matrix wo
 ## Bounded index scalar admission primitives
 
 Added core query_index.atto pure guards for insertion, erasure, cursor interval and advancement, with a fifth guest candidate. Restricted host source interpreter executed five fixture mains and 2916 new signed-boundary guard comparisons, in addition to previous core cases. Z3 4.13.3.0: four UNSAT, two SAT, exact proof blob 609cb8a458b847ba05ba5bcaf6360c914130cc13. These guards are candidate source; not compiler or actual storage-operation execution, no owner or concurrency guarantee. Existing backend fixture pins unchanged.
+
+## Selection storage capability boundary
+
+SelectionMask now composes alloc.ByteRegion, following the existing std.buffer storage pattern, instead of using OwnedBytes directly. The exact repository structural validator accepted its four-source dependency closure and rejected undeclared-edge and wrong-layer mutants. This is a targeted structural check, not full-tree admission or compiler proof. No new sealed-primitive access, no canonical source registry change. Compilation, move/loan behavior, allocation failure and guest verification remain NOT_EXECUTED.

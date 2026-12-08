@@ -17,6 +17,7 @@
       "path": "stdlib/alloc/selection_mask.atto",
       "layer": "alloc",
       "imports": [
+        "stdlib/alloc/byte_region.atto",
         "stdlib/core/query_bounds.atto"
       ],
       "capabilities": [
