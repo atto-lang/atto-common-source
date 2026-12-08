@@ -163,3 +163,54 @@ test('four-scope snapshot lifecycle and commit-time fence',()=>{
   const r=lifecycleCases(assert);
   assert.deepEqual(r,{"checks":1280,"stale":525,"omissions":1024,"fences":288,"mutantWitnesses":28});
 });
+
+
+ // Independent transition model; cryptographic verification and trusted time
+ // are deliberately abstracted. No production JWT or persistence claim.
+ function eligibleCertificate(state, cert, now) {
+   return state.ready && cert.authenticated && cert.generation === state.generation &&
+     cert.cursor === state.cursor && now >= cert.issued && now <= cert.expires &&
+     cert.issued <= cert.expires;
+ }
+ function requiredScopes(claims, required) {
+   return Array.isArray(claims) && claims.length === required.length &&
+     new Set(claims.map(x => x[0])).size === required.length &&
+     required.every(k => claims.some(([key, v]) => key === k && typeof v === 'bigint' && v >= 0n && v <= 0xffffffffffffffffn));
+ }
+ function fence(admitted, committed) {
+   return admitted === committed;
+ }
+ test('certificate bound to generation, applied cursor and authority deadline', () => {
+   let cases=0, admitted=0, mutants=0;
+   for(let g=0;g<3;g++) for(let c=0;c<4;c++) for(let cg=0;cg<3;cg++) for(let cc=0;cc<4;cc++)
+   for(let issued=0;issued<3;issued++) for(let expires=0;expires<4;expires++) for(let now=0;now<5;now++)
+   for(const ready of [false,true]) for(const authenticated of [false,true]) {
+     const state={generation:g,cursor:c,ready};
+     const cert={generation:cg,cursor:cc,issued,expires,authenticated};
+     const expected=ready && authenticated && g===cg && c===cc && issued<=now && now<=expires;
+     const result=eligibleCertificate(state,cert,now);
+     assert.equal(result,expected);
+     if(result) admitted++;
+     if(!result && eligibleCertificate(state,{...cert,generation:g,cursor:c},now)) mutants++;
+     cases++;
+   }
+   assert.equal(cases,34560); assert.ok(admitted>0); assert.ok(mutants>0);
+ });
+ test('mandatory scope completeness and atomic fence', () => {
+   const required=['user','session','tenant','policy'];
+   let subsets=0;
+   for(let mask=0;mask<16;mask++) {
+     const claims=required.filter((_,i)=>mask&(1<<i)).map(k=>[k,1n]);
+     assert.equal(requiredScopes(claims,required),mask===15); subsets++;
+   }
+   assert.equal(subsets,16);
+   assert.equal(requiredScopes([['user',1n],['user',1n],['tenant',1n],['policy',1n]],required),false);
+   assert.equal(requiredScopes(required.map(k=>[k,2n**64n]),required),false);
+   assert.equal(requiredScopes(required.map(k=>[k,-1n]),required),false);
+   let cases=0, stale=0;
+   for(let read=0n;read<32n;read++) for(let commit=read;commit<32n;commit++) {
+     assert.equal(fence(read,commit),read===commit); cases++;
+     if(commit>read){assert.equal(fence(read,commit),false);stale++}
+   }
+   assert.equal(cases,528); assert.equal(stale,496);
+ });
