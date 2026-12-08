@@ -52,3 +52,29 @@ exact-head real positive/negative guest receipts, never simulated byte parity.
   borrowed typed cursor; never substitute caller-supplied integer identity.
 
 The three source candidates are now registered in the full structural layer inventory (20 entries); the narrower canonical-byte registry remains unchanged. A shared scalar guest candidate and 12-target NOT_EXECUTED matrix are in conformance/relational/. This is a new guest target, not an execution claim.
+
+## Cursor authority reference (2026-12-07)
+
+A cursor is bound to the exact immutable snapshot capability, not a numeric
+identifier supplied by the caller. The reference uses distinct opaque owner,
+snapshot and cursor handles. Closing or retiring rejects subsequent use;
+exhaustion is stable; two cursors do not share position. The reference profile
+is synchronous, does not transfer handles across actors and does not claim
+to enforce production borrow or allocator constraints.
+
+The bounded oracle executed 241056 histories, 1205280
+operations, 851787 rejection transitions and 8
+targeted controls. Rejecting an operation preserves cursor state. Snapshot
+retirement revokes access to all cursors. These are synthetic host-model
+results only, not Atto guest execution.
+
+Local Z3 4.13.3.0 (C API) returned five UNSAT and two SAT results for
+formal/relational-cursor-v1.smt2, SHA-256
+9a0f7d5af1cfd25fc83a8692e6345d3386fa58a575a9eda4bfa5882c10e986e8.
+These obligations establish conditional ordinal arithmetic and admission
+predicates, not a proof of capability issuance or compiler lowering.
+The SAT controls show admission is feasible and stale generation is possible
+without the generation check. The production compiler must bind identity
+to an authenticated capability and enforce nonescaping read borrows,
+no suspension with a live loan, and safe revocation. All guest cells remain
+NOT_EXECUTED.
