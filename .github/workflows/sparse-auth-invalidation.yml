@@ -25,3 +25,5 @@ jobs:
         run: node --test tests/sparse-auth-invalidation-v1.test.mjs
       - name: Execute SQLite transactional reclamation fixture
         run: node --test tests/sparse-auth-reclamation-sqlite-v1.test.mjs
+      - name: Execute unsigned storage and process-kill recovery tests
+        run: node --test tests/sparse-auth-u64-crash-v1.test.mjs
