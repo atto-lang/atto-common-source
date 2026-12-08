@@ -48,7 +48,7 @@ function qualify(files){
  for(const [p,s] of Object.entries(files))parse(s,p);
  const B="stdlib/core/query_bounds.atto:",T="stdlib/core/query_truth.atto:",R="stdlib/core/query_range.atto:";
  let guests=0,bounds=0,algebra=0,ranges=0,controls=0;
- for(const n of ["query_bounds","query_truth","query_range","query_key"]){check(call("conformance/relational/"+n+".atto:main",[])===0n,"guest reference "+n);guests++;}
+ for(const n of ["query_bounds","query_truth","query_range","query_key","query_index"]){check(call("conformance/relational/"+n+".atto:main",[])===0n,"guest reference "+n);guests++;}
  const domain=[min,min+1n,-2n,-1n,0n,1n,2n,max-1n,max];
  for(const n of domain)for(const i of domain){check(call(B+"query_row_valid",[n,i])===(n>=0n&&i>=0n&&i<n),"bounds");bounds++;}
  for(const n of domain)for(const i of domain)for(const s of domain){check(call(B+"query_count_can_advance",[s,i,n])===(s>=0n&&s<=i&&i<n),"advance");bounds++;}
@@ -69,9 +69,18 @@ function qualify(files){
  for(const a of [min,-1n,0n,1n,max])for(const b of [min,-1n,0n,1n,max])for(const c of [min,-1n,0n,1n,max])keys.push([a,b,c]);
  let keyPairs=0;
  for(let i=0;i<keys.length;i++)for(let j=0;j<keys.length;j++){check(call(K+"query_key_less",[...keys[i],...keys[j]])===(i<j),"key order");check(call(K+"query_key_equal",[...keys[i],...keys[j]])===(i===j),"key equality");keyPairs++;}
- return {guests,bounds,algebra,ranges,controls,keyPairs,evidence:"RESTRICTED_SOURCE_INTERPRETER_ONLY"};
+ const I="stdlib/core/query_index.atto:";
+ let indexChecks=0;
+ for(const a of domain)for(const b of domain)for(const c of domain){
+  check(call(I+"query_index_insert_valid",[a,b,c])===(0n<=c&&c<=b&&b<a),"insert admission");
+  check(call(I+"query_index_erase_valid",[a,b,c])===(0n<=c&&c<b&&b<=a),"erase admission");
+  check(call(I+"query_index_cursor_valid",[a,b,c])===(0n<=b&&b<=c&&c<=a),"cursor interval");
+  check(call(I+"query_index_cursor_next_valid",[a,b,c])===(0n<=b&&b<c&&c<=a),"cursor advancement");
+  indexChecks+=4;
+ }
+ return {guests,bounds,algebra,ranges,controls,keyPairs,indexChecks,evidence:"RESTRICTED_SOURCE_INTERPRETER_ONLY"};
 }
-const names=['query_bounds','query_truth','query_range','query_key'];
+const names=['query_bounds','query_truth','query_range','query_key','query_index'];
 const paths=names.flatMap(n=>[`stdlib/core/${n}.atto`,`conformance/relational/${n}.atto`]);
 const files=Object.fromEntries(paths.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),'utf8')]));
 console.log(JSON.stringify(qualify(files)));

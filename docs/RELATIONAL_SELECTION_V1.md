@@ -149,3 +149,7 @@ Local Z3 4.13.3.0: five UNSAT, three SAT, exact proof blob cde504c6b16082b30f172
 ## Recovered bounded native reference and arithmetic obligations
 
 The five exact C++20 source files and a separate native host-reference matrix workflow are now checked in under formal/relational-native-v1. Recovered the two preceding fixed-index and native-cursor SMT files from their integrity-checked local packages, reran using Z3 4.13.3.0 (each six UNSAT, two SAT). Blobs d0f76123ebec541508cc5a3cc52ee2548b5003f3 and 23dbf332a51d350768bed98d3801e64a590bfd28. These are conditional arithmetic/identity models, not implementation refinement. See native reference README for host scope and pointer/count preconditions. Wasmtime qualification draft #78 is development-only; exact-head job 147550747789 runner 0 and steps=[] means NOT_EXECUTED. No production runtime authorization changes.
+
+## Bounded index scalar admission primitives
+
+Added core query_index.atto pure guards for insertion, erasure, cursor interval and advancement, with a fifth guest candidate. Restricted host source interpreter executed five fixture mains and 2916 new signed-boundary guard comparisons, in addition to previous core cases. Z3 4.13.3.0: four UNSAT, two SAT, exact proof blob 609cb8a458b847ba05ba5bcaf6360c914130cc13. These guards are candidate source; not compiler or actual storage-operation execution, no owner or concurrency guarantee. Existing backend fixture pins unchanged.

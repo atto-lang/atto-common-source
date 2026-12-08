@@ -41,6 +41,16 @@
         "core-query-key"
       ],
       "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "conformance/relational/query_index.atto",
+      "entry": "main",
+      "expectedReturn": 0,
+      "requires": [
+        "module-imports",
+        "core-query-index"
+      ],
+      "execution": "NOT_EXECUTED"
     }
   ],
   "targets": [
