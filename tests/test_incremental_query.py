@@ -279,6 +279,29 @@ class IncrementalQueryTests(unittest.TestCase):
         self.assertNotEqual(first.fingerprint, warm.fingerprint)
         self.assertEqual(warm, cold.result("link", "llvm"))
 
+    def test_revision_validation_once_and_noop(self):
+        q = demo()
+        q.result("link", "llvm")
+        before = q.validations.copy()
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+        q.set_input("body:f", "return 9")
+        q.result("link", "llvm")
+        self.assertTrue(all(n - before[k] <= 1 for k, n in q.validations.items()))
+        before = q.validations.copy()
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+
+    def test_deleted_fact_invalidates_and_recovers(self):
+        q = demo()
+        original = q.result("link", "llvm")
+        self.assertTrue(q.remove_input("signature:f"))
+        self.assertFalse(q.remove_input("signature:f"))
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+        q.set_input("signature:f", "fn(int) -> int")
+        self.assertEqual(q.result("link", "llvm").fingerprint, original.fingerprint)
+
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
         with self.assertRaises(ValueError):
