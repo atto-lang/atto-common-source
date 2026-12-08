@@ -714,3 +714,19 @@ test('authenticated retirement binds stream, incarnation and exact unsigned floo
  // Trusted signer must independently establish durable source retirement.
  // Authentication alone is not a proof of this source-side predicate.
 });
+
+// Abstract authenticated old-epoch request racing one trusted key rotation.
+function keyRotationSchedule(split){
+ const q=[[1,0,0,false]],seen=new Set(q.map(x=>JSON.stringify(x)));let edges=0,bad=0;
+ for(let i=0;i<q.length;i++){
+  const [e,f,p,cached]=q[i],moves=[];
+  if(e===1)moves.push({s:[2,f,p,cached],bad:false});
+  if(p===0){if(split)moves.push({s:[e,f,1,e===1],bad:false});else moves.push({s:[e,e===1?1:f,2,false],bad:false});}
+  if(p===1)moves.push({s:[e,cached?1:f,2,cached],bad:cached&&e!==1});
+  for(const m of moves){edges++;if(m.bad)bad++;const k=JSON.stringify(m.s);if(!seen.has(k)){seen.add(k);q.push(m.s);}}
+ }return [seen.size,edges,bad];
+}
+test('retirement authentication and floor mutation must share the rotation transaction',()=>{
+ assert.deepEqual(keyRotationSchedule(false),[5,4,0]);
+ assert.deepEqual(keyRotationSchedule(true),[8,8,1]);
+});
