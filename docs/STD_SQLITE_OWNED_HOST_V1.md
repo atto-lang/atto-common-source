@@ -7,3 +7,7 @@ The compiler must reject copying, serializing, sending or returning a raw databa
 Durability, local commit, remote acknowledgement and ownership election are independent guarantees. Only durable operations may be sent by the v1 push reference. Browser/Wasm storage and Mini have profile-specific provider admission; never silently replace durable storage with memory.
 
 The machine-readable candidate supplies stable acceptance IDs for all nine compiler backends. Each backend must execute the same positive and negative guest behavior through its real provider and record exact toolchain and source receipts. Host gate tests are interim evidence only.
+
+## Host evidence ledger (not guest qualification)
+
+The native SQLite reference and Java host gate now have local exact-file execution receipts; the Rust gate is implemented but not executed. See `hostReferenceEvidence` in the candidate JSON. All nine compiler guest status cells remain NOT_VERIFIED. Java uses signed positive 64-bit owner fields, Rust uses positive u64; restrict common test vectors to the intersection until numeric wire representation is standardized. This is not a zero-GC certification: Java's host reference uses managed objects and synchronized callbacks. Runtime providers must prove nonblocking carrier behavior and cancellation separately.

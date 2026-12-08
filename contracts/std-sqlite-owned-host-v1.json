@@ -141,5 +141,30 @@
     "forge": "NOT_VERIFIED",
     "wasmtime": "NOT_VERIFIED"
   },
-  "evidenceRule": "Host reference, abstract models, and static contracts never qualify compiler-owned guest execution; exact head, toolchain, generated guest and positive/negative receipts required. Browser may require distinct storage provider; unsupported is not pass."
+  "evidenceRule": "Host reference, abstract models, and static contracts never qualify compiler-owned guest execution; exact head, toolchain, generated guest and positive/negative receipts required. Browser may require distinct storage provider; unsupported is not pass.",
+  "hostReferenceEvidence": {
+    "java": {
+      "status": "LOCAL_EXACT_FILE_HOST_TESTS_PASSED",
+      "pr": "atto-lang/atto-source.java#3352",
+      "head": "4c26c3aefaafd74610ddb229087a583fd93c7dc7",
+      "traces": 32768,
+      "assertions": 327685,
+      "sourceBlob": "556772ab7d5fcd0dd604d2139eb412d5762ca434",
+      "testBlob": "00d6bc1ebb84df0a9d3826ce17684f7635397e13",
+      "scope": "bounded serial gate, not provider, concurrency, full compiler, or guest"
+    },
+    "rs": {
+      "status": "HOST_IMPLEMENTED_NOT_EXECUTED",
+      "pr": "atto-lang/atto-source.rs#1630",
+      "head": "4e4d8c0747a065934bbd241ce389302f33fe6ca7"
+    },
+    "sqlite": {
+      "status": "LOCAL_EXACT_FILE_NATIVE_TESTS_PASSED",
+      "pr": "atto-lang/atto-db#45",
+      "head": "aa831f2e4e5f260fa0367fabb86e3fd9d415f0b5",
+      "abiTransitions": 1351,
+      "ackFailureTestBlob": "d7b3fe1719549dbeae0d09189f81ba6728677a8c",
+      "scope": "native store ordered ACK, injected statement failure and post-commit process death; not authenticated network or guest"
+    }
+  }
 }
