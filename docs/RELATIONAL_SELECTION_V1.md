@@ -94,7 +94,7 @@ nondeterminism, mutation, cancellation boundaries or observable evaluation
 order; the reference contains an effect trace counterexample. No runtime
 fusion or compiler effect analysis has been implemented here.
 
-Executed bounded host model: {"vectors":66430,"rows":323847,"truthCases":45,"invalid":72,"controls":4,"evidence":"HOST_MODEL_ONLY"}.
+Executed bounded host model: {"vectors":66430,"rows":323847,"truthCases":45,"invalid":72,"controls":5,"evidence":"HOST_MODEL_ONLY"}.
 Local libz3 4.13.3.0 evaluated four UNSAT obligations and two SAT controls
 for the exact SMT text (SHA-256
 84cdfe191faa28d303fbee2205f769862738bc2b56f2b169b7054ee18a5acef9).
@@ -103,3 +103,5 @@ This is proof of the encoded algebra, not of Atto lowering.
 Registered the new core source in the structural layer inventory (21
 entries) and a second scalar guest candidate in the shared 12-target matrix.
 Every compiler guest remains NOT_EXECUTED.
+
+Short-circuit control explicitly invokes a callback only on true, and detects an eager-evaluation mutant. The earlier reference returned a function object on true and tested only false; this correction checks both arms. The solver blob is 01ce072da02e7b659dc4972084871c1fa74ed696, matching the locally evaluated Git blob.

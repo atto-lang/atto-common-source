@@ -29,8 +29,13 @@ function checkFusion(){
  check(log.join()!==fusedLog.join(),"effectful fusion must not be admitted");controls++;
  check(or(2,not(2))===2,"excluded middle not valid with unknown");controls++;
  check(and(0,99)===-1,"invalid input not swallowed by false");controls++;
- const guard=(a,b)=>a&&b;
- let calls=0;check(guard(false,()=>{calls++;return true})===false&&calls===0,"control");controls++;
+ const guard=(a,b)=>a&&b();
+ let calls=0;
+ const callback=()=>{calls++;return true};
+ check(guard(false,callback)===false&&calls===0,"false suppresses callback");
+ check(guard(true,callback)===true&&calls===1,"true invokes callback exactly once");controls++;
+ const eager=(a,b)=>{const value=b();return a&&value};
+ check(eager(false,callback)===false&&calls===2,"eager mutant exposes forbidden callback");controls++;
  return {vectors,rows,truthCases,invalid,controls,evidence:"HOST_MODEL_ONLY"};
 }
 console.log(JSON.stringify(checkFusion()));
