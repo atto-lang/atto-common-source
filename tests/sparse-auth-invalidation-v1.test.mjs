@@ -597,3 +597,26 @@ test('registry incarnation must fence otherwise identical slot-generation ticket
  assert.deepEqual(incarnationModel(false),{"states":27,"edges":282,"stale":198,"violations":0});
  assert.deepEqual(incarnationModel(true),{"states":27,"edges":282,"stale":198,"violations":30});
 });
+
+
+test('durable incarnation reservation must commit before identity exposure',()=>{
+ function explore(early){
+  const first=[0,0,[]],q=[first],seen=new Set([JSON.stringify(first)]);let edges=0,duplicates=0;
+  for(let i=0;i<q.length;i++){
+   const [high,pending,used]=q[i],moves=[];
+   if(!pending&&high<4)moves.push([high,high+1,used]);
+   if(pending){
+    moves.push([high,0,used],[pending,0,used],[pending,0,[...used,pending]]);
+    if(early)moves.push([high,0,[...used,pending]]);
+   }
+   for(const t of moves){
+    edges++;
+    if(new Set(t[2]).size!==t[2].length){duplicates++;continue;}
+    const key=JSON.stringify(t);if(!seen.has(key)){seen.add(key);q.push(t);}
+   }
+  }
+  return [seen.size,edges,duplicates];
+ }
+ assert.deepEqual(explore(false),[46,60,0]);
+ assert.deepEqual(explore(true),[76,150,30]);
+});
