@@ -645,3 +645,37 @@ test('range allocation requires a non-rollbackable external witness',()=>{
  assert.deepEqual(rangeRollbackModel(false),[321,808,0]);
  assert.deepEqual(rangeRollbackModel(true),[2365,15509,4254]);
 });
+
+// Abstract receipt retirement protocol. Authenticated acknowledgement and durable
+// monotonic source floor transfer are assumptions, not implemented network services.
+function retirementModel(mode){
+ // Two IDs; source outbox, destination receipt, durable effect count history.
+ const start=[0,0,[0,0],[0,0],[0,0]],q=[start],seen=new Set([JSON.stringify(start)]);let edges=0,bad=0;
+ for(let j=0;j<q.length;j++){
+  const [sf,df,s,d,e]=q[j],moves=[];
+  for(let i=0;i<2;i++){
+   const id=i+1;
+   if(id>sf&&!s[i]){const a=s.slice();a[i]=1;moves.push([sf,df,a,d,e]);}
+   // Delayed delivery may occur after source retirement: any previously enqueued ID.
+   if((s[i]||id<=sf)&&(id>df||mode==='no_floor')&&!d[i]){
+    const a=d.slice(),b=e.slice();a[i]=1;b[i]++;moves.push([sf,df,s,a,b]);
+   }
+   if(s[i]===1&&d[i]){const a=s.slice();a[i]=2;moves.push([sf,df,a,d,e]);}
+  }
+  if(sf<2&&(s[sf]===2||(mode==='early_source'&&s[sf]===1))){
+   const a=s.slice();a[sf]=0;moves.push([sf+1,df,a,d,e]);
+  }
+  if(df<sf&&d[df]){const a=d.slice();a[df]=0;moves.push([sf,df+1,s,a,e]);}
+  for(const t of moves){
+   edges++;
+   if(t[4].some(x=>x>1)||t[4].slice(0,t[0]).some(x=>x!==1)){bad++;continue;}
+   const k=JSON.stringify(t);if(!seen.has(k)){seen.add(k);q.push(t);}
+  }
+ }
+ return [seen.size,edges,bad];
+}
+test('receipt retirement preserves durable effect history and rejects delayed delivery',()=>{
+ assert.deepEqual(retirementModel('correct'),[27,42,0]);
+ assert.deepEqual(retirementModel('no_floor'),[27,49,7]);
+ assert.deepEqual(retirementModel('early_source'),[27,54,6]);
+});
