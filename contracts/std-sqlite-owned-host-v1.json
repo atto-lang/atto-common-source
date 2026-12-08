@@ -180,7 +180,7 @@
         "38dcc8cc679b4a89c0a3a4593390501fad6e8bcf"
       ],
       "scope": "two exact Rust files and full pinned public provider; not full Rust compiler build or generated guest",
-      "currentBranchHead": "6f3bed07f980fc7a85e44dad3f9db0d237a7f3de",
+      "currentBranchHead": "f84fe8e207cccbe36aa815d0b854ba04192d366b",
       "currentBranchNote": "Runtime revision parameter and full signed i64 guard proof added; scoped source profile only, full attoc build unexecuted.",
       "sourceCompiledProfile": {
         "status": "SCOPED_SOURCE_COMPILER_PROFILE_PASSED",
@@ -250,6 +250,38 @@
             "004e846a5f5db485d04b0c867f1d1dc17d8e2f2b"
           ],
           "scope": "exact restricted Rust source compiler and standalone driver; typed actual WASM execution and Node SQLite; no full attoc build or general lowering"
+        },
+        "dynamicRevisionQualification": {
+          "head": "6f3bed07f980fc7a85e44dad3f9db0d237a7f3de",
+          "run": "https://github.com/praxonne/atto-ci/actions/runs/48157646325",
+          "job": 147801285577,
+          "runner": 1000003002,
+          "carrierCommit": "63d8a77d0c1351bdf949e97bdc98f8e9d0025a94",
+          "compilerLexerTests": 7,
+          "executionAssertions": 367,
+          "checkerMutantsRejected": 4,
+          "solver": "Z3 4.13.3",
+          "smtResults": [
+            "unsat",
+            "unsat",
+            "sat",
+            "sat",
+            "sat",
+            "sat"
+          ],
+          "scope": "exact public scoped source profile, production lexer and actual WASM SQLite; not full attoc or ordinary lowering"
+        },
+        "emitterGuardQualification": {
+          "head": "f84fe8e207cccbe36aa815d0b854ba04192d366b",
+          "run": "https://github.com/praxonne/atto-ci/actions/runs/48157804559",
+          "job": 147801855248,
+          "runner": 1000003003,
+          "carrierCommit": "07d96a4b789a13d6eb4b835923fe25f21d42e081",
+          "testBlob": "af7f664f99e6ba9a360da9e543b4a253c042efeb",
+          "cases": 8204,
+          "emitterMutantsRejected": 4,
+          "status": "SCOPED_SOURCE_COMPILER_PROFILE_PASSED",
+          "scope": "actual compiled emitter and engine-executed WASM guard; independent signed i64 oracle; bounded testing not verified compiler"
         }
       }
     },
