@@ -180,8 +180,8 @@
         "38dcc8cc679b4a89c0a3a4593390501fad6e8bcf"
       ],
       "scope": "two exact Rust files and full pinned public provider; not full Rust compiler build or generated guest",
-      "currentBranchHead": "e67c2dac9c41b7227bf0f4689f10c05455d89f4e",
-      "currentBranchNote": "Opt-in literal SQLite compiler profile and CLI integration added; scoped profile source compilation executed, full attoc source build queued.",
+      "currentBranchHead": "6f3bed07f980fc7a85e44dad3f9db0d237a7f3de",
+      "currentBranchNote": "Runtime revision parameter and full signed i64 guard proof added; scoped source profile only, full attoc build unexecuted.",
       "sourceCompiledProfile": {
         "status": "SCOPED_SOURCE_COMPILER_PROFILE_PASSED",
         "head": "e2bb6b564723a1f6e24a66c8b17dcb18f4bc7aad",
@@ -226,6 +226,30 @@
           "runner": 1000002998,
           "executionAssertions": 328,
           "compiledMutantsRejected": 4
+        },
+        "dynamicRevision": {
+          "head": "6f3bed07f980fc7a85e44dad3f9db0d237a7f3de",
+          "run": "https://github.com/praxonne/atto-ci/actions/runs/48152085644",
+          "job": 147781570125,
+          "runner": 1000003001,
+          "carrierCommit": "6161fa46275e3de9f17687da43f60cef68a82516",
+          "executedSteps": 8,
+          "compilerLexerTests": 7,
+          "executionAssertions": 367,
+          "compiledMutantsRejected": 4,
+          "formal": {
+            "model": "formal/sqlite-revision-guard-v1.smt2",
+            "blob": "dbafa379fdf77926a5313bf9f8d432452bcc827b",
+            "unsat": 2,
+            "satControls": 4,
+            "scope": "modeled full-domain signed predicate equivalence and overflow safety; not full compiler proof"
+          },
+          "sourceBlobs": [
+            "0589015e0d46eeec3efcf8e15dd49fed4a9c692d",
+            "30be5001cfdc458b66e1893f8c27e9b81eb56ae5",
+            "004e846a5f5db485d04b0c867f1d1dc17d8e2f2b"
+          ],
+          "scope": "exact restricted Rust source compiler and standalone driver; typed actual WASM execution and Node SQLite; no full attoc build or general lowering"
         }
       }
     },
@@ -409,6 +433,18 @@
         "differentialTransitions": 10368,
         "differentialFields": 31104,
         "scope": "One shared exact-file hosted run, typed Wasm fixture, no compiler-generated Atto guest or general sandbox; denied grant/start/link creates no DB and revoked import denies effects."
+      },
+      "sourceCompiledInteroperability": {
+        "head": "d12180c06a30055ca5b6a594cb94cd380585fecd",
+        "producer": "6f3bed07f980fc7a85e44dad3f9db0d237a7f3de",
+        "workflow": ".github/workflows/sqlite-source-guest-v1.yml",
+        "status": "COMMITTED_NOT_EXECUTED",
+        "scope": "pinned full Rust attoc producer plus unchanged WASM-repo host consumer; own compiler lowering not verified",
+        "hostBlobs": [
+          "be0d1ee2e26cbdbba9093ee060dee1ad55a4ef7f",
+          "9fb7e4b1dd720e3e69ca07bf33fc2a991a15d0fd"
+        ],
+        "scopedPriorReceipt": "https://github.com/praxonne/atto-ci/actions/runs/48152085644"
       }
     },
     "forge": {
@@ -503,6 +539,15 @@
       "revisionMin": "0",
       "revisionMax": "9223372036854775806"
     },
-    "scope": "one literal or constant-resolved mutation per main, no arbitrary SQL, no typed Result or dynamic lowering; no production ABI adoption"
+    "scope": "one literal or constant-resolved mutation per main, no arbitrary SQL, no typed Result or dynamic lowering; no production ABI adoption",
+    "runtimeRevisionParameter": {
+      "entrypoint": "int main(int revision)",
+      "wasmType": "i64",
+      "requiredArgumentPosition": "expectedRevision",
+      "guardInvalidStatus": 7,
+      "guardBeforeImport": true,
+      "domainMin": "0",
+      "domainMax": "9223372036854775806"
+    }
   }
 }
