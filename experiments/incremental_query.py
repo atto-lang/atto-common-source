@@ -43,7 +43,8 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v4") -> None:
+    # v5 binds link artifacts to a direct target toolchain contract.
+    def __init__(self, schema_version: str = "incremental-demo-v5") -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
