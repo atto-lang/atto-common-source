@@ -280,5 +280,20 @@ class IncrementalQueryTests(unittest.TestCase):
         self.assertEqual(q.dependency_manifest(), manifest)
         self.assertEqual(q.result("link", "llvm"), old)
 
+
+    def test_toolchain_bound_link_uses_v5_fingerprint_namespace(self):
+        current = QueryEngine()
+        legacy_label = QueryEngine("incremental-demo-v4")
+        self.assertEqual(current.schema_version, "incremental-demo-v5")
+        for q in (current, legacy_label):
+            q.set_input("registry", [])
+            q.set_input("toolchain:llvm", "llvm@1")
+        new = current.result("link", "llvm")
+        old_namespace = legacy_label.result("link", "llvm")
+        self.assertEqual(new.value, old_namespace.value)
+        self.assertNotEqual(new.fingerprint, old_namespace.fingerprint)
+        self.assertEqual(json.loads(current.dependency_manifest())["schema"],
+                         "incremental-demo-v5")
+
 if __name__ == "__main__":
     unittest.main()
