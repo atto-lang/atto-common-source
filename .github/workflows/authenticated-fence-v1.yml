@@ -10,6 +10,7 @@ on:
       - tests/fresh-delivery-v1.test.mjs
       - tests/receipt-reclaim-v1.test.mjs
       - tests/cumulative-ack-v1.test.mjs
+      - tests/durable-ack-v1.test.mjs
       - tests/authenticated-outbox-receipt-v1.test.mjs
       - tests/authenticated-certificate-v1.test.mjs
       - .github/workflows/authenticated-fence-v1.yml
@@ -34,4 +35,4 @@ jobs:
         run: |
           set -euo pipefail
           node --version
-          node --test tests/authenticated-fence-v1.test.mjs tests/durable-auth-fence-v1.test.mjs tests/authenticated-stream-v1.test.mjs tests/authenticated-certificate-v1.test.mjs tests/fenced-outbox-v1.test.mjs tests/authenticated-outbox-receipt-v1.test.mjs tests/authenticated-delivery-v1.test.mjs tests/fresh-delivery-v1.test.mjs tests/receipt-reclaim-v1.test.mjs tests/cumulative-ack-v1.test.mjs
+          node --test tests/authenticated-fence-v1.test.mjs tests/durable-auth-fence-v1.test.mjs tests/authenticated-stream-v1.test.mjs tests/authenticated-certificate-v1.test.mjs tests/fenced-outbox-v1.test.mjs tests/authenticated-outbox-receipt-v1.test.mjs tests/authenticated-delivery-v1.test.mjs tests/fresh-delivery-v1.test.mjs tests/receipt-reclaim-v1.test.mjs tests/cumulative-ack-v1.test.mjs tests/durable-ack-v1.test.mjs
