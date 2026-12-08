@@ -17,6 +17,9 @@ import math
 from typing import Any
 
 
+DEFAULT_SCHEMA_VERSION = "incremental-demo-v5"
+
+
 class QueryCycleError(RuntimeError):
     """An invalid cycle was detected in the declared computation graph."""
 
@@ -44,7 +47,7 @@ class QueryEngine:
     """
 
     # v5 binds link artifacts to a direct target toolchain contract.
-    def __init__(self, schema_version: str = "incremental-demo-v5") -> None:
+    def __init__(self, schema_version: str = DEFAULT_SCHEMA_VERSION) -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
