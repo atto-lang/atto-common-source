@@ -53,4 +53,6 @@ jobs:
           done
           clang++ -std=c++20 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -ffreestanding -c compile_only.cpp -o "$RUNNER_TEMP/cursor.o"
           test -z "$(nm -u "$RUNNER_TEMP/cursor.o")"
+          "$CXX" -std=c++20 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti -ffreestanding -fstack-usage -c stack_budget.cpp -o "$RUNNER_TEMP/stack-budget.o"
+          python3 check_stack.py "$RUNNER_TEMP/stack-budget.su" "$RUNNER_TEMP/stack-budget.o"
           echo 'NATIVE_HOST_REFERENCE_ONLY_NO_ATTO_GUEST_EXECUTION'
