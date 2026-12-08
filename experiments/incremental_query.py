@@ -52,6 +52,8 @@ class QueryEngine:
         self.computations: Counter[tuple[str, str]] = Counter()
         self.validations: Counter[tuple[str, str]] = Counter()
         self._verified: set[tuple[str, str]] = set()
+        # Height of the verified dependency graph, including this query.
+        self._heights: dict[tuple[str, str], int] = {}
         self._reverse: dict[tuple[str, str], set[tuple[str, str]]] = {}
         self._frames: list[dict[tuple[str, str], str]] = []
         self._active: set[tuple[str, str]] = set()
@@ -63,31 +65,59 @@ class QueryEngine:
     @staticmethod
     def _snapshot(value: Any) -> Any:
         """Accept only bounded canonical JSON, and take a defensive snapshot."""
+        # Charge canonical JSON bytes before copying each occurrence. Shared
+        # Python objects are expanded as JSON values, not as graph references;
+        # the old post-copy size check could allocate an exponential DAG.
+        remaining = 1_048_576
+
+        def charge(count: int) -> None:
+            nonlocal remaining
+            if count > remaining:
+                raise ValueError("Input exceeds the 1 MiB reference-model limit")
+            remaining -= count
+
+        def scalar_bytes(v: Any) -> None:
+            # A JSON string cannot be shorter than its code point count.
+            # Bound the temporary serialization even before escaping.
+            if type(v) is str and len(v) + 2 > remaining:
+                raise ValueError("Input exceeds the 1 MiB reference-model limit")
+            charge(len(json.dumps(v, ensure_ascii=False, separators=(",", ":"),
+                                  allow_nan=False).encode("utf-8")))
+
         def walk(v: Any, depth: int = 0) -> Any:
             if depth > 64:
                 raise ValueError("Input nesting exceeds 64 levels")
             if v is None or type(v) in (str, int, bool):
+                scalar_bytes(v)
                 return v
             if type(v) is float:
                 if not math.isfinite(v):
                     raise ValueError("Nonfinite numbers are not valid inputs")
+                scalar_bytes(v)
                 return v
             if type(v) is list:
-                return [walk(item, depth + 1) for item in v]
+                charge(2)
+                out = []
+                for i, item in enumerate(v):
+                    if i:
+                        charge(1)
+                    out.append(walk(item, depth + 1))
+                return out
             if type(v) is dict:
-                if not all(type(key) is str for key in v):
-                    raise TypeError("Every JSON object key must be a string")
-                return {key: walk(item, depth + 1) for key, item in v.items()}
+                charge(2)
+                out = {}
+                for i, (key, item) in enumerate(v.items()):
+                    if type(key) is not str:
+                        raise TypeError("Every JSON object key must be a string")
+                    if i:
+                        charge(1)
+                    scalar_bytes(key)
+                    charge(1)
+                    out[key] = walk(item, depth + 1)
+                return out
             raise TypeError("Inputs must be canonical JSON values")
 
-        snapshot = walk(value)
-        data = json.dumps(
-            snapshot, sort_keys=True, ensure_ascii=False,
-            separators=(",", ":"), allow_nan=False,
-        ).encode("utf-8")
-        if len(data) > 1_048_576:
-            raise ValueError("Input exceeds the 1 MiB reference-model limit")
-        return snapshot
+        return walk(value)
 
     def _digest(self, value: Any) -> str:
         # Tagged envelopes make missing facts impossible to forge with JSON.
@@ -154,6 +184,7 @@ class QueryEngine:
         self._verified.difference_update(affected)
         for root in roots:
             self._cache.pop(root, None)
+            self._heights.pop(root, None)
         return changed
 
     def build_revision(self, updates: dict[str, Any],
@@ -179,6 +210,7 @@ class QueryEngine:
         candidate._inputs = self._inputs.copy()
         candidate._cache = self._cache.copy()
         candidate._verified = self._verified.copy()
+        candidate._heights = self._heights.copy()
         candidate._reverse = {key: parents.copy()
                               for key, parents in self._reverse.items()}
         candidate.computations = self.computations.copy()
@@ -190,6 +222,7 @@ class QueryEngine:
         self._inputs = candidate._inputs
         self._cache = candidate._cache
         self._verified = candidate._verified
+        self._heights = candidate._heights
         self._reverse = candidate._reverse
         self.computations = candidate.computations
         self.validations = candidate.validations
@@ -232,7 +265,7 @@ class QueryEngine:
                     pending.append(parent)
         return seen
 
-    def _publish(self, key: tuple[str, str], result: QueryResult) -> None:
+    def _publish(self, key: tuple[str, str], result: QueryResult, height: int) -> None:
         """Replace direct edges only after successful computation."""
         old = self._cache.get(key)
         previous = {dep for dep, _ in old.dependencies} if old else set()
@@ -245,6 +278,7 @@ class QueryEngine:
         for dep in current - previous:
             self._reverse.setdefault(dep, set()).add(key)
         self._cache[key] = result
+        self._heights[key] = height
         self._verified.add(key)
 
     def result(self, kind: str, symbol: str) -> QueryResult:
@@ -277,6 +311,9 @@ class QueryEngine:
             raise QueryCycleError("Query depth exceeds the reference-model limit")
         cached = self._cache.get(key)
         if cached is not None and key in self._verified:
+            # A cached suffix consumes the same structural depth as a cold walk.
+            if len(self._active) + self._heights[key] > 64:
+                raise QueryCycleError("Query depth exceeds the reference-model limit")
             return cached
         self._active.add(key)
         self.validations[key] += 1
@@ -296,6 +333,11 @@ class QueryEngine:
                         green = False
                         break
                 if green:
+                    # Equal value fingerprints do not imply equal graph heights.
+                    height = 1 + max((self._heights[dep] for dep, _ in cached.dependencies), default=0)
+                    if len(self._active) - 1 + height > 64:
+                        raise QueryCycleError("Query depth exceeds the reference-model limit")
+                    self._heights[key] = height
                     self._verified.add(key)
                     return cached
 
@@ -309,8 +351,11 @@ class QueryEngine:
                 result = QueryResult(value, self._digest(value), deps)
             finally:
                 self._frames.pop()
+            height = 1 + max((self._heights[dep] for dep, _ in result.dependencies), default=0)
+            if len(self._active) - 1 + height > 64:
+                raise QueryCycleError("Query depth exceeds the reference-model limit")
             self.computations[key] += 1
-            self._publish(key, result)
+            self._publish(key, result, height)
             return result
         finally:
             self._active.remove(key)

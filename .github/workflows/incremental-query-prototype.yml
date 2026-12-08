@@ -6,12 +6,16 @@ on:
       - "experiments/incremental_query.py"
       - "experiments/README.md"
       - "tests/test_incremental_query*.py"
+      - "tests/test_incremental_snapshot_budget.py"
+      - "verification/formal/incremental-snapshot-byte-budget.smt2"
       - ".github/workflows/incremental-query-prototype.yml"
   pull_request:
     paths:
       - "experiments/incremental_query.py"
       - "experiments/README.md"
       - "tests/test_incremental_query*.py"
+      - "tests/test_incremental_snapshot_budget.py"
+      - "verification/formal/incremental-snapshot-byte-budget.smt2"
       - ".github/workflows/incremental-query-prototype.yml"
 
 permissions:
@@ -32,3 +36,13 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Execute in-memory query proof-of-concept tests
         run: python -m unittest discover -s tests -p 'test_incremental_query*.py' -v
+      - name: Execute snapshot budget regressions
+        run: python -m unittest discover -s tests -p 'test_incremental_snapshot_budget.py' -v
+      - name: Replay byte-accounting model
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 -smt2 verification/formal/incremental-snapshot-byte-budget.smt2 > actual.txt
+          printf '%s\n' unsat unsat unsat unsat unsat sat sat > expected.txt
+          diff -u expected.txt actual.txt
