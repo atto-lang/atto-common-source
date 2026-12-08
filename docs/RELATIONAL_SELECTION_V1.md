@@ -78,3 +78,28 @@ without the generation check. The production compiler must bind identity
 to an authenticated capability and enforce nonescaping read borrows,
 no suspension with a live loan, and safe revocation. All guest cells remain
 NOT_EXECUTED.
+
+## Three-valued predicate algebra and bounded fusion (2026-12-07)
+
+New allocation-free core candidate encodes false/true/unknown as 0/1/2 and
+invalid as -1. Invalid must be rejected at the admission boundary; a query
+must never treat it as ordinary false. This is a narrow SQL-like truth
+profile, not an implicit change to Atto bool or nullable semantics.
+
+For pure, total, deterministic, non-suspending predicates over the same
+immutable snapshot, retaining only true makes sequential filters equivalent
+to a fused conjunction in stable input-ordinal order. Duplicate payloads
+remain separate rows. No pushdown across effectful predicates, panics,
+nondeterminism, mutation, cancellation boundaries or observable evaluation
+order; the reference contains an effect trace counterexample. No runtime
+fusion or compiler effect analysis has been implemented here.
+
+Executed bounded host model: {"vectors":66430,"rows":323847,"truthCases":45,"invalid":72,"controls":4,"evidence":"HOST_MODEL_ONLY"}.
+Local libz3 4.13.3.0 evaluated four UNSAT obligations and two SAT controls
+for the exact SMT text (SHA-256
+84cdfe191faa28d303fbee2205f769862738bc2b56f2b169b7054ee18a5acef9).
+This is proof of the encoded algebra, not of Atto lowering.
+
+Registered the new core source in the structural layer inventory (21
+entries) and a second scalar guest candidate in the shared 12-target matrix.
+Every compiler guest remains NOT_EXECUTED.
