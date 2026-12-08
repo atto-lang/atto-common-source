@@ -506,3 +506,26 @@ test('shared-memory payload publication with acknowledged reuse',async()=>{
   assert.equal(Atomics.load(a,1),BigInt(N));
  }finally{await Promise.all(workers.map(w=>w.terminate()));}
 });
+
+
+test('bounded multi-reader publication requires every reader acknowledgement',()=>{
+ function explore(mode){
+   const start=[0,0,[0,0],[0,0]],q=[start],seen=new Set([JSON.stringify(start)]);
+   let edges=0,violation=false;
+   for(let i=0;i<q.length;i++){
+     const [pub,data,ack,obs]=q[i],moves=[];
+     if(data===pub&&pub<3&&(mode==='one_ack'?ack[0]===pub:ack.every(a=>a===pub)))moves.push([pub,data+1,ack,obs]);
+     if(data===pub+1)moves.push([pub+1,data,ack,obs]);
+     if(mode==='early_publish'&&data===pub&&pub<3&&ack.every(a=>a===pub))moves.push([pub+1,data,ack,obs]);
+     for(let r=0;r<2;r++){
+       if(obs[r]===0&&pub===ack[r]+1){const o=obs.slice();o[r]=pub;moves.push([pub,data,ack,o]);}
+       if(obs[r]!==0){if(data!==obs[r])violation=true;const a=ack.slice(),o=obs.slice();a[r]=obs[r];o[r]=0;moves.push([pub,data,a,o]);}
+     }
+     for(const t of moves){edges++;const k=JSON.stringify(t);if(!seen.has(k)){seen.add(k);q.push(t);}}
+   }
+   return [seen.size,edges,violation];
+ }
+ assert.deepEqual(explore('correct'),[31,42,false]);
+ assert.deepEqual(explore('one_ack'),[55,80,true]);
+ assert.deepEqual(explore('early_publish'),[58,81,true]);
+});
