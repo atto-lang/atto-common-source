@@ -1,0 +1,25 @@
+name: Relational selection candidate host model
+on:
+  pull_request:
+    paths:
+      - 'stdlib/core/query_bounds.atto'
+      - 'stdlib/alloc/selection_mask.atto'
+      - 'stdlib/std/query_selection.atto'
+      - 'formal/relational-selection-v1.*'
+      - '.github/workflows/relational-selection-v1.yml'
+permissions:
+  contents: read
+jobs:
+  bounded-model:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact head and host-only model
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          node formal/relational-selection-v1.mjs

@@ -1,0 +1,19 @@
+// Candidate allocation-free consumer of an owned selection mask.
+import module mask from "stdlib/alloc/selection_mask.atto";
+import module query from "stdlib/core/query_bounds.atto";
+
+pub fnc count_selected(mask.SelectionMask selection) -> int throws Error {
+  const count = selection.length();
+  let mut int visited = 0;
+  let mut int selected = 0;
+  while visited < count do
+    if !query.query_count_can_advance(selected, visited, count) then
+      throw BufferBoundsError("invalid selection count state");
+    fi
+    if selection.selected(visited) then
+      set selected = selected + 1;
+    fi
+    set visited = visited + 1;
+  done
+  return selected;
+}

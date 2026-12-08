@@ -1,0 +1,30 @@
+// Candidate owned selection vector (one byte per ordinal, not a packed bitmap).
+// Requires the existing sealed OwnedBytes allocator through ByteRegion.
+import module bytes from "stdlib/alloc/byte_region.atto";
+import module query from "stdlib/core/query_bounds.atto";
+
+define class SelectionMask as
+  private let mut bytes.ByteRegion storage = bytes.ByteRegion.empty();
+
+  constructor(int count) throws Error {
+    self.storage = bytes.ByteRegion.allocate_zeroed(count);
+  }
+
+  pub length() -> int {
+    return self.storage.length();
+  }
+
+  pub selected(int ordinal) -> bool throws Error {
+    if !query.query_row_valid(self.storage.length(), ordinal) then
+      throw BufferBoundsError("selection ordinal out of bounds");
+    fi
+    return self.storage.read_byte(ordinal) == 1;
+  }
+end
+
+pub mtd (mut self: SelectionMask) set_selected(int ordinal, bool selected) -> void throws Error {
+  if !query.query_row_valid(self.storage.length(), ordinal) then
+    throw BufferBoundsError("selection ordinal out of bounds");
+  fi
+  self.storage.write_byte(ordinal, query.query_flag(selected));
+}
