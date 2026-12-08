@@ -21,6 +21,16 @@
         "core-query-truth"
       ],
       "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "conformance/relational/query_range.atto",
+      "entry": "main",
+      "expectedReturn": 0,
+      "requires": [
+        "module-imports",
+        "core-query-range"
+      ],
+      "execution": "NOT_EXECUTED"
     }
   ],
   "targets": [

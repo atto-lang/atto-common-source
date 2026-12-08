@@ -4,12 +4,14 @@ on:
     paths:
       - 'stdlib/core/query_bounds.atto'
       - 'stdlib/core/query_truth.atto'
+      - 'stdlib/core/query_range.atto'
       - 'stdlib/alloc/selection_mask.atto'
       - 'stdlib/std/query_selection.atto'
       - 'formal/relational-selection-v1.*'
       - 'formal/relational-index-v1.mjs'
       - 'formal/relational-cursor-v1.*'
       - 'formal/relational-fusion-v1.*'
+      - 'formal/relational-range-v1.*'
       - 'conformance/relational/**'
       - 'contracts/library-layers-v1.json'
       - '.github/workflows/relational-selection-v1.yml'
@@ -35,6 +37,7 @@ jobs:
           node formal/relational-index-v1.mjs
           node formal/relational-cursor-v1.mjs
           node formal/relational-fusion-v1.mjs
+          node formal/relational-range-v1.mjs
           node src/library-layers.mjs .
       - name: Execute arithmetic and flag obligations
         run: |
@@ -51,3 +54,6 @@ jobs:
           sha256sum formal/relational-fusion-v1.smt2
           z3 -T:30 -smt2 formal/relational-fusion-v1.smt2 | tee "$RUNNER_TEMP/fusion.out"
           diff -u formal/relational-fusion-v1.expected "$RUNNER_TEMP/fusion.out"
+          sha256sum formal/relational-range-v1.smt2
+          z3 -T:30 -smt2 formal/relational-range-v1.smt2 | tee "$RUNNER_TEMP/range.out"
+          diff -u formal/relational-range-v1.expected "$RUNNER_TEMP/range.out"

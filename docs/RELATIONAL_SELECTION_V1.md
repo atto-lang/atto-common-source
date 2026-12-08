@@ -105,3 +105,7 @@ entries) and a second scalar guest candidate in the shared 12-target matrix.
 Every compiler guest remains NOT_EXECUTED.
 
 Short-circuit control explicitly invokes a callback only on true, and detects an eager-evaluation mutant. The earlier reference returned a function object on true and tested only false; this correction checks both arms. The solver blob is 01ce072da02e7b659dc4972084871c1fa74ed696, matching the locally evaluated Git blob.
+
+## Inclusive signed range intersection
+
+Allocation-free core source candidate uses max of lower endpoints and min of upper endpoints. Inverted ranges are empty. No +/-1 arithmetic, no signed overflow at endpoints. This is a pure signed integer profile, not float, collation, SQL NULL or effectful callback semantics. The bounded host model executed 6561 interval pairs, 59049 membership comparisons, and 3 controls including a union mutant. SMT-LIB checks full signed 64-bit bitvector equivalence, intersection existence and empty ranges with expected 3 UNSAT and 2 SAT; solver execution is tracked separately. A third guest candidate is registered for all 12 targets, still NOT_EXECUTED.

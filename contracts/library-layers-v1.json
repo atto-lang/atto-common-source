@@ -70,6 +70,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/query_range.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/query_truth.atto",
       "layer": "core",
       "imports": [],
