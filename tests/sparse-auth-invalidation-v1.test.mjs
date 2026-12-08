@@ -169,11 +169,12 @@ test('four-scope snapshot lifecycle and commit-time fence',()=>{
  // are deliberately abstracted. No production JWT or persistence claim.
  function eligibleCertificate(state, cert, now) {
    return state.ready && cert.authenticated && cert.generation === state.generation &&
-     cert.cursor === state.cursor && now >= cert.issued && now <= cert.expires &&
+     cert.cursor === state.cursor && now >= cert.issued && now < cert.expires &&
      cert.issued <= cert.expires;
  }
  function requiredScopes(claims, required) {
    return Array.isArray(claims) && claims.length === required.length &&
+     claims.every(x => Array.isArray(x) && x.length === 2) &&
      new Set(claims.map(x => x[0])).size === required.length &&
      required.every(k => claims.some(([key, v]) => key === k && typeof v === 'bigint' && v >= 0n && v <= 0xffffffffffffffffn));
  }
@@ -187,7 +188,7 @@ test('four-scope snapshot lifecycle and commit-time fence',()=>{
    for(const ready of [false,true]) for(const authenticated of [false,true]) {
      const state={generation:g,cursor:c,ready};
      const cert={generation:cg,cursor:cc,issued,expires,authenticated};
-     const expected=ready && authenticated && g===cg && c===cc && issued<=now && now<=expires;
+     const expected=ready && authenticated && g===cg && c===cc && issued<=now && now<expires;
      const result=eligibleCertificate(state,cert,now);
      assert.equal(result,expected);
      if(result) admitted++;
@@ -214,3 +215,24 @@ test('four-scope snapshot lifecycle and commit-time fence',()=>{
    }
    assert.equal(cases,528); assert.equal(stale,496);
  });
+
+test('recovery must preserve every known floor and reject old generations',()=>{
+  let cases=0, admitted=0, omissions=0;
+  for(let old=0;old<16;old++) for(let next=0;next<16;next++)
+  for(let gen=0;gen<3;gen++) for(const verified of [false,true])
+  for(const clockTrusted of [false,true]) {
+    const prior=[0,1,2,3].map(i=>(old>>i)&1);
+    const incoming=[0,1,2,3].map(i=>(next>>i)&1);
+    const dominates=prior.every((v,i)=>incoming[i]>=v);
+    const accept=verified && clockTrusted && gen>1 && dominates;
+    assert.equal(accept,verified && clockTrusted && gen===2 && (old&next)===old);
+    if(accept) {admitted++;assert.ok(prior.every((v,i)=>incoming[i]>=v));}
+    if(verified && clockTrusted && gen>1 && !dominates) omissions++;
+    cases++;
+  }
+  assert.equal(cases,3072);assert.equal(admitted,81);assert.equal(omissions,175);
+});
+test('malformed scope tuple cannot throw or confer eligibility',()=>{
+  for(const bad of [null,42,{},[],['user'],['user',1n,0n]])
+    assert.equal(requiredScopes([bad,['session',1n],['tenant',1n],['policy',1n]],['user','session','tenant','policy']),false);
+});
