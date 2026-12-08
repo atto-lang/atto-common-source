@@ -12,7 +12,16 @@ function apply(s, seq, key, version) {
   s.entries.set(key,version); s.cursor=seq;
 }
 function check(s, token, fresh=false) {
-  if (token.valid !== true || !Array.isArray(token.scopes) || token.scopes.length === 0 || token.scopes.some(p => !Array.isArray(p) || p.length !== 2 || typeof p[0] !== 'string' || !p[0] || !Number.isSafeInteger(p[1]) || p[1] < 0)) return 'INVALID';
+  if (!token || token.valid !== true || !Array.isArray(token.scopes) || token.scopes.length === 0) return 'INVALID';
+  const seen = new Set();
+  for (let i=0;i<token.scopes.length;i++) {
+    if (!Object.hasOwn(token.scopes,i)) return 'INVALID';
+    const p=token.scopes[i];
+    if (!Array.isArray(p) || p.length!==2 || !Object.hasOwn(p,0) || !Object.hasOwn(p,1) ||
+        typeof p[0]!=='string' || !p[0] || seen.has(p[0]) ||
+        !Number.isSafeInteger(p[1]) || p[1]<0) return 'INVALID';
+    seen.add(p[0]);
+  }
   if (!s.ready || fresh !== true || token.strong) return 'CHECK_AUTHORITY';
   return token.scopes.every(([k,v])=>v >= (s.entries.get(k) ?? 0))
     ? 'CLAIMS_ELIGIBLE' : 'CHECK_AUTHORITY';
@@ -376,4 +385,16 @@ test('canonical epoch wire encoding never narrows through IEEE-754',()=>{
    assert.equal(parseCanonicalEpoch(v.toString()),v);
  for(const s of ['', '00','01','-1','+1',' 1','1 ','1\n','1\r','1e3','1.0','0x1','18446744073709551616','999999999999999999999',1,1n,null,'１','1\u2028','1\u2029'])
    assert.equal(parseCanonicalEpoch(s),null);
+});
+
+test('legacy decision model rejects sparse claims rather than accepting vacuous every',()=>{
+  const s=initial(2); apply(s,1,'a',2);
+  assert.equal(check(s,null,true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:Array(1)},true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:[['b',0],,]},true),'INVALID');
+  const tuple=['a',2];delete tuple[1];
+  assert.equal(check(s,{valid:true,scopes:[tuple]},true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:[['a',2],['a',2]]},true),'INVALID');
+  assert.equal(check(s,{valid:true,scopes:[['a',1],['b',0]]},true),'CHECK_AUTHORITY');
+  assert.equal(check(s,{valid:true,scopes:[['a',2],['b',0]]},true),'CLAIMS_ELIGIBLE');
 });
