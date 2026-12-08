@@ -438,11 +438,16 @@ class QueryEngine:
             symbols = self.use("input", "registry")
             if not isinstance(symbols, list):
                 raise ValueError("Registry must be a list")
+            # Empty links have no object dependency to carry the target contract.
+            # Record it directly, and fail closed even when no objects exist.
+            toolchain = self.use("input", "toolchain:" + identity)
+            if isinstance(toolchain, _MissingInput):
+                raise ValueError("Missing toolchain contract for " + identity)
             artifacts = [
                 (name, self.use_fingerprint("object", identity + "\0" + name))
                 for name in sorted(symbols)
             ]
-            return {"target": identity, "artifacts": artifacts}
+            return {"target": identity, "toolchain": toolchain, "artifacts": artifacts}
         raise ValueError("Unknown query type: " + kind)
 
 
