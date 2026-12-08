@@ -95,3 +95,7 @@ Provider #45 `acee201e` tree `cfbe6d8e` passed both [source-owned run 4811649458
 ## Typed guest admission fixture
 
 JS #912 `31c7e034` and WASM #824 `1a0a3c2b` share exact admission/test files. Hosted [run 48147042454](https://github.com/praxonne/atto-ci/actions/runs/48147042454) passed all seven steps: 20 admission assertions, 1042 storage and 17 fault assertions, plus 2592 differential traces / 10368 transitions / 31104 fields. Capability and module admission precede DB claim; typed Wasm import linking rejects signature mismatch; revoke disables retained exports. Hand-encoded Wasm only, no compiler-generated guest or full sandbox. All guest verification cells remain unchanged.
+
+## First literal-only source-compiled SQLite profile
+
+Rust #1630 `e2bb6b56` adds an explicit opt-in source parser/emitter and attoc flag, requiring SQLITE_DISK and FILESYSTEM_WRITE compiler grants separately from host authorization. [Scoped hosted run 48148212789](https://github.com/praxonne/atto-ci/actions/runs/48148212789) passed five compiler/lexer tests and 32 actual source-to-WASM-to-SQLite assertions via standalone driver, including denial/no artifact, commit, replay, collision and revocation. Full attoc build/CLI run 48148126581 queued zero steps. No ordinary compiler lowering, general guest API, or backendStatus promotion. The fixture ABI is experimental.
