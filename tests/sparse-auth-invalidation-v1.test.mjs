@@ -84,12 +84,13 @@ function lifecycleCases(assert) {
   // Synthetic, authenticated inputs only. One fixed authority/identity, four mandatory scopes.
   const scopes = ['user','session','tenant','policy'];
   const max = 18446744073709551615n;
+  const epoch = v => typeof v === 'bigint' && v >= 0n && v <= max;
+  const counter = v => Number.isSafeInteger(v) && v >= 0;
+  const complete = v => v !== null && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === scopes.length && scopes.every(k => Object.hasOwn(v,k) && epoch(v[k]));
   function eligible(state, token, now) {
-    if (!token.valid || Object.keys(token.versions).length !== scopes.length ||
-        scopes.some(k => !Object.hasOwn(token.versions,k) ||
-          typeof token.versions[k] !== 'bigint' || token.versions[k] < 0n || token.versions[k] > max))
+    if (!token || token.valid !== true || !complete(token.versions))
       return 'INVALID';
-    if (!state.ready || token.strong || !state.cert || state.cert.generation !== state.generation ||
+    if (!counter(now) || !state.ready || token.strong || !state.cert || state.cert.generation !== state.generation ||
         state.cert.cursor !== state.cursor || now >= state.cert.expires)
       return 'CHECK_AUTHORITY';
     return scopes.every(k => token.versions[k] >= state.floors[k]) ? 'CLAIMS_ELIGIBLE' : 'CHECK_AUTHORITY';
@@ -98,19 +99,20 @@ function lifecycleCases(assert) {
   const zeros = () => Object.fromEntries(scopes.map(k=>[k,0n]));
   const state = () => ({ready:false,generation:1,cursor:0,floors:zeros(),cert:null});
   function install(s, snapshot, now) {
-    if (snapshot.generation !== s.generation || snapshot.cursor < s.cursor ||
+    if (!snapshot || !counter(now) || !counter(snapshot.cursor) || !counter(snapshot.expires) ||
+        snapshot.generation !== s.generation || snapshot.cursor < s.cursor || !complete(snapshot.floors) ||
         snapshot.expires <= now || scopes.some(k=>snapshot.floors[k] < s.floors[k])) return false;
     s.cursor=snapshot.cursor; s.floors={...snapshot.floors};
     s.cert={generation:snapshot.generation,cursor:snapshot.cursor,expires:snapshot.expires};
     s.ready=true; return true;
   }
   function update(s,generation,seq,key,v) {
-    if (!s.ready || generation!==s.generation || seq!==s.cursor+1 ||
-        !scopes.includes(key) || v<s.floors[key] || v>max) {s.ready=false;s.cert=null;return false;}
+    if (!s.ready || generation!==s.generation || !counter(seq) || seq!==s.cursor+1 ||
+        !scopes.includes(key) || !epoch(v) || v<s.floors[key]) {s.ready=false;s.cert=null;return false;}
     s.floors[key]=v;s.cursor=seq;s.cert=null;return true;
   }
   function certify(s,c,now) {
-    if (!s.ready || c.generation!==s.generation || c.cursor!==s.cursor || c.expires<=now) return false;
+    if (!s.ready || !c || !counter(now) || !counter(c.cursor) || !counter(c.expires) || c.generation!==s.generation || c.cursor!==s.cursor || c.expires<=now) return false;
     s.cert={...c};return true;
   }
   let checks=0, stale=0, omissions=0;
@@ -155,6 +157,30 @@ function lifecycleCases(assert) {
       if(admission && tok!==current){assert.equal(commit,false);mutantWitnesses++;}
       fences++;
     }
+  }
+  // Reject malformed authority-boundary inputs before altering live floors.
+  const malformed=[null,undefined,NaN,Infinity,-1n,max+1n,1,'1'];
+  for(const k of scopes) {
+    for(const bad of malformed) {
+      const t=state();
+      assert.equal(install(t,{generation:1,cursor:0,floors:{...zeros(),[k]:bad},expires:3},0),false);
+      assert.equal(t.ready,false);
+      assert.equal(install(t,{generation:1,cursor:0,floors:zeros(),expires:3},0),true);
+      assert.equal(update(t,1,1,k,bad),false);
+      assert.equal(t.floors[k],0n);
+      assert.equal(eligible(t,token(zeros()),0),'CHECK_AUTHORITY');
+    }
+    const t=state(); const incomplete=zeros();delete incomplete[k];
+    assert.equal(install(t,{generation:1,cursor:0,floors:incomplete,expires:3},0),false);
+    assert.equal(eligible(t,token(incomplete),0),'INVALID');
+  }
+  for(const bad of [NaN,Infinity,-1,Number.MAX_SAFE_INTEGER+1,'1',null]) {
+    const t=state();
+    assert.equal(install(t,{generation:1,cursor:bad,floors:zeros(),expires:3},0),false);
+    assert.equal(install(t,{generation:1,cursor:0,floors:zeros(),expires:bad},0),false);
+    assert.equal(install(t,{generation:1,cursor:0,floors:zeros(),expires:3},0),true);
+    assert.equal(eligible(t,token(zeros()),bad),'CHECK_AUTHORITY');
+    assert.equal(certify(t,{generation:1,cursor:0,expires:bad},0),false);
   }
   return {checks,stale,omissions,fences,mutantWitnesses};
 }
