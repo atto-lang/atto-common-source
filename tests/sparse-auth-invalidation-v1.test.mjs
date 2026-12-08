@@ -679,3 +679,38 @@ test('receipt retirement preserves durable effect history and rejects delayed de
  assert.deepEqual(retirementModel('no_floor'),[27,49,7]);
  assert.deepEqual(retirementModel('early_source'),[27,54,6]);
 });
+
+
+test('authenticated retirement binds stream, incarnation and exact unsigned floor',async()=>{
+ const {createHmac,timingSafeEqual}=await import('node:crypto');
+ const key=Buffer.from(Array.from({length:32},(_,i)=>i)), stream=Buffer.from(Array.from({length:16},(_,i)=>i));
+ const domain=Buffer.from('ATTO-RETIRE-V1\0'), max=(1n<<64n)-1n;
+ const mac=body=>createHmac('sha256',key).update(body).digest();
+ function signed(s,e,f){
+  const tail=Buffer.alloc(16);tail.writeBigUInt64BE(e);tail.writeBigUInt64BE(f,8);
+  const body=Buffer.concat([domain,s,tail]);return Buffer.concat([body,mac(body)]);
+ }
+ function accept(packet,e,old){
+  if(packet.length!==domain.length+64)return old;
+  const body=packet.subarray(0,-32);
+  if(!timingSafeEqual(packet.subarray(-32),mac(body)))return old;
+  if(!body.subarray(0,domain.length).equals(domain)||!body.subarray(domain.length,domain.length+16).equals(stream))return old;
+  const epoch=body.readBigUInt64BE(body.length-16),floor=body.readBigUInt64BE(body.length-8);
+  return epoch===e&&e!==0n&&floor>old?floor:old;
+ }
+ const edges=[1n,2n,2n**53n-1n,2n**53n,2n**53n+1n,2n**63n-1n,2n**63n,max-1n,max];
+ for(const e of edges)for(const f of edges){
+  const packet=signed(stream,e,f);
+  assert.equal(accept(packet,e,f-1n),f);assert.equal(accept(packet,e,f),f);
+  assert.equal(accept(signed(Buffer.alloc(16,255),e,f),e,f-1n),f-1n);
+  assert.equal(accept(signed(stream,e===max?1n:e+1n,f),e,f-1n),f-1n);
+  assert.equal(accept(packet.subarray(0,-1),e,f-1n),f-1n);
+ }
+ const packet=signed(stream,max,max);
+ for(let bit=0;bit<packet.length*8;bit++){
+  const corrupt=Buffer.from(packet);corrupt[bit>>3]^=1<<(bit%8);
+  assert.equal(accept(corrupt,max,0n),0n);
+ }
+ // Trusted signer must independently establish durable source retirement.
+ // Authentication alone is not a proof of this source-side predicate.
+});
