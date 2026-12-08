@@ -260,6 +260,65 @@
       "assertionsPerProfile": 1039,
       "compiledMutantsRejected": 4,
       "scope": "exact six public files and full provider; standalone host; no generated Atto guest, full compiler, or zero-GC certification"
+    },
+    "js": {
+      "status": "HOSTED_EXACT_FILE_HOST_AND_HAND_ENCODED_WASM_TESTS_PASSED",
+      "run": "https://github.com/praxonne/atto-ci/actions/runs/47989480047",
+      "job": 147217962469,
+      "runner": 1000002940,
+      "sourceBlobs": [
+        "be0d1ee2e26cbdbba9093ee060dee1ad55a4ef7f",
+        "b18eb9ea24701dc7ddab05c2357b8d38c3a97842",
+        "9464a26569158486ad09f2bab4f5d67a7d61c036"
+      ],
+      "traces": 256,
+      "transitions": 1024,
+      "assertions": 1042,
+      "faultAssertions": 17,
+      "scope": "one shared run for byte-identical JS and WASM files; independent Node SQLite storage format, not canonical C provider; hand-encoded Wasm module, no generated Atto guest, browser, async or sync transport",
+      "pr": "atto-lang/atto-source.js#912",
+      "head": "1da627346f11e515444a0213f0fb6ec4940f1482"
+    },
+    "wasm": {
+      "status": "HOSTED_EXACT_FILE_HOST_AND_HAND_ENCODED_WASM_TESTS_PASSED",
+      "run": "https://github.com/praxonne/atto-ci/actions/runs/47989480047",
+      "job": 147217962469,
+      "runner": 1000002940,
+      "sourceBlobs": [
+        "be0d1ee2e26cbdbba9093ee060dee1ad55a4ef7f",
+        "b18eb9ea24701dc7ddab05c2357b8d38c3a97842",
+        "9464a26569158486ad09f2bab4f5d67a7d61c036"
+      ],
+      "traces": 256,
+      "transitions": 1024,
+      "assertions": 1042,
+      "faultAssertions": 17,
+      "scope": "one shared run for byte-identical JS and WASM files; independent Node SQLite storage format, not canonical C provider; hand-encoded Wasm module, no generated Atto guest, browser, async or sync transport",
+      "pr": "atto-lang/atto-source.wasm#824",
+      "head": "9118cc9ae4accc3da3c360dd4ce125e1e1a857ed"
+    },
+    "forge": {
+      "status": "HOSTED_EXACT_FILE_HOST_TESTS_PASSED",
+      "pr": "atto-lang/atto-source.forge#961",
+      "head": "9a1bc43f1560a06ce67d0db39db78015d84a508a",
+      "provider": "72a78b82f57f25788572b9ed740622c277ff281b",
+      "providerTree": "6ddca80e673b4de39e3544e406fe6603cc071e4b",
+      "run": "https://github.com/praxonne/atto-ci/actions/runs/47989480047",
+      "job": 147217962469,
+      "runner": 1000002940,
+      "tests": 1,
+      "sourceBlobs": [
+        "2d62da88691789ac47916cc20298c564a1c94b94",
+        "5e60b306e774942748aeccb7931fbba2ccefe903",
+        "51c61a50a08b3848f33ab545533dab9a35bacb2f"
+      ],
+      "scope": "standalone opt-in CMake host profile; no compiled Forge guest, full compiler, AOT or transport"
+    },
+    "wasmtime": {
+      "status": "NOT_EXECUTED",
+      "pr": "atto-lang/atto-source.wasmtime#53",
+      "head": "d87241a7582bc233e428e1e637ab0cbe53d655c3",
+      "scope": "private integrated batch; prior native and SQLite issuer runs zero steps; main sync adds six disjoint proof paths, not SQLite host import; no private export authorized in this pass"
     }
   }
 }
