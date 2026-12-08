@@ -462,3 +462,47 @@ test('generation-safe rotating bitmap reference',()=>{
  assert.equal(s.mark(3,0,0),false);assert.equal(s.check(0),'CHECK_AUTHORITY');
  const t=new RotationIndex();t.advance(1);assert.equal(t.advance(0),false);assert.equal(t.check(0),'CHECK_AUTHORITY');
 });
+
+
+test('generation validation and publication must be indivisible',()=>{
+ // Synthetic serialized model; actual memory ordering and clocks are outside scope.
+ const schedules=[['capture','rotate','apply'],['capture','apply','rotate'],['rotate','capture','apply']];
+ const split=[['rotate','capture','validate','write'],['capture','rotate','validate','write'],['capture','validate','rotate','write'],['capture','validate','write','rotate']];
+ function run(actions){
+   let now=0,ticket=null,validated=false,ready=true,mark=null,truth=null,violation=false;
+   for(const a of actions){
+     if(a==='capture')ticket=Math.floor(now/2);
+     else if(a==='rotate')now=6;
+     else if(a==='validate')validated=ticket===Math.floor(now/2);
+     else {
+       truth=now;
+       const current=a==='apply'?ticket===Math.floor(now/2):validated;
+       if(current)mark=ticket;else ready=false;
+     }
+     if(truth!==null&&now<truth+3&&ready&&(mark===null||now-mark*2>=5))violation=true;
+   }
+   return violation;
+ }
+ assert.deepEqual(schedules.map(run),[false,false,false]);
+ assert.deepEqual(split.map(run),[false,false,true,false]);
+});
+
+
+test('shared-memory payload publication with acknowledged reuse',async()=>{
+ const {Worker}=await import('node:worker_threads');
+ const N=100000;
+ const buffer=new SharedArrayBuffer(5*8), a=new BigInt64Array(buffer);
+ const source=`const {workerData}=require('node:worker_threads'); const {buffer,N,writer}=workerData;const a=new BigInt64Array(buffer);
+ for(let i=1n;i<=BigInt(N);i++){
+   if(writer){while(Atomics.load(a,1)!==i-1n){}; a[2]=i;a[3]=1n<<(i%63n);a[4]=~i;Atomics.store(a,0,i);}
+   else{while(Atomics.load(a,0)!==i){};if(a[2]!==i||a[3]!==1n<<(i%63n)||a[4]!==~i)throw Error('payload');Atomics.store(a,1,i);}
+ }`;
+ const workers=[];
+ try{
+  await Promise.race([
+   Promise.all([true,false].map(writer=>new Promise((resolve,reject)=>{const w=new Worker(source,{eval:true,workerData:{buffer,N,writer}});workers.push(w);w.on('error',reject);w.on('exit',c=>c===0?resolve():reject(Error('worker failed')));}))),
+   new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('handoff timed out')),10000);timer.unref();})
+  ]);
+  assert.equal(Atomics.load(a,1),BigInt(N));
+ }finally{await Promise.all(workers.map(w=>w.terminate()));}
+});
