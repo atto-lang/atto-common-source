@@ -13,6 +13,7 @@ on:
       - 'formal/relational-fusion-v1.*'
       - 'formal/relational-range-v1.*'
       - 'formal/relational-index-midpoint-v1.*'
+      - 'formal/relational-index-partition-v1.*'
       - 'formal/relational-source-v1.mjs'
       - 'conformance/relational/**'
       - 'contracts/library-layers-v1.json'
@@ -63,3 +64,6 @@ jobs:
           sha256sum formal/relational-index-midpoint-v1.smt2
           z3 -T:30 -smt2 formal/relational-index-midpoint-v1.smt2 | tee "$RUNNER_TEMP/midpoint.out"
           diff -u formal/relational-index-midpoint-v1.expected "$RUNNER_TEMP/midpoint.out"
+          sha256sum formal/relational-index-partition-v1.smt2
+          z3 -T:30 -smt2 formal/relational-index-partition-v1.smt2 | tee "$RUNNER_TEMP/partition.out"
+          diff -u formal/relational-index-partition-v1.expected "$RUNNER_TEMP/partition.out"
