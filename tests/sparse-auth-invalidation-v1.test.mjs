@@ -199,10 +199,17 @@ test('four-scope snapshot lifecycle and commit-time fence',()=>{
      cert.issued <= cert.expires;
  }
  function requiredScopes(claims, required) {
-   return Array.isArray(claims) && claims.length === required.length &&
-     claims.every(x => Array.isArray(x) && x.length === 2) &&
-     new Set(claims.map(x => x[0])).size === required.length &&
-     required.every(k => claims.some(([key, v]) => key === k && typeof v === 'bigint' && v >= 0n && v <= 0xffffffffffffffffn));
+   if (!Array.isArray(claims) || claims.length !== required.length) return false;
+   const seen = new Set();
+   for (let i=0;i<claims.length;i++) {
+     if (!Object.hasOwn(claims,i)) return false;
+     const x=claims[i];
+     if (!Array.isArray(x) || x.length!==2 || !Object.hasOwn(x,0) || !Object.hasOwn(x,1)) return false;
+     const [key,v]=x;
+     if (!required.includes(key) || seen.has(key) || typeof v!=='bigint' || v<0n || v>0xffffffffffffffffn) return false;
+     seen.add(key);
+   }
+   return seen.size===required.length;
  }
  function fence(admitted, committed) {
    return admitted === committed;
@@ -345,4 +352,28 @@ function atomicRemovalAudit(require) {
 
 test('reclamation is fenced by partition, scope, floor, generation, cursor and policy',()=>{
   assert.deepEqual(atomicRemovalAudit(assert.ok),{"comparisons":24576,"successes":24,"rejections":24552,"mutantWitnesses":24,"raceChecks":49152});
+});
+
+test('scope arrays reject missing slots, duplicate identities and unknown scope types',()=>{
+ const required=['user','session','tenant','policy'];
+ const good=required.map(k=>[k,1n]);
+ for(let i=0;i<4;i++){
+   const hole=good.slice();delete hole[i];
+   assert.equal(requiredScopes(hole,required),false);
+   const tuple=good.map(x=>x.slice());delete tuple[i][1];
+   assert.equal(requiredScopes(tuple,required),false);
+   const unknown=good.map(x=>x.slice());unknown[i][0]='unknown';
+   assert.equal(requiredScopes(unknown,required),false);
+ }
+ assert.equal(requiredScopes(good.slice().reverse(),required),true);
+});
+function parseCanonicalEpoch(s){
+ if(typeof s!=='string'||s.length===0||s.length>20||/[^0-9]/.test(s)||(s.length>1&&s[0]==='0')) return null;
+ const v=BigInt(s);return v<=0xffffffffffffffffn?v:null;
+}
+test('canonical epoch wire encoding never narrows through IEEE-754',()=>{
+ for(const v of [0n,1n,4294967295n,4294967296n,9007199254740991n,9007199254740992n,9007199254740993n,9223372036854775808n,18446744073709551615n])
+   assert.equal(parseCanonicalEpoch(v.toString()),v);
+ for(const s of ['', '00','01','-1','+1',' 1','1 ','1\n','1\r','1e3','1.0','0x1','18446744073709551616','999999999999999999999',1,1n,null,'１','1\u2028','1\u2029'])
+   assert.equal(parseCanonicalEpoch(s),null);
 });
