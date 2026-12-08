@@ -12,6 +12,7 @@ on:
       - 'formal/relational-cursor-v1.*'
       - 'formal/relational-fusion-v1.*'
       - 'formal/relational-range-v1.*'
+      - 'formal/relational-source-v1.mjs'
       - 'conformance/relational/**'
       - 'contracts/library-layers-v1.json'
       - '.github/workflows/relational-selection-v1.yml'
@@ -38,6 +39,7 @@ jobs:
           node formal/relational-cursor-v1.mjs
           node formal/relational-fusion-v1.mjs
           node formal/relational-range-v1.mjs
+          node formal/relational-source-v1.mjs
           node src/library-layers.mjs .
       - name: Execute arithmetic and flag obligations
         run: |

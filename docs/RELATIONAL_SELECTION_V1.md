@@ -109,3 +109,7 @@ Short-circuit control explicitly invokes a callback only on true, and detects an
 ## Inclusive signed range intersection
 
 Allocation-free core source candidate uses max of lower endpoints and min of upper endpoints. Inverted ranges are empty. No +/-1 arithmetic, no signed overflow at endpoints. This is a pure signed integer profile, not float, collation, SQL NULL or effectful callback semantics. The bounded host model executed 6561 interval pairs, 59049 membership comparisons, and 3 controls including a union mutant. SMT-LIB checks full signed 64-bit bitvector equivalence, intersection existence and empty ranges with expected 3 UNSAT and 2 SAT; solver execution is tracked separately. A third guest candidate is registered for all 12 targets, still NOT_EXECUTED.
+
+## Source-derived scalar qualification
+
+Executed a restricted host interpreter against the actual three core source files and three candidate guest sources, rather than only hand-written semantic models. It admits only a closed scalar grammar (functions, typed arguments, returns, if, expressions and named core imports), checked signed i64 and strict bool operations. Unsupported syntax rejects; runtime type checks apply to executed paths only. It is not a compiler, general Atto parser, or guest execution receipt. Actual source result: {"guests":3,"bounds":819,"algebra":119,"ranges":65610,"controls":4,"evidence":"RESTRICTED_SOURCE_INTERPRETER_ONLY"}. The gate detects an off-by-one source mutant. All native/guest cells remain NOT_EXECUTED.
