@@ -110,6 +110,48 @@ class NineTargetMigration(unittest.TestCase):
         self.assertEqual(cases, 384)
         print("EDGE_REWIRES=384 FOLLOWUP_EDITS=384 TARGET_RESULTS=6912 OBJECT_DECISIONS=27648")
 
+    def test_backward_and_self_edge_admission_and_rollback(self):
+        # For every ordered forward DAG, consider each absent reverse edge
+        # and self-edge. A new parent->child closes a cycle exactly when
+        # child already reaches parent (including the reflexive case).
+        from experiments.incremental_query import QueryCycleError
+        admitted = rejected = 0
+        for mask in range(1 << len(EDGES)):
+            for parent, child in tuple((b, a) for a, b in EDGES) + tuple((n, n) for n in NAMES):
+                facts, graph = fixture(mask)
+                q = fresh(facts)
+                old = tuple(q.result(*key) for key in ROOTS)
+                before = complete_state(q)
+                edit = {"inlines:" + parent: graph[parent] + [child]}
+                next_facts = dict(facts, **edit)
+                cold = fresh(next_facts)
+                if child in affected(graph, parent):
+                    with self.assertRaises(QueryCycleError):
+                        q.build_revision(edit, (), ROOTS)
+                    with self.assertRaises(QueryCycleError):
+                        cold.result(*ROOTS[0])
+                    self.assertEqual(complete_state(q), before)
+                    self.assertEqual(tuple(q.result(*key) for key in ROOTS), old)
+                    self.assertEqual(complete_state(q), before)
+                    recovery = {"body:" + parent: "return 2"}
+                    facts.update(recovery)
+                    cold = fresh(facts)
+                    self.assertEqual(q.build_revision(recovery, (), ROOTS),
+                                     tuple(cold.result(*key) for key in ROOTS))
+                    rejected += 1
+                else:
+                    counts = q.computations.copy()
+                    self.assertEqual(q.build_revision(edit, (), ROOTS),
+                                     tuple(cold.result(*key) for key in ROOTS))
+                    self.assertEqual(objects_recomputed(q, counts),
+                                     {(t, n) for t in TARGETS for n in affected(graph, parent)})
+                    admitted += 1
+                self.assert_reverse_consistent(q)
+        self.assertEqual(admitted + rejected, 640)
+        self.assertGreater(admitted, 0)
+        self.assertGreater(rejected, 0)
+        print(f"BACK_EDGE_CASES=640 ADMITTED={admitted} REJECTED={rejected} TARGET_RESULTS=5760")
+
     def test_toolchain_change_isolated_to_one_target(self):
         for target in TARGETS:
             facts, _ = fixture(63)
