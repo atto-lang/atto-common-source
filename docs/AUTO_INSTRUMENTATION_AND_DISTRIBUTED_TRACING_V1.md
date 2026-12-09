@@ -125,8 +125,9 @@ For file/line-selective core runtime diagnostics and the bounded critical-sectio
 The three scoped-span profiles are an incremental qualification boundary,
 not a replacement for the full build modes above. Standard retains the
 existing ABI. Gated emits only precompiled sites, starts disabled, makes
-no begin or end host call for rejected/disabled scopes, and closes every
-admitted token independently of subsequent runtime mask changes.
+no begin or end host call for scopes disabled at entry. An enabled begin
+may still be rejected by host admission; that costs one begin call and no
+end call. Every admitted token closes independently of subsequent mask changes.
 Trace-ABI-stripped removes optional trace imports and calls and cannot
 be enabled dynamically; residual checked locals, literal data and unwind
 regions are allowed in this intermediate profile. Do not advertise this
