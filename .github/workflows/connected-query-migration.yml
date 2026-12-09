@@ -5,6 +5,7 @@ on:
       - 'tests/test_incremental_query_connected_migration.py'
       - 'tests/test_incremental_query_nine_target_migration.py'
       - 'experiments/incremental_query.py'
+      - 'verification/formal/incremental-evidence-generation-v2.smt2'
       - 'experiments/incremental_snapshot.py'
       - 'tests/test_incremental_snapshot_nine_targets.py'
       - 'experiments/incremental_evidence_store.py'
@@ -16,12 +17,14 @@ permissions:
 jobs:
   reference:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Install SMT solver
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends z3
       - name: Run exact current-main engine regression
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -40,3 +43,11 @@ jobs:
           test "$(git hash-object experiments/incremental_snapshot.py)" = 9a3ccba44e3e1aacb342da8eade21bb04e522e7a
           test "$(git hash-object tests/test_incremental_snapshot_nine_targets.py)" = bc544562f57cffa5fe3f8ae585e48fbc4fc64dc7
           python3 -m unittest discover -s tests -p test_incremental_snapshot_nine_targets.py -v
+      - name: Replay exact generation publication proof
+        run: |
+          set -euo pipefail
+          z3 -version
+          test "$(git hash-object verification/formal/incremental-evidence-generation-v2.smt2)" = df9ca3d4a5cadba07d47339a8f0524ae55788dfa
+          result="$(z3 verification/formal/incremental-evidence-generation-v2.smt2)"
+          printf '%s\n' "$result"
+          test "$(printf '%s\n' "$result" | paste -sd ' ' -)" = 'unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat'
