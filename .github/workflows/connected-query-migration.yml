@@ -5,6 +5,8 @@ on:
       - 'tests/test_incremental_query_connected_migration.py'
       - 'tests/test_incremental_query_nine_target_migration.py'
       - 'experiments/incremental_query.py'
+      - 'experiments/incremental_evidence_store.py'
+      - 'tests/test_incremental_evidence_crash_boundary.py'
       - '.github/workflows/connected-query-migration.yml'
 permissions:
   contents: read
@@ -27,3 +29,6 @@ jobs:
           test "$(git hash-object tests/test_incremental_query_connected_migration.py)" = aa9096a6de69ece9e2f4ed143968e888e38d9471
           test "$(git hash-object tests/test_incremental_query_nine_target_migration.py)" = bdd51c9da6a30bb1f1488fba0f33cade4e4a03fd
           python3 -m unittest discover -s tests -p 'test_incremental_query_*migration.py' -v
+          test "$(git hash-object experiments/incremental_evidence_store.py)" = 509c309047b56e2b13da108381286cc0770ca3e0
+          test "$(git hash-object tests/test_incremental_evidence_crash_boundary.py)" = fe40f95c16ee7d735ae8c6dcd1e639fbbc09add1
+          python3 -m unittest discover -s tests -p test_incremental_evidence_crash_boundary.py -v
