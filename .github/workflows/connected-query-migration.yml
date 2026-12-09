@@ -25,5 +25,5 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$(git hash-object experiments/incremental_query.py)" = b6acfeeae37c865910aa5c734b7ead612d798fa3
           test "$(git hash-object tests/test_incremental_query_connected_migration.py)" = aa9096a6de69ece9e2f4ed143968e888e38d9471
-          test "$(git hash-object tests/test_incremental_query_nine_target_migration.py)" = 54f7e8dd104e713228aace66d9a7a1ad57c43a2f
+          test "$(git hash-object tests/test_incremental_query_nine_target_migration.py)" = bdd51c9da6a30bb1f1488fba0f33cade4e4a03fd
           python3 -m unittest discover -s tests -p 'test_incremental_query_*migration.py' -v
