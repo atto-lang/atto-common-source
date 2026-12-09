@@ -8,6 +8,7 @@ on:
       - 'tests/IncrementalDeclIdParity.java'
       - 'tests/check_selective_query_validation.py'
       - 'verification/formal/incremental-*.smt2'
+      - 'verification/formal/incremental-two-writer-publication.py'
       - '.github/workflows/incremental-reference-stack.yml'
   workflow_dispatch:
 permissions:
@@ -52,6 +53,12 @@ jobs:
           "$work/rust" "$work/vectors.tsv"
           javac -d "$work" experiments/IncrementalDeclId.java tests/IncrementalDeclIdParity.java
           java -cp "$work" IncrementalDeclIdParity "$work/vectors.tsv"
+      - name: Exhaust two-writer publication interleavings and independent mutants
+        run: |
+          set -euo pipefail
+          test "$(git hash-object verification/formal/incremental-two-writer-publication.py)" = 66e877cdf6e1f8a84b5b054ea2f7a14f983ec4c2
+          python verification/formal/incremental-two-writer-publication.py
+          python -O verification/formal/incremental-two-writer-publication.py
       - name: Replay seven abstract SMT models and SAT controls
         run: |
           set -euo pipefail
