@@ -4,6 +4,8 @@ on:
     paths:
       - 'experiments/proof_dependency_csr_v1.rs'
       - 'tests/proof_dependency_csr_v1.cpp'
+      - 'tests/proof_dependency_stamped_v1.cpp'
+      - 'verification/formal/proof-stamped-epoch-v1.smt2'
       - 'verification/formal/proof-csr-fill-v1.smt2'
       - 'verification/formal/proof-sparse-workset-v1.smt2'
       - '.github/workflows/proof-dependency-csr-v1.yml'
@@ -48,3 +50,15 @@ jobs:
           test "$(git hash-object verification/formal/proof-sparse-workset-v1.smt2)" = 0090af498f3f1af315f1e16527504611dc4884fb
           z3 verification/formal/proof-sparse-workset-v1.smt2 > /tmp/sparse-proof
           diff -u /tmp/csr-expected /tmp/sparse-proof
+      - name: Execute stamped visitation and exhaustion tests
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tests/proof_dependency_stamped_v1.cpp)" = 4abe85733ad208538ad6c23190ee220062a9cf11
+          test "$(git hash-object verification/formal/proof-stamped-epoch-v1.smt2)" = 953d96eaad53acf2ad3d74125c8a5414ecbc315e
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tests/proof_dependency_stamped_v1.cpp -o /tmp/stamp
+          /tmp/stamp | grep -Fx 'STAMP_CONE_PASS checks=264192 million_queries=1000'
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined tests/proof_dependency_stamped_v1.cpp -o /tmp/stamp-san
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/stamp-san | grep -Fx 'STAMP_CONE_PASS checks=264192 million_queries=1000'
+          z3 verification/formal/proof-stamped-epoch-v1.smt2 > /tmp/stamp-proof
+          printf 'unsat\nunsat\nunsat\nsat\n' > /tmp/stamp-expected
+          diff -u /tmp/stamp-expected /tmp/stamp-proof
