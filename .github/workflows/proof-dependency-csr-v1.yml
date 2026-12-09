@@ -5,6 +5,7 @@ on:
       - 'experiments/proof_dependency_csr_v1.rs'
       - 'tests/proof_dependency_csr_v1.cpp'
       - 'verification/formal/proof-csr-fill-v1.smt2'
+      - 'verification/formal/proof-sparse-workset-v1.smt2'
       - '.github/workflows/proof-dependency-csr-v1.yml'
 permissions:
   contents: read
@@ -23,8 +24,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git hash-object experiments/proof_dependency_csr_v1.rs)" = 4086a3255555fdd379cefec8d8dd8f6d06684409
-          test "$(git hash-object tests/proof_dependency_csr_v1.cpp)" = d4b3f4c0eb3051896da3b59ea37eafd6f9c60728
+          test "$(git hash-object experiments/proof_dependency_csr_v1.rs)" = 18c7e334755f0acc9d721649957bf7f1a33cae03
+          test "$(git hash-object tests/proof_dependency_csr_v1.cpp)" = e49f6fd7062013ecedd24f1a8f1f0aa6a3760a5d
           rustc --edition=2021 -D warnings -O --test experiments/proof_dependency_csr_v1.rs -o /tmp/csr-rs
           /tmp/csr-rs --nocapture | tee /tmp/csr-rs.txt
           g++ -std=c++17 -Wall -Wextra -Werror -O2 tests/proof_dependency_csr_v1.cpp -o /tmp/csr-cpp
@@ -33,6 +34,7 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/csr-san | tee /tmp/csr-san.txt
           for f in /tmp/csr-rs.txt /tmp/csr-cpp.txt /tmp/csr-san.txt; do
             grep -Fx 'CSR_CONE_PASS exhaustive=32768 seeded=1024 nodes=1000000 first=1000 second=2000' "$f"
+            grep -Fx 'SPARSE_CONE_PASS exhaustive=2560 million_queries=1000 returned=1000000' "$f"
           done
       - name: Verify abstract CSR fill obligations
         run: |
@@ -43,3 +45,6 @@ jobs:
           z3 verification/formal/proof-csr-fill-v1.smt2 > /tmp/csr-proof
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\n' > /tmp/csr-expected
           diff -u /tmp/csr-expected /tmp/csr-proof
+          test "$(git hash-object verification/formal/proof-sparse-workset-v1.smt2)" = 0090af498f3f1af315f1e16527504611dc4884fb
+          z3 verification/formal/proof-sparse-workset-v1.smt2 > /tmp/sparse-proof
+          diff -u /tmp/csr-expected /tmp/sparse-proof
