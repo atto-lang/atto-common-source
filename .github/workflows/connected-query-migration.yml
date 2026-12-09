@@ -11,6 +11,7 @@ on:
       - 'experiments/incremental_evidence_store.py'
       - 'tests/test_incremental_evidence_crash_boundary.py'
       - 'tests/test_incremental_evidence_concurrency.py'
+      - 'tests/test_incremental_evidence_transition_oracle.py'
       - '.github/workflows/connected-query-migration.yml'
 permissions:
   contents: read
@@ -40,6 +41,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_incremental_evidence_crash_boundary.py -v
           test "$(git hash-object tests/test_incremental_evidence_concurrency.py)" = 24eede2c4929bd44730eb58808c7e4aa3ed84c2c
           python3 -m unittest discover -s tests -p test_incremental_evidence_concurrency.py -v
+          test "$(git hash-object tests/test_incremental_evidence_transition_oracle.py)" = dd578078a05c1633162605016dcdc7a03543fcfb
+          python3 -m unittest discover -s tests -p test_incremental_evidence_transition_oracle.py -v
           test "$(git hash-object experiments/incremental_snapshot.py)" = 9a3ccba44e3e1aacb342da8eade21bb04e522e7a
           test "$(git hash-object tests/test_incremental_snapshot_nine_targets.py)" = bc544562f57cffa5fe3f8ae585e48fbc4fc64dc7
           python3 -m unittest discover -s tests -p test_incremental_snapshot_nine_targets.py -v
