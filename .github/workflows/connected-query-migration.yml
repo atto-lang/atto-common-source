@@ -1,0 +1,27 @@
+name: Connected query migration regression (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'tests/test_incremental_query_connected_migration.py'
+      - 'experiments/incremental_query.py'
+      - '.github/workflows/connected-query-migration.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Run exact current-main engine regression
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object experiments/incremental_query.py)" = b6acfeeae37c865910aa5c734b7ead612d798fa3
+          test "$(git hash-object tests/test_incremental_query_connected_migration.py)" = aa9096a6de69ece9e2f4ed143968e888e38d9471
+          python3 -m unittest discover -s tests -p test_incremental_query_connected_migration.py -v
