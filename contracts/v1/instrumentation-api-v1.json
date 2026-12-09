@@ -213,6 +213,49 @@
       "buffer_full": true
     }
   ],
+  "scoped_aot_profiles": {
+    "status": "PROPOSED_PARITY_CONTRACT_GUEST_EXECUTION_NOT_VERIFIED",
+    "scope": "optional synchronous diagnostic span ABI only; excludes durable audit, metering and propagation",
+    "profiles": {
+      "standard": {
+        "begin": "existing host ABI",
+        "end": "finish only nonzero admitted token",
+        "default_abi_compatible": true
+      },
+      "gated": {
+        "default_enabled": false,
+        "disabled_begin_host_calls": 0,
+        "zero_token_end_host_calls": 0,
+        "close_admitted_after_disable": true
+      },
+      "trace_abi_stripped": {
+        "trace_imports": 0,
+        "trace_host_calls": 0,
+        "runtime_enable": false,
+        "residual_cleanup_allowed": true,
+        "not_full_instrument_none": true
+      }
+    },
+    "invariants": [
+      "Check source ownership, aliases and effects before emission in all profiles.",
+      "Never remove ordinary imports, application effects or unwind behavior.",
+      "Zero is the rejected or disabled sentinel; no close host call for zero.",
+      "Admitted token completion is independent of subsequent runtime mask changes.",
+      "Full stripping requires artifact-level evidence of no optional probe references or residual instrumentation instructions.",
+      "Diagnostic controls grant no exporter, tenant or propagation authority."
+    ],
+    "qualification": {
+      "rust_wasm": "CANDIDATE_NOT_EXECUTED",
+      "java_graal": "NOT_VERIFIED",
+      "llvm": "NOT_VERIFIED",
+      "wasm": "NOT_VERIFIED",
+      "wasmtime": "NOT_VERIFIED",
+      "cranelift": "NOT_VERIFIED",
+      "net": "NOT_VERIFIED",
+      "js": "NOT_VERIFIED",
+      "forge": "NOT_VERIFIED"
+    }
+  },
   "auto_instrumentation": {
     "status": "PROPOSED_NOT_IMPLEMENTED",
     "goal": "zero-code tracing; no application-level imports, annotations or wrappers needed",

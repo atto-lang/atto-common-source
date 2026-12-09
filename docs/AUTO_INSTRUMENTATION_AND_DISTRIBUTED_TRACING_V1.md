@@ -119,3 +119,29 @@ Each operation has **one authoritative semantic owner**. HTTP protocol layer own
 Authoritative references: [OpenTelemetry Trace API](https://opentelemetry.io/docs/specs/otel/trace/api/), [SDK configuration](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/), [W3C Trace Context](https://www.w3.org/TR/trace-context/) and the existing [core logging contract](CORE_LOGGING_AND_OTEL.md).
 
 For file/line-selective core runtime diagnostics and the bounded critical-section trace model, see [Selective core diagnostics v1](SELECTIVE_CORE_DIAGNOSTICS_V1.md). Its source-free model evidence does not qualify a compiler, guest, or physical trace.
+
+### Scoped diagnostic AOT qualification refinement
+
+The three scoped-span profiles are an incremental qualification boundary,
+not a replacement for the full build modes above. Standard retains the
+existing ABI. Gated emits only precompiled sites, starts disabled, makes
+no begin or end host call for rejected/disabled scopes, and closes every
+admitted token independently of subsequent runtime mask changes.
+Trace-ABI-stripped removes optional trace imports and calls and cannot
+be enabled dynamically; residual checked locals, literal data and unwind
+regions are allowed in this intermediate profile. Do not advertise this
+as full `--instrument=none` until the artifact also establishes elimination
+of residual optional instrumentation.
+
+All profiles check the original source before lowering, preserve ordinary
+effects, ownership/alias restrictions, and guest return/throw/panic/cleanup
+semantics. The zero token is never a live span. The trusted host owns any
+runtime gate, not guest-derived authorization. Durable audit/metering and
+explicit propagation have separate semantics.
+
+Rust/Wasm candidate: atto-source.rs #932, source changes only pending
+actual compiler execution. Java #1661/#1662 and LLVM #1235 are related
+qualification work, not evidence of this profile's parity. Each backend
+must independently execute the same guest positive/negative corpus and
+inspect artifacts/imports; Java/Graal, LLVM, Rust, Wasm, Wasmtime,
+Cranelift, .NET, JS and Forge remain unqualified for this exact contract.

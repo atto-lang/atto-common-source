@@ -267,3 +267,37 @@ test('audited hardening evidence never upgrades source-free private runner to so
   assert.equal(contract.evidence.java_native_actor_otlp_post_guest, 'NOT_EXECUTED');
   assert.equal(contract.e2e_http_actor_client_otlp.status, 'NOT_IMPLEMENTED_NOT_EXECUTED');
 });
+
+
+test('scoped AOT profile truth table is fail closed about backend evidence', () => {
+  const c = contract.scoped_aot_profiles;
+  assert.equal(c.status, 'PROPOSED_PARITY_CONTRACT_GUEST_EXECUTION_NOT_VERIFIED');
+  assert.equal(c.profiles.gated.default_enabled, false);
+  assert.equal(c.profiles.gated.disabled_begin_host_calls, 0);
+  assert.equal(c.profiles.gated.zero_token_end_host_calls, 0);
+  assert.equal(c.profiles.gated.close_admitted_after_disable, true);
+  assert.equal(c.profiles.trace_abi_stripped.trace_imports, 0);
+  assert.equal(c.profiles.trace_abi_stripped.trace_host_calls, 0);
+  assert.equal(c.profiles.trace_abi_stripped.runtime_enable, false);
+  assert.equal(c.profiles.trace_abi_stripped.not_full_instrument_none, true);
+  assert.equal(Object.keys(c.qualification).length, 9);
+  assert.ok(Object.values(c.qualification).every(v =>
+    v === 'NOT_VERIFIED' || v === 'CANDIDATE_NOT_EXECUTED'));
+  // Finite abstract truth table only. No claim about compiled code.
+  for (const profile of ['standard', 'gated', 'trace_abi_stripped'])
+    for (const atBegin of [false, true])
+      for (const hostAdmits of [false, true])
+        for (const atEnd of [false, true]) {
+          const callsBegin = profile === 'standard' ||
+            (profile === 'gated' && atBegin);
+          const token = callsBegin && hostAdmits && atBegin ? 1 : 0;
+          const callsEnd = token !== 0;
+          assert.equal(callsEnd, callsBegin && hostAdmits && atBegin);
+          if (profile === 'trace_abi_stripped' ||
+              (profile === 'gated' && !atBegin)) {
+            assert.equal(callsBegin, false);
+            assert.equal(callsEnd, false);
+          }
+          if (token && !atEnd) assert.equal(callsEnd, true);
+        }
+});
