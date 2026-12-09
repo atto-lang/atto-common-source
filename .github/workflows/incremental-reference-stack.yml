@@ -92,4 +92,28 @@ jobs:
                   raise SystemExit(f"{name}: mutation not detected: {result.stdout!r} / {result.stderr!r}")
               print(f"INLINE_MUTATION_DETECTED {name} query={query + 1}")
           print("INCREMENTAL_INLINE_MUTATIONS_PASS mutants=4")
+          publication_mutations = {
+              "incremental-evidence-publication": [
+                  ("drop-cas", "(and valid (= expected old) committed (bvult old #xff))", "(and valid committed (bvult old #xff))", 0),
+                  ("drop-commit", "(and valid (= expected old) committed (bvult old #xff))", "(and valid (= expected old) (bvult old #xff))", 1),
+                  ("no-increment", "(ite admitted (bvadd old #x01) old)", "old", 2),
+                  ("wrap", "(and valid (= expected old) committed (bvult old #xff))", "(and valid (= expected old) committed)", 3),
+              ],
+              "incremental-build-publication": [
+                  ("drop-validity", "(and valid_inputs root_a root_b)", "(and root_a root_b)", 0),
+                  ("drop-second-root", "(and valid_inputs root_a root_b)", "(and valid_inputs root_a)", 1),
+                  ("retain-old", "(ite admitted candidate old)", "old", 2),
+              ],
+          }
+          for model, controls in publication_mutations.items():
+              source = Path(f"verification/formal/{model}.smt2").read_text(encoding="utf-8")
+              for name, old, new, query in controls:
+                  if source.count(old) != 1:
+                      raise SystemExit(f"{model}/{name}: missing or ambiguous mutation anchor")
+                  result = subprocess.run(["z3", "-in", "-smt2"], input=source.replace(old, new), check=True, capture_output=True, text=True, timeout=60)
+                  answers = result.stdout.split()
+                  if result.stderr or len(answers) != len(expected[model].split()) or any(a not in ("sat", "unsat") for a in answers) or answers[query] != "sat":
+                      raise SystemExit(f"{model}/{name}: mutation not detected: {result.stdout!r} / {result.stderr!r}")
+                  print(f"PUBLICATION_MUTATION_DETECTED {model}/{name} query={query + 1}")
+          print("INCREMENTAL_PUBLICATION_MUTATIONS_PASS mutants=7")
           PY
