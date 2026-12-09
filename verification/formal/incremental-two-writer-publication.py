@@ -19,7 +19,8 @@ class State:
     writers: tuple[Writer, Writer] = (Writer(), Writer())
 
 ACTIONS = ('start', 'root_a', 'root_b', 'publish', 'abort')
-MUTANTS = ('stale_cas', 'partial_build', 'wrap_revision', 'split_roots', 'replay_done')
+MUTANTS = ('stale_cas', 'partial_build', 'wrap_revision', 'split_roots', 'replay_done',
+           'wrong_base', 'wrong_root', 'ignore_abort', 'root_before_start', 'lose_completed_roots')
 
 
 def transition(s, who, action, mutant=None):
@@ -29,18 +30,21 @@ def transition(s, who, action, mutant=None):
         writers[who] = new
         return replace(s, writers=tuple(writers), **kwargs)
     if action == 'start' and w.phase == IDLE:
-        return changed(Writer(BUILD, s.revision, 0))
-    if action in ('root_a', 'root_b') and w.phase == BUILD:
-        return changed(replace(w, roots=w.roots | (1 if action == 'root_a' else 2)))
+        return changed(Writer(BUILD, 0 if mutant == 'wrong_base' else s.revision, 0))
+    if action in ('root_a', 'root_b') and (w.phase == BUILD or (mutant == 'root_before_start' and w.phase == IDLE)):
+        bit = 1 if action == 'root_a' else 2
+        if mutant == 'wrong_root':
+            bit = 3 ^ bit
+        return changed(replace(w, roots=w.roots | bit))
     if action == 'abort' and w.phase == BUILD:
-        return changed(replace(w, phase=ABORT))
+        return s if mutant == 'ignore_abort' else changed(replace(w, phase=ABORT))
     if action == 'publish':
         phase_ok = w.phase == BUILD or (mutant == 'replay_done' and w.phase == DONE)
         base_ok = w.base == s.revision or mutant == 'stale_cas' or (mutant == 'replay_done' and w.phase == DONE)
         roots_ok = w.roots == 3 or (mutant == 'partial_build' and w.roots != 0)
         limit_ok = s.revision < MAX_REV or mutant == 'wrap_revision'
         if phase_ok and base_ok and roots_ok and limit_ok:
-            return changed(replace(w, phase=DONE), revision=(s.revision+1) % (MAX_REV+1),
+            return changed(replace(w, phase=DONE, roots=0 if mutant == 'lose_completed_roots' else w.roots), revision=(s.revision+1) % (MAX_REV+1),
                            root_a=who, root_b=s.root_b if mutant == 'split_roots' else who)
     return s
 
@@ -65,6 +69,22 @@ def oracle(s, who, action, t):
         return 'denied publication changed private state'
     if w.phase in (DONE, ABORT) and t != s:
         return 'terminal writer changed'
+    # Check all private transitions, not just publication and terminal stutter.
+    expected = (w.phase, w.base, w.roots)
+    if action == 'start' and w.phase == IDLE:
+        expected = (BUILD, s.revision, 0)
+    elif w.phase == BUILD:
+        if action == 'root_a':
+            expected = (BUILD, w.base, w.roots | 1)
+        elif action == 'root_b':
+            expected = (BUILD, w.base, w.roots | 2)
+        elif action == 'abort':
+            expected = (ABORT, w.base, w.roots)
+        elif admitted:
+            expected = (DONE, w.base, 3)
+    actual = t.writers[who]
+    if (actual.phase, actual.base, actual.roots) != expected:
+        return 'private writer transition mismatch'
     return None
 
 
