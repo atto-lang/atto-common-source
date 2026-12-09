@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
+#include <set>
 #include <vector>
 using Id=std::uint32_t;
 using Rows=std::vector<std::vector<Id>>;
@@ -50,6 +51,25 @@ public:
         }
         return seen;
     }
+    // Sparse requests avoid O(V) initialization and output. Duplicates are
+    // idempotent, total seed count is bounded, and output is canonical.
+    // A trusted caller must bind this immutable index to the old revision.
+    std::vector<Id> sparse_cone(const std::vector<Id>& seeds) const {
+        const auto n=offsets_.size()-1;
+        if(seeds.size()>n)throw std::invalid_argument("seed budget");
+        for(Id v:seeds)if(v>=n)throw std::invalid_argument("seed target");
+        std::set<Id> seen;
+        std::vector<Id> work;
+        for(Id v:seeds)if(seen.insert(v).second)work.push_back(v);
+        for(std::size_t i=0;i<work.size();++i){
+            const Id v=work[i];
+            for(auto j=offsets_[v];j<offsets_[v+1];++j){
+                const Id u=parents_[j];
+                if(seen.insert(u).second)work.push_back(u);
+            }
+        }
+        return {seen.begin(),seen.end()};
+    }
     // Bind old graph by ownership rather than accepting a mismatched index.
     // This checked one-shot path includes validation and full row comparison.
     static Mask revision(const Rows& old,const Rows& next,Mask edits){
@@ -77,6 +97,22 @@ static Rows graph(unsigned bits){
     return r;
 }
 int main(){
+    unsigned sparse_cases=0;
+    for(unsigned a=0;a<64;++a){
+        const auto rows=graph(a);ReverseIndex index(rows);
+        // Every sequence of up to three valid seeds, including duplicates.
+        for(unsigned len=0;len<=3;++len){
+            unsigned count=1;for(unsigned i=0;i<len;++i)count*=3;
+            for(unsigned code=0;code<count;++code){
+                std::vector<Id> seeds;Mask dense(3);auto x=code;
+                for(unsigned j=0;j<len;++j){const Id v=x%3;x/=3;seeds.push_back(v);dense[v]=1;}
+                const auto expected=oracle(rows,rows,dense);
+                std::vector<Id> ids;for(Id v=0;v<3;++v)if(expected[v])ids.push_back(v);
+                assert(index.sparse_cone(seeds)==ids);++sparse_cases;
+            }
+        }
+    }
+    assert(sparse_cases==2560);
     unsigned cases=0;
     for(unsigned a=0;a<64;++a)for(unsigned b=0;b<64;++b)for(unsigned e=0;e<8;++e){
         const auto old=graph(a),next=graph(b);Mask edits(3);
@@ -98,6 +134,21 @@ int main(){
     ReverseIndex index(chain);Mask edits(n);edits[999]=1;
     auto m=index.cone(edits);assert(std::count(m.begin(),m.end(),1)==1000);
     edits[1999]=1;m=index.cone(edits);assert(std::count(m.begin(),m.end(),1)==2000);
+    unsigned sparse_queries=0;
+    std::uint64_t sparse_nodes=0;
+    for(Id group=0;group<1000;++group){
+        const Id last=group*1000+999;
+        const auto ids=index.sparse_cone({last});
+        assert(ids.size()==1000);
+        for(Id j=0;j<1000;++j)assert(ids[j]==group*1000+j);
+        sparse_nodes+=ids.size();++sparse_queries;
+    }
+    assert(index.sparse_cone({}).empty());
+    assert(index.sparse_cone({1999,999,999}).size()==2000);
+    try{index.sparse_cone({999,n});assert(false);}catch(const std::invalid_argument&){}
+    try{ReverseIndex tiny(Rows{{}});tiny.sparse_cone({0,0});assert(false);}catch(const std::invalid_argument&){}
+    assert(index.sparse_cone({999}).size()==1000);
+    std::printf("SPARSE_CONE_PASS exhaustive=%u million_queries=%u returned=%llu\n",sparse_cases,sparse_queries,static_cast<unsigned long long>(sparse_nodes));
     for(const Rows& bad:{Rows{},Rows{{1}},Rows{{0,0}},Rows{{1,0},{}}}){
         try{ReverseIndex x(bad);assert(false);}catch(const std::invalid_argument&){}
     }
