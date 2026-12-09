@@ -16,8 +16,12 @@ static std::uint64_t invalidated(unsigned n, const Rows& old, const Rows& next,
     for (unsigned i=0;i<n;++i) {
         if ((old[i]|next[i]) & ~valid) throw std::invalid_argument("edge target");
         if (old[i]!=next[i]) changed |= UINT64_C(1)<<i;
-        for (unsigned j=0;j<n;++j)
-            if ((old[i]|next[i]) & (UINT64_C(1)<<j)) reverse[j] |= UINT64_C(1)<<i;
+        auto edges=old[i];
+        while(edges){
+            const auto j=static_cast<unsigned>(__builtin_ctzll(edges));
+            edges &= edges-1;
+            reverse[j] |= UINT64_C(1)<<i;
+        }
     }
     auto seen=changed, pending=changed;
     while (pending) {
@@ -67,4 +71,33 @@ int main(){
     try{invalidated(3,r,r,8);assert(false);}catch(const std::invalid_argument&){}
     assert(old_only_false&&omit_edges_false);
     std::printf("PROOF_CONE_PASS cases=%u invalidated=%u old_only_mismatch=%u omit_edges_mismatch=%u\n",cases,invalid,old_only_false,omit_edges_false);
+    std::uint64_t seed=UINT64_C(0x37b39d17d21c34b1);
+    auto rng=[&](){seed^=seed<<13;seed^=seed>>7;seed^=seed<<17;return seed;};
+    unsigned retained=0,changed_rows=0;
+    for(unsigned trial=0;trial<4096;++trial){
+        const unsigned n=1+trial%64;
+        Rows old{},next{},joined{};
+        // Sparse disconnected graphs, with occasional dense recursive regions.
+        for(unsigned i=0;i<n;++i)for(unsigned j=0;j<n;++j)
+            if(rng()%((trial%4==0)?3:31)==0)old[i]|=UINT64_C(1)<<j;
+        next=old;
+        auto edits=UINT64_C(1)<<(rng()%n);
+        for(unsigned k=0;k<trial%5;++k){
+            const auto i=rng()%n,j=rng()%n;
+            next[i]^=UINT64_C(1)<<j;
+        }
+        auto seeds=edits;
+        for(unsigned i=0;i<n;++i){
+            joined[i]=old[i]|next[i];
+            if(old[i]!=next[i]){seeds|=UINT64_C(1)<<i;++changed_rows;}
+        }
+        const auto reach=closure(joined,n);
+        std::uint64_t expected=0;
+        for(unsigned i=0;i<n;++i)if(reach[i]&seeds)expected|=UINT64_C(1)<<i;
+        const auto actual=invalidated(n,old,next,edits);
+        assert(actual==expected);
+        retained+=n-__builtin_popcountll(actual);
+    }
+    assert(retained&&changed_rows);
+    std::printf("PROOF_CONE_WIDE_PASS trials=4096 retained=%u changed_rows=%u\n",retained,changed_rows);
 }
