@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+const raw=readFileSync(new URL('../fixtures/reconcile-retry-v1/smoke.atto',import.meta.url));
+const source=readFileSync(new URL('../stdlib/std/reconcile_retry_policy.atto',import.meta.url));
+const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+assert.equal(blob(raw),'284e2c7bddd2a86822e9a2ae368104d7461f1736');
+assert.equal(blob(source),'fa7da582db8c81abcb8bb6989d6782be7643a2fd');
+assert.deepEqual(raw.subarray(0,source.length),source);
+const [compiler]=process.argv.slice(2);
+assert.ok(compiler&&process.argv.length===3);
+const {compileProgramV2}=await import(pathToFileURL(resolve(compiler)).href);
+const text=raw.toString('utf8'),esm=compileProgramV2(text);
+const guest=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(esm));
+assert.equal(guest.main(),42n);
+let cases=0;
+const vals=[-1n,0n,1n,2n,3n,9223372036854775807n];
+const counts={};
+for(const a of vals)for(const l of vals)for(const o of vals)for(const g of vals)for(const d of vals){
+ const valid=l>0n&&a>0n&&a<=l&&g>=0n&&d>=g&&[0n,1n,2n].includes(o);
+ const expected=!valid?-2n:o===2n?3n:g!==d?1n:o===0n?0n:a<l?2n:-1n;
+ assert.equal(guest.reconcile_retry_decision(a,l,o,g,d),expected);
+ counts[expected]=(counts[expected]||0)+1;cases++;
+}
+assert.equal(cases,7776);
+assert.equal(Object.keys(counts).length,6);
+const negative=text.replace('reconcile_retry_decision(1, 2, 0, 0, 0)','reconcile_retry_decision(true, 2, 0, 0, 0)');
+assert.notEqual(negative,text);
+assert.throws(()=>compileProgramV2(negative),/error:/i);
+console.log(JSON.stringify({fixture:blob(raw),guestResult:42,cases,counts,negativeRejected:true,artifactSha256:createHash('sha256').update(esm).digest('hex')}));
