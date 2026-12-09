@@ -1,0 +1,16 @@
+P01 nonzero token
+unsat
+P02 exact slot roundtrip
+unsat
+P03 exact generation roundtrip
+unsat
+P04 injective within one arena
+unsat
+P05 checked generation increment does not wrap
+unsat
+P06 checked reuse changes token
+unsat
+N01 unsigned valid token can have signed high bit
+sat
+N02 unguarded generation increment wraps
+sat

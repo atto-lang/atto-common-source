@@ -1,0 +1,78 @@
+name: Exact-head incremental reference stack
+on:
+  pull_request:
+    paths:
+      - 'experiments/incremental*'
+      - 'experiments/IncrementalDeclId.java'
+      - 'tests/*incremental*'
+      - 'tests/IncrementalDeclIdParity.java'
+      - 'tests/check_selective_query_validation.py'
+      - 'verification/formal/incremental-*.smt2'
+      - '.github/workflows/incremental-reference-stack.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact head and tree
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git log -1 --format='%H %T'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - name: Run reference implementation, transaction, restart and identity tests
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_incremental*.py' -v
+          PYTHONPATH=. python tests/check_selective_query_validation.py
+      - name: Cross-language canonical declaration identity
+        run: |
+          set -euo pipefail
+          export PYTHONPATH=.
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          python tests/generate_incremental_decl_id_vectors.py > "$work/vectors.tsv"
+          test "$(wc -l < "$work/vectors.tsv")" -eq 13440
+          node tests/check-incremental-decl-id.mjs "$work/vectors.tsv"
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tests/check_incremental_decl_id.cpp -o "$work/cpp"
+          "$work/cpp" "$work/vectors.tsv"
+          rustc --edition=2021 -O -D warnings tests/check_incremental_decl_id.rs -o "$work/rust"
+          "$work/rust" "$work/vectors.tsv"
+          javac -d "$work" experiments/IncrementalDeclId.java tests/IncrementalDeclIdParity.java
+          java -cp "$work" IncrementalDeclIdParity "$work/vectors.tsv"
+      - name: Replay seven abstract SMT models and SAT controls
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          python - <<'PY'
+          import subprocess
+          expected = {
+              "incremental-build-publication": "unsat unsat unsat sat",
+              "incremental-decl-id-framing": "unsat unsat sat sat",
+              "incremental-decl-id-isolation": "unsat unsat unsat sat",
+              "incremental-evidence-publication": "unsat unsat unsat unsat sat",
+              "incremental-inline-transitive": "unsat unsat unsat sat sat unsat",
+              "incremental-revision-merkle": "unsat unsat unsat unsat unsat sat sat unsat",
+              "incremental-snapshot-admission": "unsat unsat unsat unsat unsat unsat unsat unsat sat sat",
+          }
+          for name, want in expected.items():
+              result = subprocess.run(["z3", "-smt2", f"verification/formal/{name}.smt2"], check=True, capture_output=True, text=True, timeout=60)
+              if result.stderr or result.stdout.split() != want.split():
+                  raise SystemExit(f"{name}: expected {want!r}, got {result.stdout!r} / {result.stderr!r}")
+              print(name, want)
+          print("INCREMENTAL_REFERENCE_SMT_PASS models=7 obligations=41")
+          PY
