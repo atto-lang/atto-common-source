@@ -9,6 +9,7 @@ on:
       - "docs/EXPERIMENTAL_HIR_MIR_V1.md"
       - "docs/EXPERIMENTAL_OWNERSHIP_SIDECAR_V1.md"
       - "tests/test_ir_v1*.py"
+      - "tests/ownership-sidecar-disposition-matrix.mjs"
       - "tests/test_experimental_hir_source_parity.py"
       - "scripts/experimental_hir_v1_source_parity.py"
       - ".github/workflows/experimental-hir-mir-v1.yml"
@@ -20,6 +21,7 @@ on:
       - "docs/EXPERIMENTAL_HIR_MIR_V1.md"
       - "docs/EXPERIMENTAL_OWNERSHIP_SIDECAR_V1.md"
       - "tests/test_ir_v1*.py"
+      - "tests/ownership-sidecar-disposition-matrix.mjs"
       - "tests/test_experimental_hir_source_parity.py"
       - "scripts/experimental_hir_v1_source_parity.py"
       - ".github/workflows/experimental-hir-mir-v1.yml"
@@ -50,6 +52,9 @@ jobs:
         run: |
           node --version
           node experiments/ir_v1/ownership-sidecar-v1.mjs
+          test "$(git hash-object experiments/ir_v1/ownership-sidecar-v1.mjs)" = aa42512d962988b39f7d7029b79c231d22dd5f00
+          test "$(git hash-object tests/ownership-sidecar-disposition-matrix.mjs)" = 8eefdc8a68513adeb34dd3cf8f727baf95a7d1a9
+          node tests/ownership-sidecar-disposition-matrix.mjs
           node experiments/ir_v1/scalar-place-trace-v1.mjs
       - name: Test fail-closed exact-source frontend comparison harness
         run: python -m unittest discover -s tests -p 'test_experimental_hir_source_parity.py' -v
