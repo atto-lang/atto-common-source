@@ -5,6 +5,7 @@ on:
       - 'experiments/proof_incarnation_v1.rs'
       - 'tests/proof_incarnation_v1.cpp'
       - 'verification/formal/proof-incarnation-v1.smt2'
+      - 'verification/formal/proof-incarnation-inductive-v1.smt2'
       - '.github/workflows/proof-incarnation-v1.yml'
 permissions:
   contents: read
@@ -43,3 +44,7 @@ jobs:
           z3 verification/formal/proof-incarnation-v1.smt2 > /tmp/incarnation-proof
           printf 'unsat\nunsat\nunsat\nunsat\nunsat\nsat\n' > /tmp/incarnation-expected
           diff -u /tmp/incarnation-expected /tmp/incarnation-proof
+          test "$(git hash-object verification/formal/proof-incarnation-inductive-v1.smt2)" = 9dc5a0c18e3a3b89308e3f7f543f0f1f0e6b3e83
+          z3 verification/formal/proof-incarnation-inductive-v1.smt2 > /tmp/incarnation-inductive
+          printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\n' > /tmp/incarnation-inductive-expected
+          diff -u /tmp/incarnation-inductive-expected /tmp/incarnation-inductive
