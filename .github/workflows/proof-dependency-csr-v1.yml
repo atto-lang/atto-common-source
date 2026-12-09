@@ -1,0 +1,77 @@
+name: Proof dependency CSR reference (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'experiments/proof_dependency_csr_v1.rs'
+      - 'tests/proof_dependency_csr_v1.cpp'
+      - 'tests/proof_dependency_stamped_v1.cpp'
+      - 'verification/formal/proof-stamped-epoch-v1.smt2'
+      - 'verification/formal/proof-stamped-budget-v1.smt2'
+      - 'verification/formal/proof-stamped-budget-model-v1.mjs'
+      - 'verification/formal/proof-csr-fill-v1.smt2'
+      - 'verification/formal/proof-sparse-workset-v1.smt2'
+      - '.github/workflows/proof-dependency-csr-v1.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Execute exact Rust and C++ reference
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object experiments/proof_dependency_csr_v1.rs)" = 00a50511b494aa1b4a824285f0b335be82f54242
+          test "$(git hash-object tests/proof_dependency_csr_v1.cpp)" = e49f6fd7062013ecedd24f1a8f1f0aa6a3760a5d
+          rustc --edition=2021 -D warnings -O --test experiments/proof_dependency_csr_v1.rs -o /tmp/csr-rs
+          /tmp/csr-rs --nocapture | tee /tmp/csr-rs.txt
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tests/proof_dependency_csr_v1.cpp -o /tmp/csr-cpp
+          /tmp/csr-cpp | tee /tmp/csr-cpp.txt
+          clang++ -std=c++17 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined tests/proof_dependency_csr_v1.cpp -o /tmp/csr-san
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/csr-san | tee /tmp/csr-san.txt
+          for f in /tmp/csr-rs.txt /tmp/csr-cpp.txt /tmp/csr-san.txt; do
+            grep -Fx 'CSR_CONE_PASS exhaustive=32768 seeded=1024 nodes=1000000 first=1000 second=2000' "$f"
+            grep -Fx 'SPARSE_CONE_PASS exhaustive=2560 million_queries=1000 returned=1000000' "$f"
+          done
+      - name: Verify abstract CSR fill obligations
+        run: |
+          set -euo pipefail
+          test "$(git hash-object verification/formal/proof-csr-fill-v1.smt2)" = 19f27a8fd3ab71f47223edef729a05b83af8d792
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 verification/formal/proof-csr-fill-v1.smt2 > /tmp/csr-proof
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\n' > /tmp/csr-expected
+          diff -u /tmp/csr-expected /tmp/csr-proof
+          test "$(git hash-object verification/formal/proof-sparse-workset-v1.smt2)" = 0090af498f3f1af315f1e16527504611dc4884fb
+          z3 verification/formal/proof-sparse-workset-v1.smt2 > /tmp/sparse-proof
+          diff -u /tmp/csr-expected /tmp/sparse-proof
+      - name: Execute stamped visitation and exhaustion tests
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tests/proof_dependency_stamped_v1.cpp)" = 4abe85733ad208538ad6c23190ee220062a9cf11
+          test "$(git hash-object verification/formal/proof-stamped-epoch-v1.smt2)" = 953d96eaad53acf2ad3d74125c8a5414ecbc315e
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror tests/proof_dependency_stamped_v1.cpp -o /tmp/stamp
+          /tmp/stamp | grep -Fx 'STAMP_CONE_PASS checks=264192 million_queries=1000'
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined tests/proof_dependency_stamped_v1.cpp -o /tmp/stamp-san
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/stamp-san | grep -Fx 'STAMP_CONE_PASS checks=264192 million_queries=1000'
+          z3 verification/formal/proof-stamped-epoch-v1.smt2 > /tmp/stamp-proof
+          printf 'unsat\nunsat\nunsat\nsat\n' > /tmp/stamp-expected
+          diff -u /tmp/stamp-expected /tmp/stamp-proof
+      - name: Check Rust stamped budget and independent model
+        run: |
+          set -euo pipefail
+          grep -Fx 'RUST_STAMP_BUDGET_PASS comparisons=655360' /tmp/csr-rs.txt
+          test "$(git hash-object verification/formal/proof-stamped-budget-v1.smt2)" = a478b9849bd5ba4b6a015a264871a82834719efa
+          test "$(git hash-object verification/formal/proof-stamped-budget-model-v1.mjs)" = f378cde4ba17fb416d1a0570a2aec6303f611b88
+          node verification/formal/proof-stamped-budget-model-v1.mjs > /tmp/stamped-budget.json
+          node -e 'require("node:assert/strict").deepEqual(require("/tmp/stamped-budget.json"),{comparisons:655360,accepted:360448,denied:294912,invalid:524288,wraps:261632})'
+          z3 verification/formal/proof-stamped-budget-v1.smt2 > /tmp/stamped-budget-proof
+          printf 'unsat\nunsat\nunsat\nsat\nsat\n' > /tmp/stamped-budget-expected
+          diff -u /tmp/stamped-budget-expected /tmp/stamped-budget-proof
