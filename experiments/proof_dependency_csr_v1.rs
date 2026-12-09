@@ -40,6 +40,24 @@ impl ReverseIndex{
         }
         Ok(seen)
     }
+    /// Sparse requests avoid dense initialization and output. The caller must
+    /// bind this index to the correct old revision and seed all changed rows.
+    /// Duplicate seeds are idempotent; the result is sorted and unique.
+    pub fn sparse_cone(&self,seeds:&[u32])->Result<Vec<u32>,InvalidGraph>{
+        let n=self.offsets.len()-1;
+        if seeds.len()>n||seeds.iter().any(|&v|v as usize>=n){return Err(InvalidGraph)}
+        let mut seen=std::collections::BTreeSet::new();
+        let mut work=Vec::new();
+        for &v in seeds{if seen.insert(v){work.push(v);}}
+        let mut cursor=0;
+        while cursor<work.len(){
+            let v=work[cursor] as usize;cursor+=1;
+            for &u in &self.parents[self.offsets[v]..self.offsets[v+1]]{
+                if seen.insert(u){work.push(u);}
+            }
+        }
+        Ok(seen.into_iter().collect())
+    }
     pub fn revision(old:&[Vec<u32>],next:&[Vec<u32>],edits:&[u8])->Result<Vec<u8>,InvalidGraph>{
         validate(next)?;
         if old.len()!=next.len()||edits.len()!=old.len()||edits.iter().any(|&v|v>1){return Err(InvalidGraph)}
@@ -69,6 +87,21 @@ mod tests{
     }
     #[test]
     fn exhaustive_and_wide(){
+        let mut sparse_cases=0;
+        for a in 0..64{
+            let rows=graph(a);let index=ReverseIndex::new(&rows).unwrap();
+            for len in 0..=3{
+                for code in 0..3u32.pow(len){
+                    let mut x=code;let mut seeds=Vec::new();let mut dense=vec![0;3];
+                    for _ in 0..len{let v=x%3;x/=3;seeds.push(v);dense[v as usize]=1;}
+                    let expected:Vec<u32>=oracle(&rows,&rows,dense).into_iter().enumerate()
+                        .filter(|&(_,v)|v==1).map(|(i,_)|i as u32).collect();
+                    assert_eq!(index.sparse_cone(&seeds).unwrap(),expected);
+                    sparse_cases+=1;
+                }
+            }
+        }
+        assert_eq!(sparse_cases,2560);
         let mut cases=0;
         for a in 0..64{for b in 0..64{for e in 0..8{
             let(old,next)=(graph(a),graph(b));
@@ -95,6 +128,20 @@ mod tests{
         assert_eq!(index.cone(&edits).unwrap().iter().filter(|&&v|v==1).count(),1000);
         edits[1999]=1;
         assert_eq!(index.cone(&edits).unwrap().iter().filter(|&&v|v==1).count(),2000);
+        let mut sparse_nodes=0usize;
+        for group in 0u32..1000{
+            let ids=index.sparse_cone(&[group*1000+999]).unwrap();
+            assert_eq!(ids.len(),1000);
+            assert!(ids.iter().copied().eq(group*1000..group*1000+1000));
+            sparse_nodes+=ids.len();
+        }
+        assert_eq!(index.sparse_cone(&[]).unwrap(),Vec::<u32>::new());
+        assert_eq!(index.sparse_cone(&[1999,999,999]).unwrap().len(),2000);
+        assert_eq!(index.sparse_cone(&[999,n as u32]),Err(InvalidGraph));
+        assert_eq!(ReverseIndex::new(&[vec![]]).unwrap().sparse_cone(&[0,0]),Err(InvalidGraph));
+        assert_eq!(index.sparse_cone(&[999]).unwrap().len(),1000);
+        assert_eq!(sparse_nodes,1_000_000);
+        println!("SPARSE_CONE_PASS exhaustive={sparse_cases} million_queries=1000 returned={sparse_nodes}");
         for bad in [vec![],vec![vec![1]],vec![vec![0,0]],vec![vec![1,0],vec![]]]{
             assert!(ReverseIndex::new(&bad).is_err());
         }
