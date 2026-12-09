@@ -65,6 +65,51 @@ class NineTargetMigration(unittest.TestCase):
         self.assertEqual(cases, 256)
         print("DAG_BODY_EDIT_CASES=256 TARGET_RESULTS=2304 OBJECT_DECISIONS=9216")
 
+    def assert_reverse_consistent(self, q):
+        reverse = {}
+        for key, record in q._cache.items():
+            for dep, _ in record.dependencies:
+                reverse.setdefault(dep, set()).add(key)
+        self.assertEqual(q._reverse, reverse)
+        self.assertEqual(q._active, set())
+        self.assertEqual(q._frames, [])
+        for key in q._verified:
+            record = q._cache[key]
+            self.assertTrue(all(dep in q._verified and
+                                q._cache[dep].fingerprint == fingerprint
+                                for dep, fingerprint in record.dependencies))
+
+    def test_all_single_edge_rewirings_then_body_edits(self):
+        cases = 0
+        for mask in range(1 << len(EDGES)):
+            for bit, (parent, child) in enumerate(EDGES):
+                facts, graph = fixture(mask)
+                q = fresh(facts)
+                for key in ROOTS:
+                    q.result(*key)
+                next_facts, next_graph = fixture(mask ^ (1 << bit))
+                edit = {"inlines:" + parent: next_graph[parent]}
+                before = q.computations.copy()
+                actual = q.build_revision(edit, (), ROOTS)
+                cold = fresh(next_facts)
+                self.assertEqual(actual, tuple(cold.result(*key) for key in ROOTS))
+                self.assertEqual(objects_recomputed(q, before),
+                                 {(t, n) for t in TARGETS for n in affected(next_graph, parent)})
+                self.assert_reverse_consistent(q)
+                # The next body edit must follow the new graph, never the old one.
+                before = q.computations.copy()
+                edit = {"body:" + child: "return 2"}
+                next_facts.update(edit)
+                actual = q.build_revision(edit, (), ROOTS)
+                cold = fresh(next_facts)
+                self.assertEqual(actual, tuple(cold.result(*key) for key in ROOTS))
+                self.assertEqual(objects_recomputed(q, before),
+                                 {(t, n) for t in TARGETS for n in affected(next_graph, child)})
+                self.assert_reverse_consistent(q)
+                cases += 1
+        self.assertEqual(cases, 384)
+        print("EDGE_REWIRES=384 FOLLOWUP_EDITS=384 TARGET_RESULTS=6912 OBJECT_DECISIONS=27648")
+
     def test_toolchain_change_isolated_to_one_target(self):
         for target in TARGETS:
             facts, _ = fixture(63)
