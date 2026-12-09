@@ -1,0 +1,46 @@
+name: Stable declaration layout transitions (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'experiments/proof_layout_transition_v1.rs'
+      - 'tests/ProofLayoutTransitionV1.java'
+      - 'verification/formal/proof-layout-transition-model-v1.mjs'
+      - 'verification/formal/proof-layout-symbolic-v1.smt2'
+      - '.github/workflows/proof-layout-transition-v1.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Run exact stable-ID reference tests
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git hash-object experiments/proof_layout_transition_v1.rs)" = 3b617f5d9da0d3089e5df8dd7dcdbc2b3f6fe0fb
+          test "$(git hash-object tests/ProofLayoutTransitionV1.java)" = bc6b3349a36e9289dd819dfd595f2cbe1e738908
+          test "$(git hash-object verification/formal/proof-layout-transition-model-v1.mjs)" = 2befdce168d46b5eed76c46e6fbdb3bb558e02b9
+          rustc --edition=2021 -D warnings -O --test experiments/proof_layout_transition_v1.rs -o /tmp/layout-rs
+          /tmp/layout-rs --nocapture | tee /tmp/layout-rs.txt
+          grep -Fx 'LAYOUT_TRANSITION_PASS cases=407248 accepted=108388 denied=298860' /tmp/layout-rs.txt
+          javac -Xlint:all -Werror -d /tmp tests/ProofLayoutTransitionV1.java
+          java -Xmx256m -cp /tmp ProofLayoutTransitionV1 | grep -Fx 'JAVA_LAYOUT_PASS cases=407248 accepted=108388 denied=298860'
+          java -Xint -Xmx256m -cp /tmp ProofLayoutTransitionV1 | grep -Fx 'JAVA_LAYOUT_PASS cases=407248 accepted=108388 denied=298860'
+          node verification/formal/proof-layout-transition-model-v1.mjs > /tmp/layout-model.json
+          node -e 'require("node:assert/strict").deepEqual(require("/tmp/layout-model.json"),{graphs:80,layoutPairs:2252,cases:407248,accepted:108388,denied:298860,retired:25920,recheck:283188,retained:13464})'
+      - name: Verify bounded symbolic retirement and recheck separation
+        run: |
+          set -euo pipefail
+          test "$(git hash-object verification/formal/proof-layout-symbolic-v1.smt2)" = a48498d72690a6e3b346c75c06531555968f0ab6
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 verification/formal/proof-layout-symbolic-v1.smt2 > /tmp/layout-proof
+          printf 'unsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\n' > /tmp/layout-expected
+          diff -u /tmp/layout-expected /tmp/layout-proof
