@@ -5,6 +5,8 @@ on:
       - 'tests/test_incremental_query_connected_migration.py'
       - 'tests/test_incremental_query_nine_target_migration.py'
       - 'experiments/incremental_query.py'
+      - 'experiments/incremental_snapshot.py'
+      - 'tests/test_incremental_snapshot_nine_targets.py'
       - 'experiments/incremental_evidence_store.py'
       - 'tests/test_incremental_evidence_crash_boundary.py'
       - 'tests/test_incremental_evidence_concurrency.py'
@@ -35,3 +37,6 @@ jobs:
           python3 -m unittest discover -s tests -p test_incremental_evidence_crash_boundary.py -v
           test "$(git hash-object tests/test_incremental_evidence_concurrency.py)" = 24eede2c4929bd44730eb58808c7e4aa3ed84c2c
           python3 -m unittest discover -s tests -p test_incremental_evidence_concurrency.py -v
+          test "$(git hash-object experiments/incremental_snapshot.py)" = 9a3ccba44e3e1aacb342da8eade21bb04e522e7a
+          test "$(git hash-object tests/test_incremental_snapshot_nine_targets.py)" = bc544562f57cffa5fe3f8ae585e48fbc4fc64dc7
+          python3 -m unittest discover -s tests -p test_incremental_snapshot_nine_targets.py -v
