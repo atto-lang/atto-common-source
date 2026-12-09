@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tests/test_incremental_query_connected_migration.py'
+      - 'tests/test_incremental_query_nine_target_migration.py'
       - 'experiments/incremental_query.py'
       - '.github/workflows/connected-query-migration.yml'
 permissions:
@@ -24,4 +25,5 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$(git hash-object experiments/incremental_query.py)" = b6acfeeae37c865910aa5c734b7ead612d798fa3
           test "$(git hash-object tests/test_incremental_query_connected_migration.py)" = aa9096a6de69ece9e2f4ed143968e888e38d9471
-          python3 -m unittest discover -s tests -p test_incremental_query_connected_migration.py -v
+          test "$(git hash-object tests/test_incremental_query_nine_target_migration.py)" = c745c6af7f6c5a050b58632d9da7cfc9c8de1bd7
+          python3 -m unittest discover -s tests -p 'test_incremental_query_*migration.py' -v
