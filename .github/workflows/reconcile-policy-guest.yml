@@ -94,6 +94,7 @@ jobs:
           cargo build --manifest-path compiler-rs/Cargo.toml --locked --release --bin attoc
           node --version
           node tests/reconcile-policy-guest.mjs rs-wasm compiler-rs/target/release/attoc
+          node tests/reconcile-policy-guest.mjs rs-wasm compiler-rs/target/release/attoc retry
   llvm:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -117,6 +118,7 @@ jobs:
           cargo build --manifest-path compiler-llvm/Cargo.toml --locked --release --bin atto-llvm --offline
           node --version
           node tests/reconcile-policy-native.mjs llvm compiler-llvm/target/release/atto-llvm
+          node tests/reconcile-policy-native.mjs llvm compiler-llvm/target/release/atto-llvm retry
   cranelift:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -140,6 +142,7 @@ jobs:
           cargo build --manifest-path compiler-cranelift/Cargo.toml --locked --release --bin attoc-cranelift
           node --version
           node tests/reconcile-policy-native.mjs cranelift compiler-cranelift/target/release/attoc-cranelift
+          node tests/reconcile-policy-native.mjs cranelift compiler-cranelift/target/release/attoc-cranelift retry
   java-jvm:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -168,11 +171,15 @@ jobs:
           test ! -e compiler-java/fixtures/reconcile-policy-v1
           mkdir -p compiler-java/fixtures/reconcile-policy-v1
           cp fixtures/reconcile-policy-v1/smoke.atto compiler-java/fixtures/reconcile-policy-v1/
+          test ! -e compiler-java/fixtures/reconcile-retry-v1
+          mkdir -p compiler-java/fixtures/reconcile-retry-v1
+          cp fixtures/reconcile-retry-v1/smoke.atto compiler-java/fixtures/reconcile-retry-v1/
           cp tests/java/ReconcilePolicySharedGuestTest.java compiler-java/src/test/java/dev/oreslang/
           java -version
           cd compiler-java
           mvn -B -ntp -Dtest=ReconcilePolicySharedGuestTest -DfailIfNoTests=true test | tee "$RUNNER_TEMP/reconcile-java.log"
           grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=bc4eee426239a579468023066c6d5cf3690f577a' "$RUNNER_TEMP/reconcile-java.log"
+          grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=284e2c7bddd2a86822e9a2ae368104d7461f1736' "$RUNNER_TEMP/reconcile-java.log"
   net-native-aot:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -202,3 +209,4 @@ jobs:
           dotnet --version
           cd compiler-net
           bash ../tests/reconcile-policy-net-aot.sh ../fixtures/reconcile-policy-v1/smoke.atto
+          bash ../tests/reconcile-policy-net-aot.sh ../fixtures/reconcile-retry-v1/smoke.atto retry

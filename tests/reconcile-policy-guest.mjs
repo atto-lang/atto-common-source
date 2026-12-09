@@ -7,14 +7,17 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const raw=readFileSync(new URL('../fixtures/reconcile-policy-v1/smoke.atto',import.meta.url));
+const [mode,compiler,kind='planner',...extra]=process.argv.slice(2);
+assert.ok(compiler&&extra.length===0&&(mode==='js'||mode==='rs-wasm')&&(kind==='planner'||kind==='retry'));
+assert.ok(kind==='planner'||mode==='rs-wasm','use dedicated generated-JS retry harness');
+const retry=kind==='retry';
+const expected=retry?'284e2c7bddd2a86822e9a2ae368104d7461f1736':'bc4eee426239a579468023066c6d5cf3690f577a';
+const raw=readFileSync(new URL(retry?'../fixtures/reconcile-retry-v1/smoke.atto':'../fixtures/reconcile-policy-v1/smoke.atto',import.meta.url));
 const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-assert.equal(blob(raw),'bc4eee426239a579468023066c6d5cf3690f577a');
+assert.equal(blob(raw),expected);
 const source=new TextDecoder('utf-8',{fatal:true}).decode(raw);
-const negative=source.replace('reconcile_action(2, 1, 0, 0, 2)','reconcile_action(true, 1, 0, 0, 2)');
+const negative=retry?source.replace('reconcile_retry_decision(1, 2, 0, 0, 0)','reconcile_retry_decision(true, 2, 0, 0, 0)'):source.replace('reconcile_action(2, 1, 0, 0, 2)','reconcile_action(true, 1, 0, 0, 2)');
 assert.notEqual(negative,source);
-const [mode,compiler,...extra]=process.argv.slice(2);
-assert.ok(compiler&&extra.length===0&&(mode==='js'||mode==='rs-wasm'),'usage: node tests/reconcile-policy-guest.mjs js|rs-wasm COMPILER_PATH');
 function oracle(d,r,s,t,c){
   const occupied=r+s+t,live=r+s;
   if([d,r,s,t,c].some(n=>n<0n)||d>c||occupied>c)return -2n;
@@ -62,6 +65,6 @@ if(mode==='js'){
     assert.equal(failed.status,1,'compiler must reject source (not merely CLI error)');
     assert.ok((failed.stderr||failed.stdout).trim(),'expected compiler diagnostic');
     assert.equal(existsSync(bad),false,'no artifact on rejection');
-    console.log(JSON.stringify({mode,fixture:blob(raw),generatedSha256:createHash('sha256').update(bytes).digest('hex'),guestResult:String(value),negativeRejected:true,diagnostic:failed.stderr||failed.stdout}));
+    console.log(JSON.stringify({mode,kind,fixture:blob(raw),generatedSha256:createHash('sha256').update(bytes).digest('hex'),guestResult:String(value),negativeRejected:true,diagnostic:failed.stderr||failed.stdout}));
   }finally{rmSync(dir,{recursive:true,force:true});}
 }
