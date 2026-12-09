@@ -75,4 +75,21 @@ jobs:
                   raise SystemExit(f"{name}: expected {want!r}, got {result.stdout!r} / {result.stderr!r}")
               print(name, want)
           print("INCREMENTAL_REFERENCE_SMT_PASS models=7 obligations=41")
+          from pathlib import Path
+          source = Path("verification/formal/incremental-inline-transitive.smt2").read_text(encoding="utf-8")
+          mutations = [
+              ("drop-transitive-dependency", "(and g_inlines_f f_dirty)", "false", 0),
+              ("drop-nested-edge-edit", "(or g_changed g_edge_changed", "(or g_changed false", 1),
+              ("drop-outer-edge-edit", "(or h_changed h_edge_changed (and h_inlines_g g_dirty))", "(or h_changed false (and h_inlines_g g_dirty))", 2),
+              ("spurious-invalidation", "(define-fun f_dirty () Bool f_changed)", "(define-fun f_dirty () Bool true)", 5),
+          ]
+          for name, old, new, query in mutations:
+              if source.count(old) != 1:
+                  raise SystemExit(f"{name}: mutation anchor missing or ambiguous")
+              result = subprocess.run(["z3", "-in", "-smt2"], input=source.replace(old, new), check=True, capture_output=True, text=True, timeout=60)
+              answers = result.stdout.split()
+              if result.stderr or len(answers) != 6 or any(a not in ("sat", "unsat") for a in answers) or answers[query] != "sat":
+                  raise SystemExit(f"{name}: mutation not detected: {result.stdout!r} / {result.stderr!r}")
+              print(f"INLINE_MUTATION_DETECTED {name} query={query + 1}")
+          print("INCREMENTAL_INLINE_MUTATIONS_PASS mutants=4")
           PY
