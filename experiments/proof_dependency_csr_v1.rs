@@ -124,6 +124,66 @@ impl<'a> Stamped<'a> {
         Ok(work)
     }
 }
+/// MODEL_ONLY: trusted snapshot producer supplies complete immutable rows,
+/// stable sorted unique node IDs and semantic summary identities. This does
+/// not authenticate digests or authorize artifact reuse.
+pub type Identity = [u8;32];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RevisionError { InvalidSnapshot, LayoutChanged, Traversal(StampError) }
+
+pub struct RevisionGraph {
+    context: Identity,
+    ids: Vec<Identity>,
+    summaries: Vec<Identity>,
+    rows: Vec<Vec<u32>>,
+    index: ReverseIndex,
+}
+
+impl RevisionGraph {
+    pub fn new(context:Identity,ids:Vec<Identity>,summaries:Vec<Identity>,
+        rows:Vec<Vec<u32>>)->Result<Self,RevisionError>{
+        if context==[0;32]||ids.len()!=rows.len()||summaries.len()!=rows.len()
+            ||ids.iter().chain(&summaries).any(|v|*v==[0;32])
+            ||ids.windows(2).any(|w|w[0]>=w[1]){
+            return Err(RevisionError::InvalidSnapshot)
+        }
+        let index=ReverseIndex::new(&rows).map_err(|_|RevisionError::InvalidSnapshot)?;
+        Ok(Self{context,ids,summaries,rows,index})
+    }
+    pub fn traversal(&self,epoch_limit:u32)->Result<RevisionTraversal<'_>,RevisionError>{
+        let scratch=Stamped::new(&self.index,epoch_limit).map_err(RevisionError::Traversal)?;
+        Ok(RevisionTraversal{old:self,scratch})
+    }
+}
+
+/// Scratch and old graph share the same lifetime; callers cannot supply a
+/// different old index or an incomplete externally provided seed list.
+pub struct RevisionTraversal<'a> {
+    old: &'a RevisionGraph,
+    scratch: Stamped<'a>,
+}
+impl RevisionTraversal<'_>{
+    /// LayoutChanged requires full invalidation by the caller; it is not
+    /// an empty cone. Context changes seed all nodes. Comparing snapshots
+    /// is O(V+E), separate from the sparse traversal cost.
+    pub fn invalidate_against(&mut self,next:&RevisionGraph,max_results:usize)
+        ->Result<Vec<u32>,RevisionError>{
+        if self.old.ids!=next.ids{return Err(RevisionError::LayoutChanged)}
+        let n=self.old.ids.len();
+        if max_results>n{return Err(RevisionError::Traversal(StampError::InvalidInput))}
+        let mut seeds=Vec::new();
+        for i in 0..n{
+            if self.old.context!=next.context||self.old.summaries[i]!=next.summaries[i]
+                ||self.old.rows[i]!=next.rows[i]{
+                if seeds.len()==max_results{return Err(RevisionError::Traversal(StampError::ResultBudget))}
+                seeds.try_reserve(1).map_err(|_|RevisionError::Traversal(StampError::Resource))?;
+                seeds.push(i as u32);
+            }
+        }
+        self.scratch.cone(&seeds,max_results).map_err(RevisionError::Traversal)
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -175,6 +235,48 @@ mod tests{
         }
         assert_eq!(comparisons,655360);
         println!("RUST_STAMP_BUDGET_PASS comparisons={comparisons}");
+    }
+    #[test]
+    fn revision_bound_invalidation(){
+        let ids=vec![[1;32],[2;32],[3;32]];
+        let old_summaries=vec![[7;32];3];
+        let mut cases=0;
+        for a in 0..64{
+            let rows=graph(a);
+            let old=RevisionGraph::new([9;32],ids.clone(),old_summaries.clone(),rows.clone()).unwrap();
+            let mut scratch=old.traversal(2).unwrap();
+            for b in 0..64{
+                let next_rows=graph(b);
+                for edit in 0..8u32{
+                    let mut summaries=old_summaries.clone();
+                    let mut direct=vec![0;3];
+                    for (i,value) in summaries.iter_mut().enumerate(){
+                        if edit&(1<<i)!=0{*value=[8;32];direct[i]=1;}
+                    }
+                    let next=RevisionGraph::new([9;32],ids.clone(),summaries,next_rows.clone()).unwrap();
+                    let expected:Vec<u32>=oracle(&rows,&next_rows,direct).into_iter().enumerate()
+                        .filter(|&(_,v)|v==1).map(|(i,_)|i as u32).collect();
+                    for budget in 0..=3{
+                        let actual=scratch.invalidate_against(&next,budget);
+                        if budget<expected.len(){
+                            assert_eq!(actual,Err(RevisionError::Traversal(StampError::ResultBudget)));
+                        }else{assert_eq!(actual,Ok(expected.clone()));}
+                        cases+=1;
+                    }
+                }
+            }
+            let context=RevisionGraph::new([10;32],ids.clone(),old_summaries.clone(),rows.clone()).unwrap();
+            assert_eq!(scratch.invalidate_against(&context,3),Ok(vec![0,1,2]));
+            let changed=RevisionGraph::new([9;32],vec![[1;32],[2;32],[4;32]],old_summaries.clone(),rows.clone()).unwrap();
+            assert_eq!(scratch.invalidate_against(&changed,3),Err(RevisionError::LayoutChanged));
+            assert_eq!(scratch.invalidate_against(&old,3),Ok(vec![]));
+        }
+        assert!(RevisionGraph::new([0;32],ids.clone(),old_summaries.clone(),graph(0)).is_err());
+        assert!(RevisionGraph::new([9;32],vec![[1;32];3],old_summaries.clone(),graph(0)).is_err());
+        assert!(RevisionGraph::new([9;32],ids.clone(),vec![[0;32];3],graph(0)).is_err());
+        assert!(RevisionGraph::new([9;32],ids,old_summaries,vec![vec![3],vec![],vec![]]).is_err());
+        assert_eq!(cases,131072);
+        println!("REVISION_BOUND_PASS comparisons={cases}");
     }
     #[test]
     fn exhaustive_and_wide(){

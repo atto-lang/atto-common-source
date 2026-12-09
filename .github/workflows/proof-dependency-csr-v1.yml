@@ -7,6 +7,8 @@ on:
       - 'tests/proof_dependency_stamped_v1.cpp'
       - 'verification/formal/proof-stamped-epoch-v1.smt2'
       - 'verification/formal/proof-stamped-budget-v1.smt2'
+      - 'verification/formal/proof-bound-revision-v1.smt2'
+      - 'verification/formal/proof-bound-revision-model-v1.mjs'
       - 'verification/formal/proof-stamped-budget-model-v1.mjs'
       - 'verification/formal/proof-csr-fill-v1.smt2'
       - 'verification/formal/proof-sparse-workset-v1.smt2'
@@ -28,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git hash-object experiments/proof_dependency_csr_v1.rs)" = 00a50511b494aa1b4a824285f0b335be82f54242
+          test "$(git hash-object experiments/proof_dependency_csr_v1.rs)" = 61e8e7edf7bdbcf8d4914ea35f53e5cf450b03c3
           test "$(git hash-object tests/proof_dependency_csr_v1.cpp)" = e49f6fd7062013ecedd24f1a8f1f0aa6a3760a5d
           rustc --edition=2021 -D warnings -O --test experiments/proof_dependency_csr_v1.rs -o /tmp/csr-rs
           /tmp/csr-rs --nocapture | tee /tmp/csr-rs.txt
@@ -75,3 +77,14 @@ jobs:
           z3 verification/formal/proof-stamped-budget-v1.smt2 > /tmp/stamped-budget-proof
           printf 'unsat\nunsat\nunsat\nsat\nsat\n' > /tmp/stamped-budget-expected
           diff -u /tmp/stamped-budget-expected /tmp/stamped-budget-proof
+      - name: Check revision-bound reference and model
+        run: |
+          set -euo pipefail
+          grep -Fx 'REVISION_BOUND_PASS comparisons=131072' /tmp/csr-rs.txt
+          test "$(git hash-object verification/formal/proof-bound-revision-v1.smt2)" = f88282dd66e5bb9dd31f74908cd2928649ffffe0
+          test "$(git hash-object verification/formal/proof-bound-revision-model-v1.mjs)" = 0f520899063e25fc11c15d4f7b84ce5d5cea4531
+          node verification/formal/proof-bound-revision-model-v1.mjs > /tmp/bound-revision.json
+          node -e 'require("node:assert/strict").deepEqual(require("/tmp/bound-revision.json"),{cases:131072,accepted:36320,denied:94752,layoutChanged:64,contextChanged:64})'
+          z3 verification/formal/proof-bound-revision-v1.smt2 > /tmp/bound-proof
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\n' > /tmp/bound-expected
+          diff -u /tmp/bound-expected /tmp/bound-proof
