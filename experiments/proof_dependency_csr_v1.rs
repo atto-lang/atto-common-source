@@ -67,6 +67,63 @@ impl ReverseIndex{
         index.cone(&seeds)
     }
 }
+/// MODEL_ONLY: exclusive reusable scratch bound to one immutable index by
+/// a Rust borrow. No serialized revision identity or artifact authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StampError { InvalidInput, ResultBudget, Resource }
+
+pub struct Stamped<'a> {
+    index: &'a ReverseIndex,
+    marks: Vec<u32>,
+    epoch: u32,
+    limit: u32,
+}
+
+impl<'a> Stamped<'a> {
+    pub fn new(index: &'a ReverseIndex, limit:u32)->Result<Self,StampError>{
+        if limit==0{return Err(StampError::InvalidInput)}
+        let n=index.offsets.len()-1;
+        let mut marks=Vec::new();
+        marks.try_reserve_exact(n).map_err(|_|StampError::Resource)?;
+        marks.resize(n,0);
+        Ok(Self{index,marks,epoch:0,limit})
+    }
+
+    /// Full seed validation precedes all scratch mutation. A failed query
+    /// consumes its epoch; the next query cannot observe its partial marks.
+    /// The result budget bounds work-list growth, not the reusable marks.
+    pub fn cone(&mut self,seeds:&[u32],max_results:usize)->Result<Vec<u32>,StampError>{
+        let n=self.marks.len();
+        if seeds.len()>n||max_results>n||seeds.iter().any(|&v|v as usize>=n){
+            return Err(StampError::InvalidInput)
+        }
+        if seeds.is_empty(){return Ok(Vec::new())}
+        if self.epoch==self.limit{self.marks.fill(0);self.epoch=0;}
+        self.epoch+=1;
+        let mut work=Vec::<u32>::new();
+        let index=self.index;
+        let epoch=self.epoch;
+        let mut visit=|v:u32,work:&mut Vec<u32>|->Result<(),StampError>{
+            let mark=&mut self.marks[v as usize];
+            if *mark==epoch{return Ok(())}
+            if work.len()==max_results{return Err(StampError::ResultBudget)}
+            work.try_reserve(1).map_err(|_|StampError::Resource)?;
+            work.push(v);
+            *mark=epoch;
+            Ok(())
+        };
+        for &v in seeds{visit(v,&mut work)?;}
+        let mut i=0;
+        while i<work.len(){
+            let v=work[i] as usize;i+=1;
+            for &u in &index.parents[index.offsets[v]..index.offsets[v+1]]{
+                visit(u,&mut work)?;
+            }
+        }
+        work.sort_unstable();
+        Ok(work)
+    }
+}
 #[cfg(test)]
 mod tests{
     use super::*;
@@ -84,6 +141,40 @@ mod tests{
             for i in 0..m.len(){if old[i].iter().chain(&next[i]).any(|&v|prior[v as usize]==1){m[i]=1;}}
             if m==prior{return m}
         }
+    }
+    #[test]
+    fn stamped_exhaustion_and_failure_recovery(){
+        let mut comparisons=0;
+        for bits in 0..512u32{
+            let mut rows=vec![vec![];3];
+            for (i,row) in rows.iter_mut().enumerate(){for j in 0..3{
+                if bits&(1<<(3*i+j))!=0{row.push(j as u32);}
+            }}
+            let index=ReverseIndex::new(&rows).unwrap();
+            for limit in [1,2,3,u32::MAX]{
+                let mut scratch=Stamped::new(&index,limit).unwrap();
+                for _ in 0..8{
+                    for mask in 0..8u32{
+                        let seeds:Vec<u32>=(0..3).filter(|&i|mask&(1<<i)!=0).collect();
+                        let expected=index.sparse_cone(&seeds).unwrap();
+                        for budget in 0..=3{
+                            let result=scratch.cone(&seeds,budget);
+                            if expected.len()>budget{assert_eq!(result,Err(StampError::ResultBudget));}
+                            else{assert_eq!(result,Ok(expected.clone()));}
+                            comparisons+=1;
+                            let epoch=scratch.epoch;let marks=scratch.marks.clone();
+                            assert_eq!(scratch.cone(&[0,3],3),Err(StampError::InvalidInput));
+                            assert_eq!(scratch.epoch,epoch);assert_eq!(scratch.marks,marks);
+                        }
+                        assert_eq!(scratch.cone(&seeds,3),Ok(expected));
+                        comparisons+=1;
+                    }
+                }
+                assert_eq!(scratch.cone(&[1,1],3),index.sparse_cone(&[1]).map_err(|_|StampError::InvalidInput));
+            }
+        }
+        assert_eq!(comparisons,655360);
+        println!("RUST_STAMP_BUDGET_PASS comparisons={comparisons}");
     }
     #[test]
     fn exhaustive_and_wide(){

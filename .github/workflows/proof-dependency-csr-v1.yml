@@ -6,6 +6,8 @@ on:
       - 'tests/proof_dependency_csr_v1.cpp'
       - 'tests/proof_dependency_stamped_v1.cpp'
       - 'verification/formal/proof-stamped-epoch-v1.smt2'
+      - 'verification/formal/proof-stamped-budget-v1.smt2'
+      - 'verification/formal/proof-stamped-budget-model-v1.mjs'
       - 'verification/formal/proof-csr-fill-v1.smt2'
       - 'verification/formal/proof-sparse-workset-v1.smt2'
       - '.github/workflows/proof-dependency-csr-v1.yml'
@@ -26,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git hash-object experiments/proof_dependency_csr_v1.rs)" = 18c7e334755f0acc9d721649957bf7f1a33cae03
+          test "$(git hash-object experiments/proof_dependency_csr_v1.rs)" = 00a50511b494aa1b4a824285f0b335be82f54242
           test "$(git hash-object tests/proof_dependency_csr_v1.cpp)" = e49f6fd7062013ecedd24f1a8f1f0aa6a3760a5d
           rustc --edition=2021 -D warnings -O --test experiments/proof_dependency_csr_v1.rs -o /tmp/csr-rs
           /tmp/csr-rs --nocapture | tee /tmp/csr-rs.txt
@@ -62,3 +64,14 @@ jobs:
           z3 verification/formal/proof-stamped-epoch-v1.smt2 > /tmp/stamp-proof
           printf 'unsat\nunsat\nunsat\nsat\n' > /tmp/stamp-expected
           diff -u /tmp/stamp-expected /tmp/stamp-proof
+      - name: Check Rust stamped budget and independent model
+        run: |
+          set -euo pipefail
+          grep -Fx 'RUST_STAMP_BUDGET_PASS comparisons=655360' /tmp/csr-rs.txt
+          test "$(git hash-object verification/formal/proof-stamped-budget-v1.smt2)" = a478b9849bd5ba4b6a015a264871a82834719efa
+          test "$(git hash-object verification/formal/proof-stamped-budget-model-v1.mjs)" = f378cde4ba17fb416d1a0570a2aec6303f611b88
+          node verification/formal/proof-stamped-budget-model-v1.mjs > /tmp/stamped-budget.json
+          node -e 'require("node:assert/strict").deepEqual(require("/tmp/stamped-budget.json"),{comparisons:655360,accepted:360448,denied:294912,invalid:524288,wraps:261632})'
+          z3 verification/formal/proof-stamped-budget-v1.smt2 > /tmp/stamped-budget-proof
+          printf 'unsat\nunsat\nunsat\nsat\nsat\n' > /tmp/stamped-budget-expected
+          diff -u /tmp/stamped-budget-expected /tmp/stamped-budget-proof
