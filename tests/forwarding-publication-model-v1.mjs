@@ -79,3 +79,86 @@ function runTraceCensus(plan) {
   return {cases,rewritten,retained,equivalent,mutants};
 }
 console.log(JSON.stringify(runTraceCensus(planForwardingCall)));
+
+// Structural descriptor extraction prototype for checked scalar IR records only.
+// Trusted checker must establish complete instruction semantics, effects, linkage,
+// frame policy and scalar ownership before supplying these records. Unknown metadata
+// and actual production IR adapters remain outside this model's scope.
+function deriveScalarForwarder(fn, functions) {
+  const scalar = t => t === "i64" || t === "bool";
+  const id = s => typeof s === "string" && s.length > 0;
+  const dense = a => Array.isArray(a) && Array.from(a).every(x => x !== undefined);
+  if (!fn || !(functions instanceof Map) || !id(fn.id) || functions.get(fn.id) !== fn ||
+      fn.abi !== "atto-scalar-v1" || fn.effects !== "pure" || fn.framePolicy !== "elide" ||
+      !dense(fn.params) || fn.params.length > 16 || !scalar(fn.resultType) ||
+      !fn.params.every(p => p && id(p.id) && scalar(p.type)) ||
+      new Set(fn.params.map(p=>p.id)).size !== fn.params.length ||
+      !dense(fn.blocks) || fn.blocks.length !== 1) return null;
+  const b=fn.blocks[0];
+  if (!b || !dense(b.instructions) || b.instructions.length !== 1 ||
+      !b.terminator || b.terminator.op !== "return") return null;
+  const c=b.instructions[0];
+  if (!c || c.op !== "call_direct" || !id(c.target) || c.target === fn.id ||
+      !id(c.result) || fn.params.some(p=>p.id===c.result) ||
+      b.terminator.value !== c.result || !dense(c.args) ||
+      c.args.length !== fn.params.length || c.resultType !== fn.resultType ||
+      !c.args.every((a,i)=>a===fn.params[i].id)) return null;
+  const t=functions.get(c.target);
+  if (!t || t.id !== c.target || t.abi !== fn.abi || t.effects !== fn.effects ||
+      !dense(t.params) || t.params.length !== fn.params.length ||
+      !t.params.every((p,i)=>p && id(p.id) && p.type===fn.params[i].type) ||
+      new Set(t.params.map(p=>p.id)).size!==t.params.length ||
+      t.resultType!==fn.resultType) return null;
+  return Object.freeze({source:fn.id,target:t.id,signature:JSON.stringify([fn.abi,fn.effects,fn.params.map(p=>p.type),fn.resultType])});
+}
+function runScalarShapeCensus(derive) {
+  const assert=(v,m)=>{if(!v)throw Error(m);};
+  let cases=0, accepted=0,rejected=0;
+  const base=()=>({id:"w",abi:"atto-scalar-v1",effects:"pure",framePolicy:"elide",params:[{id:"a",type:"i64"},{id:"b",type:"bool"}],resultType:"i64",blocks:[{instructions:[{op:"call_direct",target:"leaf",args:["a","b"],result:"r",resultType:"i64"}],terminator:{op:"return",value:"r"}}]});
+  const target=()=>({...base(),id:"leaf",params:[{id:"x",type:"i64"},{id:"y",type:"bool"}]});
+  const mutations=[
+    (f,t)=>f.blocks[0].instructions[0].args.reverse(),
+    (f,t)=>f.blocks[0].instructions[0].args[1]="a",
+    (f,t)=>f.blocks[0].instructions[0].op="call_indirect",
+    (f,t)=>f.blocks[0].terminator.value="a",
+    (f,t)=>f.blocks[0].instructions.push({op:"defer"}),
+    (f,t)=>f.blocks.push({instructions:[],terminator:{op:"return",value:"a"}}),
+    (f,t)=>f.framePolicy="preserve",
+    (f,t)=>f.effects="suspends",
+    (f,t)=>t.abi="foreign",
+    (f,t)=>t.params[1].type="i64",
+    (f,t)=>t.resultType="bool",
+    (f,t)=>f.blocks[0].instructions[0].result="a"
+  ];
+  const hits=Array(mutations.length).fill(0);
+  for(let mask=0;mask<(1<<mutations.length);mask++){
+    const f=base(),t=target();
+    mutations.forEach((m,i)=>{if(mask&(1<<i))m(f,t);});
+    const fs=new Map([[f.id,f],[t.id,t]]);
+    const before=JSON.stringify([...fs]);
+    const p=derive(f,fs);
+    assert(Boolean(p)===(mask===0),"shape mismatch "+mask);
+    assert(JSON.stringify([...fs])===before,"mutation");
+    if(p){assert(p.target==="leaf"&&Object.isFrozen(p),"invalid descriptor");accepted++;}
+    else rejected++;
+    if(mask!==0&&(mask&(mask-1))===0&&!p)hits[Math.log2(mask)]++;
+    cases++;
+  }
+  // Additional malformed shape controls not represented by independent bits.
+  let controls=0;
+  for(const mutate of [
+    (f,t,fs)=>fs.delete("leaf"),
+    (f,t)=>f.blocks[0].instructions[0].target="w",
+    (f,t)=>delete f.blocks[0].instructions[0].args[1],
+    (f,t)=>delete f.params[1],
+    (f,t)=>f.params[1].id="a",
+    (f,t)=>t.params[1].id="x",
+    (f,t)=>f.blocks[0].instructions[0].resultType="bool",
+    (f,t)=>f.blocks[0].terminator.op="throw",
+    (f,t)=>f.blocks[0].instructions[0].args.push("a"),
+    (f,t)=>f.blocks[0].instructions[0].args.pop()
+  ]) {const f=base(),t=target(),fs=new Map([[f.id,f],[t.id,t]]);mutate(f,t,fs);assert(derive(f,fs)===null,"malformed shape admitted");controls++;}
+  assert(hits.every(x=>x===1),"missing singleton rejection");
+  return {cases,accepted,rejected,controls,singletonRejections:hits.length};
+}
+console.log(JSON.stringify(runScalarShapeCensus(deriveScalarForwarder)));
