@@ -1,5 +1,4 @@
 """Standalone bounded graph model; not an Atto compiler implementation test."""
-from itertools import product
 N=4
 EDGES=[(a,b) for a in range(N) for b in range(N) if a!=b]
 
@@ -38,26 +37,38 @@ def acyclic_dfs(edges):
     done=set()
     return all(visit(i,set(),done) for i in range(N))
 
-counts=dict(graphs=0,dirty_sets=0,edge_edits=0,accepted_edits=0,rejected_edits=0,missing_provider=0,negative_one_hop=0,negative_global=0,negative_publish_on_failure=0)
-for mask in range(1<<len(EDGES)):
-    g=frozenset(e for j,e in enumerate(EDGES) if mask>>j&1)
-    m=closure(g);counts['graphs']+=1
-    for bits in range(1<<N):
-        changed={i for i in range(N) if bits>>i&1}
-        expected={i for i in range(N) if i in changed or any(m[i][j] for j in changed)}
-        assert reverse_walk(g,changed)==expected
-        counts['dirty_sets']+=1
-        counts['negative_one_hop']+= (changed|{a for a,b in g if b in changed})!=expected
-        counts['negative_global']+= (set(range(N)) if changed else set())!=expected
-    if not acyclic_dfs(g):continue
-    for edge in EDGES:
-        proposed=g^{edge};actual,ok=update(g,proposed);expected_ok=acyclic_dfs(proposed)
-        assert ok==expected_ok and actual==(proposed if expected_ok else g)
-        counts['edge_edits']+=1
-        counts['accepted_edits']+=ok;counts['rejected_edits']+=not ok
-        counts['negative_publish_on_failure']+=not ok and proposed!=g
-    for a in range(N):
-        proposed=g|{(a,N)};actual,ok=update(g,proposed)
-        assert not ok and actual==g
-        counts['missing_provider']+=1
-print(counts)
+def run():
+    counts=dict(graphs=0,dirty_sets=0,edge_edits=0,accepted_edits=0,rejected_edits=0,missing_provider=0,negative_one_hop=0,negative_global=0,negative_publish_on_failure=0)
+    for mask in range(1<<len(EDGES)):
+        g=frozenset(e for j,e in enumerate(EDGES) if mask>>j&1)
+        m=closure(g);counts['graphs']+=1
+        for bits in range(1<<N):
+            changed={i for i in range(N) if bits>>i&1}
+            expected={i for i in range(N) if i in changed or any(m[i][j] for j in changed)}
+            check(reverse_walk(g,changed)==expected, "reverse invalidation mismatch")
+            counts['dirty_sets']+=1
+            counts['negative_one_hop']+= (changed|{a for a,b in g if b in changed})!=expected
+            counts['negative_global']+= (set(range(N)) if changed else set())!=expected
+        if not acyclic_dfs(g):continue
+        for edge in EDGES:
+            proposed=g^{edge};actual,ok=update(g,proposed);expected_ok=acyclic_dfs(proposed)
+            check(ok==expected_ok and actual==(proposed if expected_ok else g), "transaction mismatch")
+            counts['edge_edits']+=1
+            counts['accepted_edits']+=ok;counts['rejected_edits']+=not ok
+            counts['negative_publish_on_failure']+=not ok and proposed!=g
+        for a in range(N):
+            proposed=g|{(a,N)};actual,ok=update(g,proposed)
+            check(not ok and actual==g, "missing-provider rollback mismatch")
+            counts['missing_provider']+=1
+    return counts
+
+EXPECTED = dict(graphs=4096, dirty_sets=65536, edge_edits=6516, accepted_edits=4032, rejected_edits=2484, missing_provider=2172, negative_one_hop=13824, negative_global=14848, negative_publish_on_failure=2484)
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+if __name__ == "__main__":
+    result = run()
+    check(result == EXPECTED, f"coverage or negative control drift: {result}")
+    print(result)
