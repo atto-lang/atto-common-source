@@ -39,7 +39,7 @@
    (and (<= 0 nm) (<= nm 4) (<= 0 nd) (<= nd 64)
      (=> (= nm 2) (>= nd 1))
      (=> (not (= nm 2)) (= nd 0))
-     (=> ne (or (= nm 3) (= nm 4)))))
+     (=> ne (or (= nm 3) (= nm 4))))))
 ; Initial state.
 (push)
 (assert (= m 0)) (assert (= d 0)) (assert (not esc))
