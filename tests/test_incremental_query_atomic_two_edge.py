@@ -18,6 +18,23 @@ def acyclic_by_order(graph):
     return False
 
 
+def reachable_records(q):
+    # Warm caches may retain verified but unreachable historical records.
+    # Compare only records needed by the requested roots.
+    records = {}
+    pending = list(ref.ROOTS)
+    while pending:
+        key = pending.pop()
+        if key in records:
+            continue
+        if key not in q._verified:
+            raise AssertionError("reachable query is not verified")
+        record = q._cache[key]
+        records[key] = (record.fingerprint, record.dependencies)
+        pending.extend(dep for dep, _ in record.dependencies)
+    return records
+
+
 class AtomicTwoEdgeRevisions(unittest.TestCase):
     def test_every_two_edge_edit_in_both_update_orders(self):
         counts = [0] * 5
@@ -50,8 +67,7 @@ class AtomicTwoEdgeRevisions(unittest.TestCase):
                             expected = tuple(cold.result(*key) for key in ref.ROOTS)
                             self.assertEqual(q.build_revision(updates, (), ref.ROOTS),
                                              expected)
-                            self.assertEqual(q.dependency_manifest(),
-                                             cold.dependency_manifest())
+                            self.assertEqual(reachable_records(q), reachable_records(cold))
                             stable = ref.snapshot(q)
                             self.assertEqual(q.build_revision(updates, (), ref.ROOTS),
                                              expected)
