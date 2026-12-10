@@ -17,6 +17,11 @@ their owners and the public unit contract.
    `extension` path. Source assembly places the local declarations before
    the module's final standalone `end`, preserving the shared declarations
    and bodies byte-for-byte. An unextended module is copied whole.
+   A complete backend variant stays at the compiler's existing source path.
+   Give its lock entry a `variant_reason` in place of an extension. Sync
+   retains those local bytes and records their hash alongside the upstream
+   source hash. Platform-specific source filenames still resolve through
+   the normal compiler target selector.
 3. Run the sync from the compiler checkout. It reads an immutable Git object
    from a local upstream checkout and records the commit, tree, and SHA-256
    of each upstream source, local extension if present, and assembled source.
@@ -46,3 +51,9 @@ exercise the retained exports. Record the compiler commit and tree, target
 profile, upstream and assembled source hashes, and executed guest result.
 The structural inventory establishes layer admission. Executed evidence
 belongs to each compiler and target.
+
+The first wider catalog covers `core/mem`, `core/num`, `core/option`,
+`core/result`, the bounded cursor policy in `alloc/arena`, and hosted
+`std/io` and `std/path` sources. Arena registration still requires the
+compiler's allocator admission. POSIX and Windows path sources share one
+built-in identity and are selected by the compiler's target profile.
