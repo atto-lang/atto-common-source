@@ -62,8 +62,7 @@
 (push)
 (assert state-ok) (assert string-mode) (assert esc)
 (assert (or (and (= m 3) (= k 3)) (and (= m 4) (= k 4))))
-(assert (not (= nm m)))
-(assert ne)
+(assert (or (not (= nm m)) ne))
 (check-sat)
 (pop)
 ; Control: mutant recognizes block opener inside a string.
