@@ -53,8 +53,7 @@ theorem consumes {C : Type} (s : Snapshot C) (ticket : Option (Proposal C)) :
 
 theorem replay_preserves {C : Type} (s : Snapshot C) (ticket : Option (Proposal C)) :
     commit (commit s ticket).1 (commit s ticket).2 = ((commit s ticket).1, none) := by
-  rw [consumes]
-  rfl
+  rw [consumes] <;> rfl
 
 -- A second independently prepared proposal against the same epoch is stale
 -- after a first successful commit, even if it would update disjoint sites.
