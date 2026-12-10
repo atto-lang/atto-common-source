@@ -18,3 +18,9 @@ Run `node --test tests/forwarding-call-elimination-v1.test.mjs`. The isolated ho
 2. Add executable source-level optimized/unoptimized fixtures for simple and chained wrappers, scalar and borrowed arguments, traps, cleanup, actor isolation, linkage and symbol identity. Inspect emitted direct call operands, not just tail jumps; ensure private dead wrappers can be dropped by a separate reachability pass.
 3. Qualify Java, Rust, LLVM, .NET, Cranelift, Wasm, JS, Forge and Wasmtime individually. Exact-head material CI receipts required; no backend parity claimed here. Existing LLVM #1370/#1373/#1377 and Rust #1123 remain independent lower-level forwarding/inlining work; Java #2764 is bounded body expansion, not this rewrite.
 4. Compare machine code/bytecode, executable size, stack and compilation cost. Enable by default only in verified profiles; retain debug/observable frame policy.
+
+## Call-site admission reference
+
+`planForwardingCall` accepts a trusted checked-IR call record and a pure compiler admission checker. It requires a direct call and explicit frame-elision policy, preserves the original ordered SSA operand identities (including repeated operands), retains call-site metadata, and requires affirmative admission for both the original and replacement edge. Non-boolean results, missing evidence and checker exceptions reject the proposal. The returned immutable proposal does not modify the input or delete symbols. The caller must still establish descriptor provenance and implement the actual checked MIR rewrite transaction.
+
+Run `node --test tests/forwarding-call-elimination-v1.test.mjs tests/forwarding-call-site-v1.test.mjs`. The call-site test enumerates all 625 four-node graphs, four start nodes and sixteen caller visibility/admission masks (40,000 cases), comparing against an independent endpoint/admission oracle. This is a bounded model, not a production proof of ownership, effect or SSA provenance.
