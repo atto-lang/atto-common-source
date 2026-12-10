@@ -42,4 +42,36 @@ theorem valid_publishes {C : Type} (revision : Nat) (original replacement : C) :
     publish revision revision true original replacement = replacement := by
   simp [publish]
 
+/- The caller evaluates operands before entering any forwarding frame.
+   The argument result includes an ordered trace, or a prior failure/divergence.
+   This model deliberately treats argument evaluation as already performed once. -/
+def invokeAfter {A T V E : Type}
+    (evaluated : List T × Outcome A E) (callee : Evaluation A T V E) :
+    List T × Outcome V E :=
+  match evaluated with
+  | (trace, .returned args) =>
+      let result := callee args
+      (trace ++ result.1, result.2)
+  | (trace, .failed err) => (trace, .failed err)
+  | (trace, .diverges) => (trace, .diverges)
+
+theorem caller_trace_refinement {A T V E : Type} (n : Nat)
+    (evaluated : List T × Outcome A E) (terminal : Evaluation A T V E) :
+    invokeAfter evaluated (chain n terminal) = invokeAfter evaluated terminal := by
+  cases evaluated with
+  | mk trace outcome =>
+    cases outcome <;> simp [invokeAfter, chain_refinement]
+
+theorem argument_failure_short_circuits {A T V E : Type}
+    (trace : List T) (err : E) (callee : Evaluation A T V E) :
+    invokeAfter (trace, Outcome.failed err) callee =
+      (trace, Outcome.failed err) := by
+  rfl
+
+theorem argument_divergence_short_circuits {A T V E : Type}
+    (trace : List T) (callee : Evaluation A T V E) :
+    invokeAfter (trace, Outcome.diverges) callee =
+      (trace, Outcome.diverges) := by
+  rfl
+
 end AttoForwarding
