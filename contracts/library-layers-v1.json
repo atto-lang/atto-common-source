@@ -23,6 +23,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/cmp.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/identity.atto",
       "layer": "core",
       "imports": [],
