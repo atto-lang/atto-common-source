@@ -4,10 +4,14 @@ on:
     branches: [main, "feat/**"]
     paths:
       - "tests/forwarding-publication-model-v1.mjs"
+      - "formal/forwarding/**"
+      - "src/forwarding-call-elimination-v1.mjs"
       - ".github/workflows/forwarding-publication-model-v1.yml"
   pull_request:
     paths:
       - "tests/forwarding-publication-model-v1.mjs"
+      - "formal/forwarding/**"
+      - "src/forwarding-call-elimination-v1.mjs"
       - ".github/workflows/forwarding-publication-model-v1.yml"
 permissions:
   contents: read
@@ -27,4 +31,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git hash-object tests/forwarding-publication-model-v1.mjs
       - name: Execute abstract publication census and omission controls
-        run: node tests/forwarding-publication-model-v1.mjs
+        run: |
+          node --test tests/forwarding-call-elimination-v1.test.mjs tests/forwarding-call-site-v1.test.mjs
+          node tests/forwarding-publication-model-v1.mjs
