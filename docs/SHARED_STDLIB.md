@@ -37,6 +37,18 @@ consumes the checked-in source through its existing registry and packaging.
 Keep the upstream and consumer copies of the tool in sync when changing the
 pin format.
 
+## Explicit backend variants
+
+A profile that requires a full local implementation rather than an extension
+may declare a nonempty `variant_reason` in its unit. This is mutually exclusive
+with `extension`. Sync pins the canonical reference bytes and the existing
+local output independently; it never substitutes the canonical body for a
+missing variant. Updating a pin preserves local variant bytes. Offline checks
+detect unrecorded changes to either input. The reason records provenance and
+does not prove behavioral equivalence, capability admission, or profile support.
+The compiler must qualify that variant with the same public contract and
+actual positive and negative guest tests.
+
 ## First adoption
 
 The `core/cmp` pilot shares its four scalar ordering operations. Backends
