@@ -51,4 +51,11 @@ jobs:
           "$RUNNER_TEMP/alias-ubsan" | tee "$RUNNER_TEMP/alias-ubsan.out"
           diff -u "$RUNNER_TEMP/alias-opt.out" "$RUNNER_TEMP/alias-ubsan.out"
           grep -F 'checks=6553600' "$RUNNER_TEMP/alias-opt.out"
+          src=verification/scalar-alias-graph/alias_batch_cache.cpp
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror "$src" -o "$RUNNER_TEMP/batch-opt"
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all "$src" -o "$RUNNER_TEMP/batch-ubsan"
+          "$RUNNER_TEMP/batch-opt" | tee "$RUNNER_TEMP/batch-opt.out"
+          "$RUNNER_TEMP/batch-ubsan" | tee "$RUNNER_TEMP/batch-ubsan.out"
+          diff -u "$RUNNER_TEMP/batch-opt.out" "$RUNNER_TEMP/batch-ubsan.out"
+          grep -F 'checks=2823576' "$RUNNER_TEMP/batch-opt.out"
           test -z "$(git status --porcelain)"
