@@ -60,8 +60,10 @@
 (pop)
 ; Matching quote after an escape cannot terminate the string.
 (push)
-(assert state-ok) (assert string-mode) (assert (not esc)) (assert (= k 5))
+(assert state-ok) (assert string-mode) (assert esc)
+(assert (or (and (= m 3) (= k 3)) (and (= m 4) (= k 4))))
 (assert (not (= nm m)))
+(assert ne)
 (check-sat)
 (pop)
 ; Control: mutant recognizes block opener inside a string.
