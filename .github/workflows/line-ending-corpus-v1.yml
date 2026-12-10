@@ -5,6 +5,7 @@ on:
       - 'contracts/conformance/line-ending-guest-v1.json'
       - 'tests/verify-line-ending-guest-v1.mjs'
       - 'tests/line-ending-normalization-model-v1.mjs'
+      - 'tests/line-ending-position-model-v1.mjs'
       - '.github/workflows/line-ending-corpus-v1.yml'
 permissions:
   contents: read
@@ -28,3 +29,6 @@ jobs:
           node tests/verify-line-ending-guest-v1.mjs
           node tests/line-ending-normalization-model-v1.mjs | tee "$RUNNER_TEMP/line-model"
           grep -Fxq '{"cases":335923,"lfOnlyDifferences":5615}' "$RUNNER_TEMP/line-model"
+          test "$(git hash-object tests/line-ending-position-model-v1.mjs)" = ba691d4adf77bedb03911c0942411c8e0e26c594
+          node tests/line-ending-position-model-v1.mjs | tee "$RUNNER_TEMP/line-position-model"
+          grep -Fxq '{"cases":87381,"boundaries":757305,"lfOnly":77540,"doubleCount":31996}' "$RUNNER_TEMP/line-position-model"
