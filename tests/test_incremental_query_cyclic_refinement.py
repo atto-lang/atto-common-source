@@ -83,9 +83,7 @@ class CyclicRefinement(unittest.TestCase):
                         self.assertEqual(tuple(q.result(*key) for key in ROOTS), prior)
                         self.assertEqual(snapshot(q), before)
                         rejected += 1
-        self.assertEqual(admitted + rejected, 150)
-        self.assertGreater(admitted, 0)
-        self.assertGreater(rejected, 0)
+        self.assertEqual((admitted, rejected), (96, 54))
 
 if __name__ == "__main__":
     unittest.main()
