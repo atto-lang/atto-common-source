@@ -155,6 +155,24 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/reconcile_policy.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/reconcile_retry_policy.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/test.atto",
       "layer": "std",
       "imports": [],
