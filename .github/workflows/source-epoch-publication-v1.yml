@@ -5,6 +5,7 @@ on:
       - 'verification/source_epoch_publication_v1.rs'
       - 'verification/formal/source-epoch-inductive-v1.smt2'
       - 'verification/formal/epoch-scope-restart-v1.smt2'
+      - 'verification/formal/durable-scope-allocation-v1.smt2'
       - '.github/workflows/source-epoch-publication-v1.yml'
 permissions:
   contents: read
@@ -58,3 +59,11 @@ jobs:
           printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\n' > /tmp/scope-expected
           diff -u /tmp/scope-expected /tmp/scope-proof
           cat /tmp/scope-proof
+      - name: Prove durable scope reservation and crash fencing
+        run: |
+          set -euo pipefail
+          test "$(git hash-object --no-filters verification/formal/durable-scope-allocation-v1.smt2)" = d1eed9fd2a8e993cede22dddee8ba39fee0feffd
+          z3 verification/formal/durable-scope-allocation-v1.smt2 > /tmp/durable-scope-proof
+          printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat\n' > /tmp/durable-scope-expected
+          diff -u /tmp/durable-scope-expected /tmp/durable-scope-proof
+          cat /tmp/durable-scope-proof
