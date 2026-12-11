@@ -5,6 +5,25 @@ or binary ABI. This repository remains separate from the Java/Graal and LLVM
 compilers. No production backend consumes these artifacts, and the fixture is
 **not parsed from Oreslang source**. Its declarations are authored typed HIR.
 
+## Compiler independence boundary (owner direction, 2026-12-11)
+
+The shared experiment is an optional reference oracle and test interchange format,
+not a required frontend, HIR, MIR, compiler pass library, or production dependency.
+Each `atto-source.*` compiler independently owns its parser, AST, type and ownership
+analysis, internal IR(s), lowering, optimizer and emitter. A compiler may use any
+number of internal IR levels, including no distinct MIR. An optional exporter may
+project a bounded subset into this experimental format; exporter agreement is not
+required for language conformance and cannot establish production equivalence.
+
+Share normative language semantics, portable core/alloc/std-library source where
+appropriate, allocator interfaces, ABI/wire contracts, source fixtures, observation
+schemas and formal specifications. Compare independent compiled guest observations
+(values, diagnostics, failure identity, effect order and cleanup where specified),
+not byte-identical AST/HIR/MIR. Reference interpreter or sidecar results are explicitly
+host-only; report each backend/profile separately with exact source and compiler
+revision and distinguish unsupported from not executed. Preserve backend-specific
+runtime, allocation and optimization choices within the declared profile.
+
 ## Supported semantics
 
 | Concept | Exact experimental rule |
@@ -135,12 +154,12 @@ yet integrated** into this IR prototype. Fingerprints are derived from
 deterministic JSON key order and an experimental schema version, not a
 stable cross-language canonical wire specification.
 
-## What remains before backend adoption
+## What remains before optional reference-oracle use
 
 1. Confirm i64 semantics and the public syntax with actual Oreslang compiler
    implementations; this is an experimental choice, not a language-wide decision.
 2. Add real parser/frontend adapters for Java/Graal and LLVM that emit the
-   same envelope for **identical Oreslang source**.
+   same optional reference envelope for **identical Oreslang source**, without requiring a production compiler dependency.
 3. Verify source spans, stable symbol identity, effects and ownership before
    extending the contract.
 4. Compare **real executed output** against clean compiler builds, with
