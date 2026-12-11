@@ -8,6 +8,7 @@ on:
       - 'tests/IncrementalDeclIdParity.java'
       - 'tests/check_selective_query_validation.py'
       - 'verification/formal/incremental-*.smt2'
+      - 'verification/formal/incremental-two-writer-publication.py'
       - '.github/workflows/incremental-reference-stack.yml'
   workflow_dispatch:
 permissions:
@@ -52,6 +53,12 @@ jobs:
           "$work/rust" "$work/vectors.tsv"
           javac -d "$work" experiments/IncrementalDeclId.java tests/IncrementalDeclIdParity.java
           java -cp "$work" IncrementalDeclIdParity "$work/vectors.tsv"
+      - name: Exhaust two-writer publication interleavings and independent mutants
+        run: |
+          set -euo pipefail
+          test "$(git hash-object verification/formal/incremental-two-writer-publication.py)" = 4b0e73088556dcda9e71c272f00e2d84aba82287
+          python verification/formal/incremental-two-writer-publication.py
+          python -O verification/formal/incremental-two-writer-publication.py
       - name: Replay seven abstract SMT models and SAT controls
         run: |
           set -euo pipefail
@@ -75,4 +82,45 @@ jobs:
                   raise SystemExit(f"{name}: expected {want!r}, got {result.stdout!r} / {result.stderr!r}")
               print(name, want)
           print("INCREMENTAL_REFERENCE_SMT_PASS models=7 obligations=41")
+          from pathlib import Path
+          source = Path("verification/formal/incremental-inline-transitive.smt2").read_text(encoding="utf-8")
+          mutations = [
+              ("drop-transitive-dependency", "(and g_inlines_f f_dirty)", "false", 0),
+              ("drop-nested-edge-edit", "(or g_changed g_edge_changed", "(or g_changed false", 1),
+              ("drop-outer-edge-edit", "(or h_changed h_edge_changed (and h_inlines_g g_dirty))", "(or h_changed false (and h_inlines_g g_dirty))", 2),
+              ("spurious-invalidation", "(define-fun f_dirty () Bool f_changed)", "(define-fun f_dirty () Bool true)", 5),
+          ]
+          for name, old, new, query in mutations:
+              if source.count(old) != 1:
+                  raise SystemExit(f"{name}: mutation anchor missing or ambiguous")
+              result = subprocess.run(["z3", "-in", "-smt2"], input=source.replace(old, new), check=True, capture_output=True, text=True, timeout=60)
+              answers = result.stdout.split()
+              if result.stderr or len(answers) != 6 or any(a not in ("sat", "unsat") for a in answers) or answers[query] != "sat":
+                  raise SystemExit(f"{name}: mutation not detected: {result.stdout!r} / {result.stderr!r}")
+              print(f"INLINE_MUTATION_DETECTED {name} query={query + 1}")
+          print("INCREMENTAL_INLINE_MUTATIONS_PASS mutants=4")
+          publication_mutations = {
+              "incremental-evidence-publication": [
+                  ("drop-cas", "(and valid (= expected old) committed (bvult old #xff))", "(and valid committed (bvult old #xff))", 0),
+                  ("drop-commit", "(and valid (= expected old) committed (bvult old #xff))", "(and valid (= expected old) (bvult old #xff))", 1),
+                  ("no-increment", "(ite admitted (bvadd old #x01) old)", "old", 2),
+                  ("wrap", "(and valid (= expected old) committed (bvult old #xff))", "(and valid (= expected old) committed)", 3),
+              ],
+              "incremental-build-publication": [
+                  ("drop-validity", "(and valid_inputs root_a root_b)", "(and root_a root_b)", 0),
+                  ("drop-second-root", "(and valid_inputs root_a root_b)", "(and valid_inputs root_a)", 1),
+                  ("retain-old", "(ite admitted candidate old)", "old", 2),
+              ],
+          }
+          for model, controls in publication_mutations.items():
+              source = Path(f"verification/formal/{model}.smt2").read_text(encoding="utf-8")
+              for name, old, new, query in controls:
+                  if source.count(old) != 1:
+                      raise SystemExit(f"{model}/{name}: missing or ambiguous mutation anchor")
+                  result = subprocess.run(["z3", "-in", "-smt2"], input=source.replace(old, new), check=True, capture_output=True, text=True, timeout=60)
+                  answers = result.stdout.split()
+                  if result.stderr or len(answers) != len(expected[model].split()) or any(a not in ("sat", "unsat") for a in answers) or answers[query] != "sat":
+                      raise SystemExit(f"{model}/{name}: mutation not detected: {result.stdout!r} / {result.stderr!r}")
+                  print(f"PUBLICATION_MUTATION_DETECTED {model}/{name} query={query + 1}")
+          print("INCREMENTAL_PUBLICATION_MUTATIONS_PASS mutants=7")
           PY
