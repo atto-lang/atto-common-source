@@ -6,6 +6,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <cstdint>
 #include <iostream>
@@ -76,9 +77,13 @@ void initialize(const std::string& path, bool near_limit = false) {
     Db db(path, true);
     db.exec("BEGIN IMMEDIATE;");
     db.exec("CREATE TABLE scope(id INTEGER PRIMARY KEY CHECK(id=1),"
-            "high INTEGER NOT NULL CHECK(typeof(high)='integer' AND high>=0));");
-    db.exec(near_limit ? "INSERT INTO scope VALUES(1,9223372036854775806);"
-                       : "INSERT INTO scope VALUES(1,0);");
+            "high INTEGER NOT NULL CHECK(typeof(high)='integer' AND high>=0),"
+            "epoch INTEGER NOT NULL DEFAULT 0 CHECK(epoch>=0),"
+            "generation INTEGER NOT NULL DEFAULT 0 CHECK(generation>=0),"
+            "published_epoch INTEGER NOT NULL DEFAULT -1 CHECK(published_epoch>=-1 AND published_epoch<=epoch),"
+            "first INTEGER NOT NULL DEFAULT 0, second INTEGER NOT NULL DEFAULT 0);");
+    db.exec(near_limit ? "INSERT INTO scope(id,high) VALUES(1,9223372036854775806);"
+                       : "INSERT INTO scope(id,high) VALUES(1,0);");
     db.exec("COMMIT;");
 }
 
@@ -94,7 +99,7 @@ std::optional<I> reserve(const std::string& path, std::optional<I> expected,
     }
     const I next = previous + 1;
     {
-        auto s = db.prepare("UPDATE scope SET high=?1 WHERE id=1 AND high=?2;");
+        auto s = db.prepare("UPDATE scope SET high=?1,epoch=0,generation=0,published_epoch=-1,first=0,second=0 WHERE id=1 AND high=?2;");
         require(sqlite3_bind_int64(s.get(), 1, next) == SQLITE_OK, "bind next");
         require(sqlite3_bind_int64(s.get(), 2, previous) == SQLITE_OK, "bind previous");
         require(sqlite3_step(s.get()) == SQLITE_DONE, "update failed");
@@ -175,6 +180,114 @@ void concurrent(const std::string& path, I start) {
         require(receipts[i] == start + static_cast<I>(i) + 1, "duplicate or missing scope");
     require(read_high(path) == start + workers * per_worker, "wrong durable high water");
 }
+
+struct Token { I scope, epoch, generation; };
+using Pair = std::array<I,2>;
+Token capture(const std::string& path) {
+    Db db(path);
+    auto s = db.prepare("SELECT high,epoch,generation FROM scope WHERE id=1;");
+    require(sqlite3_step(s.get()) == SQLITE_ROW, "capture missing authority");
+    const Token t{sqlite3_column_int64(s.get(),0),sqlite3_column_int64(s.get(),1),sqlite3_column_int64(s.get(),2)};
+    require(t.scope > 0, "scope unallocated");
+    require(sqlite3_step(s.get()) == SQLITE_DONE, "capture extra row");
+    return t;
+}
+void edit(const std::string& path, I scope) {
+    Db db(path);
+    db.exec("BEGIN IMMEDIATE;");
+    auto s = db.prepare("UPDATE scope SET epoch=epoch+1 WHERE id=1 AND high=?1 AND epoch<9223372036854775807;");
+    require(sqlite3_bind_int64(s.get(),1,scope) == SQLITE_OK, "scope bind");
+    require(sqlite3_step(s.get()) == SQLITE_DONE && sqlite3_changes(db.get()) == 1, "edit denied");
+    s.reset();
+    db.exec("COMMIT;");
+}
+bool publish(const std::string& path, Token t, Pair pair, Fault fault=Fault::none) {
+    Db db(path);
+    db.exec("BEGIN IMMEDIATE;");
+    auto s = db.prepare("UPDATE scope SET generation=generation+1,published_epoch=epoch,first=?1,second=?2 "
+                        "WHERE id=1 AND high=?3 AND epoch=?4 AND generation=?5 "
+                        "AND high>0 AND generation<9223372036854775807;");
+    const std::array<I,5> args{pair[0],pair[1],t.scope,t.epoch,t.generation};
+    for (std::size_t i=0;i<args.size();++i)
+        require(sqlite3_bind_int64(s.get(),static_cast<int>(i+1),args[i]) == SQLITE_OK, "publish bind");
+    require(sqlite3_step(s.get()) == SQLITE_DONE, "publish step");
+    const bool admitted = sqlite3_changes(db.get()) == 1;
+    s.reset();
+    if (!admitted) { db.exec("ROLLBACK;"); return false; }
+    if (fault == Fault::before_commit) _exit(73);
+    db.exec("COMMIT;");
+    if (fault == Fault::after_commit) _exit(74);
+    return true;
+}
+std::optional<Pair> read_current(const std::string& path, I scope) {
+    Db db(path);
+    auto s = db.prepare("SELECT first,second FROM scope WHERE id=1 AND high=?1 AND generation>0 AND published_epoch=epoch;");
+    require(sqlite3_bind_int64(s.get(),1,scope) == SQLITE_OK, "read bind");
+    const int rc = sqlite3_step(s.get());
+    if (rc == SQLITE_DONE) return std::nullopt;
+    require(rc == SQLITE_ROW, "read failed");
+    const Pair pair{sqlite3_column_int64(s.get(),0),sqlite3_column_int64(s.get(),1)};
+    require(sqlite3_step(s.get()) == SQLITE_DONE, "extra publication row");
+    return pair;
+}
+void publication_crash(const std::string& path, Token t, Pair pair, Fault fault, int code) {
+    const pid_t pid = fork();
+    require(pid >= 0, "fork failed");
+    if (pid == 0) {
+        try { (void)publish(path,t,pair,fault); } catch (...) { _exit(90); }
+        _exit(91);
+    }
+    wait_code(pid,code);
+}
+void publication_reference(const std::string& path) {
+    initialize(path);
+    expect_value(reserve(path,0),1);
+    auto a = capture(path);
+    require(publish(path,a,{42,420}), "initial publication");
+    require(!publish(path,a,{99,990}), "reused generation accepted");
+    require(read_current(path,1)==Pair{42,420}, "initial snapshot");
+    auto stale = capture(path);
+    edit(path,1);
+    edit(path,1); // A -> B -> A: equal source contents do not reset epoch.
+    require(!read_current(path,1), "old epoch visible");
+    require(!publish(path,stale,{99,990}), "old epoch accepted");
+    auto current = capture(path);
+    publication_crash(path,current,{43,430},Fault::before_commit,73);
+    require(!read_current(path,1), "partial publication visible");
+    require(capture(path).generation==current.generation, "abort advanced generation");
+    publication_crash(path,current,{43,430},Fault::after_commit,74);
+    require(read_current(path,1)==Pair{43,430}, "lost ack lost publication");
+    require(!publish(path,current,{99,990}), "lost ack token reused");
+    auto pre_restart = capture(path);
+    expect_value(reserve(path,1),2);
+    require(!read_current(path,1) && !read_current(path,2), "restart exposed old snapshot");
+    require(!publish(path,pre_restart,{99,990}), "old scope accepted");
+    const auto fresh = capture(path);
+    // Two independent processes compete for exactly the same token.
+    std::array<pid_t,2> pids{};
+    for (std::size_t i=0;i<pids.size();++i) {
+        pids[i]=fork(); require(pids[i]>=0,"fork failed");
+        if (pids[i]==0) {
+            try { const I x=static_cast<I>(i)+50; _exit(publish(path,fresh,{x,x*10})?0:10); }
+            catch (...) { _exit(90); }
+        }
+    }
+    unsigned wins=0, losses=0;
+    for (const auto pid:pids) {
+        int status=0; pid_t r;
+        do { r=waitpid(pid,&status,0); } while (r<0 && errno==EINTR);
+        require(r==pid && WIFEXITED(status),"publisher child failure");
+        if (WEXITSTATUS(status)==0) ++wins;
+        else if (WEXITSTATUS(status)==10) ++losses;
+        else throw std::runtime_error("publisher failed");
+    }
+    require(wins==1 && losses==1,"same-generation double admission");
+    const auto result=read_current(path,2);
+    require(result && ((*result==Pair{50,500}) || (*result==Pair{51,510})),"mixed or missing payload");
+    require(capture(path).generation==1,"generation advanced twice");
+    std::cout << "ATOMIC_PUBLICATION_SQLITE_PASS stale_generation=2 stale_epoch=1 stale_scope=1 crash_before=1 lost_ack=1 competing_winners=1 competing_losers=1\n";
+}
+
 template<class F> void rejected(F f) {
     try { f(); } catch (const std::exception&) { return; }
     throw std::runtime_error("missing authority admitted");
@@ -205,5 +318,6 @@ int main(int argc, char** argv) {
     initialize(broken);
     { Db db(broken); db.exec("DELETE FROM scope;"); }
     rejected([&]{ (void)reserve(broken, std::nullopt); });
+    publication_reference(dir + "/publication.db");
     std::cout << "DURABLE_SCOPE_SQLITE_PASS concurrent=128 crash_before=1 lost_ack=1 stale_cas=1 exhausted=1 missing_authority=2\n";
 }
