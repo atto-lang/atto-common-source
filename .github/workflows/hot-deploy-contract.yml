@@ -8,6 +8,7 @@ on:
       - 'contracts/v1/hot-deploy/**'
       - 'contracts/library-layers-v1.json'
       - 'tests/hot-deploy-route.test.mjs'
+      - 'tests/hot-deploy-lease.test.mjs'
       - '.github/workflows/hot-deploy-contract.yml'
   push:
     branches: [main]
@@ -33,5 +34,5 @@ jobs:
       - name: Vectors, state machine and layer admission
         run: |
           set -euo pipefail
-          node --test tests/hot-deploy-route.test.mjs tests/library-layers.test.mjs
+          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/library-layers.test.mjs
           node src/library-layers.mjs .
