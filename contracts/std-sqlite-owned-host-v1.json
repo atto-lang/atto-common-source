@@ -158,6 +158,30 @@
       "check": "pinned read snapshot remains consistent across concurrent commit and owner handoff"
     },
     {
+      "id": "SQLITE-REL-09",
+      "check": "logical schema fingerprint matches canonical length-framed SHA-256 encoding; table order irrelevant, column order significant"
+    },
+    {
+      "id": "SQLITE-REL-10",
+      "check": "bind exact named arguments and preserve positional repeats, strongest nullability and strict type semantics"
+    },
+    {
+      "id": "SQLITE-REL-11",
+      "check": "decode exact result column labels/count and declared types/nullability without unchecked coercion"
+    },
+    {
+      "id": "SQLITE-REL-12",
+      "check": "reject foreign owner, stale generation, incompatible schema or over-budget admission without publishing a cursor"
+    },
+    {
+      "id": "SQLITE-REL-13",
+      "check": "cancelled read retains in-flight credit until exact generation-and-ticket completion drains; no late or duplicate publication"
+    },
+    {
+      "id": "SQLITE-REL-14",
+      "check": "close or ownership handoff waits for drain; old cursor and completion cannot survive handoff"
+    },
+    {
       "id": "SQLITE-GUEST-01",
       "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
     }

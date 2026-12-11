@@ -1,0 +1,27 @@
+name: Relational schema and session model
+on:
+  pull_request:
+    paths:
+      - 'verification/sql-relational-session-model.mjs'
+      - 'contracts/std-sqlite-owned-host-v1.json'
+      - 'docs/STD_SQLITE_OWNED_HOST_V1.md'
+      - '.github/workflows/sql-relational-session-model.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact head and bounded model
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          node --version
+          node verification/sql-relational-session-model.mjs
