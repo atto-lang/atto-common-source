@@ -1,0 +1,20 @@
+{
+  "schema": "atto.tool-hooks.capabilities.v1",
+  "backend": "atto-source.rs",
+  "compiler_version": "0.2.0",
+  "contract": "atto.tool-hooks.v1",
+  "tools": {
+    "index":    {"modes": ["aot"], "level": "L2"},
+    "coverage": {"modes": ["aot"], "level": "L2"},
+    "profiler": {"modes": [], "level": "L0"},
+    "debugger": {"modes": [], "level": "L0"},
+    "tracer":   {"modes": [], "level": "L0"}
+  },
+  "hooks": {
+    "fn.enter": "supported", "stmt": "supported", "branch.arm": "supported", "branch.else_implicit": "supported",
+    "call": "supported", "actor.spawn": "supported", "actor.send": "supported", "actor.receive": "supported",
+    "error.throw": "supported", "error.raise": "supported", "error.catch": "supported", "error.recover": "supported",
+    "cleanup.defer": "supported", "cleanup.finally": "supported",
+    "fn.exit.normal": "unsupported", "alloc": "unsupported", "free": "unsupported", "task.suspend": "unsupported"
+  }
+}
