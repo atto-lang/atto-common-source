@@ -126,6 +126,38 @@
       "check": "restore publishes only complete image"
     },
     {
+      "id": "SQLITE-REL-01",
+      "check": "initial query rows and committed stream watermark share a consistent read transaction"
+    },
+    {
+      "id": "SQLITE-REL-02",
+      "check": "publish complete committed multi-row transaction groups; rollback publishes nothing"
+    },
+    {
+      "id": "SQLITE-REL-03",
+      "check": "commit subscriber projection and cursor together; reject stale generation, retention floor or missing group"
+    },
+    {
+      "id": "SQLITE-REL-04",
+      "check": "actor state, relational rows, operation receipt and outbox settle atomically when requested"
+    },
+    {
+      "id": "SQLITE-REL-05",
+      "check": "independent connections racing same expected revision, exact retry or changed operation identity produce a legal serial outcome"
+    },
+    {
+      "id": "SQLITE-REL-06",
+      "check": "owner handoff serializes with writes; stale epoch cannot publish mutation or replay acknowledgement"
+    },
+    {
+      "id": "SQLITE-REL-07",
+      "check": "process termination before commit leaves old state; after commit reopen yields new state and exact retry does not duplicate effects"
+    },
+    {
+      "id": "SQLITE-REL-08",
+      "check": "pinned read snapshot remains consistent across concurrent commit and owner handoff"
+    },
+    {
       "id": "SQLITE-GUEST-01",
       "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
     }
