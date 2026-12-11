@@ -206,6 +206,14 @@
       "check": "hold shared credit until exact ticket consumption or worker-start failure; cancellation, unconsumed completion, stale/forged ticket and denied admission cannot release or duplicate credit; cleanup saturation requires retry"
     },
     {
+      "id": "SQLITE-REL-21",
+      "check": "distinct supervisor authority and exact generation revoke owner admission and completion publication; discard orphaned completed reads and preserve credits until matching worker completion"
+    },
+    {
+      "id": "SQLITE-REL-22",
+      "check": "supervisor-driven termination drains read before terminal cleanup; cleanup saturation returns retry, existing close is reused, and uncertain close failure remains terminal without false acknowledgement"
+    },
+    {
       "id": "SQLITE-GUEST-01",
       "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
     }

@@ -5,6 +5,7 @@ on:
       - 'verification/sql-relational-session-model.mjs'
       - 'verification/sql-async-terminal-model.mjs'
       - 'verification/sql-async-credit-model.mjs'
+      - 'verification/sql-supervisor-drain-model.mjs'
       - 'contracts/std-sqlite-owned-host-v1.json'
       - 'docs/STD_SQLITE_OWNED_HOST_V1.md'
       - '.github/workflows/sql-relational-session-model.yml'
@@ -29,3 +30,4 @@ jobs:
           node verification/sql-relational-session-model.mjs
           node verification/sql-async-terminal-model.mjs
           node verification/sql-async-credit-model.mjs
+          node verification/sql-supervisor-drain-model.mjs
