@@ -82,6 +82,20 @@ class SharedStdlibTest(unittest.TestCase):
         result = self.run_tool("check", "--upstream", self.upstream, ok=False)
         self.assertIn("upstream tree differs", result.stderr)
 
+    def test_sync_retains_explicit_variant_and_checks_its_hash(self):
+        path = self.compiler / OUTPUT
+        variant = b"define module cmp as\n" + LOCAL + b"end\n"
+        self.write(path, variant)
+        config = {"version": 1, "upstream": None, "units": [
+            {"source": SOURCE, "output": OUTPUT, "variant_reason": "Target scalar primitive"}
+        ]}
+        self.write(self.compiler / LOCK, json.dumps(config).encode())
+        self.run_tool("sync", "--upstream", self.upstream, "--revision", "HEAD")
+        self.assertEqual(path.read_bytes(), variant)
+        self.run_tool("check", "--upstream", self.upstream)
+        path.write_bytes(CANONICAL)
+        self.run_tool("check", ok=False)
+
 
 if __name__ == "__main__":
     unittest.main()

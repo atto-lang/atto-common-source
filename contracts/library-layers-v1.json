@@ -3,6 +3,17 @@
   "status": "CANDIDATE_NOT_EXECUTED",
   "sources": [
     {
+      "path": "stdlib/alloc/arena.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/core/mem.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/byte_region.atto",
       "layer": "alloc",
       "imports": [
@@ -51,6 +62,42 @@
     },
     {
       "path": "stdlib/core/measure.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/mem.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/num.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/option.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/result.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
@@ -156,6 +203,33 @@
     },
     {
       "path": "stdlib/std/http_response_policy.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/io.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "os.stdio"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/path_posix.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/path_windows.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [

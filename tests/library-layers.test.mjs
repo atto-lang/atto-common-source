@@ -58,6 +58,23 @@ test('core cannot import alloc or std; alloc cannot import std (including transi
     denied('E_LIBRARY_LAYER',()=>check(m,s));
   }
 });
+test('built-in selectors normalize to the same audited library identities',()=>{
+  const m=manifest(),s=sources();
+  add(m,s,al,'alloc',[id],'import module identity from "atto.core/identity";',['allocator']);
+  assert.equal(check(m,s).libraryCount,2);
+  s.files[id]='import module pool from "atto.alloc/pool";';
+  m.sources[0].imports=[al];
+  denied('E_LIBRARY_LAYER',()=>check(m,s));
+  s.files[al]+='\nimport module identity from "stdlib/core/identity.atto";';
+  denied('E_LIBRARY_IMPORT',()=>inspectAtto(s.files[al],'alloc'));
+});
+test('hosted output requires the declared stdio capability',()=>{
+  const m=manifest(),s=sources();
+  add(m,s,st,'std',[],'pub fnc write() { stdio.stdout.write("x"); }');
+  denied('E_LIBRARY_CAPABILITY',()=>check(m,s));
+  m.sources.at(-1).capabilities=['os.stdio'];
+  assert.equal(check(m,s).libraryCount,2);
+});
 test('forbidden hosted APIs, external hooks, implicit allocation, unsupported imports reject',()=>{
   for(const [layer,src,bad] of [
     ['core','stdio.out << 1;','E_LIBRARY_HOST'],
