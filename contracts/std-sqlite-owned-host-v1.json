@@ -182,6 +182,14 @@
       "check": "close or ownership handoff waits for drain; old cursor and completion cannot survive handoff"
     },
     {
+      "id": "SQLITE-REL-15",
+      "check": "for strict-table read profile derive logical identity from checked plan descriptor; verify main table and ordered column storage/nullability/default-presence shape, reject views, hidden/generated columns and ambiguous connection namespaces before query"
+    },
+    {
+      "id": "SQLITE-REL-16",
+      "check": "validate physical shape and execute read under one exclusive connection snapshot; migration cannot invalidate an admitted read cut; cleanup failure suppresses publication and failed rollback must not enable autocommit"
+    },
+    {
       "id": "SQLITE-GUEST-01",
       "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
     }
