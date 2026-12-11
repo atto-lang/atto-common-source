@@ -13,7 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 import tempfile
 from collections import deque
-from .incremental_query import QueryEngine, QueryResult, _MissingInput
+from .incremental_query import DEFAULT_SCHEMA_VERSION, QueryEngine, QueryResult, _MissingInput
 
 LIMIT = 8 * 1024 * 1024
 MAX_NODES = 8192
@@ -81,7 +81,12 @@ def encode_snapshot(engine, *, secret, context):
     return _tag(secret, payload) + payload
 
 
-def restore_snapshot(data, *, secret, context, current_inputs, schema_version="incremental-demo-v4"):
+def restore_snapshot(data, *, secret, context, current_inputs, schema_version=DEFAULT_SCHEMA_VERSION):
+    # Older built-in versions do not implement the current link semantics.
+    # Even an authenticated old snapshot must be rebuilt, not relabelled.
+    if schema_version in ("incremental-demo-v1", "incremental-demo-v2",
+                          "incremental-demo-v3", "incremental-demo-v4"):
+        raise ValueError("retired snapshot schema; rebuild required")
     _authority(secret, context)
     if type(data) is not bytes or not 32 < len(data) <= LIMIT + 32:
         raise ValueError("snapshot byte limit")
