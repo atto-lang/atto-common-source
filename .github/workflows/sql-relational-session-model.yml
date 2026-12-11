@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'verification/sql-relational-session-model.mjs'
+      - 'verification/sql-async-terminal-model.mjs'
       - 'contracts/std-sqlite-owned-host-v1.json'
       - 'docs/STD_SQLITE_OWNED_HOST_V1.md'
       - '.github/workflows/sql-relational-session-model.yml'
@@ -25,3 +26,4 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           node --version
           node verification/sql-relational-session-model.mjs
+          node verification/sql-async-terminal-model.mjs

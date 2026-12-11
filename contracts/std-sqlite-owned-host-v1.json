@@ -190,6 +190,14 @@
       "check": "validate physical shape and execute read under one exclusive connection snapshot; migration cannot invalidate an admitted read cut; cleanup failure suppresses publication and failed rollback must not enable autocommit"
     },
     {
+      "id": "SQLITE-REL-17",
+      "check": "before asynchronous submission validate owner generation, plan schema and bounded immutable scalar argument snapshot; retain one-operation credit through completion consumption; reject equal-value forged ticket and cancellation of terminal cleanup"
+    },
+    {
+      "id": "SQLITE-REL-18",
+      "check": "drain outstanding read before dispatching terminal connection cleanup off caller; close completion consumable exactly once; uncertain driver cleanup remains terminal failure and cannot be reported as successful close"
+    },
+    {
       "id": "SQLITE-GUEST-01",
       "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
     }
