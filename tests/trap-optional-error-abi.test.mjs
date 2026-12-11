@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read = path => JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
+const c = read('../contracts/v1/trap-optional-error-abi.json');
+const numeric = read('../contracts/library/v1/numeric-errors.json');
+const native = read('../contracts/v1/numeric-error-abi.json');
+test('proposed nominal identity is disjoint from pinned numeric identities and ranges',()=>{
+  assert.equal(c.status,'PROPOSED_NOT_BACKEND_PROOF');
+  assert.equal(c.errors.length,1);
+  const e=c.errors[0];
+  assert.equal(e.type,'NoneError'); assert.equal(e.parent,'Error');
+  assert.equal(e.code,131073); assert.equal(Number(e.hex),e.code);
+  assert.ok(e.code>=c.proposed_range.start&&e.code<=c.proposed_range.end);
+  assert.ok(!Object.values(numeric.error_abi_v1.codes).includes(e.code));
+  for(const r of native.ranges) assert.ok(c.proposed_range.end<r.start||c.proposed_range.start>r.end);
+  assert.ok(!native.errors.some(n=>n.code===e.code));
+});
+test('None normalization is returned data, not an exceptional slot or trace',()=>{
+  const e=c.errors[0];
+  assert.equal(e.representation,'Result.Err'); assert.equal(e.effect_slot_action,'none');
+  assert.equal(e.implicit_trace,false); assert.equal(e.implicit_payload,false);
+  assert.equal(e.identity,'fresh_guest_error_per_absence');
+  assert.equal(c.rules.preserve_form,'trap!?'); assert.equal(c.rules.preserve_none,'Ok(None)');
+  assert.equal(c.rules.default_none,'Err(NoneError)');
+  assert.equal(c.rules.terminal_effects,'bypass');
+  assert.equal(c.rules.existing_err,'retain_original_identity');
+  assert.equal(c.rules.throw,'retain_original_identity');
+  assert.ok(c.rules.distinct_from.includes('OptionUnwrapError'));
+  assert.equal(c.rules.wire_catalog,'not_registered_in_std_error_v1');
+});

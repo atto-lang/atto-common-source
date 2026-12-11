@@ -1,0 +1,41 @@
+{
+  "schema": "atto.trap-optional-error-abi.v1",
+  "status": "PROPOSED_NOT_BACKEND_PROOF",
+  "code_width_bits": 32,
+  "namespace": "optional_success",
+  "proposed_range": {
+    "start": 131072,
+    "end": 196607
+  },
+  "errors": [
+    {
+      "type": "NoneError",
+      "parent": "Error",
+      "code": 131073,
+      "hex": "0x00020001",
+      "origin": "normal_completion_of_trap_optional_success",
+      "representation": "Result.Err",
+      "effect_slot_action": "none",
+      "implicit_trace": false,
+      "implicit_payload": false,
+      "identity": "fresh_guest_error_per_absence"
+    }
+  ],
+  "rules": {
+    "preserve_form": "trap!?",
+    "preserve_none": "Ok(None)",
+    "default_none": "Err(NoneError)",
+    "distinct_from": [
+      "OptionUnwrapError",
+      "ResultUnwrapError",
+      "ArithmeticOverflowError",
+      "DivisionByZeroError"
+    ],
+    "unknown_code": "reject_or_propagate_losslessly",
+    "existing_err": "retain_original_identity",
+    "throw": "retain_original_identity",
+    "terminal_effects": "bypass",
+    "wire_catalog": "not_registered_in_std_error_v1",
+    "allocation": "backend_may_elide_only_with_identity_and_ownership_proof"
+  }
+}
