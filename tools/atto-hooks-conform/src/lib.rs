@@ -42,6 +42,12 @@ pub fn is_guard_key(k: &str) -> bool {
     k.rsplit_once("/g").is_some_and(|(f, n)| is_function_key(f) && is_ordinal(n))
 }
 
+/// `<fn>/coverage/<n>`: synthetic per-body event ordinal for a hook with no
+/// static entity (implicit else, cleanup, catch). Always unmapped.
+pub fn is_synthetic_event_key(k: &str) -> bool {
+    k.rsplit_once("/coverage/").is_some_and(|(f, n)| is_function_key(f) && is_ordinal(n))
+}
+
 /// Derived compatibility ids (runtime/v1 instrumentation contract).
 pub fn function_id(unit: &str, function_key: &str) -> String {
     hex32(&format!("atto-function-v1\0{unit}\0{function_key}"))
@@ -146,10 +152,10 @@ pub fn check_map(map: &Value, inv: &Inventory) -> (Value, bool) {
         let kind = s["kind"].as_str().unwrap_or("?").to_string();
         let e = by_kind.entry(kind.clone()).or_default();
         let Some(local) = id.strip_prefix(&prefix) else { errors.push(format!("site {i}: '{id}' is not in unit {}", inv.unit)); continue };
-        if local.contains('@') && local.contains('#') {
+        if (local.contains('@') && local.contains('#')) || is_synthetic_event_key(local) {
             positional += 1;
             e.1 += 1;
-            continue; // a hook with no static entity: reported, never guessed
+            continue; // a hook with no static entity: reported unmapped, never guessed
         }
         keyed += 1;
         e.0 += 1;
