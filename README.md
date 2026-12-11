@@ -48,6 +48,9 @@ AttoLang is the canonical project name; new source, examples and documentation u
 
 For the audited 68-repository routing index and distinctions between compiler backends, platform adapters and demos, see [Repository ownership map](docs/REPOSITORY_MAP.md). Keep this private catalog out of public organization metadata.
 
+- [AttoLang instrumentation API v1](docs/INSTRUMENTATION_API_V1.md) — native core/std span timing, function/HTTP/TCP/I-O/actor phase IDs, W3C propagation design, and strict execution gates (partial Java proposal; no distributed-tracing parity claim).
+- [Zero-code AOT automatic tracing v1](docs/AUTO_INSTRUMENTATION_AND_DISTRIBUTED_TRACING_V1.md) — compiler-emitted typed probes, runtime and std-lib hooks, runtime opt-in, actors/await propagation, bounded collection and OpenTelemetry interoperability; **proposed, not yet implemented**.
+
 ## Organization boundary and migration safeguards
 
 `atto-lang` owns language semantics, compiler backends, conformance and portable libraries. Hosted product infrastructure, deployment, identity and billing belong to separately governed product repositories. This repository is already maintained in `atto-lang`; historical migration proposals are not instructions to transfer, rename or overwrite it. AttoLang (formerly Oreslang / ores-lang) uses `.atto` source and the `atto` developer CLI and `attoc` compiler CLI where implemented. Preserve explicit legacy Oreslang `.ores` compatibility profiles and existing exported identifiers until a separately validated migration.
