@@ -9,6 +9,8 @@ on:
       - 'contracts/library-layers-v1.json'
       - 'tests/hot-deploy-route.test.mjs'
       - 'tests/hot-deploy-lease.test.mjs'
+      - 'tests/code-lease-guest-source.test.mjs'
+      - 'scripts/emit-code-lease-guest.mjs'
       - 'verification/formal/code-lease-v1.smt2'
       - '.github/workflows/hot-deploy-contract.yml'
   push:
@@ -35,7 +37,7 @@ jobs:
       - name: Vectors, state machine and layer admission
         run: |
           set -euo pipefail
-          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/library-layers.test.mjs
+          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/library-layers.test.mjs tests/code-lease-guest-source.test.mjs
           node src/library-layers.mjs .
       - name: Replay code-image lease inductive safety obligations (MODEL_ONLY)
         run: |
