@@ -8,6 +8,7 @@ on:
       - 'tests/IncrementalDeclIdParity.java'
       - 'tests/check_selective_query_validation.py'
       - 'verification/formal/incremental-*.smt2'
+      - 'verification/formal/incremental-*.lean'
       - '.github/workflows/incremental-reference-stack.yml'
   workflow_dispatch:
 permissions:
@@ -16,6 +17,8 @@ jobs:
   reference:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -77,3 +80,20 @@ jobs:
               print(name, want)
           print("INCREMENTAL_REFERENCE_SMT_PASS models=8 obligations=47")
           PY
+      - name: Replay unbounded inventory reachability theorems in Lean 4
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          curl --fail --location --retry 3 --output "$work/lean.tar.zst" https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst
+          sha256sum "$work/lean.tar.zst"
+          tar --zstd -xf "$work/lean.tar.zst" -C "$work"
+          lean="$work/lean-4.19.0-linux/bin/lean"
+          "$lean" --version
+          cp verification/formal/incremental-inventory-cone.lean "$work/proof.lean"
+          (cd "$work" && "$lean" -DwarningAsError=true proof.lean) | tee "$work/lean.log"
+          if grep -E 'sorryAx|declaration uses .sorry.' "$work/lean.log"; then exit 1; fi
+          grep -Fx "'InventoryCone.inventory_union_cone' depends on axioms: [propext, Classical.choice, Quot.sound]" "$work/lean.log"
+          grep -Fx "'InventoryCone.fixed_inventory_union' depends on axioms: [propext, Classical.choice, Quot.sound]" "$work/lean.log"
+          git diff --exit-code
+          echo 'INCREMENTAL_INVENTORY_LEAN_PASS theorems=2'

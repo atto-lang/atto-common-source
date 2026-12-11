@@ -1,5 +1,5 @@
 /- Unbounded mathematical reachability lemma; not compiler refinement.
-   No Mathlib, axioms, or admitted proofs are used. Vertices may be absent
+   No Mathlib, additional axioms, or admitted proofs are used. Vertices may be absent
    from either graph; valid edges have present endpoints. -/
 namespace InventoryCone
 
