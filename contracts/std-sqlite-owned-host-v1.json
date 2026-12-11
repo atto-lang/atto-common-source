@@ -198,6 +198,14 @@
       "check": "drain outstanding read before dispatching terminal connection cleanup off caller; close completion consumable exactly once; uncertain driver cleanup remains terminal failure and cannot be reported as successful close"
     },
     {
+      "id": "SQLITE-REL-19",
+      "check": "shared dispatcher read and cleanup budgets enforce independent bounded nonwaiting admission across sessions; read saturation leaves independently reserved cleanup capacity"
+    },
+    {
+      "id": "SQLITE-REL-20",
+      "check": "hold shared credit until exact ticket consumption or worker-start failure; cancellation, unconsumed completion, stale/forged ticket and denied admission cannot release or duplicate credit; cleanup saturation requires retry"
+    },
+    {
       "id": "SQLITE-GUEST-01",
       "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
     }
