@@ -48,7 +48,10 @@ Keys are the AttoIndex facts-v1 keys. The compiler issues them from its own chec
 | call | `<fn>/site/<n>` of the statement containing the call, plus the callee key |
 | actor / boundary / error / cleanup | the statement site key at which it occurs |
 
-A hook with **no static entity**, such as the implicit empty `else`, uses the positional form `<unit>::<fn>@<line>:<col>#<kind>[.<detail>]`. It must be reported as `unmapped`, never guessed.
+A hook with **no static entity**, such as the implicit empty `else` or a cleanup or catch event, uses a **synthetic** form. It is always reported as `unmapped` and never matched to the inventory. Two spellings are valid:
+
+- the event form `<unit>::<fn>/coverage/<n>` (preferred): `n` is the per-body hook-event ordinal, counted in check order;
+- the positional form `<unit>::<fn>@<line>:<col>#<kind>[.<detail>]`.
 
 ### 2.2 Enumeration rule
 
