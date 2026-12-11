@@ -34,7 +34,7 @@ This README records the intended role of this repository; it is not a claim of f
 
 ## Repository ownership and contribution routing
 
-**Belongs here:** Backend-neutral compiler interfaces, IR/ABI schemas, shared semantic fixtures and portable reference `.atto` sources and fixtures. Production core, alloc and std implementations are independently maintained in each `atto-source.*` backend; compatible public semantics do not require byte-identical implementations.
+**Belongs here:** Backend-neutral compiler interfaces, IR/ABI schemas, shared semantic fixtures, portable reference `.atto` sources, and production library source shared by compiler repositories. Each `atto-source.*` backend owns the version it ships, its target-specific source and adapters, and its executable validation. See [shared core, alloc and std source](docs/SHARED_STDLIB.md).
 
 **Belongs elsewhere:** Backend-specific codegen and host runtime shims belong in the respective atto-source.* repositories; changing language rules requires atto-spec.
 - [Critical / suspends / actor-turn v1](contracts/v1/CRITICAL_SUSPENDS_ACTOR_TURN_V1.md) — **review-pending** separation of nonblocking critical guards, suspending effects and nonreentrant logical actor turns; [36 target vectors](contracts/v1/critical-suspends-actor-turn-v1.json), no guest execution claimed.
@@ -64,4 +64,4 @@ The [v1 failure taxonomy](contracts/v1/actor-fatal-fault-classes-v1.json) distin
 
 ## Freestanding library reference guard
 
-The [core / alloc / std audit](docs/FREESTANDING_LIBRARY_LAYERS.md) and [versioned reference-source manifest](contracts/library-layers-v1.json) enforce a conservative, **host-only structural** dependency boundary over seven portable reference `.atto` sources. These fixtures are not production library implementations; each compiler owns its production core/alloc/std implementation. Run `node --test tests/library-layers.test.mjs && node src/library-layers.mjs .`. Exact-byte checks apply only to explicitly pinned reference artifacts, not independent backend implementations. No compiled guest or backend parity claim is made.
+The [core / alloc / std audit](docs/FREESTANDING_LIBRARY_LAYERS.md) and [versioned layer manifest](contracts/library-layers-v1.json) enforce a conservative, host-only structural dependency boundary over `stdlib/`. Run `node --test tests/library-layers.test.mjs && node src/library-layers.mjs .`. A compiler's adoption lock identifies the shared production sources it consumes. Executed guest evidence belongs to the compiler and target profile that produced it.

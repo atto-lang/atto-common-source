@@ -1,5 +1,8 @@
 # Freestanding core / alloc / std candidate source audit
 
+This audit covers the structural source inventory. For production units
+that compilers adopt from that inventory, see [shared stdlib source](SHARED_STDLIB.md).
+
 Related normative specification: atto-lang/atto-spec PR #42. Integrated candidate for atto-common-source PR #30 from freestanding guard PR #23. The initial canonical `stdlib/core/identity.atto` stays unmodified; the canonical source byte manifest still independently pins its SHA and the other six `.atto` modules.
 
 ## Boundary

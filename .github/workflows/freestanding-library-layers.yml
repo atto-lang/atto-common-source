@@ -51,6 +51,8 @@ jobs:
         run: node --test tests/zorde-packed-source-equivalence.test.mjs
       - name: Audit every canonical Atto source in the current tree
         run: node src/library-layers.mjs .
+      - name: Check pinned shared source assembly and drift rejection
+        run: python3 -m unittest discover -s tests -p 'test_shared_stdlib*.py'
 
   zorde-checked-promotion-model:
     runs-on: ubuntu-24.04
@@ -101,5 +103,10 @@ jobs:
           test "$(sha256sum "$model" | cut -d' ' -f1)" = 63c09db08a5986aa7f1774aa4f3b3d3e254ea353517c49928a22960a2e4aeeb9
           timeout 60 z3 -smt2 "$model" | tee "$output"
           diff -u <(printf '%s\n' unsat unsat unsat sat sat) <(grep -xE 'sat|unsat|unknown' "$output")
+          if grep -Eiq '^\(error|^error|^unsupported' "$output"; then exit 1; fi
+          model=formal/core-cmp-i64-v1.smt2
+          git hash-object "$model"
+          timeout 60 z3 -smt2 "$model" | tee "$output"
+          diff -u formal/core-cmp-i64-v1.expected <(grep -xE 'sat|unsat|unknown' "$output")
           if grep -Eiq '^\(error|^error|^unsupported' "$output"; then exit 1; fi
           git diff --exit-code HEAD --
