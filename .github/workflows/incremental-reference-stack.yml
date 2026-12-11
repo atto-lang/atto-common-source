@@ -52,7 +52,7 @@ jobs:
           "$work/rust" "$work/vectors.tsv"
           javac -d "$work" experiments/IncrementalDeclId.java tests/IncrementalDeclIdParity.java
           java -cp "$work" IncrementalDeclIdParity "$work/vectors.tsv"
-      - name: Replay seven abstract SMT models and SAT controls
+      - name: Replay eight abstract SMT models and SAT controls
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -62,6 +62,7 @@ jobs:
           import subprocess
           expected = {
               "incremental-build-publication": "unsat unsat unsat sat",
+              "incremental-inventory-cone": "unsat unsat unsat sat sat sat",
               "incremental-decl-id-framing": "unsat unsat sat sat",
               "incremental-decl-id-isolation": "unsat unsat unsat sat",
               "incremental-evidence-publication": "unsat unsat unsat unsat sat",
@@ -74,5 +75,5 @@ jobs:
               if result.stderr or result.stdout.split() != want.split():
                   raise SystemExit(f"{name}: expected {want!r}, got {result.stdout!r} / {result.stderr!r}")
               print(name, want)
-          print("INCREMENTAL_REFERENCE_SMT_PASS models=7 obligations=41")
+          print("INCREMENTAL_REFERENCE_SMT_PASS models=8 obligations=47")
           PY
