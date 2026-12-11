@@ -1,0 +1,38 @@
+// Candidate actor-owned byte-per-ordinal selection vector.
+// Compose the existing alloc ByteRegion facade; never use the sealed primitive directly.
+// Never expose OwnedBytes or accept a caller-supplied storage handle.
+import module query from "stdlib/core/query_bounds.atto";
+import module alloc_bytes from "stdlib/alloc/byte_region.atto";
+
+define class SelectionMask as
+  private let mut alloc_bytes.ByteRegion storage = alloc_bytes.ByteRegion.empty();
+
+  constructor(int count) throws Error {
+    if count < 0 then
+      throw BufferAllocationError("negative selection length");
+    fi
+    self.storage = alloc_bytes.ByteRegion.allocate_zeroed(count);
+  }
+
+  pub length() -> int {
+    return self.storage.length();
+  }
+
+  pub selected(int ordinal) -> bool throws Error {
+    if !query.query_row_valid(self.storage.length(), ordinal) then
+      throw BufferBoundsError("selection ordinal out of bounds");
+    fi
+    const flag = self.storage.read_byte(ordinal);
+    if !query.query_flag_valid(flag) then
+      throw BufferValueError("noncanonical selection flag");
+    fi
+    return flag == 1;
+  }
+end
+
+pub mtd (mut self: SelectionMask) set_selected(int ordinal, bool selected) -> void throws Error {
+  if !query.query_row_valid(self.storage.length(), ordinal) then
+    throw BufferBoundsError("selection ordinal out of bounds");
+  fi
+  self.storage.write_byte(ordinal, query.query_flag(selected));
+}
