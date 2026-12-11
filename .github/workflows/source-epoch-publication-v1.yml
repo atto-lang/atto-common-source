@@ -1,0 +1,40 @@
+name: Source epoch publication fence (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'verification/source_epoch_publication_v1.rs'
+      - '.github/workflows/source-epoch-publication-v1.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Execute exhaustive Rust schedules and defect controls
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git diff --exit-code HEAD
+          rustc --version
+          git hash-object --no-filters verification/source_epoch_publication_v1.rs
+          flags=()
+          if [[ "$PROFILE" == release ]]; then flags+=(-O); fi
+          out="$(mktemp -d)"
+          trap 'rm -rf "$out"' EXIT
+          rustc --edition=2021 -D warnings "${flags[@]}" --test verification/source_epoch_publication_v1.rs -o "$out/model"
+          "$out/model" --nocapture | tee "$out/result"
+          grep -Fx 'EPOCH_FENCE_PASS schedules=2520 transitions=7364 mutants=5' "$out/result"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git diff --exit-code HEAD
