@@ -8,6 +8,8 @@ on:
       - "tests/test_incremental_query*.py"
       - "tests/test_incremental_snapshot_budget.py"
       - "verification/formal/incremental-snapshot-byte-budget.smt2"
+      - "verification/formal/migration-dependency-publication.smt2"
+      - "tests/migration_*_model.mjs"
       - ".github/workflows/incremental-query-prototype.yml"
   pull_request:
     paths:
@@ -16,6 +18,8 @@ on:
       - "tests/test_incremental_query*.py"
       - "tests/test_incremental_snapshot_budget.py"
       - "verification/formal/incremental-snapshot-byte-budget.smt2"
+      - "verification/formal/migration-dependency-publication.smt2"
+      - "tests/migration_*_model.mjs"
       - ".github/workflows/incremental-query-prototype.yml"
 
 permissions:
@@ -46,3 +50,12 @@ jobs:
           z3 -smt2 verification/formal/incremental-snapshot-byte-budget.smt2 > actual.txt
           printf '%s\n' unsat unsat unsat unsat unsat sat sat > expected.txt
           diff -u expected.txt actual.txt
+      - name: Check abstract migration dependency and publication models (host only)
+        run: |
+          set -euo pipefail
+          node tests/migration_reverse_reachability_model.mjs
+          node tests/migration_parallel_publication_model.mjs
+          node tests/migration_dependency_schedule_model.mjs
+          actual="$(z3 -T:30 -smt2 verification/formal/migration-dependency-publication.smt2)"
+          printf '%s\n' "$actual"
+          test "$actual" = "$(printf 'unsat\nunsat\nunsat\nsat')"
