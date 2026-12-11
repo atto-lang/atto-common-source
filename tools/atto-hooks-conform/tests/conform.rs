@@ -37,13 +37,24 @@ fn guard_keyed_map_reaches_l2() {
 }
 
 #[test]
-fn non_inventory_branch_keys_stay_l1() {
+fn synthetic_event_keys_are_unmapped_not_errors() {
+    // The older #897 map keyed *branch arms* as `fn/coverage/N`. That spelling is
+    // valid only for hooks with no static entity, so arms lose their L2 join:
+    // they count as unmapped. The adopted compiler keys arms by guard.
     let (r, ok) = check_map(&json("pay.map.json"), &inventory(&fx("pay.facts.jsonl")).unwrap());
-    assert!(!ok);
-    assert_eq!(r["level"], "L1");
-    let errs: Vec<&str> = r["errors"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-    assert!(errs.iter().all(|e| e.contains("/coverage/")), "{errs:?}");
-    assert_eq!(errs.len(), 5);
+    assert!(ok, "{r:#}");
+    assert_eq!(r["by_kind"]["branch"]["positional"], 5, "all five arms unmapped: {r:#}");
+    assert!(is_synthetic_event_key("sign/1/coverage/6") && !is_synthetic_event_key("sign/1/coverage/06"));
+}
+
+#[test]
+fn adopted_compiler_keys_arms_by_guard() {
+    // atto-source.rs adopt/tool-hooks-v1: arms `fn/g<n>`, implicit else synthetic.
+    let (r, ok) = check_map(&json("sign-adopted.map.json"), &inventory(&fx("sign-adopted.facts.jsonl")).unwrap());
+    assert!(ok, "{r:#}");
+    assert_eq!(r["level"], "L2");
+    assert_eq!(r["by_kind"]["branch"]["keyed"], 2);
+    assert_eq!(r["by_kind"]["branch"]["positional"], 1);
 }
 
 #[test]
