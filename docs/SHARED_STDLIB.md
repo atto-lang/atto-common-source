@@ -98,3 +98,22 @@ built-in identity and are selected by the compiler's target profile.
 
 Wave 1 of the sharing plan adds 42 units that were already identical in code
 across three to nine backends. See the plan for the list and measured ratios.
+
+## Core borrow ranges
+
+`stdlib/core/borrow_ranges.atto` exports six pure scalar predicates. Ranges
+are half-open. A valid empty range overlaps nothing, even inside another
+range. Invalid ranges always count as overlapping and deny a mutable split.
+Subtract only after ordering and bounds checks so the endpoint can be tested
+without overflowing signed 64-bit arithmetic.
+
+Reader admission requires a positive limit of at most 1024, capacity, no
+active writer and zero queued writers. Writes require zero readers and no
+writer. A move additionally requires a live owner. These are preflight
+decisions. The compiler must still establish identity, lifetime and aliasing,
+and the runtime must enforce any necessary synchronization.
+
+Backends supporting top-level functions can copy the unit directly. Backends
+requiring a named module should pin the reference and retain their module as
+a declared variant. Keep the same six signatures and run the 64 cases in
+`atto-platform-conformance/contracts/atto-core-borrow-ranges-v1.json`.
