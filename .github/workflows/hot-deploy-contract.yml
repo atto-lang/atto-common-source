@@ -14,6 +14,7 @@ on:
       - 'verification/formal/code-lease-v1.smt2'
       - 'formal/deployment-route-frame-lease-interleavings-v1.mjs'
       - 'formal/deployment-cancel-physical-quiescence-v1.mjs'
+      - 'formal/deployment-wake-epoch-v1.mjs'
       - '.github/workflows/hot-deploy-contract.yml'
   push:
     branches: [main]
@@ -77,3 +78,5 @@ jobs:
             for (const [k,v] of Object.entries(expected)) if (r.mutations[k]?.why !== v || !r.mutations[k]?.trace?.length) throw Error("missing negative control: " + k);
             console.log("DEPLOYMENT_CANCEL_MODEL_ONLY_PASS states=30105 transitions=1505250 mutants=5");
           ' "$RUNNER_TEMP/deployment-cancel-model.json"
+      - name: Explore repeated wake epochs and callback quiescence (MODEL_ONLY)
+        run: node formal/deployment-wake-epoch-v1.mjs
