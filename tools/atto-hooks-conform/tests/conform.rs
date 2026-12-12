@@ -112,3 +112,38 @@ fn every_catalogue_hook_is_consumed_and_well_formed() {
         assert!(matches!(d["site"].as_str(), Some("function" | "statement" | "guard" | "positional")), "{h}");
     }
 }
+
+#[test]
+fn per_tool_hook_status() {
+    let mut m = json("rs-capabilities.json");
+    // A hook supported for index only keeps index at L2 but blocks coverage L2.
+    m["hooks"]["error.throw"] = serde_json::json!({"index": "supported", "coverage": "unsupported", "*": "unsupported"});
+    m["tools"]["coverage"] = serde_json::json!({"modes": ["aot"], "level": "L1"});
+    let (r, ok) = check_capabilities(&m);
+    assert!(ok, "{r:#}");
+    assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L1");
+    assert!(r["tools"]["coverage"]["missing_required_hooks"].to_string().contains("error.throw"), "{r:#}");
+    // Claiming coverage L2 with it is refused.
+    m["tools"]["coverage"]["level"] = Value::from("L2");
+    let (_, ok) = check_capabilities(&m);
+    assert!(!ok);
+    // "*" is the fallback; unknown tools and bad statuses in the map are refused.
+    m["tools"]["coverage"]["level"] = Value::from("L1");
+    m["hooks"]["error.throw"] = serde_json::json!({"*": "supported"});
+    m["hooks"]["stmt"] = serde_json::json!({"warp": "supported", "index": "maybe"});
+    let (r, ok) = check_capabilities(&m);
+    assert!(!ok);
+    let s = r["errors"].to_string();
+    assert!(s.contains("unknown tool 'warp'") && s.contains("stmt'.index"), "{s}");
+    assert!(!r["tools"]["index"]["missing_required_hooks"].to_string().contains("error.throw"), "{r:#}");
+}
+
+#[test]
+fn rs_manifest_is_honest_about_the_coverage_profile() {
+    // Real `attoc --instrument-capabilities` output: throwing/cleanup programs are
+    // refused under coverage, so coverage is L1 while index stays L2.
+    let (r, ok) = check_capabilities(&json("rs-capabilities-honest.json"));
+    assert!(ok, "{r:#}");
+    assert_eq!(r["tools"]["index"]["manifest_supports"], "L2");
+    assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L1");
+}

@@ -184,10 +184,10 @@ fn max_int_literal(code: &str) -> u128 {
 fn detected(src: &str) -> BTreeSet<&'static str> {
     let code = code_only(src);
     let mut d = BTreeSet::new();
-    if code.contains("define class") {
+    if code.contains("define class") || code.contains("define pub class") {
         d.insert("classes");
     }
-    if code.contains("mtd (mut self") {
+    if code.contains("(mut self") {
         d.insert("mutable_receivers");
     }
     if code.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|w| w == "throws") {
@@ -426,4 +426,14 @@ fn detector_ignores_comments_and_strings() {
     assert!(!d.contains("int64_exact"), "2^53 itself is still exact");
     let d = detected("fnc u32_x() -> int { return 1; }\n");
     assert!(d.is_empty(), "digits inside identifiers are not literals");
+}
+
+#[test]
+fn detector_recognizes_hoisted_declaration_and_receiver_spellings() {
+    let d = detected("define pub class Box<T> as\nend\npub mtd (mut self: Box<T>) replace() -> void {}\n");
+    assert!(d.contains("classes"));
+    assert!(d.contains("mutable_receivers"));
+    let d = detected("pub define class Buffer as\n  pub append(mut self)(int v): bool { return true; }\nend\n");
+    assert!(d.contains("classes"));
+    assert!(d.contains("mutable_receivers"));
 }

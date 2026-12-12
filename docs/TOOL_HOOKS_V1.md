@@ -146,13 +146,21 @@ Each compiler prints its manifest with `attoc --instrument-capabilities` (schema
   "contract": "atto.tool-hooks.v1",
   "tools": {
     "index":    {"modes": ["aot"], "level": "L2"},
-    "coverage": {"modes": ["aot"], "level": "L2"},
+    "coverage": {"modes": ["aot"], "level": "L1"},
     "profiler": {"modes": [], "level": "L0"}
   },
   "hooks": {"fn.enter": "supported", "stmt": "supported", "branch.else_implicit": "supported",
             "alloc": "unsupported"}
 }
 ```
+
+A hook's value is either one status (`supported`, `unsupported` or `partial`) that applies to every tool, or a per-tool map of statuses, looked up by tool name and then `"*"`. A hook that is absent, or has no entry for the tool, counts as `unsupported` (I8). Use the map when one compiler path emits the hook for one tool but not another. For example, the rs backend indexes `throw` sites but refuses throwing programs under coverage:
+
+```json
+"error.throw": {"index": "supported", "coverage": "unsupported", "*": "unsupported"}
+```
+
+L2 for a tool counts only hooks whose status for that tool is `supported`.
 
 | Level | Meaning | Evidence the checker requires |
 | --- | --- | --- |
