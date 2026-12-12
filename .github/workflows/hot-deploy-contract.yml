@@ -9,6 +9,9 @@ on:
       - 'contracts/library-layers-v1.json'
       - 'tests/hot-deploy-route.test.mjs'
       - 'tests/hot-deploy-lease.test.mjs'
+      - 'tests/code-lease-guest-source.test.mjs'
+      - 'scripts/emit-code-lease-guest.mjs'
+      - 'verification/formal/code-lease-v1.smt2'
       - '.github/workflows/hot-deploy-contract.yml'
   push:
     branches: [main]
@@ -34,5 +37,14 @@ jobs:
       - name: Vectors, state machine and layer admission
         run: |
           set -euo pipefail
-          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/library-layers.test.mjs
+          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/library-layers.test.mjs tests/code-lease-guest-source.test.mjs
           node src/library-layers.mjs .
+      - name: Replay code-image lease inductive safety obligations (MODEL_ONLY)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 -version
+          result="$(z3 verification/formal/code-lease-v1.smt2)"
+          printf '%s\n' "$result"
+          test "$(printf '%s\n' "$result" | paste -sd ' ' -)" = 'unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat'
