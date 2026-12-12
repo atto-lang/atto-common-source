@@ -151,6 +151,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/borrow_ranges.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/byte_bounds.atto",
       "layer": "core",
       "imports": [],
