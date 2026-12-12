@@ -109,7 +109,10 @@ export function inspectAtto(source,layer){
         p=t[i+4].value;i+=4;
       }else if(t[i+1]?.kind==='string'){p=t[i+1].value;i++;}
       else FAIL('E_LIBRARY_IMPORT','unrecognized import syntax');
-      if(t[i].escaped || !canonical(p))FAIL('E_LIBRARY_IMPORT','import must use canonical stdlib path: '+p);
+      if(t[i].escaped)FAIL('E_LIBRARY_IMPORT','escaped library import: '+p);
+      const builtin=/^atto\.(core|alloc|std)\/([a-z][a-z0-9_]{0,63})$/.exec(p);
+      if(builtin) p=`stdlib/${builtin[1]}/${builtin[2]}.atto`;
+      if(!canonical(p))FAIL('E_LIBRARY_IMPORT','import must use a canonical library selector or stdlib path: '+p);
       if(at(t,i+1)!==';' || t[i+1]?.kind!=='punct')FAIL('E_LIBRARY_IMPORT','import must end with semicolon');
       imports.push(p);i++;continue;
     }
@@ -176,9 +179,13 @@ export function validateLibraryLayers(manifest,sources){
     const imports=inspectAtto(sources.files[p],e.layer);
     // new-class construction is an allocator effect even inside hosted std;
     // a module with this effect cannot declare itself as pure-only.
-    if(lexAtto(sources.files[p]).some(token=>token.kind==='word'&&token.value==='new')
+    const tokens=lexAtto(sources.files[p]);
+    if(tokens.some(token=>token.kind==='word'&&token.value==='new')
        && !e.capabilities.includes('allocator'))
       FAIL('E_LIBRARY_CAPABILITY','allocation effect missing in '+p);
+    if(tokens.some((token,i)=>token.kind==='word' && token.value==='stdio' && tokens[i+1]?.value==='.')
+       && !e.capabilities.includes('os.stdio'))
+      FAIL('E_LIBRARY_CAPABILITY','stdio capability missing in '+p);
     if(JSON.stringify(imports.slice().sort())!==JSON.stringify(e.imports.slice().sort()))
       FAIL('E_LIBRARY_IMPORT','declared/actual imports differ for '+p);
     for(const dep of imports){
