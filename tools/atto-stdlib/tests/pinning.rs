@@ -1,7 +1,9 @@
 //! Ported from tests/test_shared_stdlib{,_hardening,_variants}.py (retired),
 //! plus coverage for domain units, in-place outputs and the share ratio.
 
-use atto_stdlib::{parse_source, process, ratio, render_lock, sha256, valid_output, Mode, LOCK};
+use atto_stdlib::{
+    audit, parse_source, process, ratio, render_lock, sha256, valid_output, Mode, LOCK,
+};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -132,6 +134,119 @@ fn whole_source_pins_git_bytes_instead_of_working_copy() {
     assert_eq!(f.read(OUTPUT), CANONICAL);
     f.check(false).unwrap();
     f.check(true).unwrap();
+}
+
+#[test]
+fn module_wrap_preserves_flat_source_bytes_and_pins_the_result() {
+    let f = Fixture::new();
+    let flat = b"pub fnc compare(): int { return 0; }\n";
+    write(&f.upstream.join(SOURCE), flat);
+    f.commit();
+    f.lock(json!([{"source": SOURCE, "output": OUTPUT, "module_wrap": true}]));
+    f.sync().unwrap();
+    assert_eq!(
+        f.read(OUTPUT),
+        [b"define module cmp as\n".as_slice(), flat, b"end\n"].concat()
+    );
+    assert_eq!(f.lock_json()["units"][0]["module_wrap"], true);
+    f.check(true).unwrap();
+    assert_eq!(ratio(&f.compiler).unwrap().local_lines, 2);
+    f.lock(json!([{"source": SOURCE, "output": OUTPUT, "module_wrap": true, "variant_reason": "local"}]));
+    assert!(f.sync().unwrap_err().contains("module_wrap"));
+    f.lock(json!([{"source": SOURCE, "output": OUTPUT, "module_wrap": false}]));
+    assert!(f.sync().unwrap_err().contains("module_wrap"));
+}
+
+#[test]
+fn audit_uses_committed_bytes_and_enforces_trusted_upstream_and_layer_floor() {
+    let f = Fixture::new();
+    let git = |args: &[&str]| {
+        let result = Command::new("git")
+            .arg("-C")
+            .arg(&f.compiler)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    };
+    f.git(&["branch", "prior"]);
+    write(
+        &f.upstream.join(SOURCE),
+        b"// next revision\ndefine module cmp as\nend\n",
+    );
+    f.commit();
+    f.lock(json!([{"source": SOURCE, "output": OUTPUT}]));
+    f.sync().unwrap();
+    write(
+        &f.compiler.join("stdlib/policy/alloc/local.atto"),
+        b"local policy\n",
+    );
+    write(
+        &f.compiler.join("stdlib/policy/alloc/legacy.ores"),
+        b"legacy policy\n",
+    );
+    write(
+        &f.compiler.join("stdlib/tests/fixture.atto"),
+        b"ignored fixture\n",
+    );
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    git(&[
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "pin",
+    ]);
+    write(&f.compiler.join(OUTPUT), b"wrong working copy\n");
+    let audit_at = |upstream_ref, minimum| {
+        audit::run(
+            &f.compiler,
+            audit::Options {
+                revision: "HEAD",
+                upstream: Some(&f.upstream),
+                upstream_ref: Some(upstream_ref),
+                require_lock: true,
+                minimum,
+            },
+        )
+    };
+    let report = audit_at("HEAD", None).unwrap();
+    assert!(report.contains("core files=1 shared_files=1"));
+    assert!(report
+        .lines()
+        .any(|line| line.starts_with("alloc files=2 shared_files=0")));
+    assert!(report.contains("std files=0"));
+    assert!(report.contains("atto_only_alloc files=1 shared_files=0"));
+    assert!(report.contains("atto_only_core files=1 shared_files=1"));
+    assert!(audit_at("prior", None)
+        .unwrap_err()
+        .0
+        .contains("outside trusted upstream"));
+    assert!(audit_at("HEAD", Some(50))
+        .unwrap_err()
+        .0
+        .contains("50% in alloc"));
+    git(&["add", OUTPUT]);
+    git(&[
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "drift",
+    ]);
+    assert!(audit_at("HEAD", None)
+        .unwrap_err()
+        .0
+        .contains("out of date"));
 }
 
 #[test]
