@@ -6,6 +6,7 @@ on:
       - 'tests/byte_buffer_reference.rs'
       - 'tests/byte_buffer_source_contract.test.mjs'
       - 'tests/alloc_core_std_source.test.mjs'
+      - 'verification/formal/alloc-utf8-encoding-v1.smt2'
       - 'native/**'
       - 'contracts/owned-bytes-runtime-abi-v1.json'
       - 'docs/BYTE_BUFFER_V1_PORTING.md'
@@ -41,6 +42,12 @@ jobs:
           node-version: '22'
       - name: Test canonical byte-copy and source ABI contracts (not guest execution)
         run: node --test tests/canonical-stdlib-bytes.test.mjs tests/byte_buffer_source_contract.test.mjs tests/alloc_core_std_source.test.mjs
+      - name: UTF-8 64-bit arithmetic SMT (NOT Atto guest)
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y z3
+          printf 'unsat\nunsat\nunsat\nsat\nsat\n' > /tmp/atto-utf8.expected
+          z3 -T:60 verification/formal/alloc-utf8-encoding-v1.smt2 | diff -u /tmp/atto-utf8.expected -
       - name: Rust host-only endian/range reference (NOT Atto guest)
         run: |
           rustc --version
