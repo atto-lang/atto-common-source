@@ -15,6 +15,8 @@ on:
       - 'formal/deployment-route-frame-lease-interleavings-v1.mjs'
       - 'formal/deployment-cancel-physical-quiescence-v1.mjs'
       - 'formal/deployment-wake-epoch-v1.mjs'
+      - 'formal/retained-route-publication-failure-atomicity-v1.mjs'
+      - 'verification/formal/retained-route-induction.smt2'
       - '.github/workflows/hot-deploy-contract.yml'
   push:
     branches: [main]
@@ -80,3 +82,15 @@ jobs:
           ' "$RUNNER_TEMP/deployment-cancel-model.json"
       - name: Explore repeated wake epochs and callback quiescence (MODEL_ONLY)
         run: node formal/deployment-wake-epoch-v1.mjs
+      - name: Explore retained publication failure atomicity (MODEL_ONLY)
+        run: node formal/retained-route-publication-failure-atomicity-v1.mjs
+      - name: Verify retained route inductive bounds (MODEL_ONLY)
+        run: |
+          set -euo pipefail
+          model=verification/formal/retained-route-induction.smt2
+          test "$(git hash-object --no-filters "$model")" = "$(git rev-parse "HEAD:$model")"
+          timeout 60 z3 -smt2 "$model" > "$RUNNER_TEMP/route-induction.actual" 2> "$RUNNER_TEMP/route-induction.stderr"
+          test ! -s "$RUNNER_TEMP/route-induction.stderr"
+          { for i in {1..8}; do echo unsat; done; for i in {1..4}; do echo sat; done; } > "$RUNNER_TEMP/route-induction.expected"
+          diff -u "$RUNNER_TEMP/route-induction.expected" "$RUNNER_TEMP/route-induction.actual"
+          cat "$RUNNER_TEMP/route-induction.actual"
