@@ -4,7 +4,7 @@ const HEX32 = /^[a-f0-9]{32}$/;
 const HEX40 = /^[a-f0-9]{40}$/;
 const HEX64 = /^[a-f0-9]{64}$/;
 const IDENT = /^[A-Za-z_][A-Za-z0-9_.:]*$/;
-const BACKENDS = new Set(['java-graal', 'llvm', 'dotnet', 'wasm', 'cranelift']);
+const BACKENDS = new Set(['java-graal', 'llvm', 'dotnet', 'wasm', 'cranelift', 'forge', 'rust']);
 const PROBES = new Set(['function_entry', 'function_exit', 'message_send', 'message_receive', 'suspend', 'resume', 'cancel', 'error', 'supervisor', 'http_in', 'http_out']);
 const ERR = message => { throw new Error('instrumentation v1: ' + message); };
 const isObject = x => x !== null && typeof x === 'object' && !Array.isArray(x) && Object.getPrototypeOf(x) === Object.prototype;
@@ -80,6 +80,11 @@ export function verifyArtifact({envelope, trustedKeys, expected, mode = 'OFF', a
     for (const key of ['source_head', 'source_tree', 'compiler_sha256', 'executable_sha256']) {
       if (envelope.manifest.binding[key] !== expected[key]) ERR(key + ' not bound to deployed build');
     }
+    // Public CLI modes are aliases for the established v1 wire modes.
+    // Normalize before applying authorization and capability checks.
+    if (mode === 'off') mode = 'OFF';
+    else if (mode === 'probes') mode = 'ON';
+    else if (mode === 'deep') mode = 'DEEP';
     if (!['OFF', 'ON', 'DEEP'].includes(mode)) ERR('unknown tracing mode');
     if (mode !== 'OFF' && !authorized) ERR('no tenant-scoped tracing authorization');
     const {capabilities, functions} = envelope.manifest;
