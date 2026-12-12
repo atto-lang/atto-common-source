@@ -1,0 +1,44 @@
+# Shared stdlib backend profiles v1
+
+Which shared `stdlib/` modules each `atto-source.*` compiler must ship.
+Not every compiler ships the same standard library. `atto-source.mini` is
+actor-free (tasks + `await` only, no hot code loading), and
+`atto-source.hdl` is pure freestanding core.
+
+- `modules.tsv`: one row per `stdlib/**/*.atto` file, with its layer and
+  the language features it requires.
+- `backends.tsv`: one row per compiler, with its library mode (from
+  atto-target-profiles `freestanding-target-modes-v1`), its concurrency
+  model, and the features it declares unsupported.
+
+A backend ships a module when the module's layer is in the backend's
+library mode and none of the module's required features is excluded.
+`tests/stdlib_profiles.rs` derives these ship sets and fails closed on:
+
+- a stdlib file missing from, or extra in, `modules.tsv`;
+- a layer that disagrees with `contracts/library-layers-v1.json`;
+- a feature that the source uses but the tags omit, or the reverse. This
+  covers classes, `mtd (mut self ...)` receivers, `throws`, imports,
+  quantity declarations, refinement aliases, and integer literals above
+  2^53 (`int64_exact`, which matters for double-backed JS numbers);
+- a backend list that is not exactly the 14 compiler repositories;
+- a backend without actors that does not exclude `actor_runtime` and
+  `hot_code_loading`;
+- a shipped module whose import the same backend does not ship.
+
+Features: `classes`, `mutable_receivers`, `exceptions`, `module_imports`,
+`quantity_declarations`, `refinement_types`, `int64_exact`,
+`collections_closures`, `hot_code_loading`, `actor_runtime`.
+
+Every `outcome` is `NOT_EXECUTED`. The rows declare intent. They are not
+compile or guest evidence, which comes from each compiler's own gates and
+atto-platform-conformance.
+
+```sh
+rustc --edition=2021 --test -D warnings tests/stdlib_profiles.rs -o /tmp/stdlib-profiles
+/tmp/stdlib-profiles
+```
+
+## Integration with the expanded shared catalog
+
+The profile table covers all 71 canonical sources at the December 12 integration snapshot. Classes and mutable receivers include both declaration spellings used by the hoisted modules. The profile is a planned ship set, not a compiler support or execution certificate. Collection requirements remain explicit advisory tags; full semantic capability validation belongs to compiler guest testing.
