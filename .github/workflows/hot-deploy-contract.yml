@@ -12,6 +12,7 @@ on:
       - 'tests/code-lease-guest-source.test.mjs'
       - 'scripts/emit-code-lease-guest.mjs'
       - 'verification/formal/code-lease-v1.smt2'
+      - 'formal/deployment-route-frame-lease-interleavings-v1.mjs'
       - '.github/workflows/hot-deploy-contract.yml'
   push:
     branches: [main]
@@ -48,3 +49,16 @@ jobs:
           result="$(z3 verification/formal/code-lease-v1.smt2)"
           printf '%s\n' "$result"
           test "$(printf '%s\n' "$result" | paste -sd ' ' -)" = 'unsat unsat unsat unsat unsat unsat unsat unsat sat sat sat'
+      - name: Explore deployment route and invocation lease interleavings (MODEL_ONLY)
+        run: |
+          set -euo pipefail
+          node formal/deployment-route-frame-lease-interleavings-v1.mjs > "$RUNNER_TEMP/deployment-lease-model.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (r.baseline.states !== 213 || r.baseline.attempts !== 5538 || r.baseline.accepted !== 1100 || r.baseline.denied !== 4438) throw Error("baseline coverage changed");
+            const expected = {stalePublication:"stale or nonmonotonic publication",routeRetiring:"published image is not live",earlyUnload:"frame retained unavailable image",dropParkPin:"pin conservation",resumeNewImage:"mixed generation within frame"};
+            if (Object.keys(r.mutations).length !== Object.keys(expected).length) throw Error("mutation coverage changed");
+            for (const [k,v] of Object.entries(expected)) if (r.mutations[k]?.why !== v || !r.mutations[k]?.trace?.length) throw Error("missing negative control: " + k);
+            console.log("DEPLOYMENT_LEASE_MODEL_ONLY_PASS states=213 transitions=5538 mutants=5");
+          ' "$RUNNER_TEMP/deployment-lease-model.json"
