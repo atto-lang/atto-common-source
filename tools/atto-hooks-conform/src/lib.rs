@@ -61,6 +61,18 @@ fn hex32(s: &str) -> String {
     Sha256::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect::<String>()[..32].to_string()
 }
 
+fn is_status(s: &str) -> bool { matches!(s, "supported" | "unsupported" | "partial") }
+
+/// Status of `hook` for `tool`: a plain string applies to every tool; a map is
+/// looked up by tool name, then `"*"`. Absent means unsupported (I8).
+pub fn hook_status<'a>(declared: &'a serde_json::Map<String, Value>, hook: &str, tool: &str) -> Option<&'a str> {
+    match declared.get(hook)? {
+        Value::String(s) => Some(s.as_str()),
+        Value::Object(m) => m.get(tool).or_else(|| m.get("*")).and_then(Value::as_str),
+        _ => None,
+    }
+}
+
 /// Validate a compiler capability manifest. Returns (report, ok).
 pub fn check_capabilities(manifest: &Value) -> (Value, bool) {
     let c = contract();
@@ -74,8 +86,15 @@ pub fn check_capabilities(manifest: &Value) -> (Value, bool) {
     let declared = manifest["hooks"].as_object().cloned().unwrap_or_default();
     for (h, v) in &declared {
         if !hooks.contains_key(h) { errors.push(format!("unknown hook '{h}'")); }
-        if !matches!(v.as_str(), Some("supported" | "unsupported" | "partial")) {
-            errors.push(format!("hook '{h}' must be supported | unsupported | partial"));
+        match v {
+            Value::String(s) if is_status(s) => {}
+            Value::Object(per_tool) if !per_tool.is_empty() => {
+                for (t, s) in per_tool {
+                    if t != "*" && !tools.contains(t) { errors.push(format!("hook '{h}': unknown tool '{t}'")); }
+                    if !s.as_str().is_some_and(is_status) { errors.push(format!("hook '{h}'.{t} must be supported | unsupported | partial")); }
+                }
+            }
+            _ => errors.push(format!("hook '{h}' must be supported | unsupported | partial, or a per-tool map of those")),
         }
     }
     let mut verdicts = serde_json::Map::new();
@@ -91,7 +110,7 @@ pub fn check_capabilities(manifest: &Value) -> (Value, bool) {
         if (level == "L0") != tool_modes.is_empty() { errors.push(format!("tool '{t}': L0 exactly when no modes are declared")); }
         // L2+ requires every hook this tool needs to be supported.
         let required: Vec<&String> = hooks.iter().filter(|(_, d)| d["required_for"].as_array().is_some_and(|a| a.iter().any(|x| x == t))).map(|(h, _)| h).collect();
-        let missing: Vec<&&String> = required.iter().filter(|h| declared.get(h.as_str()).and_then(Value::as_str) != Some("supported")).collect();
+        let missing: Vec<&&String> = required.iter().filter(|h| hook_status(&declared, h, t) != Some("supported")).collect();
         let structurally = if tool_modes.is_empty() { "L0" } else if missing.is_empty() { "L2" } else { "L1" };
         if matches!(level, "L2" | "L3") && !missing.is_empty() {
             errors.push(format!("tool '{t}' claims {level} but required hooks are not supported: {}", missing.iter().map(|h| h.as_str()).collect::<Vec<_>>().join(", ")));
