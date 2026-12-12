@@ -15,6 +15,7 @@ on:
       - 'formal/deployment-route-frame-lease-interleavings-v1.mjs'
       - 'formal/deployment-cancel-physical-quiescence-v1.mjs'
       - 'formal/deployment-wake-epoch-v1.mjs'
+      - 'formal/retained-route-publication-failure-atomicity-v1.mjs'
       - '.github/workflows/hot-deploy-contract.yml'
   push:
     branches: [main]
@@ -80,3 +81,5 @@ jobs:
           ' "$RUNNER_TEMP/deployment-cancel-model.json"
       - name: Explore repeated wake epochs and callback quiescence (MODEL_ONLY)
         run: node formal/deployment-wake-epoch-v1.mjs
+      - name: Explore retained publication failure atomicity (MODEL_ONLY)
+        run: node formal/retained-route-publication-failure-atomicity-v1.mjs
