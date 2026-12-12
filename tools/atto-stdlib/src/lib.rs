@@ -17,12 +17,14 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
+pub mod audit;
+
 pub const LOCK: &str = "vendor/atto-stdlib/lock.json";
 pub const UPSTREAM_COPIES: &str = "vendor/atto-stdlib/upstream";
 pub const EXTENSIONS: &str = "vendor/atto-stdlib/extensions";
 const MODULE_END: &[u8] = b"end\n";
 const LAYERS: [&str; 3] = ["core", "alloc", "std"];
-const UNIT_FIELDS: [&str; 7] = [
+const UNIT_FIELDS: [&str; 8] = [
     "source",
     "output",
     "extension",
@@ -30,6 +32,7 @@ const UNIT_FIELDS: [&str; 7] = [
     "output_sha256",
     "extension_sha256",
     "variant_reason",
+    "module_wrap",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,6 +182,7 @@ fn source_bytes(rel: &str, contents: Vec<u8>) -> Result<Vec<u8>> {
 
 fn git(repository: &Path, args: &[&str]) -> Result<Vec<u8>> {
     let output = Command::new("git")
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
         .arg("-C")
         .arg(repository)
         .args(args)
@@ -310,9 +314,8 @@ pub fn render_lock(value: &Value) -> String {
     out
 }
 
-fn load_lock(root: &Path) -> Result<Map<String, Value>> {
-    let path = local_path(root, LOCK)?;
-    let lock = parse_strict_json(&read(&path, LOCK)?)?;
+fn load_lock(bytes: &[u8]) -> Result<Map<String, Value>> {
+    let lock = parse_strict_json(bytes)?;
     let Value::Object(lock) = lock else {
         return fail("invalid shared stdlib lock");
     };
@@ -443,7 +446,7 @@ impl Report {
 }
 
 fn compose(
-    root: &Path,
+    read_input: &impl Fn(&str) -> Result<Vec<u8>>,
     unit: &Map<String, Value>,
     source: &str,
     parsed: &SourcePath,
@@ -465,7 +468,7 @@ fn compose(
             "{source}: module extension requires a final standalone end"
         ));
     }
-    let extension = source_bytes(ext, read(&local_path(root, ext)?, ext)?)?;
+    let extension = source_bytes(ext, read_input(ext)?)?;
     let mut out = canonical[..canonical.len() - MODULE_END.len()].to_vec();
     out.extend_from_slice(&extension);
     out.extend_from_slice(MODULE_END);
@@ -478,13 +481,46 @@ pub fn process(compiler: &Path, upstream: Option<&Path>, mode: &Mode) -> Result<
     let root = compiler
         .canonicalize()
         .map_err(|e| Error(format!("{}: {e}", compiler.display())))?;
-    let lock = load_lock(&root)?;
+    let read_input = |path: &str| read(&local_path(&root, path)?, path);
+    let lock = load_lock(&read_input(LOCK)?)?;
+    let prepared = prepare(&lock, upstream, mode, &read_input)?;
+    if matches!(mode, Mode::Check) {
+        return verify(lock, prepared, &read_input);
+    }
+    let files = prepared
+        .files
+        .into_iter()
+        .map(|(relative, contents)| Ok((local_path(&root, &relative)?, contents)))
+        .collect::<Result<Vec<_>>>()?;
+    for (path, contents) in files {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| Error(format!("{}: {e}", parent.display())))?;
+        }
+        fs::write(&path, contents).map_err(|e| Error(format!("{}: {e}", path.display())))?;
+    }
+    fs::write(local_path(&root, LOCK)?, render_lock(&prepared.lock))
+        .map_err(|e| Error(format!("{LOCK}: {e}")))?;
+    Ok(prepared.report)
+}
+
+struct Prepared {
+    report: Report,
+    lock: Value,
+    files: Vec<(String, Vec<u8>)>,
+}
+
+fn prepare(
+    lock: &Map<String, Value>,
+    upstream: Option<&Path>,
+    mode: &Mode,
+    read_input: &impl Fn(&str) -> Result<Vec<u8>>,
+) -> Result<Prepared> {
     let revision = match mode {
         Mode::Sync(r) => Some(r.as_str()),
         Mode::Check => None,
     };
-    let pin = upstream_pin(&lock, upstream, revision)?;
-    let mut files: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+    let pin = upstream_pin(lock, upstream, revision)?;
+    let mut files = Vec::new();
     let mut units = Vec::new();
     let mut sources = BTreeSet::new();
     let mut outputs = BTreeSet::new();
@@ -513,19 +549,31 @@ pub fn process(compiler: &Path, upstream: Option<&Path>, mode: &Mode) -> Result<
             ));
         }
         let copy_rel = format!("{UPSTREAM_COPIES}/{source}");
-        let copy_path = local_path(&root, &copy_rel)?;
         let original = match (upstream, mode) {
             (Some(up), _) => read_upstream_source(up, &pin.commit, &source)?,
-            (None, Mode::Check) => read(&copy_path, &copy_rel)?,
+            (None, Mode::Check) => read_input(&copy_rel)?,
             (None, Mode::Sync(_)) => unreachable!("sync requires upstream"),
         };
         let canonical = source_bytes(&source, original)?;
-        let output_path = local_path(&root, &output)?;
         let mut record = Map::new();
         record.insert("source".into(), source.clone().into());
         record.insert("output".into(), output.clone().into());
         record.insert("source_sha256".into(), sha256(&canonical).into());
-        let (effective, extension, variant) = if let Some(reason) = unit.get("variant_reason") {
+        let (effective, extension, variant) = if let Some(wrap) = unit.get("module_wrap") {
+            if wrap != &Value::Bool(true)
+                || unit.contains_key("extension")
+                || unit.contains_key("variant_reason")
+            {
+                return fail(format!(
+                    "{source}: module_wrap requires true and a whole shared source"
+                ));
+            }
+            let mut effective = format!("define module {} as\n", parsed.name).into_bytes();
+            effective.extend_from_slice(&canonical);
+            effective.extend_from_slice(MODULE_END);
+            record.insert("module_wrap".into(), Value::Bool(true));
+            (effective, None, false)
+        } else if let Some(reason) = unit.get("variant_reason") {
             let valid = reason.as_str().is_some_and(|r| !r.trim().is_empty());
             if !valid || unit.contains_key("extension") {
                 return fail(format!(
@@ -533,13 +581,9 @@ pub fn process(compiler: &Path, upstream: Option<&Path>, mode: &Mode) -> Result<
                 ));
             }
             record.insert("variant_reason".into(), reason.clone());
-            (
-                source_bytes(&output, read(&output_path, &output)?)?,
-                None,
-                true,
-            )
+            (source_bytes(&output, read_input(&output)?)?, None, true)
         } else {
-            let (effective, extension) = compose(&root, unit, &source, &parsed, &canonical)?;
+            let (effective, extension) = compose(read_input, unit, &source, &parsed, &canonical)?;
             if let Some(ext) = &extension {
                 record.insert("extension".into(), unit["extension"].clone());
                 record.insert("extension_sha256".into(), sha256(ext).into());
@@ -547,8 +591,8 @@ pub fn process(compiler: &Path, upstream: Option<&Path>, mode: &Mode) -> Result<
             (effective, extension, false)
         };
         record.insert("output_sha256".into(), sha256(&effective).into());
-        files.push((copy_path, canonical.clone()));
-        files.push((output_path, effective));
+        files.push((copy_rel, canonical.clone()));
+        files.push((output.clone(), effective));
         units.push(UnitRecord {
             source,
             layer: parsed.layer,
@@ -576,33 +620,27 @@ pub fn process(compiler: &Path, upstream: Option<&Path>, mode: &Mode) -> Result<
         ),
     );
 
-    match mode {
-        Mode::Check => {
-            if Value::Object(lock) != Value::Object(expected) {
-                return fail("shared stdlib lock does not match its inputs");
-            }
-            for (path, contents) in &files {
-                let actual = fs::read(path).unwrap_or_default();
-                if &actual != contents {
-                    let rel = path.strip_prefix(&root).unwrap_or(path).display();
-                    return fail(format!("shared library source is out of date: {rel}"));
-                }
-            }
-        }
-        Mode::Sync(_) => {
-            for (path, contents) in &files {
-                if let Some(parent) = path.parent() {
-                    fs::create_dir_all(parent)
-                        .map_err(|e| Error(format!("{}: {e}", parent.display())))?;
-                }
-                fs::write(path, contents).map_err(|e| Error(format!("{}: {e}", path.display())))?;
-            }
-            let lock_path = local_path(&root, LOCK)?;
-            fs::write(&lock_path, render_lock(&Value::Object(expected)))
-                .map_err(|e| Error(format!("{LOCK}: {e}")))?;
+    Ok(Prepared {
+        report: Report { pin, units },
+        lock: Value::Object(expected),
+        files,
+    })
+}
+
+fn verify(
+    lock: Map<String, Value>,
+    prepared: Prepared,
+    read_input: &impl Fn(&str) -> Result<Vec<u8>>,
+) -> Result<Report> {
+    if Value::Object(lock) != prepared.lock {
+        return fail("shared stdlib lock does not match its inputs");
+    }
+    for (path, contents) in prepared.files {
+        if read_input(&path)? != contents {
+            return fail(format!("shared library source is out of date: {path}"));
         }
     }
-    Ok(Report { pin, units })
+    Ok(prepared.report)
 }
 
 // ---------------------------------------------------------------- ratio
@@ -686,6 +724,10 @@ pub fn ratio(compiler: &Path) -> Result<Ratio> {
                 r.local_lines += lines;
                 r.local_files
                     .push((format!("{} (extension)", u.output), lines));
+            }
+            if u.record.contains_key("module_wrap") {
+                r.local_lines += 2;
+                r.local_files.push((format!("{} (wrapper)", u.output), 2));
             }
         }
     }
