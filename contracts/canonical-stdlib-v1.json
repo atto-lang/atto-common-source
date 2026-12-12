@@ -9,6 +9,11 @@
       "bytes": 1859
     },
     {
+      "path": "stdlib/core/borrow_ranges.atto",
+      "sha256": "aa51804b7c02259a92a15476cbd585ae256a1ffffef90005ac3e41e5f8f40bfd",
+      "bytes": 2321
+    },
+    {
       "path": "stdlib/core/byte_bounds.atto",
       "sha256": "7465eb4b8e3325957d47fd0fc92206e75231c1ad140b5605cec56c5262cb5c7e",
       "bytes": 726

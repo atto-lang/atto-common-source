@@ -10,6 +10,7 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('contracts/canonical-stdlib-v1.json'));
 const sourcePaths = [
   'stdlib/alloc/byte_region.atto',
+  'stdlib/core/borrow_ranges.atto',
   'stdlib/core/byte_bounds.atto',
   'stdlib/core/identity.atto',
   'stdlib/core/measure.atto',
