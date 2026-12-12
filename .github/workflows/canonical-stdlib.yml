@@ -14,6 +14,9 @@ on:
       - 'tests/canonical-stdlib-bytes.test.mjs'
       - 'docs/CANONICAL_ATTO_STDLIB.md'
       - '.github/workflows/canonical-stdlib.yml'
+      - 'contracts/stdlib-profiles-v1/**'
+      - 'contracts/library-layers-v1.json'
+      - 'tests/stdlib_profiles.rs'
   push:
     branches: [main]
 permissions:
@@ -43,6 +46,10 @@ jobs:
           rustc --version
           rustc --edition=2021 --test -D warnings tests/byte_buffer_reference.rs -o /tmp/atto-byte-buffer-reference
           /tmp/atto-byte-buffer-reference
+      - name: Stdlib backend profiles (Rust, host-only, NOT Atto guest)
+        run: |
+          rustc --edition=2021 --test -D warnings tests/stdlib_profiles.rs -o /tmp/atto-stdlib-profiles
+          /tmp/atto-stdlib-profiles
       - name: Shared C++20 allocator host test (NOT Atto guest)
         run: |
           cmake -S native -B /tmp/atto-common-native -DATTO_COMMON_SANITIZERS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
