@@ -34,7 +34,7 @@ This README records the intended role of this repository; it is not a claim of f
 
 ## Repository ownership and contribution routing
 
-**Belongs here:** Backend-neutral compiler interfaces, IR/ABI schemas, shared semantic fixtures, portable reference `.atto` sources, and production library source shared by compiler repositories. Each `atto-source.*` backend owns the version it ships, its target-specific source and adapters, and its executable validation. See [shared core, alloc and std source](docs/SHARED_STDLIB.md).
+**Belongs here:** Backend-neutral compiler interfaces, IR/ABI schemas, shared semantic fixtures, portable reference `.atto` sources, and production library source shared by compiler repositories. Each `atto-source.*` backend owns the version it ships, its target-specific source and adapters, and its executable validation. Target: 50–80% of each compiler's core/alloc/std code comes from here; see the [sharing plan](docs/STDLIB_SHARING_PLAN_V1.md) and [shared core, alloc and std source](docs/SHARED_STDLIB.md).
 
 **Belongs elsewhere:** Backend-specific codegen and host runtime shims belong in the respective atto-source.* repositories; changing language rules requires atto-spec.
 - [Critical / suspends / actor-turn v1](contracts/v1/CRITICAL_SUSPENDS_ACTOR_TURN_V1.md) — **review-pending** separation of nonblocking critical guards, suspending effects and nonreentrant logical actor turns; [36 target vectors](contracts/v1/critical-suspends-actor-turn-v1.json), no guest execution claimed.

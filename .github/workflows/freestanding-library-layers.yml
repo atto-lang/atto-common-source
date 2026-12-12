@@ -51,8 +51,13 @@ jobs:
         run: node --test tests/zorde-packed-source-equivalence.test.mjs
       - name: Audit every canonical Atto source in the current tree
         run: node src/library-layers.mjs .
-      - name: Check pinned shared source assembly and drift rejection
-        run: python3 -m unittest discover -s tests -p 'test_shared_stdlib*.py'
+      - name: Check pinned shared source assembly, drift rejection and share ratio (tools/atto-stdlib)
+        working-directory: tools/atto-stdlib
+        run: |
+          cargo --version
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
 
   zorde-checked-promotion-model:
     runs-on: ubuntu-24.04
