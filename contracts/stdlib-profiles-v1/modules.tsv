@@ -15,6 +15,7 @@ stdlib/alloc/text_convert.atto	alloc	int64_exact
 stdlib/alloc/text_fmt.atto	alloc	int64_exact,collections_closures
 stdlib/core/atomic.atto	core	-
 stdlib/core/borrow_admission.atto	core	-
+stdlib/core/borrow_ranges.atto	core	-
 stdlib/core/byte_bounds.atto	core	-
 stdlib/core/byte_budget.atto	core	-
 stdlib/core/cmp.atto	core	-
