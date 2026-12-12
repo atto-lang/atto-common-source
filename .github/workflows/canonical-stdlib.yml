@@ -7,6 +7,7 @@ on:
       - 'tests/byte_buffer_source_contract.test.mjs'
       - 'tests/alloc_core_std_source.test.mjs'
       - 'verification/formal/alloc-utf8-encoding-v1.smt2'
+      - 'verification/formal/Utf8CursorProgress.smt2'
       - 'native/**'
       - 'contracts/owned-bytes-runtime-abi-v1.json'
       - 'docs/BYTE_BUFFER_V1_PORTING.md'
@@ -48,6 +49,12 @@ jobs:
           sudo apt-get update && sudo apt-get install -y z3
           printf 'unsat\nunsat\nunsat\nsat\nsat\n' > /tmp/atto-utf8.expected
           z3 -T:60 verification/formal/alloc-utf8-encoding-v1.smt2 | diff -u /tmp/atto-utf8.expected -
+      - name: UTF-8 cursor progress SMT (NOT Atto guest)
+        run: |
+          set -euo pipefail
+          test "$(git hash-object verification/formal/Utf8CursorProgress.smt2)" = 3940bec6490c0e4b4404e9d9fca3e91b67d5780f
+          printf '%s\n' unsat unsat unsat sat sat > "$RUNNER_TEMP/cursor.expected"
+          z3 -T:60 verification/formal/Utf8CursorProgress.smt2 | diff -u "$RUNNER_TEMP/cursor.expected" -
       - name: Rust host-only endian/range reference (NOT Atto guest)
         run: |
           rustc --version
