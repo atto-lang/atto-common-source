@@ -29,9 +29,7 @@ fn layer(path: &str) -> Option<&'static str> {
     let mut parts = path.split('/');
     let root = parts.next()?;
     let next = parts.next()?;
-    let Some((_, suffix)) = path.rsplit_once('.') else {
-        return None;
-    };
+    let (_, suffix) = path.rsplit_once('.')?;
     if !matches!(suffix, "atto" | "ores")
         || !ROOTS[..4].contains(&root)
         || path
