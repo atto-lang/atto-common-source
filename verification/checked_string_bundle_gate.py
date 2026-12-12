@@ -7,7 +7,11 @@ from checked_string_bundle import build
 
 def matches(root, census):
     """Trusted parent and quiescent bundle required. No evidence attestation."""
-    expected = build(census)
+    return matches_files(root, build(census))
+
+
+def matches_files(root, expected):
+    """Internal comparison to compiler-generated safe names and exact bytes."""
     try:
         fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError:
