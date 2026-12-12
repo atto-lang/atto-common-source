@@ -1,0 +1,58 @@
+name: Shared standard-library ownership
+on:
+  workflow_call:
+    inputs:
+      tool_revision:
+        description: Full atto-common-source commit containing the Rust tool
+        required: true
+        type: string
+      upstream_ref:
+        description: Trusted source history for library pins
+        type: string
+        default: refs/remotes/origin/main
+      require_lock:
+        description: Require a committed production source lock
+        type: boolean
+        default: false
+      minimum:
+        description: Minimum percentage in each applicable layer, or zero for reporting
+        type: number
+        default: 0
+permissions:
+  contents: read
+jobs:
+  source-ownership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          path: compiler
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-common-source
+          ref: ${{ inputs.tool_revision }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: common-source
+      - name: Verify source provenance and report audited coverage
+        shell: bash
+        env:
+          EXPECTED_COMPILER: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_TOOL: ${{ inputs.tool_revision }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref }}
+          REQUIRE_LOCK: ${{ inputs.require_lock }}
+          MINIMUM: ${{ inputs.minimum }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_TOOL" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C common-source rev-parse HEAD)" = "$EXPECTED_TOOL"
+          test "$(git -C compiler rev-parse HEAD)" = "$EXPECTED_COMPILER"
+          options=()
+          if [[ "$REQUIRE_LOCK" == "true" ]]; then options+=(--require-lock); fi
+          if [[ "$MINIMUM" != "0" ]]; then options+=(--minimum "$MINIMUM"); fi
+          cargo run --locked --manifest-path common-source/tools/shared-stdlib/Cargo.toml -- \
+            --compiler compiler audit --upstream common-source --upstream-ref "$UPSTREAM_REF" "${options[@]}" |
+            tee -a "$GITHUB_STEP_SUMMARY"
