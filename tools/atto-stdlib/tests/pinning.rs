@@ -186,6 +186,10 @@ fn audit_uses_committed_bytes_and_enforces_trusted_upstream_and_layer_floor() {
         b"local policy\n",
     );
     write(
+        &f.compiler.join("stdlib/policy/alloc/legacy.ores"),
+        b"legacy policy\n",
+    );
+    write(
         &f.compiler.join("stdlib/tests/fixture.atto"),
         b"ignored fixture\n",
     );
@@ -215,8 +219,12 @@ fn audit_uses_committed_bytes_and_enforces_trusted_upstream_and_layer_floor() {
     };
     let report = audit_at("HEAD", None).unwrap();
     assert!(report.contains("core files=1 shared_files=1"));
-    assert!(report.contains("alloc files=1 shared_files=0"));
+    assert!(report
+        .lines()
+        .any(|line| line.starts_with("alloc files=2 shared_files=0")));
     assert!(report.contains("std files=0"));
+    assert!(report.contains("atto_only_alloc files=1 shared_files=0"));
+    assert!(report.contains("atto_only_core files=1 shared_files=1"));
     assert!(audit_at("prior", None)
         .unwrap_err()
         .0

@@ -79,10 +79,13 @@ verify has no ratio. `--min` fails the run below a floor. `--list N` prints the
 largest backend-local files, which is the hoisting worklist.
 
 `audit` measures committed Atto source bytes separately for `core`, `alloc`,
-and `std` using the compiler's tracked library roots. Wrapper and extension
-bytes count as backend-local. `--minimum PERCENT` enforces a floor in each
-layer with tracked library source. Use the audit for reproducible CI coverage
-and the line ratio to prioritize which files to share next.
+and `std` using the compiler's tracked library roots. The first rows include
+both `.atto` and legacy `.ores` sources. The `atto_only_*` rows measure the
+same layers using only `.atto` files. Wrapper and extension bytes count as
+backend-local. `--minimum PERCENT` applies to the first series, retaining
+the existing floor when the `.atto`-only report is added. Use the audit for
+reproducible CI coverage and the line ratio to prioritize which files to
+share next.
 
 ## Explicit backend variants
 

@@ -87,6 +87,27 @@ impl Totals {
         self.shared_files += u64::from(shared > 0);
         self.shared_bytes += shared;
     }
+
+    fn describe(&self, name: &str) -> String {
+        let share = if self.bytes == 0 {
+            "n/a".to_owned()
+        } else {
+            format!(
+                "{:.2}%",
+                100.0 * self.shared_bytes as f64 / self.bytes as f64
+            )
+        };
+        format!(
+            "{name} files={} shared_files={} bytes={} shared_bytes={} share={share}\n",
+            self.files, self.shared_files, self.bytes, self.shared_bytes
+        )
+    }
+}
+
+#[derive(Default)]
+struct LayerTotals {
+    all: Totals,
+    atto: Totals,
 }
 
 pub struct Options<'a> {
@@ -166,7 +187,7 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
 
     let mut totals: BTreeMap<_, _> = LAYERS
         .into_iter()
-        .map(|name| (name, Totals::default()))
+        .map(|name| (name, LayerTotals::default()))
         .collect();
     for (path, entry) in entries {
         let Some(layer) = layer(path) else {
@@ -181,14 +202,13 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
             .size
             .ok_or_else(|| Error("missing library source size".into()))?;
         let shared = credited.remove(path).unwrap_or(0);
-        totals
-            .get_mut(layer)
-            .expect("known layer")
-            .add(size, shared);
-        totals
-            .get_mut("total")
-            .expect("total layer")
-            .add(size, shared);
+        for name in [layer, "total"] {
+            let status = totals.get_mut(name).expect("known layer");
+            status.all.add(size, shared);
+            if path.ends_with(".atto") {
+                status.atto.add(size, shared);
+            }
+        }
     }
     if !credited.is_empty() {
         return fail("pinned output falls outside the tracked library inventory");
@@ -196,19 +216,11 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
 
     let mut below_floor = Vec::new();
     for name in LAYERS {
-        let status = &totals[name];
+        let status = &totals[name].all;
+        summary.push_str(&status.describe(name));
         if status.bytes == 0 {
-            summary.push_str(&format!(
-                "{name} files={} shared_files=0 bytes=0 shared_bytes=0 share=n/a\n",
-                status.files
-            ));
             continue;
         }
-        let share = 100.0 * status.shared_bytes as f64 / status.bytes as f64;
-        summary.push_str(&format!(
-            "{name} files={} shared_files={} bytes={} shared_bytes={} share={share:.2}%\n",
-            status.files, status.shared_files, status.bytes, status.shared_bytes
-        ));
         if let Some(minimum) = options.minimum {
             if u128::from(status.shared_bytes) * 100
                 < u128::from(status.bytes) * u128::from(minimum)
@@ -216,6 +228,9 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
                 below_floor.push(name);
             }
         }
+    }
+    for name in LAYERS {
+        summary.push_str(&totals[name].atto.describe(&format!("atto_only_{name}")));
     }
     if !below_floor.is_empty() {
         return fail(format!(
