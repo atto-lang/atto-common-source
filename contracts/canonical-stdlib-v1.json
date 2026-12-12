@@ -25,13 +25,13 @@
     },
     {
       "path": "stdlib/core/size_math.atto",
-      "sha256": "67bfaa2333c85c330de3c92a4cac55f265a9a4a6899ecaed9bc81051e68915cf",
-      "bytes": 1293
+      "sha256": "eba86d9a7c5936d5909d30b3d56434a7a482e4ffebfb1912c27e886d540e9d02",
+      "bytes": 1345
     },
     {
       "path": "stdlib/core/u32_endian.atto",
-      "sha256": "18223c1ecfbe1f16b03540670d10ba13c6dc7fdc21be940f82fb621d8c943c67",
-      "bytes": 791
+      "sha256": "68c318400ae3d94689ae81d0fd6bf0e29f54990def2ddd859732a2fd9825090c",
+      "bytes": 944
     },
     {
       "path": "stdlib/std/buffer.atto",
@@ -40,8 +40,8 @@
     },
     {
       "path": "stdlib/std/byte_ops.atto",
-      "sha256": "5e4e1de8fb49b33e344aa3826c5d3f76fb4ad78202347db9582c662f99f840dc",
-      "bytes": 548
+      "sha256": "42215814f6c2c80b4ee9278b9cd22a9f0d32da346998e8b9965824d07e45cb3f",
+      "bytes": 549
     }
   ],
   "targets": [
