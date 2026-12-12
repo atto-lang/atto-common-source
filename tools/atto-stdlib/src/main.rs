@@ -1,4 +1,4 @@
-use atto_stdlib::{process, ratio, Mode};
+use atto_stdlib::{audit, process, ratio, Mode};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -9,6 +9,8 @@ commands:
   sync  --upstream DIR --revision REV   copy pinned units from an atto-common-source commit
   check [--upstream DIR]                verify lock, vendored copies and compiler sources
   ratio [--min FRACTION] [--list N]     shared-source ratio of the compiler's stdlib/ and library/
+  audit [--revision REV] [--upstream DIR --upstream-ref REF]
+        [--require-lock] [--minimum PERCENT]  verify Git objects and report share per layer
 
 --compiler defaults to the current directory.";
 
@@ -18,6 +20,9 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let mut revision: Option<String> = None;
     let mut min: Option<f64> = None;
     let mut list = 0usize;
+    let mut upstream_ref = None;
+    let mut require_lock = false;
+    let mut minimum = None;
     let mut command: Option<String> = None;
     let mut it = args.into_iter();
     while let Some(arg) = it.next() {
@@ -26,6 +31,15 @@ fn run(args: Vec<String>) -> Result<(), String> {
             "--compiler" => compiler = PathBuf::from(value("--compiler")?),
             "--upstream" => upstream = Some(PathBuf::from(value("--upstream")?)),
             "--revision" => revision = Some(value("--revision")?),
+            "--upstream-ref" => upstream_ref = Some(value("--upstream-ref")?),
+            "--require-lock" => require_lock = true,
+            "--minimum" => {
+                minimum = Some(
+                    value("--minimum")?
+                        .parse()
+                        .map_err(|_| "--minimum must be a percentage")?,
+                );
+            }
             "--min" => {
                 let v: f64 = value("--min")?
                     .parse()
@@ -47,6 +61,11 @@ fn run(args: Vec<String>) -> Result<(), String> {
             c if command.is_none() && !c.starts_with('-') => command = Some(c.to_string()),
             other => return Err(format!("unexpected argument: {other}\n{USAGE}")),
         }
+    }
+    if command.as_deref() != Some("audit")
+        && (upstream_ref.is_some() || require_lock || minimum.is_some())
+    {
+        return Err("--upstream-ref, --require-lock and --minimum are audit options".into());
     }
     match command.as_deref() {
         Some("sync") => {
@@ -90,6 +109,20 @@ fn run(args: Vec<String>) -> Result<(), String> {
                     ));
                 }
             }
+        }
+        Some("audit") => {
+            let report = audit::run(
+                &compiler,
+                audit::Options {
+                    revision: revision.as_deref().unwrap_or("HEAD"),
+                    upstream: upstream.as_deref(),
+                    upstream_ref: upstream_ref.as_deref(),
+                    require_lock,
+                    minimum,
+                },
+            )
+            .map_err(|e| e.0)?;
+            print!("{report}");
         }
         _ => return Err(USAGE.into()),
     }

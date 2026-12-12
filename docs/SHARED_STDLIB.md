@@ -29,6 +29,10 @@ mechanics.
    the `extension` path. Source assembly places the local declarations before
    the module's final standalone `end`, preserving the shared declarations
    and bodies byte-for-byte. An unextended module is copied whole.
+   If the shared source uses file-scope functions and the compiler requires
+   a named module, set `"module_wrap": true`. Sync encloses the shared bytes
+   in `define module <unit> as` and `end` using the source file name.
+   A unit can use one of a wrapper, an extension, or a full variant.
    A complete backend variant stays at the compiler's existing source path.
    Give its lock entry a `variant_reason` in place of an extension. Sync
    retains those local bytes and records their hash alongside the upstream
@@ -50,14 +54,20 @@ mechanics.
    together. Fix portable algorithms upstream. Each compiler can update its
    pin or roll it back independently.
 
-The tool is `tools/atto-stdlib` (Rust) in this repository. A compiler's CI
-checks out `atto-common-source` at the commit named in its lock and runs
-`check --upstream` with the tool from that checkout. The tool version is
-pinned together with the sources it verifies, and no copy of the tool lives in
-compiler repositories. `check` without `--upstream` verifies the lock,
-vendored copies and assembled sources offline. Lock version 1 output is
-byte-identical to the retired `tools/shared-stdlib.py`, so existing locks
-remain valid.
+The tool is `tools/atto-stdlib` (Rust) in this repository.
+`check` without `--upstream` verifies the lock, vendored copies and assembled
+sources offline. Existing version 1 locks remain valid.
+
+Compiler CI can call `.github/workflows/shared-stdlib-admission.yml` at an
+exact tool commit. The workflow verifies the compiler's committed lock and
+source blobs, checks the upstream pin against trusted source history, and
+reports each layer's coverage in the run summary. The upstream source pin
+and the workflow revision can advance independently.
+
+~~~sh
+cargo run --locked --manifest-path "$T" -- --compiler . audit \
+  --upstream ../atto-common-source --upstream-ref refs/remotes/origin/main --require-lock
+~~~
 
 ## Share ratio
 
@@ -67,6 +77,12 @@ non-variant unit are shared. Everything else is backend-local, including
 extension bodies and whole-file variants. A checkout whose lock does not
 verify has no ratio. `--min` fails the run below a floor. `--list N` prints the
 largest backend-local files, which is the hoisting worklist.
+
+`audit` measures committed Atto source bytes separately for `core`, `alloc`,
+and `std` using the compiler's tracked library roots. Wrapper and extension
+bytes count as backend-local. `--minimum PERCENT` enforces a floor in each
+layer with tracked library source. Use the audit for reproducible CI coverage
+and the line ratio to prioritize which files to share next.
 
 ## Explicit backend variants
 

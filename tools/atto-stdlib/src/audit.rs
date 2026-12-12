@@ -1,0 +1,228 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::{
+    fail, git, git_line, is_git_hash, load_lock, prepare, verify, Error, Mode, Result, LOCK,
+};
+
+const ROOTS: [&str; 5] = ["stdlib", "library", "core", "alloc", "vendor/atto-stdlib"];
+const LAYERS: [&str; 4] = ["core", "alloc", "std", "total"];
+
+struct Entry<'a> {
+    mode: &'a str,
+    oid: &'a str,
+    size: Option<u64>,
+}
+
+fn resolve(repository: &Path, revision: &str, kind: &str) -> Result<String> {
+    let id = git_line(
+        repository,
+        &[
+            "rev-parse",
+            "--verify",
+            "--end-of-options",
+            &format!("{revision}^{{{kind}}}"),
+        ],
+    )?;
+    if !is_git_hash(&id) {
+        return fail(format!("expected a full Git {kind} ID"));
+    }
+    Ok(id)
+}
+
+fn tree_entries(output: &str) -> Result<BTreeMap<&str, Entry<'_>>> {
+    let mut entries = BTreeMap::new();
+    for line in output.split_terminator('\0') {
+        let (header, path) = line
+            .split_once('\t')
+            .ok_or_else(|| Error("invalid Git tree entry".into()))?;
+        let fields: Vec<_> = header.split_whitespace().collect();
+        let [mode, _, oid, size] = fields.as_slice() else {
+            return fail("invalid Git tree metadata");
+        };
+        let size = match *size {
+            "-" => None,
+            size => Some(
+                size.parse()
+                    .map_err(|_| Error("invalid Git blob size".into()))?,
+            ),
+        };
+        entries.insert(path, Entry { mode, oid, size });
+    }
+    Ok(entries)
+}
+
+fn layer(path: &str) -> Option<&'static str> {
+    let (root, relative) = path.split_once('/')?;
+    let (_, suffix) = relative.rsplit_once('.')?;
+    if !matches!(suffix, "atto" | "ores")
+        || !ROOTS[..4].contains(&root)
+        || relative
+            .split('/')
+            .any(|part| matches!(part, "tests" | "fixtures" | "testdata" | "experimental"))
+    {
+        return None;
+    }
+    let unprefixed = relative.strip_prefix("policy/").unwrap_or(relative);
+    let directory = unprefixed.split('/').next()?;
+    Some(match (root, directory) {
+        ("core", _) | (_, "core" | "atto.core" | "ores.core") => "core",
+        ("alloc", _) | (_, "alloc" | "atto.alloc" | "ores.alloc") => "alloc",
+        _ => "std",
+    })
+}
+
+#[derive(Default)]
+struct Totals {
+    files: u64,
+    bytes: u64,
+    shared_files: u64,
+    shared_bytes: u64,
+}
+
+impl Totals {
+    fn add(&mut self, size: u64, shared: u64) {
+        self.files += 1;
+        self.bytes += size;
+        self.shared_files += u64::from(shared > 0);
+        self.shared_bytes += shared;
+    }
+}
+
+pub struct Options<'a> {
+    pub revision: &'a str,
+    pub upstream: Option<&'a Path>,
+    pub upstream_ref: Option<&'a str>,
+    pub require_lock: bool,
+    pub minimum: Option<u8>,
+}
+
+pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
+    if options
+        .minimum
+        .is_some_and(|floor| !(1..=100).contains(&floor))
+    {
+        return fail("audit minimum must be between 1 and 100");
+    }
+    if options.upstream_ref.is_some() && options.upstream.is_none() {
+        return fail("--upstream-ref requires --upstream");
+    }
+    let commit = resolve(compiler, options.revision, "commit")?;
+    let tree = resolve(compiler, &commit, "tree")?;
+    let mut args = vec!["--literal-pathspecs", "ls-tree", "-rlz", &commit, "--"];
+    args.extend(ROOTS);
+    let output = String::from_utf8(git(compiler, &args)?)
+        .map_err(|_| Error("library tree contains a non-UTF-8 path".into()))?;
+    let entries = tree_entries(&output)?;
+    let read = |path: &str| {
+        let entry = entries
+            .get(path)
+            .ok_or_else(|| Error(format!("missing tracked file: {path}")))?;
+        if entry.mode != "100644" {
+            return fail(format!(
+                "expected a regular non-executable Git blob: {path}"
+            ));
+        }
+        git(compiler, &["cat-file", "blob", entry.oid])
+    };
+    let mut credited = BTreeMap::new();
+    let mut summary = format!("ATTO_STDLIB_AUDIT compiler_commit={commit} compiler_tree={tree}\n");
+    if entries.contains_key(LOCK) {
+        let upstream = options
+            .upstream
+            .ok_or_else(|| Error("a locked audit requires --upstream".into()))?;
+        let lock = load_lock(&read(LOCK)?)?;
+        let prepared = prepare(&lock, Some(upstream), &Mode::Check, &read)?;
+        let report = verify(lock, prepared, &read)?;
+        if let Some(reference) = options.upstream_ref {
+            let trusted_tip = resolve(upstream, reference, "commit")?;
+            git(
+                upstream,
+                &[
+                    "merge-base",
+                    "--is-ancestor",
+                    &report.pin.commit,
+                    &trusted_tip,
+                ],
+            )
+            .map_err(|_| {
+                Error(format!(
+                    "shared stdlib pin {} is outside trusted upstream ref {reference}",
+                    report.pin.commit
+                ))
+            })?;
+        }
+        summary.push_str(&report.summary());
+        for unit in report.units {
+            if !unit.variant {
+                credited.insert(unit.output, unit.source_bytes.len() as u64);
+            }
+        }
+    } else if options.require_lock || options.minimum.is_some() {
+        return fail("missing tracked shared stdlib lock");
+    } else {
+        summary.push_str("ATTO_SHARED_STDLIB no_production_lock\n");
+    }
+
+    let mut totals: BTreeMap<_, _> = LAYERS
+        .into_iter()
+        .map(|name| (name, Totals::default()))
+        .collect();
+    for (path, entry) in entries {
+        let Some(layer) = layer(path) else {
+            continue;
+        };
+        if !matches!(entry.mode, "100644" | "100755") {
+            return fail(format!(
+                "expected tracked library source to be a regular file: {path}"
+            ));
+        }
+        let size = entry
+            .size
+            .ok_or_else(|| Error("missing library source size".into()))?;
+        let shared = credited.remove(path).unwrap_or(0);
+        totals
+            .get_mut(layer)
+            .expect("known layer")
+            .add(size, shared);
+        totals
+            .get_mut("total")
+            .expect("total layer")
+            .add(size, shared);
+    }
+    if !credited.is_empty() {
+        return fail("pinned output falls outside the tracked library inventory");
+    }
+
+    let mut below_floor = Vec::new();
+    for name in LAYERS {
+        let status = &totals[name];
+        if status.bytes == 0 {
+            summary.push_str(&format!(
+                "{name} files={} shared_files=0 bytes=0 shared_bytes=0 share=n/a\n",
+                status.files
+            ));
+            continue;
+        }
+        let share = 100.0 * status.shared_bytes as f64 / status.bytes as f64;
+        summary.push_str(&format!(
+            "{name} files={} shared_files={} bytes={} shared_bytes={} share={share:.2}%\n",
+            status.files, status.shared_files, status.bytes, status.shared_bytes
+        ));
+        if let Some(minimum) = options.minimum {
+            if u128::from(status.shared_bytes) * 100
+                < u128::from(status.bytes) * u128::from(minimum)
+            {
+                below_floor.push(name);
+            }
+        }
+    }
+    if !below_floor.is_empty() {
+        return fail(format!(
+            "{summary}shared stdlib below {}% in {}",
+            options.minimum.expect("floor set"),
+            below_floor.join(", ")
+        ));
+    }
+    Ok(summary)
+}
