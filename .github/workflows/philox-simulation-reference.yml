@@ -7,6 +7,7 @@ on:
       - 'contracts/v1/philox_coordinate_proof.smt2'
       - 'contracts/v1/philox_stream_reference.c'
       - 'contracts/v1/philox_stream_proof.smt2'
+      - 'contracts/v1/philox_cursor_arithmetic.mjs'
       - 'contracts/v1/PhiloxSimulationReference.java'
       - 'contracts/v1/philox_jvm_word_proof.smt2'
       - '.github/workflows/philox-simulation-reference.yml'
@@ -45,6 +46,7 @@ jobs:
           node contracts/v1/philox_simulation_v1.mjs "$RUNNER_TEMP/philox-output.txt"
           "$CC" -std=c11 -Wall -Wextra -Werror "-O$OPT" -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie contracts/v1/philox_stream_reference.c -o "$RUNNER_TEMP/philox-stream"
           "$RUNNER_TEMP/philox-stream"
+          node contracts/v1/philox_cursor_arithmetic.mjs
           test -x "$JAVA_HOME_21_X64/bin/javac"
           "$JAVA_HOME_21_X64/bin/java" -version
           "$JAVA_HOME_21_X64/bin/javac" --release 21 -Xlint:all -Werror -d "$RUNNER_TEMP" contracts/v1/PhiloxSimulationReference.java
