@@ -313,6 +313,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/random_range.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/result.atto",
       "layer": "core",
       "imports": [],
