@@ -18,6 +18,7 @@ on:
       - 'formal/deployment-continuation-history-v1.mjs'
       - 'formal/deployment-continuation-linearizability-v1.mjs'
       - 'formal/deployment-pending-continuation-v1.mjs'
+      - 'formal/deployment-pending-history-differential-v1.mjs'
       - 'formal/deployment-worker-claim-cleanup-v1.mjs'
       - 'formal/retained-route-publication-failure-atomicity-v1.mjs'
       - 'verification/formal/retained-route-induction.smt2'
@@ -130,3 +131,7 @@ jobs:
             if(r.cases!==1158 || r.legal+r.illegal!==1158 || r.controls!==6) throw Error("pending coverage changed");
             console.log(JSON.stringify(r));
           ' "$RUNNER_TEMP/pending.json"
+      - name: Differentially check pending image-unload histories (MODEL_ONLY)
+        run: |
+          set -euo pipefail
+          test "$(node formal/deployment-pending-history-differential-v1.mjs --self-test)" = '{"cases":1158,"legal":414,"illegal":744,"extended":90,"controls":10}'
