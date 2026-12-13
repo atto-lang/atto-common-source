@@ -10,7 +10,8 @@ commands:
   check [--upstream DIR]                verify lock, vendored copies and compiler sources
   ratio [--min FRACTION] [--list N]     shared-source ratio of the compiler's stdlib/ and library/
   audit [--revision REV] [--upstream DIR --upstream-ref REF]
-        [--require-lock] [--minimum PERCENT]  verify Git objects and report share per layer
+        [--require-lock] [--minimum PERCENT] [--baseline REV]
+                                       verify Git objects and report share per layer
 
 --compiler defaults to the current directory.";
 
@@ -18,6 +19,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let mut compiler = PathBuf::from(".");
     let mut upstream: Option<PathBuf> = None;
     let mut revision: Option<String> = None;
+    let mut baseline = None;
     let mut min: Option<f64> = None;
     let mut list = 0usize;
     let mut upstream_ref = None;
@@ -31,6 +33,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             "--compiler" => compiler = PathBuf::from(value("--compiler")?),
             "--upstream" => upstream = Some(PathBuf::from(value("--upstream")?)),
             "--revision" => revision = Some(value("--revision")?),
+            "--baseline" => baseline = Some(value("--baseline")?),
             "--upstream-ref" => upstream_ref = Some(value("--upstream-ref")?),
             "--require-lock" => require_lock = true,
             "--minimum" => {
@@ -63,9 +66,11 @@ fn run(args: Vec<String>) -> Result<(), String> {
         }
     }
     if command.as_deref() != Some("audit")
-        && (upstream_ref.is_some() || require_lock || minimum.is_some())
+        && (upstream_ref.is_some() || require_lock || minimum.is_some() || baseline.is_some())
     {
-        return Err("--upstream-ref, --require-lock and --minimum are audit options".into());
+        return Err(
+            "--upstream-ref, --require-lock, --minimum and --baseline are audit options".into(),
+        );
     }
     match command.as_deref() {
         Some("sync") => {
@@ -115,6 +120,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 &compiler,
                 audit::Options {
                     revision: revision.as_deref().unwrap_or("HEAD"),
+                    baseline: baseline.as_deref(),
                     upstream: upstream.as_deref(),
                     upstream_ref: upstream_ref.as_deref(),
                     require_lock,
