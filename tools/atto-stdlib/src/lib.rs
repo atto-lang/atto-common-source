@@ -24,6 +24,7 @@ pub const UPSTREAM_COPIES: &str = "vendor/atto-stdlib/upstream";
 pub const EXTENSIONS: &str = "vendor/atto-stdlib/extensions";
 const MODULE_END: &[u8] = b"end\n";
 const LAYERS: [&str; 3] = ["core", "alloc", "std"];
+const LIBRARY_ROOTS: [&str; 4] = ["stdlib", "library", "core", "alloc"];
 const UNIT_FIELDS: [&str; 8] = [
     "source",
     "output",
@@ -108,11 +109,16 @@ pub fn parse_source(path: &str) -> Option<SourcePath> {
 }
 
 /// The compiler-side path a unit is written to. It stays inside the
-/// compiler's `stdlib/` or `library/` tree and keeps the shared file name,
+/// compiler's library roots and keeps the shared file name,
 /// so adopting a unit never moves or renames an existing backend file.
 pub fn valid_output(source: &str, output: &str) -> bool {
     let parts: Vec<&str> = output.split('/').collect();
-    if parts.len() < 2 || parts.len() > 8 || !(parts[0] == "stdlib" || parts[0] == "library") {
+    if parts.len() < 2 || parts.len() > 8 || !LIBRARY_ROOTS.contains(&parts[0]) {
+        return false;
+    }
+    if matches!(parts[0], "core" | "alloc")
+        && !parse_source(source).is_some_and(|path| path.layer == parts[0])
+    {
         return false;
     }
     let safe = |c: &str| {
@@ -695,7 +701,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
 
 /// Shared-source ratio for a compiler checkout: code lines that come
 /// verbatim from pinned shared units, over all code lines in the compiler's
-/// `stdlib/` and `library/` trees. Variants and extension bodies count as
+/// library roots. Variants and extension bodies count as
 /// backend-local. The lock is verified offline first; a stale checkout has
 /// no ratio.
 pub fn ratio(compiler: &Path) -> Result<Ratio> {
@@ -732,7 +738,7 @@ pub fn ratio(compiler: &Path) -> Result<Ratio> {
         }
     }
     let mut files = Vec::new();
-    for tree in ["stdlib", "library"] {
+    for tree in LIBRARY_ROOTS {
         walk(&root.join(tree), &mut files)?;
     }
     for path in files {

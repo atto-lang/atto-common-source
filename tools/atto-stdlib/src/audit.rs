@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::{
-    fail, git, git_line, is_git_hash, load_lock, prepare, verify, Error, Mode, Result, LOCK,
+    fail, git, git_line, is_git_hash, load_lock, prepare, verify, Error, Mode, Result,
+    LIBRARY_ROOTS, LOCK,
 };
 
-const ROOTS: [&str; 5] = ["stdlib", "library", "core", "alloc", "vendor/atto-stdlib"];
 const LAYERS: [&str; 4] = ["core", "alloc", "std", "total"];
 
 struct Entry<'a> {
@@ -56,7 +56,7 @@ fn layer(path: &str) -> Option<&'static str> {
     let (root, relative) = path.split_once('/')?;
     let (_, suffix) = relative.rsplit_once('.')?;
     if !matches!(suffix, "atto" | "ores")
-        || !ROOTS[..4].contains(&root)
+        || !LIBRARY_ROOTS.contains(&root)
         || relative
             .split('/')
             .any(|part| matches!(part, "tests" | "fixtures" | "testdata" | "experimental"))
@@ -66,8 +66,10 @@ fn layer(path: &str) -> Option<&'static str> {
     let unprefixed = relative.strip_prefix("policy/").unwrap_or(relative);
     let directory = unprefixed.split('/').next()?;
     Some(match (root, directory) {
-        ("core", _) | (_, "core" | "atto.core" | "ores.core") => "core",
-        ("alloc", _) | (_, "alloc" | "atto.alloc" | "ores.alloc") => "alloc",
+        ("core", _) => "core",
+        ("alloc", _) => "alloc",
+        (_, "core" | "atto.core" | "ores.core") => "core",
+        (_, "alloc" | "atto.alloc" | "ores.alloc") => "alloc",
         _ => "std",
     })
 }
@@ -131,7 +133,8 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
     let commit = resolve(compiler, options.revision, "commit")?;
     let tree = resolve(compiler, &commit, "tree")?;
     let mut args = vec!["--literal-pathspecs", "ls-tree", "-rlz", &commit, "--"];
-    args.extend(ROOTS);
+    args.extend(LIBRARY_ROOTS);
+    args.push("vendor/atto-stdlib");
     let output = String::from_utf8(git(compiler, &args)?)
         .map_err(|_| Error("library tree contains a non-UTF-8 path".into()))?;
     let entries = tree_entries(&output)?;

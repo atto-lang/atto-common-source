@@ -557,6 +557,7 @@ fn outputs_stay_in_compiler_library_trees_and_keep_the_file_name() {
         "stdlib/policy/core/mem.atto",
         "library/atto.core/mem.atto",
         "stdlib/mem.atto",
+        "core/mem.atto",
     ] {
         assert!(valid_output(s, ok), "{ok}");
     }
@@ -568,9 +569,25 @@ fn outputs_stay_in_compiler_library_trees_and_keep_the_file_name() {
         "stdlib//mem.atto",
         "/stdlib/mem.atto",
         "mem.atto",
+        "alloc/mem.atto",
     ] {
         assert!(!valid_output(s, bad), "{bad}");
     }
+}
+
+#[test]
+fn native_root_unit_syncs_at_its_existing_path() {
+    let f = Fixture::new();
+    let output = "core/cmp.atto";
+    f.lock(json!([{"source": SOURCE, "output": output}]));
+    f.sync().unwrap();
+    assert_eq!(fs::read(f.compiler.join(output)).unwrap(), CANONICAL);
+
+    write(&f.compiler.join("alloc/local.atto"), b"local policy\n");
+    let measured = ratio(&f.compiler).unwrap();
+    assert_eq!(measured.shared_units, 1);
+    assert_eq!(measured.shared_lines, 3);
+    assert_eq!(measured.local_files, vec![("alloc/local.atto".into(), 1)]);
 }
 
 #[test]
