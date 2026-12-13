@@ -16,6 +16,7 @@ on:
       - 'formal/deployment-cancel-physical-quiescence-v1.mjs'
       - 'formal/deployment-wake-epoch-v1.mjs'
       - 'formal/deployment-continuation-history-v1.mjs'
+      - 'formal/deployment-worker-claim-cleanup-v1.mjs'
       - 'formal/retained-route-publication-failure-atomicity-v1.mjs'
       - 'verification/formal/retained-route-induction.smt2'
       - '.github/workflows/hot-deploy-contract.yml'
@@ -105,3 +106,5 @@ jobs:
             if(r.permutations!==720 || r.accepted!==12 || r.rejected!==708 || r.negativeControls!==12 || r.positiveAdditional!==2) throw Error("history coverage changed");
             console.log(JSON.stringify(r));
           ' "$RUNNER_TEMP/continuation-history.json"
+      - name: Explore worker claims and cleanup quarantine (MODEL_ONLY)
+        run: node formal/deployment-worker-claim-cleanup-v1.mjs
