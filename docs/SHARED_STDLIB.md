@@ -89,6 +89,13 @@ the existing floor when the `.atto`-only report is added. Use the audit for
 reproducible CI coverage and the line ratio to prioritize which files to
 share next.
 
+Set the reusable workflow input `compare_base: true` once a compiler is
+ready to enforce its existing coverage. For pull requests and merge queues
+it compares both byte series by layer against GitHub's exact base commit.
+This permits first adoption against a base without a lock. A pinned layer
+cannot disappear or lose share while the comparison is enabled. The CLI
+accepts `--baseline REV` for the same comparison locally.
+
 ## Explicit backend variants
 
 A profile that requires a full local implementation rather than an extension

@@ -18,6 +18,10 @@ on:
         description: Minimum percentage in each applicable layer, or zero for reporting
         type: number
         default: 0
+      compare_base:
+        description: Reject a decrease in a layer against the pull request or merge queue base
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -30,6 +34,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           path: compiler
+          fetch-depth: ${{ inputs.compare_base && '0' || '1' }}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-common-source
@@ -45,6 +50,7 @@ jobs:
           UPSTREAM_REF: ${{ inputs.upstream_ref }}
           REQUIRE_LOCK: ${{ inputs.require_lock }}
           MINIMUM: ${{ inputs.minimum }}
+          BASELINE: ${{ inputs.compare_base && (github.event.pull_request.base.sha || github.event.merge_group.base_sha) || '' }}
         run: |
           set -euo pipefail
           [[ "$EXPECTED_TOOL" =~ ^[0-9a-f]{40}$ ]]
@@ -53,6 +59,10 @@ jobs:
           options=()
           if [[ "$REQUIRE_LOCK" == "true" ]]; then options+=(--require-lock); fi
           if [[ "$MINIMUM" != "0" ]]; then options+=(--minimum "$MINIMUM"); fi
+          if [[ -n "$BASELINE" ]]; then
+            [[ "$BASELINE" =~ ^[0-9a-f]{40}$ ]]
+            options+=(--baseline "$BASELINE")
+          fi
           cargo run --locked --manifest-path common-source/tools/atto-stdlib/Cargo.toml -- \
             --compiler compiler audit --upstream common-source --upstream-ref "$UPSTREAM_REF" "${options[@]}" 2>&1 |
             tee -a "$GITHUB_STEP_SUMMARY"
