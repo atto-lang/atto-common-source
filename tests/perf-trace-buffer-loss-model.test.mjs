@@ -8,11 +8,12 @@ for(let cap=1;cap<=3;cap++)for(let seed=0;seed<=MAX;seed++)for(let seq=0;seq<3**
   const op=n%3;n=Math.floor(n/3); // disabled, invalid, valid
   if(op===2){
    if(retained<cap)retained++;
-   else if(count<MAX)count++;
-   else bound=true;
+   else {
+    if(count<MAX)count++;else bound=true;
+    badDisabled=Math.min(MAX,badDisabled+1);
+   }
    if(accepted<cap)accepted++;else truth++;
   }
-  if(op===2&&accepted===cap&&truth>seed)badDisabled=Math.min(MAX,truth);
   if(op===0&&retained===cap)badDisabled=Math.min(MAX,badDisabled+1);
   assert.equal(retained,accepted);
   assert.equal(count,Math.min(MAX,truth));
