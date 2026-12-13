@@ -4,7 +4,8 @@
 // Prefixes are permitted; callers must independently require zero debt at terminal checkpoints.
 // Scope: globally unique image IDs, monotonic per-slot generations, one wake per park,
 // multiple callbacks per park, no migration, no republishing an old image, no route shutdown.
-// Does not model failed cleanup, rejected operations, or prove instrumentation completeness.
+// cleanup_failed is a conservative sticky quarantine after physical finish; no recovery protocol.
+// Does not model rejected operations or prove instrumentation completeness.
 import {readFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 export function replay(events) {
@@ -13,7 +14,7 @@ export function replay(events) {
   let route=null;
   const id=x=>typeof x==="string"&&x.length>0;
   const nat=x=>Number.isSafeInteger(x)&&x>0;
-  const keys={publish:["image"],retire:["image"],unload:["image"],begin:["slot","generation","image"],park:["slot","generation","epoch"],register:["slot","generation","epoch","callback"],wake:["slot","generation","epoch","callback"],ack:["slot","generation","epoch","callback"],cancel:["slot","generation"],finish:["slot","generation"],release:["slot","generation"]};
+  const keys={publish:["image"],retire:["image"],unload:["image"],begin:["slot","generation","image"],park:["slot","generation","epoch"],register:["slot","generation","epoch","callback"],wake:["slot","generation","epoch","callback"],ack:["slot","generation","epoch","callback"],cancel:["slot","generation"],finish:["slot","generation"],cleanup_failed:["slot","generation"],release:["slot","generation"]};
   for(let i=0;i<events.length;i++){
     const e=events[i], fail=why=>{throw Error(`event ${i}: ${why}`)};
     if(!e||typeof e!=="object"||Array.isArray(e)||!Object.hasOwn(keys,e.op))fail("unknown event");
@@ -55,11 +56,14 @@ export function replay(events) {
         if(e.epoch!==f.epoch||f.callbacks.get(e.callback)!==e.epoch)fail("invalid acknowledgement");
         f.callbacks.delete(e.callback);break;
       case "cancel":
-        if(f.cancel||f.phase==="done")fail("invalid cancellation");
+        if(f.cancel||f.phase==="done"||f.phase==="quarantined")fail("invalid cancellation");
         f.cancel=true;break;
       case "finish":
-        if(f.phase==="done"||(f.phase==="parked"&&!f.cancel))fail("invalid finish");
+        if(f.phase==="done"||f.phase==="quarantined"||(f.phase==="parked"&&!f.cancel))fail("invalid finish");
         f.phase="done";break;
+      case "cleanup_failed":
+        if(f.phase!=="done")fail("invalid cleanup failure");
+        f.phase="quarantined";break;
       case "release":
         if(f.phase!=="done"||f.callbacks.size)fail("frame still retained");
         images.get(f.image).pins--;frames.delete(e.slot);break;
@@ -102,7 +106,21 @@ export function selfTest(){
   check(prefix.pins===1&&prefix.callbacks===1,"partial history debt");
   const final=replay([...awake,cb("wake","a",2),cb("ack","a",2),f("finish"),...tail]);
   check(final.pins===0&&final.unloaded===1,"repeat wake completion");
-  return {permutations:accepted+rejected,accepted,rejected,negativeControls:12,positiveAdditional:2};
+  const finished=[...pre,f("cancel"),f("finish")];
+  const quarantined=[...finished,f("cleanup_failed")];
+  const drained=[...quarantined,cb("ack","a"),cb("ack","b")];
+  deny([...pre,f("cleanup_failed")],"invalid cleanup failure");
+  deny([...finished,f("cleanup_failed","s",2)],"stale frame");
+  deny([...quarantined,f("cleanup_failed")],"invalid cleanup failure");
+  deny([...quarantined,f("finish")],"invalid finish");
+  deny([...drained,f("release")],"frame still retained");
+  deny([...drained,im("unload","g1")],"image still retained");
+  deny([...drained,f("begin","s",2,{image:"g2"})],"invalid admission");
+  const debt=replay(drained);
+  check(debt.pins===1&&debt.frames===1&&debt.callbacks===0,"quarantine debt lost");
+  const peer=[...drained,f("begin","peer",1,{image:"g2"}),f("finish","peer"),f("release","peer")];
+  check(replay(peer).pins===1&&replay(peer).frames===1,"quarantine blocks independent peer");
+  return {permutations:accepted+rejected,accepted,rejected,negativeControls:19,positiveAdditional:4};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.argv.length!==3)throw Error("usage: node deployment-continuation-history-v1.mjs --self-test|history.json");
