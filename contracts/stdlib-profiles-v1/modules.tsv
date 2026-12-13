@@ -33,6 +33,7 @@ stdlib/core/policy/arena_limits.atto	core	-
 stdlib/core/policy/mem.atto	core	int64_exact
 stdlib/core/process_policy.atto	core	-
 stdlib/core/ptr.atto	core	-
+stdlib/core/random_range.atto	core	-
 stdlib/core/result.atto	core	-
 stdlib/core/size_math.atto	core	-
 stdlib/core/u32_endian.atto	core	-
