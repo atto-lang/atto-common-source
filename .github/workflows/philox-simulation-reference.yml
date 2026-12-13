@@ -5,6 +5,8 @@ on:
       - 'contracts/v1/philox_simulation_v1.c'
       - 'contracts/v1/philox_simulation_v1.mjs'
       - 'contracts/v1/philox_coordinate_proof.smt2'
+      - 'contracts/v1/philox_stream_reference.c'
+      - 'contracts/v1/philox_stream_proof.smt2'
       - '.github/workflows/philox-simulation-reference.yml'
   push:
     branches: [proposal/random-unbiased-range-v1]
@@ -39,6 +41,8 @@ jobs:
           "$CC" -std=c11 -Wall -Wextra -Werror "-O$OPT" -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie contracts/v1/philox_simulation_v1.c -o "$RUNNER_TEMP/philox"
           "$RUNNER_TEMP/philox" > "$RUNNER_TEMP/philox-output.txt"
           node contracts/v1/philox_simulation_v1.mjs "$RUNNER_TEMP/philox-output.txt"
+          "$CC" -std=c11 -Wall -Wextra -Werror "-O$OPT" -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie contracts/v1/philox_stream_reference.c -o "$RUNNER_TEMP/philox-stream"
+          "$RUNNER_TEMP/philox-stream"
           echo EVIDENCE_SCOPE=HOST_ONLY
           echo GUEST_CONFORMANCE=NOT_EXECUTED
       - name: Verify mathematical lemmas and negative controls (HOST_ONLY)
@@ -53,3 +57,7 @@ jobs:
           grep -E '^(sat|unsat|unknown)$' "$RUNNER_TEMP/philox-smt.txt" > "$RUNNER_TEMP/philox-results.txt"
           printf '%s\n' unsat unsat unsat unsat unsat sat sat sat > "$RUNNER_TEMP/philox-expected.txt"
           diff -u "$RUNNER_TEMP/philox-expected.txt" "$RUNNER_TEMP/philox-results.txt"
+          z3 -smt2 contracts/v1/philox_stream_proof.smt2 > "$RUNNER_TEMP/stream-smt.txt"
+          cat "$RUNNER_TEMP/stream-smt.txt"
+          printf '%s\n' unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/stream-expected.txt"
+          diff -u "$RUNNER_TEMP/stream-expected.txt" "$RUNNER_TEMP/stream-smt.txt"
