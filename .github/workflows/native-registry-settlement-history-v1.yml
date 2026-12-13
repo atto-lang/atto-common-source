@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           node formal/registry-settlement-history-v1.mjs --self-test
-          for pair in llvm:fddaea502f89436d9d51484cf58c99069ac1db98 forge:021c3642f9207245d585d04b2a83219220ce5389; do
+          for pair in llvm:8f643259108895ca1feb7ce287963c46ec2d8595 forge:1ab17f8b1a10c2f7f322dce12dbf11d22de34a20; do
             backend="${pair%%:*}"
             sha="${pair#*:}"
             target="$RUNNER_TEMP/$backend"
