@@ -17,6 +17,7 @@ on:
       - 'formal/deployment-wake-epoch-v1.mjs'
       - 'formal/deployment-continuation-history-v1.mjs'
       - 'formal/deployment-continuation-linearizability-v1.mjs'
+      - 'formal/deployment-continuation-pending-v1.mjs'
       - 'formal/deployment-worker-claim-cleanup-v1.mjs'
       - 'formal/retained-route-publication-failure-atomicity-v1.mjs'
       - 'verification/formal/retained-route-induction.smt2'
@@ -119,3 +120,7 @@ jobs:
           ' "$RUNNER_TEMP/continuation-linearizability.json"
       - name: Explore worker claims and cleanup quarantine (MODEL_ONLY)
         run: node formal/deployment-worker-claim-cleanup-v1.mjs
+      - name: Check incomplete continuation histories (MODEL_ONLY)
+        run: |
+          set -euo pipefail
+          test "$(node formal/deployment-continuation-pending-v1.mjs --self-test)" = '{"cases":1158,"legal":414,"illegal":744,"extended":90,"controls":10}'
