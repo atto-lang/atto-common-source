@@ -4,6 +4,7 @@ on:
     paths:
       - 'contracts/v1/philox_simulation_v1.c'
       - 'contracts/v1/philox_simulation_v1.mjs'
+      - 'contracts/v1/philox_coordinate_proof.smt2'
       - '.github/workflows/philox-simulation-reference.yml'
   push:
     branches: [proposal/random-unbiased-range-v1]
@@ -33,3 +34,14 @@ jobs:
           node contracts/v1/philox_simulation_v1.mjs "$RUNNER_TEMP/philox-output.txt"
           echo EVIDENCE_SCOPE=HOST_ONLY
           echo GUEST_CONFORMANCE=NOT_EXECUTED
+      - name: Verify mathematical lemmas and negative controls (HOST_ONLY)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          z3 -smt2 contracts/v1/philox_coordinate_proof.smt2 > "$RUNNER_TEMP/philox-smt.txt"
+          cat "$RUNNER_TEMP/philox-smt.txt"
+          grep -E '^(sat|unsat|unknown)$' "$RUNNER_TEMP/philox-smt.txt" > "$RUNNER_TEMP/philox-results.txt"
+          printf '%s\n' unsat unsat unsat unsat unsat sat sat sat > "$RUNNER_TEMP/philox-expected.txt"
+          diff -u "$RUNNER_TEMP/philox-expected.txt" "$RUNNER_TEMP/philox-results.txt"
