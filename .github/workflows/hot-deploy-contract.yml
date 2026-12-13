@@ -16,6 +16,7 @@ on:
       - 'formal/deployment-cancel-physical-quiescence-v1.mjs'
       - 'formal/deployment-wake-epoch-v1.mjs'
       - 'formal/deployment-continuation-history-v1.mjs'
+      - 'formal/deployment-continuation-linearizability-v1.mjs'
       - 'formal/retained-route-publication-failure-atomicity-v1.mjs'
       - 'verification/formal/retained-route-induction.smt2'
       - '.github/workflows/hot-deploy-contract.yml'
@@ -105,3 +106,13 @@ jobs:
             if(r.permutations!==720 || r.accepted!==12 || r.rejected!==708 || r.negativeControls!==12 || r.positiveAdditional!==2) throw Error("history coverage changed");
             console.log(JSON.stringify(r));
           ' "$RUNNER_TEMP/continuation-history.json"
+      - name: Check bounded concurrent continuation histories (MODEL_ONLY)
+        run: |
+          set -euo pipefail
+          node formal/deployment-continuation-linearizability-v1.mjs --self-test > "$RUNNER_TEMP/continuation-linearizability.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+            if(r.cases!==2520 || r.legal!==1302 || r.illegal!==1218 || r.additional!==4) throw Error("history coverage changed");
+            console.log(JSON.stringify(r));
+          ' "$RUNNER_TEMP/continuation-linearizability.json"
