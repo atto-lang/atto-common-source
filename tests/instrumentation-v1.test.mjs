@@ -32,7 +32,7 @@ const check = (e = envelope(), opts = {}) => verifyArtifact({envelope: e, truste
 
 test('contract is explicitly source-level; no backend execution credit', () => {
   assert.equal(contract.status, 'CONTRACT_ONLY_NO_BACKEND_EXECUTION_CREDIT');
-  assert.deepEqual(contract.backend_ids, ['java-graal', 'llvm', 'dotnet', 'wasm', 'cranelift']);
+  assert.deepEqual(contract.backend_ids, ['java-graal', 'llvm', 'dotnet', 'wasm', 'cranelift', 'forge', 'rust']);
   assert.equal(contract.code_replacement.suspended_continuations, 'pin_original_version');
   assert.equal(contract.security.signature_does_not_grant_authorization, true);
 });
@@ -95,4 +95,28 @@ test('canonical JSON insensitive to insertion order; rejects NaN/unsafe integers
   assert.equal(canonicalJson({z: 2, a: 1}), canonicalJson({a: 1, z: 2}));
   assert.throws(() => canonicalJson({bad: NaN}));
   assert.throws(() => canonicalJson({bad: Number.MAX_SAFE_INTEGER + 1}));
+});
+
+test('public off/probes/deep modes preserve existing wire semantics and admission', () => {
+  assert.deepEqual(contract.public_mode_to_wire_mode, {off:'OFF', probes:'ON', deep:'DEEP'});
+  for (const [mode, wire] of Object.entries(contract.public_mode_to_wire_mode)) {
+    for (const authorized of [false,true]) {
+      assert.deepEqual(check(envelope(), {mode,authorized}),
+        check(envelope(), {mode:wire,authorized}));
+    }
+  }
+  for (const backend of contract.backend_ids) {
+    const m = manifest(); m.backend = backend;
+    m.capabilities.jit_codegen = false;
+    const binding = {backend,...m.binding};
+    for (const mode of ['off','probes','deep']) {
+      const result = check(envelope(m), {mode,expected:binding});
+      assert.equal(result.accepted, mode !== 'deep', backend+': '+mode);
+      if(result.accepted) assert.equal(result.classification,'SIGNED_CONTRACT_ONLY_NO_EXECUTION_CREDIT');
+    }
+    m.capabilities.aot_probes = false;
+    assert.equal(check(envelope(m), {mode:'probes',expected:binding}).accepted,false);
+  }
+  for(const mode of ['on','ProbeS','off ','Deep','unknown'])
+    assert.equal(check(envelope(),{mode}).accepted,false);
 });

@@ -48,7 +48,10 @@ Keys are the AttoIndex facts-v1 keys. The compiler issues them from its own chec
 | call | `<fn>/site/<n>` of the statement containing the call, plus the callee key |
 | actor / boundary / error / cleanup | the statement site key at which it occurs |
 
-A hook with **no static entity**, such as the implicit empty `else`, uses the positional form `<unit>::<fn>@<line>:<col>#<kind>[.<detail>]`. It must be reported as `unmapped`, never guessed.
+A hook with **no static entity**, such as the implicit empty `else` or a cleanup or catch event, uses a **synthetic** form. It is always reported as `unmapped` and never matched to the inventory. Two spellings are valid:
+
+- the event form `<unit>::<fn>/coverage/<n>` (preferred): `n` is the per-body hook-event ordinal, counted in check order;
+- the positional form `<unit>::<fn>@<line>:<col>#<kind>[.<detail>]`.
 
 ### 2.2 Enumeration rule
 
@@ -143,13 +146,21 @@ Each compiler prints its manifest with `attoc --instrument-capabilities` (schema
   "contract": "atto.tool-hooks.v1",
   "tools": {
     "index":    {"modes": ["aot"], "level": "L2"},
-    "coverage": {"modes": ["aot"], "level": "L2"},
+    "coverage": {"modes": ["aot"], "level": "L1"},
     "profiler": {"modes": [], "level": "L0"}
   },
   "hooks": {"fn.enter": "supported", "stmt": "supported", "branch.else_implicit": "supported",
             "alloc": "unsupported"}
 }
 ```
+
+A hook's value is either one status (`supported`, `unsupported` or `partial`) that applies to every tool, or a per-tool map of statuses, looked up by tool name and then `"*"`. A hook that is absent, or has no entry for the tool, counts as `unsupported` (I8). Use the map when one compiler path emits the hook for one tool but not another. For example, the rs backend indexes `throw` sites but refuses throwing programs under coverage:
+
+```json
+"error.throw": {"index": "supported", "coverage": "unsupported", "*": "unsupported"}
+```
+
+L2 for a tool counts only hooks whose status for that tool is `supported`.
 
 | Level | Meaning | Evidence the checker requires |
 | --- | --- | --- |

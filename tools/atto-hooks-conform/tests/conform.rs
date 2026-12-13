@@ -37,13 +37,24 @@ fn guard_keyed_map_reaches_l2() {
 }
 
 #[test]
-fn non_inventory_branch_keys_stay_l1() {
+fn synthetic_event_keys_are_unmapped_not_errors() {
+    // The older #897 map keyed *branch arms* as `fn/coverage/N`. That spelling is
+    // valid only for hooks with no static entity, so arms lose their L2 join:
+    // they count as unmapped. The adopted compiler keys arms by guard.
     let (r, ok) = check_map(&json("pay.map.json"), &inventory(&fx("pay.facts.jsonl")).unwrap());
-    assert!(!ok);
-    assert_eq!(r["level"], "L1");
-    let errs: Vec<&str> = r["errors"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-    assert!(errs.iter().all(|e| e.contains("/coverage/")), "{errs:?}");
-    assert_eq!(errs.len(), 5);
+    assert!(ok, "{r:#}");
+    assert_eq!(r["by_kind"]["branch"]["positional"], 5, "all five arms unmapped: {r:#}");
+    assert!(is_synthetic_event_key("sign/1/coverage/6") && !is_synthetic_event_key("sign/1/coverage/06"));
+}
+
+#[test]
+fn adopted_compiler_keys_arms_by_guard() {
+    // atto-source.rs adopt/tool-hooks-v1: arms `fn/g<n>`, implicit else synthetic.
+    let (r, ok) = check_map(&json("sign-adopted.map.json"), &inventory(&fx("sign-adopted.facts.jsonl")).unwrap());
+    assert!(ok, "{r:#}");
+    assert_eq!(r["level"], "L2");
+    assert_eq!(r["by_kind"]["branch"]["keyed"], 2);
+    assert_eq!(r["by_kind"]["branch"]["positional"], 1);
 }
 
 #[test]
@@ -100,4 +111,39 @@ fn every_catalogue_hook_is_consumed_and_well_formed() {
         assert!(req.iter().all(|t| tools.contains(&t.as_str().unwrap())), "{h}");
         assert!(matches!(d["site"].as_str(), Some("function" | "statement" | "guard" | "positional")), "{h}");
     }
+}
+
+#[test]
+fn per_tool_hook_status() {
+    let mut m = json("rs-capabilities.json");
+    // A hook supported for index only keeps index at L2 but blocks coverage L2.
+    m["hooks"]["error.throw"] = serde_json::json!({"index": "supported", "coverage": "unsupported", "*": "unsupported"});
+    m["tools"]["coverage"] = serde_json::json!({"modes": ["aot"], "level": "L1"});
+    let (r, ok) = check_capabilities(&m);
+    assert!(ok, "{r:#}");
+    assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L1");
+    assert!(r["tools"]["coverage"]["missing_required_hooks"].to_string().contains("error.throw"), "{r:#}");
+    // Claiming coverage L2 with it is refused.
+    m["tools"]["coverage"]["level"] = Value::from("L2");
+    let (_, ok) = check_capabilities(&m);
+    assert!(!ok);
+    // "*" is the fallback; unknown tools and bad statuses in the map are refused.
+    m["tools"]["coverage"]["level"] = Value::from("L1");
+    m["hooks"]["error.throw"] = serde_json::json!({"*": "supported"});
+    m["hooks"]["stmt"] = serde_json::json!({"warp": "supported", "index": "maybe"});
+    let (r, ok) = check_capabilities(&m);
+    assert!(!ok);
+    let s = r["errors"].to_string();
+    assert!(s.contains("unknown tool 'warp'") && s.contains("stmt'.index"), "{s}");
+    assert!(!r["tools"]["index"]["missing_required_hooks"].to_string().contains("error.throw"), "{r:#}");
+}
+
+#[test]
+fn rs_manifest_is_honest_about_the_coverage_profile() {
+    // Real `attoc --instrument-capabilities` output: throwing/cleanup programs are
+    // refused under coverage, so coverage is L1 while index stays L2.
+    let (r, ok) = check_capabilities(&json("rs-capabilities-honest.json"));
+    assert!(ok, "{r:#}");
+    assert_eq!(r["tools"]["index"]["manifest_supports"], "L2");
+    assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L1");
 }
