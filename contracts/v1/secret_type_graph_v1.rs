@@ -93,3 +93,43 @@ fn negative_controls_detect_shallow_and_unknown_public_mutations() {
     assert!(ordinary_sink_allowed(classify(&chain, erased)[0]));
     assert!(!ordinary_sink_allowed(classify(&chain, unknown_seed)[0]));
 }
+
+#[test]
+fn adding_constituent_edges_never_reduces_restrictions() {
+    let (mut additions, mut roots, mut strict) = (0, 0, 0);
+    for mask in 0..512 {
+        let edges = std::array::from_fn::<_, 3, _>(|i| std::array::from_fn::<_, 3, _>(|j| mask & (1 << (i * 3 + j)) != 0));
+        for encoded in 0..27 {
+            let seed = [CLASSES[encoded % 3], CLASSES[encoded / 3 % 3], CLASSES[encoded / 9 % 3]];
+            let before = classify(&edges, seed);
+            for bit in 0..9 {
+                if mask & (1 << bit) != 0 { continue; }
+                let mut expanded = edges;
+                expanded[bit / 3][bit % 3] = true;
+                let after = classify(&expanded, seed);
+                additions += 1;
+                for i in 0..3 {
+                    assert!(after[i] >= before[i]);
+                    if after[i] > before[i] { strict += 1; }
+                    roots += 1;
+                }
+            }
+        }
+    }
+    assert_eq!((additions, roots, strict), (62208, 186624, 12288));
+    println!("HOST_MODEL_ONLY additions={additions} roots={roots} strict={strict}");
+}
+
+#[test]
+fn erased_constituent_is_not_an_authorized_public_projection() {
+    let seed = [Class::Secret, Class::Public, Class::Public];
+    let mut graph = [[false; 3]; 3];
+    graph[1][0] = true;
+    assert_eq!(classify(&graph, seed)[1], Class::Secret);
+    // Removing an edge without proof can manufacture a public label. When
+    // metadata is incomplete, the affected node must instead be Unknown.
+    graph[1][0] = false;
+    assert_eq!(classify(&graph, seed)[1], Class::Public);
+    let incomplete = [Class::Secret, Class::Unknown, Class::Public];
+    assert!(!ordinary_sink_allowed(classify(&graph, incomplete)[1]));
+}
