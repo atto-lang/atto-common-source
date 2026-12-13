@@ -8,18 +8,25 @@
 // Does not model rejected operations or prove instrumentation completeness.
 import {readFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
+export function validateEvent(e) {
+  const id=x=>typeof x==="string"&&x.length>0;
+  const nat=x=>Number.isSafeInteger(x)&&x>0;
+  const keys={publish:["image"],retire:["image"],unload:["image"],begin:["slot","generation","image"],park:["slot","generation","epoch"],register:["slot","generation","epoch","callback"],wake:["slot","generation","epoch","callback"],ack:["slot","generation","epoch","callback"],cancel:["slot","generation"],finish:["slot","generation"],cleanup_failed:["slot","generation"],release:["slot","generation"]};
+  if(!e||typeof e!=="object"||Array.isArray(e)||!Object.hasOwn(e,"op")||typeof e.op!=="string"||!Object.hasOwn(keys,e.op))return "unknown event";
+  if(Object.keys(e).length!==keys[e.op].length+1||keys[e.op].some(k=>!Object.hasOwn(e,k)))return "event fields";
+  if(keys[e.op].includes("image")&&!id(e.image))return "image identity";
+  if(keys[e.op].includes("slot")&&(!id(e.slot)||!nat(e.generation)))return "frame identity";
+  if(keys[e.op].includes("epoch")&&!nat(e.epoch))return "wake epoch";
+  if(keys[e.op].includes("callback")&&!id(e.callback))return "callback identity";
+  return null;
+}
 export function replay(events) {
   if (!Array.isArray(events)) throw Error("expected event array");
   const images=new Map(), frames=new Map(), generations=new Map();
   let route=null;
-  const id=x=>typeof x==="string"&&x.length>0;
-  const nat=x=>Number.isSafeInteger(x)&&x>0;
-  const keys={publish:["image"],retire:["image"],unload:["image"],begin:["slot","generation","image"],park:["slot","generation","epoch"],register:["slot","generation","epoch","callback"],wake:["slot","generation","epoch","callback"],ack:["slot","generation","epoch","callback"],cancel:["slot","generation"],finish:["slot","generation"],cleanup_failed:["slot","generation"],release:["slot","generation"]};
   for(let i=0;i<events.length;i++){
     const e=events[i], fail=why=>{throw Error(`event ${i}: ${why}`)};
-    if(!e||typeof e!=="object"||Array.isArray(e)||!Object.hasOwn(keys,e.op))fail("unknown event");
-    if(Object.keys(e).length!==keys[e.op].length+1||keys[e.op].some(k=>!Object.hasOwn(e,k)))fail("event fields");
-    if(["publish","retire","unload","begin"].includes(e.op)&&!id(e.image))fail("image identity");
+    const malformed=validateEvent(e);if(malformed)fail(malformed);
     if(e.op==="publish"){
       if(images.has(e.image))fail("image identity reused");
       images.set(e.image,{retired:false,unloaded:false,pins:0});route=e.image;continue;
@@ -31,7 +38,6 @@ export function replay(events) {
       else {if(!im.retired||im.pins!==0)fail("image still retained");im.unloaded=true;}
       continue;
     }
-    if(!id(e.slot)||!nat(e.generation))fail("frame identity");
     if(e.op==="begin"){
       const im=images.get(e.image);
       if(frames.has(e.slot)||e.generation<=(generations.get(e.slot)??0)||route!==e.image||!im||im.retired||im.unloaded)fail("invalid admission");
@@ -40,8 +46,6 @@ export function replay(events) {
     }
     const f=frames.get(e.slot);
     if(!f||f.generation!==e.generation)fail("stale frame");
-    if(["park","register","wake","ack"].includes(e.op)&&!nat(e.epoch))fail("wake epoch");
-    if(["register","wake","ack"].includes(e.op)&&!id(e.callback))fail("callback identity");
     switch(e.op){
       case "park":
         if(f.phase!=="running"||f.cancel||f.callbacks.size||e.epoch!==f.epoch+1)fail("invalid park");
