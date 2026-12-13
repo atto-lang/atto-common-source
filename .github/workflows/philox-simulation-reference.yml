@@ -13,7 +13,12 @@ permissions:
 jobs:
   reference:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        opt: [0, 2]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -21,20 +26,23 @@ jobs:
           persist-credentials: false
       - name: Exact head and differential test
         env:
+          CC: ${{ matrix.cc }}
+          OPT: ${{ matrix.opt }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test -z "$(git status --porcelain)"
           git rev-parse 'HEAD^{tree}'
-          gcc --version
+          "$CC" --version
           node --version
-          gcc -std=c11 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=all contracts/v1/philox_simulation_v1.c -o "$RUNNER_TEMP/philox"
+          "$CC" -std=c11 -Wall -Wextra -Werror "-O$OPT" -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie contracts/v1/philox_simulation_v1.c -o "$RUNNER_TEMP/philox"
           "$RUNNER_TEMP/philox" > "$RUNNER_TEMP/philox-output.txt"
           node contracts/v1/philox_simulation_v1.mjs "$RUNNER_TEMP/philox-output.txt"
           echo EVIDENCE_SCOPE=HOST_ONLY
           echo GUEST_CONFORMANCE=NOT_EXECUTED
       - name: Verify mathematical lemmas and negative controls (HOST_ONLY)
+        if: matrix.cc == 'gcc' && matrix.opt == 2
         run: |
           set -euo pipefail
           sudo apt-get update
