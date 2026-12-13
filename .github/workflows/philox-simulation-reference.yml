@@ -8,6 +8,7 @@ on:
       - 'contracts/v1/philox_stream_reference.c'
       - 'contracts/v1/philox_stream_proof.smt2'
       - 'contracts/v1/philox_cursor_arithmetic.mjs'
+      - 'contracts/v1/philox_cursor_full_width.smt2'
       - 'contracts/v1/PhiloxSimulationReference.java'
       - 'contracts/v1/philox_jvm_word_proof.smt2'
       - '.github/workflows/philox-simulation-reference.yml'
@@ -71,6 +72,10 @@ jobs:
           cat "$RUNNER_TEMP/stream-smt.txt"
           printf '%s\n' unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/stream-expected.txt"
           diff -u "$RUNNER_TEMP/stream-expected.txt" "$RUNNER_TEMP/stream-smt.txt"
+          z3 -smt2 contracts/v1/philox_cursor_full_width.smt2 > "$RUNNER_TEMP/cursor-smt.txt"
+          cat "$RUNNER_TEMP/cursor-smt.txt"
+          printf '%s\n' unsat unsat unsat unsat sat sat > "$RUNNER_TEMP/cursor-expected.txt"
+          diff -u "$RUNNER_TEMP/cursor-expected.txt" "$RUNNER_TEMP/cursor-smt.txt"
           z3 -smt2 contracts/v1/philox_jvm_word_proof.smt2 > "$RUNNER_TEMP/jvm-word-smt.txt"
           cat "$RUNNER_TEMP/jvm-word-smt.txt"
           printf '%s\n' unsat unsat unsat sat sat > "$RUNNER_TEMP/jvm-word-expected.txt"
