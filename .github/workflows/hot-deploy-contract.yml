@@ -114,7 +114,7 @@ jobs:
           node --input-type=module -e '
             import fs from "node:fs";
             const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
-            if(r.cases!==2520 || r.legal!==1302 || r.illegal!==1218 || r.additional!==4) throw Error("history coverage changed");
+            if(r.cases!==2520 || r.legal!==1302 || r.illegal!==1218 || r.additional!==4 || r.outcomeCases!==720 || r.outcomeLegal!==146 || r.outcomeIllegal!==574 || r.outcomeControls!==8) throw Error("history coverage changed");
             console.log(JSON.stringify(r));
           ' "$RUNNER_TEMP/continuation-linearizability.json"
       - name: Explore worker claims and cleanup quarantine (MODEL_ONLY)
