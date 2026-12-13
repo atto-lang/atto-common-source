@@ -34,19 +34,21 @@ test('1% of sequential keys routes to the candidate', () => {
 
 // Host restatement of std/deployment.atto CohortRouting.
 class Cohort {
-  constructor(stable) { this.stable = stable; this.candidate = 0; this.bps = 0; this.epoch = 1; }
+  constructor(stable) { this.stable = stable; this.candidate = 0; this.bps = 0; this.epoch = 1; this.migrates = false; }
   member(b) { return this.candidate && b >= 0 && b < 10000 && b < this.bps ? this.candidate : this.stable; }
   restart(b) { return this.member(b); }
-  stage(img, ok) { if (this.candidate) return 4; if (img < 1 || img === this.stable || !ok) return 2; this.candidate = img; return 0; }
+  stage(img, ok) { if (this.candidate) return 4; if (img < 1 || img === this.stable || !ok) return 2; this.candidate = img; this.migrates = false; return 0; }
+  stageMigrating(img, ok, derivable) { if (this.candidate) return 4; if (img < 1 || img === this.stable || !ok || !derivable) return 2; this.candidate = img; this.migrates = true; return 0; }
   setTraffic(bps, e) {
     if (bps < 0 || bps > 10000) return 7; if (e !== this.epoch) return 3; if (bps > 0 && !this.candidate) return 5;
+    if (this.migrates && ((bps !== 0 && bps !== 10000) || bps < this.bps)) return 9;
     this.bps = bps; this.epoch++; return 0;
   }
   promote(e) {
     if (e !== this.epoch) return 3; if (!this.candidate) return 5; if (this.bps !== 10000) return 4;
-    this.stable = this.candidate; this.candidate = 0; this.bps = 0; this.epoch++; return 0;
+    this.stable = this.candidate; this.candidate = 0; this.migrates = false; this.bps = 0; this.epoch++; return 0;
   }
-  abort(e) { if (e !== this.epoch) return 3; if (!this.candidate) return 5; if (this.bps !== 0) return 4; this.candidate = 0; this.epoch++; return 0; }
+  abort(e) { if (e !== this.epoch) return 3; if (!this.candidate) return 5; if (this.bps !== 0) return 4; this.candidate = 0; this.migrates = false; this.epoch++; return 0; }
 }
 
 test('canary, restart seam, rollback and promote decisions', () => {
@@ -83,9 +85,27 @@ test('stdlib modules expose the contract entry points', () => {
     assert.ok(core.includes(`${hi}, ${lo}`) || core.includes(`, ${lo})`), hex);
   }
   const std = readFileSync(new URL('../stdlib/std/deployment.atto', import.meta.url), 'utf8');
-  for (const m of ['set_traffic', 'promote', 'abort', 'stage']) assert.match(std, new RegExp(`mtd \\(mut self: CohortRouting\\) ${m}\\(`));
+  for (const m of ['set_traffic', 'promote', 'abort', 'stage', 'stage_migrating']) assert.match(std, new RegExp(`mtd \\(mut self: CohortRouting\\) ${m}\\(`));
   assert.match(std, /pub restart_image\(int bucket\): int/);
   const alloc = readFileSync(new URL('../stdlib/alloc/code_lease.atto', import.meta.url), 'utf8');
   for (const m of ['acquire_lease', 'release_lease', 'add_reference', 'drop_reference', 'retire'])
     assert.match(alloc, new RegExp(`mtd \\(mut self: CodeImageLedger\\) ${m}\\(`));
+});
+
+test('schema-changing candidate is promote-all or abort-before-routing (status 9)', () => {
+  const c = new Cohort(1);
+  assert.equal(c.stageMigrating(2, true, false), 2);    // not derivable
+  assert.equal(c.stageMigrating(2, true, true), 0);
+  assert.equal(c.setTraffic(100, 1), 9);                 // no partial canary
+  assert.equal(c.epoch, 1);                              // refused calls do not advance
+  assert.equal(c.abort(1), 0);                           // abort before routing is fine
+  assert.equal(c.stageMigrating(2, true, true), 0);
+  assert.equal(c.setTraffic(10000, 2), 0);               // promote-all
+  assert.equal(c.setTraffic(0, 3), 9);                   // migrated members cannot go back
+  assert.equal(c.setTraffic(5000, 3), 9);
+  assert.equal(c.restart(0), 2);                         // restarts land on the new schema
+  assert.equal(c.promote(3), 0);
+  assert.equal(c.stable, 2);
+  assert.equal(c.stage(3, true), 0);                     // a later code-only candidate canaries normally
+  assert.equal(c.setTraffic(100, 4), 0);
 });
