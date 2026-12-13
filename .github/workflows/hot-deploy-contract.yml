@@ -15,6 +15,7 @@ on:
       - 'formal/deployment-route-frame-lease-interleavings-v1.mjs'
       - 'formal/deployment-cancel-physical-quiescence-v1.mjs'
       - 'formal/deployment-wake-epoch-v1.mjs'
+      - 'formal/deployment-continuation-history-v1.mjs'
       - 'formal/retained-route-publication-failure-atomicity-v1.mjs'
       - 'verification/formal/retained-route-induction.smt2'
       - '.github/workflows/hot-deploy-contract.yml'
@@ -94,3 +95,13 @@ jobs:
           { for i in {1..8}; do echo unsat; done; for i in {1..4}; do echo sat; done; } > "$RUNNER_TEMP/route-induction.expected"
           diff -u "$RUNNER_TEMP/route-induction.expected" "$RUNNER_TEMP/route-induction.actual"
           cat "$RUNNER_TEMP/route-induction.actual"
+      - name: Replay serialized continuation histories (SYNTHETIC_ONLY)
+        run: |
+          set -euo pipefail
+          node formal/deployment-continuation-history-v1.mjs --self-test > "$RUNNER_TEMP/continuation-history.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+            if(r.permutations!==720 || r.accepted!==12 || r.rejected!==708 || r.negativeControls!==12 || r.positiveAdditional!==2) throw Error("history coverage changed");
+            console.log(JSON.stringify(r));
+          ' "$RUNNER_TEMP/continuation-history.json"
