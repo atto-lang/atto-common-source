@@ -40,16 +40,20 @@ also fail closed on arithmetic and sizing overflow, because a wrapped index or
 a truncated allocation size re-enters the safety proof as a valid-looking but
 wrong bound.
 
-- **Integer overflow.** In the safe subset, signed and unsigned integer
-  arithmetic that exceeds the target width must trap or be rejected at
-  compile time where the range is statically known — never wrap silently into
-  an index, length, generation ID or pointer offset. The native checked
+- **Integer overflow.** For ordinary checked integer arithmetic, each
+  intermediate result must fit the declared width. Canonical signed-i64
+  runtime overflow is a typed ArithmeticOverflowError throw; constant overflow
+  is a compile-time rejection. Never silently wrap into an index, length,
+  generation ID or pointer offset. Explicit bit-pattern operations and any
+  separately specified numeric profile are not a license to bypass sizing
+  and provenance checks. Other integer widths need their own contract. The native checked
   arithmetic stack (`atto-source.llvm` #2118) and the i64 root-task source
   contract (`atto-source.rs/docs/ROOT_TASK_I64_SOURCE_V1.md`) are the current
   per-backend evidence; both backends owe the same admitted semantics.
 - **Allocation-size overflow.** Element count times element size (and any
-  capacity growth factor) must be checked in the widest index type before the
-  allocator call. An overflowed size must reject or trap, not allocate a
+  capacity growth factor) must use a checked multiply and checked conversion
+  to the allocator's size type before the allocator call. Widening alone is
+  insufficient if the product may exceed the widened type. An overflowed size must reject or trap, not allocate a
   smaller buffer that later passes bounds checks against the wrong length.
   Arena region sizing and collection growth paths are included.
 - **Unsafe FFI boundaries.** Every admitted `unsafe`/FFI edge is an audit
@@ -86,7 +90,7 @@ wrong bound.
 | No collector | IR audit, allowed-runtime ABI audit, whole linked image/transitive FFI audit, executed binary without any tracing runtime or GC calls | State explicitly that host GC can run; prove guest resources do not depend on it |
 | Allocation | Allocator trace/counters, bytes and allocations per tick; no allocations in declared realtime no-alloc regions after startup | JFR/allocation profiler, bytes per tick after warmup, GC CPU and pauses |
 | Ownership | Positive/negative move/borrow/drop cases; ASan/UBSan/TSan as applicable; crash/cancel/unwind/FFI/actor stress | Equivalent language-level cases plus actual Graal/JVM/AOT execution and reachability/cleanup stress |
-| Overflow | Checked-arithmetic cases at width boundaries; allocation-size overflow rejects before the allocator call; FFI truncation cases at i64↔native widths | Same boundary cases under Graal/JVM/AOT; UBSan overflow diagnostics where applicable |
+| Overflow | Checked-arithmetic cases at width boundaries; allocation-size overflow rejects before the allocator call; FFI truncation cases at i64↔native widths | Same boundary cases under Graal/JVM/AOT; typed overflow and no allocator call on sizing rejection |
 | Concurrency | Stale-handle, ABA, lease, mailbox, cancellation and actor quiescence tests; scheduler stress | Actor carrier/continuation, shared-state and logical vs physical heap boundary tests |
 | Performance | Equivalent optimized C++20 and Rust baselines, native `-O3` and controlled PGO/LTO/SIMD settings | Same workloads, optimized Graal profiles; cold startup and warmed steady state reported separately |
 | Game workload | Deterministic fixed-tick 11v11/physics/ECS benchmark; 1k–100k entity scale tests with documented algorithms | Identical source workload/semantics, allocation-free tick feasibility and p99/p99.9 pause measurements |
