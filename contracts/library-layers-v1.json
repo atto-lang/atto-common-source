@@ -349,6 +349,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/timeseries_bounds.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/u32_endian.atto",
       "layer": "core",
       "imports": [],
@@ -376,7 +385,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/net/http_policy.atto",
+      "path": "stdlib/net/http3_frames.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -385,7 +394,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/net/http3_frames.atto",
+      "path": "stdlib/net/http_policy.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -454,7 +463,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/std/crypto_envelope.atto",
+      "path": "stdlib/std/crypto.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -463,7 +472,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/std/crypto.atto",
+      "path": "stdlib/std/crypto_envelope.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -555,20 +564,20 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/std/net/udp_stream_budget.atto",
-      "layer": "std",
-      "imports": [],
-      "capabilities": [
-        "allocator"
-      ],
-      "execution": "NOT_EXECUTED"
-    },
-    {
       "path": "stdlib/std/net/udp.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
         "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/net/udp_stream_budget.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator"
       ],
       "execution": "NOT_EXECUTED"
     },
