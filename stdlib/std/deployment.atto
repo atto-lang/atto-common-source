@@ -17,13 +17,18 @@
 //
 // Status codes (identical to the native ABI):
 //   0 OK, 2 INCOMPATIBLE, 3 STALE_EPOCH, 4 BUSY, 5 NO_CANDIDATE,
-//   7 INVALID_ARGUMENT, 8 RESOURCE_LIMIT
+//   7 INVALID_ARGUMENT, 8 RESOURCE_LIMIT, 9 ROLLBACK_UNAVAILABLE
+//
+// A schema-changing candidate (stage_migrating) has no reverse migrator in
+// v1: it is promote-all or abort-before-routing. Partial traffic, or less
+// traffic once members migrated, returns 9 (atto-spec #662 s5, #680).
 import module route from "stdlib/core/deploy_route.atto";
 
 define class CohortRouting as
   private let mut int stable_image = 0;
   private let mut int candidate_image = 0;   // 0 = no candidate
   private let mut int candidate_bps = 0;
+  private let mut bool candidate_migrates = false;
   private let mut int epoch = 1;
 
   constructor(int stable) {
@@ -74,6 +79,22 @@ pub mtd (mut self: CohortRouting) stage(int image, bool compatible): int {
     return 2;
   fi
   self.candidate_image = image;
+  self.candidate_migrates = false;
+  return 0;
+}
+
+// Stage a candidate whose state schema differs. `derivable` is the caller's
+// verified derived-migration result (same name+type carried, constant
+// initializers for new fields, nothing removed/renamed/retyped).
+pub mtd (mut self: CohortRouting) stage_migrating(int image, bool compatible, bool derivable): int {
+  if self.candidate_image != 0 then
+    return 4;
+  fi
+  if image < 1 || image == self.stable_image || compatible == false || derivable == false then
+    return 2;
+  fi
+  self.candidate_image = image;
+  self.candidate_migrates = true;
   return 0;
 }
 
@@ -90,6 +111,9 @@ pub mtd (mut self: CohortRouting) set_traffic(int bps, int expected): int {
   val next = route.deploy_generation_next(self.epoch);
   if next < 0 then
     return 8;
+  fi
+  if self.candidate_migrates && ((bps != 0 && bps != 10000) || bps < self.candidate_bps) then
+    return 9;
   fi
   self.candidate_bps = bps;
   self.epoch = next;
@@ -113,6 +137,7 @@ pub mtd (mut self: CohortRouting) promote(int expected): int {
   fi
   self.stable_image = self.candidate_image;
   self.candidate_image = 0;
+  self.candidate_migrates = false;
   self.candidate_bps = 0;
   self.epoch = next;
   return 0;
@@ -134,6 +159,7 @@ pub mtd (mut self: CohortRouting) abort(int expected): int {
     return 8;
   fi
   self.candidate_image = 0;
+  self.candidate_migrates = false;
   self.epoch = next;
   return 0;
 }

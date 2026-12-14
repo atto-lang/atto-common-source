@@ -33,10 +33,32 @@ canary, the stable image otherwise and after rollback. The descriptor's
 parent CONTROL contract identity is part of compatibility, so a candidate
 that would break the seam is refused at staging.
 
+## State schema changes
+
+A candidate with a different state schema (same DATA protocol and parent
+CONTROL contract) may stage only with a **derived migration** (atto-spec
+#662 §3, #684):
+
+- a field with the same name and type is carried;
+- a newly added field takes its compile-time constant initializer;
+- a removed or renamed field (renames are never inferred from spelling), a
+  retyped field, a new field without a constant initializer, and any change
+  to a field's linear/resource classification are refused (INCOMPATIBLE).
+  Linear or resource fields are never defaulted.
+
+The migration runs on the actor's own lane between turns, into a fresh heap
+of the same incarnation, and is published together with the new code (the
+per-actor commit point of atto-spec #680). Failure keeps the old heap and
+route. With no reverse migrator the candidate is **promote-all or
+abort-before-routing**: `set_traffic` with partial traffic, or reducing
+traffic once members migrated, returns `9 ROLLBACK_UNAVAILABLE` (#662 §5).
+`CohortRouting.stage_migrating` models this.
+
 ## Status codes (shared by every backend's native ABI)
 
 `0 OK, 1 INVALID_ARTIFACT, 2 INCOMPATIBLE, 3 STALE_EPOCH, 4 BUSY,
-5 NO_CANDIDATE, 6 BAD_MEMBER, 7 INVALID_ARGUMENT, 8 RESOURCE_LIMIT`
+5 NO_CANDIDATE, 6 BAD_MEMBER, 7 INVALID_ARGUMENT, 8 RESOURCE_LIMIT,
+9 ROLLBACK_UNAVAILABLE`
 
 ## Evidence
 
