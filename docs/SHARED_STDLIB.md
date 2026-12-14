@@ -20,8 +20,10 @@ mechanics.
      `stdlib/<layer>/<domain>/<unit>.atto` (for example
      `stdlib/core/policy/mem.atto` or `stdlib/std/net/udp.atto`). The layer
      always comes first. Names are lowercase identifiers of at most 64 bytes.
-   * `output` is the compiler's existing path for the unit, anywhere under its
-     `stdlib/` or `library/` tree, with the same file name as `source`.
+   * `output` is the compiler's existing path for the unit under its
+     `stdlib/`, `library/`, `core/`, or `alloc/` tree, with the same file name
+     as `source`. A top-level `core/` or `alloc/` path must match the
+     upstream layer.
      Adopting a unit never moves or renames a backend file, and the
      compiler's registry keeps deciding import selectors.
 2. If an existing flat module has backend-only exports, move those declarations
@@ -72,7 +74,7 @@ cargo run --locked --manifest-path "$T" -- --compiler . audit \
 ## Share ratio
 
 `ratio` counts code lines (non-blank, not a `//` comment) in the compiler's
-`stdlib/` and `library/` trees. Lines that come verbatim from a pinned,
+library roots. Lines that come verbatim from a pinned,
 non-variant unit are shared. Everything else is backend-local, including
 extension bodies and whole-file variants. A checkout whose lock does not
 verify has no ratio. `--min` fails the run below a floor. `--list N` prints the
@@ -86,6 +88,13 @@ backend-local. `--minimum PERCENT` applies to the first series, retaining
 the existing floor when the `.atto`-only report is added. Use the audit for
 reproducible CI coverage and the line ratio to prioritize which files to
 share next.
+
+Set the reusable workflow input `compare_base: true` once a compiler is
+ready to enforce its existing coverage. For pull requests and merge queues
+it compares both byte series by layer against GitHub's exact base commit.
+This permits first adoption against a base without a lock. A pinned layer
+cannot disappear or lose share while the comparison is enabled. The CLI
+accepts `--baseline REV` for the same comparison locally.
 
 ## Explicit backend variants
 

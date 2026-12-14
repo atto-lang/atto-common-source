@@ -205,11 +205,12 @@ fn audit_uses_committed_bytes_and_enforces_trusted_upstream_and_layer_floor() {
         "pin",
     ]);
     write(&f.compiler.join(OUTPUT), b"wrong working copy\n");
-    let audit_at = |upstream_ref, minimum| {
+    let audit_at = |upstream_ref, minimum, baseline| {
         audit::run(
             &f.compiler,
             audit::Options {
                 revision: "HEAD",
+                baseline,
                 upstream: Some(&f.upstream),
                 upstream_ref: Some(upstream_ref),
                 require_lock: true,
@@ -217,7 +218,7 @@ fn audit_uses_committed_bytes_and_enforces_trusted_upstream_and_layer_floor() {
             },
         )
     };
-    let report = audit_at("HEAD", None).unwrap();
+    let report = audit_at("HEAD", None, None).unwrap();
     assert!(report.contains("core files=1 shared_files=1"));
     assert!(report
         .lines()
@@ -225,14 +226,31 @@ fn audit_uses_committed_bytes_and_enforces_trusted_upstream_and_layer_floor() {
     assert!(report.contains("std files=0"));
     assert!(report.contains("atto_only_alloc files=1 shared_files=0"));
     assert!(report.contains("atto_only_core files=1 shared_files=1"));
-    assert!(audit_at("prior", None)
+    assert!(audit_at("prior", None, None)
         .unwrap_err()
         .0
         .contains("outside trusted upstream"));
-    assert!(audit_at("HEAD", Some(50))
+    assert!(audit_at("HEAD", Some(50), None)
         .unwrap_err()
         .0
         .contains("50% in alloc"));
+    let unchanged = audit_at("HEAD", None, Some("HEAD")).unwrap();
+    assert!(unchanged.contains("baseline_atto_only_core files=1 shared_files=1"));
+    write(&f.compiler.join("core/added.atto"), b"local growth\n");
+    git(&["add", "core/added.atto"]);
+    git(&[
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "add local core source",
+    ]);
+    assert!(audit_at("HEAD", None, Some("HEAD^"))
+        .unwrap_err()
+        .0
+        .contains("coverage regressed in core"));
     git(&["add", OUTPUT]);
     git(&[
         "-c",
@@ -243,7 +261,7 @@ fn audit_uses_committed_bytes_and_enforces_trusted_upstream_and_layer_floor() {
         "-qm",
         "drift",
     ]);
-    assert!(audit_at("HEAD", None)
+    assert!(audit_at("HEAD", None, None)
         .unwrap_err()
         .0
         .contains("out of date"));
@@ -557,6 +575,7 @@ fn outputs_stay_in_compiler_library_trees_and_keep_the_file_name() {
         "stdlib/policy/core/mem.atto",
         "library/atto.core/mem.atto",
         "stdlib/mem.atto",
+        "core/mem.atto",
     ] {
         assert!(valid_output(s, ok), "{ok}");
     }
@@ -568,9 +587,25 @@ fn outputs_stay_in_compiler_library_trees_and_keep_the_file_name() {
         "stdlib//mem.atto",
         "/stdlib/mem.atto",
         "mem.atto",
+        "alloc/mem.atto",
     ] {
         assert!(!valid_output(s, bad), "{bad}");
     }
+}
+
+#[test]
+fn native_root_unit_syncs_at_its_existing_path() {
+    let f = Fixture::new();
+    let output = "core/cmp.atto";
+    f.lock(json!([{"source": SOURCE, "output": output}]));
+    f.sync().unwrap();
+    assert_eq!(fs::read(f.compiler.join(output)).unwrap(), CANONICAL);
+
+    write(&f.compiler.join("alloc/local.atto"), b"local policy\n");
+    let measured = ratio(&f.compiler).unwrap();
+    assert_eq!(measured.shared_units, 1);
+    assert_eq!(measured.shared_lines, 3);
+    assert_eq!(measured.local_files, vec![("alloc/local.atto".into(), 1)]);
 }
 
 #[test]

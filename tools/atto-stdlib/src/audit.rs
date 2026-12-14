@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::{
-    fail, git, git_line, is_git_hash, load_lock, prepare, verify, Error, Mode, Result, LOCK,
+    fail, git, git_line, is_git_hash, load_lock, prepare, verify, Error, Mode, Result,
+    LIBRARY_ROOTS, LOCK,
 };
 
-const ROOTS: [&str; 5] = ["stdlib", "library", "core", "alloc", "vendor/atto-stdlib"];
 const LAYERS: [&str; 4] = ["core", "alloc", "std", "total"];
 
 struct Entry<'a> {
@@ -56,7 +56,7 @@ fn layer(path: &str) -> Option<&'static str> {
     let (root, relative) = path.split_once('/')?;
     let (_, suffix) = relative.rsplit_once('.')?;
     if !matches!(suffix, "atto" | "ores")
-        || !ROOTS[..4].contains(&root)
+        || !LIBRARY_ROOTS.contains(&root)
         || relative
             .split('/')
             .any(|part| matches!(part, "tests" | "fixtures" | "testdata" | "experimental"))
@@ -66,8 +66,10 @@ fn layer(path: &str) -> Option<&'static str> {
     let unprefixed = relative.strip_prefix("policy/").unwrap_or(relative);
     let directory = unprefixed.split('/').next()?;
     Some(match (root, directory) {
-        ("core", _) | (_, "core" | "atto.core" | "ores.core") => "core",
-        ("alloc", _) | (_, "alloc" | "atto.alloc" | "ores.alloc") => "alloc",
+        ("core", _) => "core",
+        ("alloc", _) => "alloc",
+        (_, "core" | "atto.core" | "ores.core") => "core",
+        (_, "alloc" | "atto.alloc" | "ores.alloc") => "alloc",
         _ => "std",
     })
 }
@@ -102,6 +104,11 @@ impl Totals {
             self.files, self.shared_files, self.bytes, self.shared_bytes
         )
     }
+
+    fn below(&self, baseline: &Self) -> bool {
+        u128::from(self.shared_bytes) * u128::from(baseline.bytes.max(1))
+            < u128::from(baseline.shared_bytes) * u128::from(self.bytes.max(1))
+    }
 }
 
 #[derive(Default)]
@@ -112,26 +119,25 @@ struct LayerTotals {
 
 pub struct Options<'a> {
     pub revision: &'a str,
+    pub baseline: Option<&'a str>,
     pub upstream: Option<&'a Path>,
     pub upstream_ref: Option<&'a str>,
     pub require_lock: bool,
     pub minimum: Option<u8>,
 }
 
-pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
-    if options
-        .minimum
-        .is_some_and(|floor| !(1..=100).contains(&floor))
-    {
-        return fail("audit minimum must be between 1 and 100");
-    }
-    if options.upstream_ref.is_some() && options.upstream.is_none() {
-        return fail("--upstream-ref requires --upstream");
-    }
-    let commit = resolve(compiler, options.revision, "commit")?;
-    let tree = resolve(compiler, &commit, "tree")?;
-    let mut args = vec!["--literal-pathspecs", "ls-tree", "-rlz", &commit, "--"];
-    args.extend(ROOTS);
+type Coverage = BTreeMap<&'static str, LayerTotals>;
+
+fn measure(
+    compiler: &Path,
+    commit: &str,
+    options: &Options<'_>,
+    require_lock: bool,
+) -> Result<(String, Coverage)> {
+    let tree = resolve(compiler, commit, "tree")?;
+    let mut args = vec!["--literal-pathspecs", "ls-tree", "-rlz", commit, "--"];
+    args.extend(LIBRARY_ROOTS);
+    args.push("vendor/atto-stdlib");
     let output = String::from_utf8(git(compiler, &args)?)
         .map_err(|_| Error("library tree contains a non-UTF-8 path".into()))?;
     let entries = tree_entries(&output)?;
@@ -179,7 +185,7 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
                 credited.insert(unit.output, unit.source_bytes.len() as u64);
             }
         }
-    } else if options.require_lock || options.minimum.is_some() {
+    } else if require_lock {
         return fail("missing tracked shared stdlib lock");
     } else {
         summary.push_str("ATTO_SHARED_STDLIB no_production_lock\n");
@@ -214,6 +220,26 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
         return fail("pinned output falls outside the tracked library inventory");
     }
 
+    Ok((summary, totals))
+}
+
+pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
+    if options
+        .minimum
+        .is_some_and(|floor| !(1..=100).contains(&floor))
+    {
+        return fail("audit minimum must be between 1 and 100");
+    }
+    if options.upstream_ref.is_some() && options.upstream.is_none() {
+        return fail("--upstream-ref requires --upstream");
+    }
+    let commit = resolve(compiler, options.revision, "commit")?;
+    let (mut summary, totals) = measure(
+        compiler,
+        &commit,
+        &options,
+        options.require_lock || options.minimum.is_some(),
+    )?;
     let mut below_floor = Vec::new();
     for name in LAYERS {
         let status = &totals[name].all;
@@ -231,6 +257,28 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
     }
     for name in LAYERS {
         summary.push_str(&totals[name].atto.describe(&format!("atto_only_{name}")));
+    }
+    if let Some(baseline) = options.baseline {
+        let base = resolve(compiler, baseline, "commit")?;
+        let (baseline_summary, previous) = measure(compiler, &base, &options, false)?;
+        summary.push_str("ATTO_STDLIB_BASELINE\n");
+        summary.push_str(&baseline_summary);
+        let mut regressed = Vec::new();
+        for name in &LAYERS[..3] {
+            let current = &totals[name];
+            let prior = &previous[name];
+            summary.push_str(&prior.all.describe(&format!("baseline_{name}")));
+            summary.push_str(&prior.atto.describe(&format!("baseline_atto_only_{name}")));
+            if current.all.below(&prior.all) || current.atto.below(&prior.atto) {
+                regressed.push(*name);
+            }
+        }
+        if !regressed.is_empty() {
+            return fail(format!(
+                "{summary}shared stdlib coverage regressed in {}",
+                regressed.join(", ")
+            ));
+        }
     }
     if !below_floor.is_empty() {
         return fail(format!(
