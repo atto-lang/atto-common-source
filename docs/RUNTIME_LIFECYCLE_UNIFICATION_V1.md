@@ -44,7 +44,7 @@ at exactly one owner per subsystem.
    a logical continuation rather than blocking the carrier. Backend
    mechanisms (CPS transform, owned-pending unwind, native cancel gate) are
    implementations of that one contract, not competing semantics.
-4. **Supervisor CONTROL** is strictly prioritized over DATA admission and is
+4. **Supervisor CONTROL** is strictly prioritized over new DATA receive dispatch and is
    fenced by incarnation; a CONTROL notice never runs guest handlers.
 5. **Mailman settlement** is per exact lease/incarnation, never by unscoped
    message ID; `send` success means admission only.
@@ -53,12 +53,17 @@ at exactly one owner per subsystem.
 
 Across all subsystems the shared ordering invariant is:
 
-> request → admission → physical execution → cancellation drain →
-> **physical retirement** → resource reuse.
+> request → admission → physical execution → terminal settlement and physical
+> retirement (including cancellation drain when applicable) → resource reuse.
+
+Rejected admission retains the sender's ownership and does not create a running
+turn. Normal completion need not enter cancellation drain. Logical terminal
+settlement is not evidence of physical retirement.
 
 A cancellation *request* is not retirement; retirement is not reuse. Worker
-slots, arena memory, kernel registrations and locks are reclaimed only after
-physical quiescence of the owning actor/tenant (roadmap item 35; see
+slots, arena memory and kernel registrations are reclaimed only after
+physical quiescence of their owning operations; claimed locks remain exclusive
+until lexical cleanup or proven physical retirement, never foreign-thread unlock (roadmap item 35; see
 `runtime-loop-safety-v1.md` "Never reclaim arena/stack memory before physical
 quiescence" and `atto-source.java` #3495 reclamation-gated-on-drain).
 
