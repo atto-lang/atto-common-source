@@ -5,7 +5,7 @@ on:
       - 'formal/forwarding/**'
       - '.github/workflows/forwarding-lean.yml'
   push:
-    branches: ['feat/forwarding-call-elimination-v1-20261209']
+    branches: ['feat/forwarding-call-elimination-v1-20261209', 'feat/forwarding-publication-model-ebf1472']
   workflow_dispatch:
 permissions:
   contents: read
