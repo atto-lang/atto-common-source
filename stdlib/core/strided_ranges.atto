@@ -1,0 +1,19 @@
+// Allocation-free bounded 1D element-index preflight; no pointer operations.
+// Extent and signed stride magnitude are limited to 2^31-1 in v1.
+// This is NOT a borrow permit: caller must prove owner, lifetime, alignment,
+// element width, aliasing with other loans and device synchronization.
+pub fnc strided_read_fits(int capacity, int origin, int extent, int stride): bool {
+  if capacity < 0 || origin < 0 || origin > capacity then return false; fi
+  if extent < 0 || extent > 2147483647 then return false; fi
+  if stride < 0 - 2147483647 || stride > 2147483647 then return false; fi
+  if extent == 0 then return true; fi
+  if origin == capacity then return false; fi
+  let int last = extent - 1;
+  if stride < 0 then return last * (0 - stride) <= origin; fi
+  return last * stride <= capacity - 1 - origin;
+}
+
+pub fnc strided_write_fits(int capacity, int origin, int extent, int stride): bool {
+  if !strided_read_fits(capacity, origin, extent, stride) then return false; fi
+  return extent <= 1 || stride != 0;
+}
