@@ -297,19 +297,27 @@ fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
             Err(err) => return fail(format!("library inventory: {err}")),
         };
         if meta.file_type().is_symlink() {
-            return fail(format!("symlink in Mini library inventory: {}", path.display()));
+            return fail(format!(
+                "symlink in Mini library inventory: {}",
+                path.display()
+            ));
         }
         if meta.is_dir() {
             for entry in fs::read_dir(path).map_err(|e| Error(e.to_string()))? {
                 let entry = entry.map_err(|e| Error(e.to_string()))?;
                 walk(root, &entry.path(), out)?;
             }
-        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("atto" | "ores")) {
+        } else if matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("atto" | "ores")
+        ) {
             if !meta.is_file() {
                 return fail(format!("nonregular Mini source: {}", path.display()));
             }
             let relative = path.strip_prefix(root).map_err(|e| Error(e.to_string()))?;
-            let name = relative.to_str().ok_or_else(|| Error("non-UTF-8 Mini source path".into()))?;
+            let name = relative
+                .to_str()
+                .ok_or_else(|| Error("non-UTF-8 Mini source path".into()))?;
             out.insert(name.replace('\\', "/"));
         }
         Ok(())
