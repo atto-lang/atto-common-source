@@ -37,6 +37,7 @@ function exhaustive_check() {
   const edges=[[0,1],[1,2]], changed=[2];
   const direct=[1,2];
   if(JSON.stringify(direct)===JSON.stringify(closure_oracle(edges,changed))) throw Error('mutant survived');
+  if(count!==4096)throw Error('incomplete graph census');
   return count;
 }
 console.log(`bounded graph cases: ${exhaustive_check()}`);

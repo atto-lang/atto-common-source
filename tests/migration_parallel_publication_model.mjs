@@ -29,7 +29,11 @@ function verify() {
   const ids=['a','b','c','d','e','f'];let checks=0;
   for(let mask=0;mask<64;mask++) {
     const rows=ids.map((id,i)=>mask&(1<<i)?{id,status:'rejected',diagnostic:'E_TYPE'}:{id,status:'ok',digest:String(i).repeat(64)});
-    const expected=JSON.stringify(admit_batch(ids,rows));
+    // Independent expected result from the original canonical input rows.
+    // Do not use the implementation being tested to derive the oracle.
+    const expected=JSON.stringify(mask===0 ?
+      {published:true,artifacts:rows.map(r=>[r.id,r.digest]),diagnostics:[]} :
+      {published:false,artifacts:[],diagnostics:rows.filter(r=>r.status==='rejected').map(r=>[r.id,r.diagnostic])});
     for(const schedule of permutations(rows)) {
       if(JSON.stringify(admit_batch(ids,schedule))!==expected)throw Error('schedule-dependent publication');
       checks++;
@@ -41,6 +45,7 @@ function verify() {
   for(const bad of [rows.slice(1),[...rows.slice(1),rows[1]], [{...rows[0],status:'cancelled'},...rows.slice(1)],[{...rows[0],digest:'bad'},...rows.slice(1)]]) {
     let failed=false;try{admit_batch(ids,bad)}catch{failed=true}if(!failed)throw Error('invalid schedule admitted');
   }
+  if(checks!==46080)throw Error('incomplete permutation census');
   return checks;
 }
 console.log(`completion order cases: ${verify()}`);

@@ -33,6 +33,7 @@ function verify() {
       }
     }
   }
+  if(checks!==46080)throw Error('incomplete schedule census');
   return checks;
 }
 console.log(`dependency schedule cases: ${verify()}`);
