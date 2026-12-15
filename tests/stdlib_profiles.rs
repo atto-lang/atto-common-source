@@ -396,6 +396,7 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/deploy_route.atto",
         "stdlib/core/measure-derived-linear.atto",
         "stdlib/core/measure.atto",
+        "stdlib/core/time_index_fenwick_update.atto",
         "stdlib/core/time_index_partition.atto",
         "stdlib/core/time_index_positions.atto",
         "stdlib/core/time_index_rank4.atto",
