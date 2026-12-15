@@ -1,6 +1,6 @@
 // Fixed five-replica host witness using the reviewed etcd Raft library.
 // In-process deterministic message delivery; separate durable files; no
-// production transport, snapshot compaction, dynamic membership, or Atto guest.
+// production transport, dynamic membership, compact application state or Atto guest.
 package reference
 
 import (
@@ -17,6 +17,7 @@ import (
 type disk struct {
 	Hard pb.HardState
 	Entries []pb.Entry
+	Snapshot pb.Snapshot
 }
 type replica struct {
 	raw *raft.RawNode
@@ -47,7 +48,12 @@ func open(t *testing.T,path string,id uint64,fresh bool)*replica{
 	r:=&replica{mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
 	if !fresh{
 		b,err:=os.ReadFile(path);must(t,err);must(t,json.Unmarshal(b,&r.disk))
-		must(t,r.mem.Append(r.disk.Entries));must(t,r.mem.SetHardState(r.disk.Hard))
+		if !raft.IsEmptySnap(r.disk.Snapshot){
+			commands,err:=decodeSnapshot(r.disk.Snapshot);must(t,err)
+			if r.disk.Snapshot.Metadata.Index>r.disk.Hard.Commit{t.Fatal("snapshot beyond commit")}
+			r.applied=commands;must(t,r.mem.ApplySnapshot(r.disk.Snapshot))
+		}
+		must(t,validateDisk(r.disk));must(t,r.mem.Append(r.disk.Entries));must(t,r.mem.SetHardState(r.disk.Hard))
 		// Bootstrap config entries remain in the uncompacted log. Supply
 		// committed membership as snapshot metadata at index zero through
 		// InitialState instead of fabricating or replaying an election.
@@ -77,15 +83,21 @@ func(c *cluster)drain(){
 		for i:=uint64(1);i<=5;i++{
 			r:=c.nodes[i];if r==nil||!r.raw.HasReady(){continue};progress=true
 			rd:=r.raw.Ready()
-			if !raft.IsEmptySnap(rd.Snapshot){c.t.Fatal("unexpected snapshot")}
+			if !raft.IsEmptySnap(rd.Snapshot){
+				commands,err:=decodeSnapshot(rd.Snapshot);must(c.t,err)
+				if rd.Snapshot.Metadata.Index<=r.disk.Hard.Commit{c.t.Fatal("snapshot regresses committed prefix")}
+				r.disk.Snapshot=rd.Snapshot;r.disk.Entries=nil;r.applied=commands
+				must(c.t,r.mem.ApplySnapshot(rd.Snapshot))
+			}
 			if len(rd.Entries)>0{
 				first:=rd.Entries[0].Index
-				if first==0||first>uint64(len(r.disk.Entries))+1{c.t.Fatal("log gap")}
+				base:=r.disk.Snapshot.Metadata.Index
+				if first<=base||first-base>uint64(len(r.disk.Entries))+1{c.t.Fatal("log gap")}
 				if first<=r.disk.Hard.Commit{c.t.Fatal("overwrite committed prefix")}
-				r.disk.Entries=append(r.disk.Entries[:first-1],rd.Entries...)
+				r.disk.Entries=append(r.disk.Entries[:first-base-1],rd.Entries...)
 			}
 			if !raft.IsEmptyHardState(rd.HardState){r.disk.Hard=rd.HardState}
-			if len(rd.Entries)>0||!raft.IsEmptyHardState(rd.HardState){persist(c.t,r.path,r.disk)}
+			if len(rd.Entries)>0||!raft.IsEmptyHardState(rd.HardState)||!raft.IsEmptySnap(rd.Snapshot){must(c.t,validateDisk(r.disk));persist(c.t,r.path,r.disk)}
 			must(c.t,r.mem.Append(rd.Entries))
 			if !raft.IsEmptyHardState(rd.HardState){must(c.t,r.mem.SetHardState(rd.HardState))}
 			for _,e:=range rd.CommittedEntries{
