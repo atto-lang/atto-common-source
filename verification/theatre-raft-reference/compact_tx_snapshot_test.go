@@ -9,6 +9,7 @@ import (
  "fmt"
  "path/filepath"
  "testing"
+ pb "go.etcd.io/raft/v3/raftpb"
 
 )
 func compactState(t *testing.T,r *replica){
