@@ -29,3 +29,79 @@ test('None normalization is returned data, not an exceptional slot or trace',()=
   assert.ok(c.rules.distinct_from.includes('OptionUnwrapError'));
   assert.equal(c.rules.wire_catalog,'not_registered_in_std_error_v1');
 });
+
+// Reference publication classifier, not a production runtime or wire-code allocator.
+function classifyPublication(name, code, registry, candidate) {
+  if (typeof name !== "string" || !Number.isInteger(code) || code <= 0 || code > 0xffffffff) return "INVALID";
+  const entries=Object.entries(registry);
+  if (new Set(entries.map(e=>e[1])).size!==entries.length) return "INVALID_REGISTRY";
+  const owner=entries.find(e=>e[1]===code);
+  if (owner) return owner[0]===name?"REGISTERED_IDENTITY_ONLY":"COLLISION";
+  if (Object.hasOwn(registry,name)) return "REASSIGNMENT";
+  if (candidate.some(e=>e.code===code&&e.type!==name)) return "CANDIDATE_COLLISION";
+  return "UNREGISTERED";
+}
+
+test('unwrap compatibility codes collide with reserved numeric identities',()=>{
+  const codes=numeric.error_abi_v1.codes;
+  const proposed=c.errors;
+  const vectors=[
+  [
+    "OptionUnwrapError",
+    65539,
+    "COLLISION"
+  ],
+  [
+    "ResultUnwrapError",
+    65540,
+    "COLLISION"
+  ],
+  [
+    "InexactConversionError",
+    65539,
+    "REGISTERED_IDENTITY_ONLY"
+  ],
+  [
+    "NumericRangeError",
+    65540,
+    "REGISTERED_IDENTITY_ONLY"
+  ],
+  [
+    "NoneError",
+    131073,
+    "UNREGISTERED"
+  ],
+  [
+    "OptionUnwrapError",
+    131073,
+    "CANDIDATE_COLLISION"
+  ],
+  [
+    "NumericRangeError",
+    131074,
+    "REASSIGNMENT"
+  ],
+  [
+    "OptionUnwrapError",
+    131074,
+    "UNREGISTERED"
+  ],
+  [
+    "Error",
+    0,
+    "INVALID"
+  ],
+  [
+    "Error",
+    4294967296,
+    "INVALID"
+  ],
+  [
+    "Error",
+    1.5,
+    "INVALID"
+  ]
+];
+  for(const [name,code,expected] of vectors) assert.equal(classifyPublication(name,code,codes,proposed),expected,`${name}:${code}`);
+  assert.equal(classifyPublication('Other',42,{...codes,Duplicate:65539},proposed),'INVALID_REGISTRY');
+});
