@@ -38,11 +38,13 @@ const FEATURES: [&str; 10] = [
 // Features that only a hosted, actor-capable runtime can provide.
 const ACTOR_ONLY: [&str; 2] = ["hot_code_loading", "actor_runtime"];
 const LAYERS: [&str; 3] = ["core", "alloc", "std"];
+const DOMAINS: [&str; 7] = ["general", "actors", "distributed", "scientific", "time_series", "advanced_compute", "hot_deployment"];
 
 #[derive(Debug, Clone)]
 struct Module {
     layer: String,
     requires: BTreeSet<String>,
+    domains: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -90,7 +92,7 @@ fn rows(text: &str, header: &str) -> Vec<Vec<String>> {
 fn modules_from(text: &str) -> BTreeMap<String, Module> {
     let mut out = BTreeMap::new();
     let mut prior = String::new();
-    for c in rows(text, "path\tlayer\trequires") {
+    for c in rows(text, "path\tlayer\trequires\tdomains") {
         assert!(c[0] > prior, "module rows must be sorted and unique: {}", c[0]);
         prior = c[0].clone();
         assert!(LAYERS.contains(&c[1].as_str()), "unknown layer {}", c[1]);
@@ -98,7 +100,13 @@ fn modules_from(text: &str) -> BTreeMap<String, Module> {
         for f in &requires {
             assert!(FEATURES.contains(&f.as_str()), "{}: unknown feature {f}", c[0]);
         }
-        out.insert(c[0].clone(), Module { layer: c[1].clone(), requires });
+        let domains = set(&c[3]);
+        assert!(!domains.is_empty(), "{}: domain classification required", c[0]);
+        for domain in &domains {
+            assert!(DOMAINS.contains(&domain.as_str()), "{}: unknown domain {domain}", c[0]);
+        }
+        assert!(!domains.contains("general") || domains.len() == 1, "{}: general cannot mask a specialized domain", c[0]);
+        out.insert(c[0].clone(), Module { layer: c[1].clone(), requires, domains });
     }
     out
 }
@@ -267,8 +275,10 @@ fn layer_manifest(text: &str) -> BTreeMap<String, (String, Vec<String>)> {
     out
 }
 
-fn ships(b: &Backend, m: &Module) -> bool {
-    layers_of(&b.mode).contains(&m.layer.as_str()) && m.requires.is_disjoint(&b.excludes)
+fn ships(backend: &str, b: &Backend, m: &Module) -> bool {
+    layers_of(&b.mode).contains(&m.layer.as_str())
+        && m.requires.is_disjoint(&b.excludes)
+        && (backend != "mini" || (m.domains.len() == 1 && m.domains.contains("general")))
 }
 
 struct Contract {
@@ -289,7 +299,7 @@ fn load() -> Contract {
 
 fn ship_set(c: &Contract, backend: &str) -> BTreeSet<String> {
     let b = &c.backends[backend];
-    c.modules.iter().filter(|(_, m)| ships(b, m)).map(|(p, _)| p.clone()).collect()
+    c.modules.iter().filter(|(_, m)| ships(backend, b, m)).map(|(p, _)| p.clone()).collect()
 }
 
 #[test]
@@ -376,14 +386,30 @@ fn shipped_modules_have_their_imports_shipped() {
 }
 
 #[test]
-fn mini_ships_everything_except_actor_and_hot_load_modules() {
+fn mini_excludes_specialized_domains() {
     let c = load();
     let mini = ship_set(&c, "mini");
     let all: BTreeSet<String> = c.modules.keys().cloned().collect();
     let missing: Vec<&String> = all.difference(&mini).collect();
-    assert_eq!(missing, vec!["stdlib/alloc/code_lease.atto", "stdlib/std/deployment.atto"]);
-    // Pure routing math has no actor dependency and stays available.
-    assert!(mini.contains("stdlib/core/deploy_route.atto"));
+    assert_eq!(missing, vec![
+        "stdlib/alloc/code_lease.atto",
+        "stdlib/core/deploy_route.atto",
+        "stdlib/core/measure-derived-linear.atto",
+        "stdlib/core/measure.atto",
+        "stdlib/core/time_index_partition.atto",
+        "stdlib/core/time_index_positions.atto",
+        "stdlib/core/time_index_rank4.atto",
+        "stdlib/core/time_index_tree_coordinates.atto",
+        "stdlib/core/timeseries_bounds.atto",
+        "stdlib/std/compute.atto",
+        "stdlib/std/deployment.atto",
+    ]);
+    for p in ["stdlib/core/num.atto", "stdlib/alloc/stats.atto", "stdlib/std/io.atto", "stdlib/std/net/udp.atto"] {
+        assert!(mini.contains(p), "mini must retain general-purpose module {p}");
+    }
+    for p in missing {
+        assert!(ship_set(&c, "llvm").contains(p), "full hosted profile lost {p}");
+    }
 }
 
 #[test]
@@ -398,10 +424,13 @@ fn hdl_ships_only_pure_core() {
 fn rejections_fail_closed() {
     // Unknown feature, unknown layer, false evidence, duplicate and unsorted rows.
     for bad in [
-        "path\tlayer\trequires\nstdlib/core/a.atto\tcore\tthreads\n",
-        "path\tlayer\trequires\nstdlib/core/a.atto\tkernel\t-\n",
-        "path\tlayer\trequires\nstdlib/core/b.atto\tcore\t-\nstdlib/core/a.atto\tcore\t-\n",
-        "path\tlayer\trequires\nstdlib/core/a.atto\tcore\tclasses,classes\n",
+        "path\tlayer\trequires\tdomains\nstdlib/core/a.atto\tcore\tthreads\tgeneral\n",
+        "path\tlayer\trequires\tdomains\nstdlib/core/a.atto\tkernel\t-\tgeneral\n",
+        "path\tlayer\trequires\tdomains\nstdlib/core/b.atto\tcore\t-\tgeneral\nstdlib/core/a.atto\tcore\t-\tgeneral\n",
+        "path\tlayer\trequires\tdomains\nstdlib/core/a.atto\tcore\tclasses,classes\tgeneral\n",
+        "path\tlayer\trequires\tdomains\nstdlib/core/a.atto\tcore\t-\t-\n",
+        "path\tlayer\trequires\tdomains\nstdlib/core/a.atto\tcore\t-\tunknown\n",
+        "path\tlayer\trequires\tdomains\nstdlib/core/a.atto\tcore\t-\tgeneral,scientific\n",
     ] {
         assert!(std::panic::catch_unwind(|| modules_from(bad)).is_err(), "accepted: {bad:?}");
     }
@@ -436,4 +465,26 @@ fn detector_recognizes_hoisted_declaration_and_receiver_spellings() {
     let d = detected("pub define class Buffer as\n  pub append(mut self)(int v): bool { return true; }\nend\n");
     assert!(d.contains("classes"));
     assert!(d.contains("mutable_receivers"));
+}
+
+// Finite exhaustive check of the actual ship predicate over every nonempty
+// subset of specialized domains, all layer choices and actor/hot-load bits.
+#[test]
+fn mini_domain_exclusion_exhaustive() {
+    let c = load();
+    let b = &c.backends["mini"];
+    for layer in LAYERS {
+        for mask in 1..(1usize << DOMAINS.len()) {
+            let domains: BTreeSet<String> = DOMAINS.iter().enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, d)| d.to_string()).collect();
+            for features in 0..4 {
+                let requires: BTreeSet<String> = ACTOR_ONLY.iter().enumerate()
+                    .filter(|(i, _)| features & (1 << i) != 0)
+                    .map(|(_, f)| f.to_string()).collect();
+                let m = Module { layer: layer.into(), requires, domains: domains.clone() };
+                assert_eq!(ships("mini", b, &m), mask == 1 && features == 0);
+            }
+        }
+    }
 }

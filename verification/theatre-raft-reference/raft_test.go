@@ -30,11 +30,16 @@ type cluster struct {
 }
 func must(t *testing.T, err error) {t.Helper();if err!=nil {t.Fatal(err)}}
 func open(t *testing.T,path string,id uint64,fresh bool)*replica{
+ return openFixed(t,path,id,fresh,5)
+}
+func openFixed(t *testing.T,path string,id uint64,fresh bool,n uint64)*replica{
 	t.Helper()
+	if (n!=3&&n!=5)||id<1||id>n{t.Fatal("invalid fixed roster")}
 	r:=&replica{id:id,mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
 	if fresh {if sqliteMode(){must(t,sqliteCreate(path,id))}else{must(t,fileCreate(path,id))}}
 	if !fresh{
 		if sqliteMode(){d,err:=sqliteLoad(path,id);must(t,err);r.disk=d}else{d,err:=fileLoad(path,id);must(t,err);r.disk=d}
+		must(t,validateFixedRoster(r.disk,n))
 		if !raft.IsEmptySnap(r.disk.Snapshot){
 			body,err:=decodeSnapshotBody(r.disk.Snapshot);must(t,err)
 			if r.disk.Snapshot.Metadata.Index>r.disk.Hard.Commit{t.Fatal("snapshot beyond commit")}
@@ -48,19 +53,19 @@ func open(t *testing.T,path string,id uint64,fresh bool)*replica{
 			if e.Index<=r.disk.Hard.Commit&&e.Type==pb.EntryNormal&&len(e.Data)>0{r.applied=append(r.applied,string(e.Data))}
 		}
 	}
-	store:=&fixedStore{MemoryStorage:r.mem,restored:!fresh}
+	store:=&fixedStore{MemoryStorage:r.mem,restored:!fresh,n:n}
 	cfg:=&raft.Config{ID:id,ElectionTick:10,HeartbeatTick:1,Storage:store,Applied:r.disk.Hard.Commit,MaxSizePerMsg:1<<20,MaxInflightMsgs:16,CheckQuorum:true,PreVote:true}
 	raw,err:=raft.NewRawNode(cfg);must(t,err);r.raw=raw
 	if fresh {
-		peers:=[]raft.Peer{{ID:1},{ID:2},{ID:3},{ID:4},{ID:5}}
+		peers:=make([]raft.Peer,n);for i:=range peers{peers[i].ID=uint64(i)+1}
 		must(t,raw.Bootstrap(peers))
 	}
 	return r
 }
-type fixedStore struct{*raft.MemoryStorage;restored bool}
+type fixedStore struct{*raft.MemoryStorage;restored bool;n uint64}
 func(s *fixedStore)InitialState()(pb.HardState,pb.ConfState,error){
 	h,c,e:=s.MemoryStorage.InitialState()
-	if s.restored {c.Voters=[]uint64{1,2,3,4,5}}
+	if s.restored {c.Voters=make([]uint64,s.n);for i:=range c.Voters{c.Voters[i]=uint64(i)+1}}
 	return h,c,e
 }
 func(c *cluster)drain(){

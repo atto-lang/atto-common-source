@@ -6,7 +6,7 @@ actor-free (tasks + `await` only, no hot code loading), and
 `atto-source.hdl` is pure freestanding core.
 
 - `modules.tsv`: one row per `stdlib/**/*.atto` file, with its layer and
-  the language features it requires.
+  the language features it requires, and explicit feature domains.
 - `backends.tsv`: one row per compiler, with its library mode (from
   atto-target-profiles `freestanding-target-modes-v1`), its concurrency
   model, and the features it declares unsupported.
@@ -42,3 +42,25 @@ rustc --edition=2021 --test -D warnings tests/stdlib_profiles.rs -o /tmp/stdlib-
 ## Integration with the expanded shared catalog
 
 The profile table covers all 72 canonical sources at the December 12 integration snapshot including the shared borrow-range predicates. Classes and mutable receivers include both declaration spellings used by the hoisted modules. The profile is a planned ship set, not a compiler support or execution certificate. Collection requirements remain explicit advisory tags; full semantic capability validation belongs to compiler guest testing.
+
+## Distribution versus authority
+
+Mini's profile never admits actor, distributed, scientific, scientific time-series,
+advanced-compute or hot-deployment domains. General-purpose numeric helpers,
+allocator accounting and ordinary networking are not those domains. Split mixed
+modules upstream instead of shadowing them locally. Newly catalogued modules
+must receive explicit reviewed domain classification. Existing full hosted
+profiles retain their prior module selection.
+
+This is a structural ship-set contract, not an implemented Mini import registry
+or guest permission gate. A build may omit unused effectful providers only
+when a verified transitive effect/reachability analysis proves that omission
+preserves semantics and the artifact maximum authority cannot require them.
+The canonical [host permission contract](https://github.com/atto-lang/atto-spec/blob/main/language/host-permissions-v1.md)
+remains authoritative: build flags declare ceilings, launch flags narrow them;
+parse via flags-2-env. A runtime grant never introduces an excluded module or
+provider into a sealed AOT artifact. Missing grants are deny-by-default at the
+actual operation, not a reason to change import resolution or pure APIs.
+Scoped denials cannot be treated as whole-category absence. Preserve typed
+permission failures, cleanup, and observable module initialization; unknown
+or dynamic effects fail closed. Do not infer guest enforcement from this check.
