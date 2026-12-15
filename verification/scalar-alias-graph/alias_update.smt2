@@ -1,0 +1,63 @@
+(set-logic QF_AUFBV)
+; Four alias vertices 0..3. 4=int, 5=bool, 6=unknown, 7 invalid.
+; An edge edit may complete, retarget, or introduce a cycle. Terminal nodes
+; are absorbing. After four steps any unresolved vertex is cyclic.
+(define-sort V () (_ BitVec 3))
+(define-sort G () (Array V V))
+(declare-const old G)
+(declare-const slot V)
+(declare-const target V)
+(declare-const root V)
+(define-fun node ((x V)) Bool (bvult x #b100))
+(define-fun step ((g G) (x V)) V (ite (node x) (select g x) x))
+(define-fun resolve ((g G) (x V)) V
+  (let ((a (step g x)))
+    (let ((b (step g a)))
+      (let ((c (step g b)))
+        (let ((d (step g c))) (ite (node d) #b110 d))))))
+(define-fun visits ((g G) (x V) (s V)) Bool
+  (let ((a (step g x)))
+    (let ((b (step g a)))
+      (let ((c (step g b))) (or (= x s) (= a s) (= b s) (= c s))))))
+(define-fun new () G (store old slot target))
+(assert (and (node root) (node slot) (bvule target #b110)))
+(assert (and (bvule (select old #b000) #b110)
+             (bvule (select old #b001) #b110)
+             (bvule (select old #b010) #b110)
+             (bvule (select old #b011) #b110)))
+; 1. No invalid result after any admissible edit.
+(push)
+(assert (or (bvult (resolve new root) #b100) (= (resolve new root) #b111)))
+(check-sat)
+(pop)
+; 2. Old reverse dependency closure is a sound invalidation boundary.
+(push)
+(assert (not (visits old root slot)))
+(assert (distinct (resolve old root) (resolve new root)))
+(check-sat)
+(pop)
+; 3. Every previously dependent root agrees with the edited slot afterwards.
+(push)
+(assert (visits old root slot))
+(assert (distinct (resolve new root) (resolve new slot)))
+(check-sat)
+(pop)
+; 4. The identity edit cannot alter any resolution.
+(push)
+(assert (= target (select old slot)))
+(assert (distinct (resolve old root) (resolve new root)))
+(check-sat)
+(pop)
+; Control: cache only the edited slot, missing a transitive dependent.
+(push)
+(assert (distinct root slot))
+(assert (distinct (resolve old root) (resolve new root)))
+(check-sat)
+(pop)
+; Control: a legitimate retarget may introduce a cycle, not just complete a type.
+(push)
+(assert (= (resolve old root) #b100))
+(assert (= (resolve new root) #b110))
+(assert (node target))
+(check-sat)
+(pop)

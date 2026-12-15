@@ -1,0 +1,32 @@
+; HOST_ONLY word representation lemmas; not compiler refinement.
+(set-logic QF_BV)
+(declare-const w (_ BitVec 32))
+(declare-const p (_ BitVec 64))
+(declare-const i (_ BitVec 64))
+(define-fun widen () (_ BitVec 64) (bvand ((_ sign_extend 32) w) #x00000000ffffffff))
+; Java unsigned int widening agrees with zero extension.
+(push)
+(assert (distinct widen ((_ zero_extend 32) w)))
+(check-sat)
+(pop)
+; Logical shift and narrowing recover the high product bits.
+(push)
+(assert (distinct ((_ extract 31 0) (bvlshr p #x0000000000000020)) ((_ extract 63 32) p)))
+(check-sat)
+(pop)
+; Word split and join preserve all unsigned coordinate bit patterns.
+(push)
+(assert (distinct (bvor ((_ zero_extend 32) ((_ extract 31 0) i))
+    (bvshl ((_ sign_extend 32) ((_ extract 63 32) i)) #x0000000000000020)) i))
+(check-sat)
+(pop)
+; Negative controls: signed widening and signed low-word joining lose information.
+(push)
+(assert (distinct ((_ sign_extend 32) w) widen))
+(check-sat)
+(pop)
+(push)
+(assert (distinct (bvor ((_ sign_extend 32) ((_ extract 31 0) i))
+    (bvshl ((_ sign_extend 32) ((_ extract 63 32) i)) #x0000000000000020)) i))
+(check-sat)
+(pop)

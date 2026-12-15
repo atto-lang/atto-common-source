@@ -1,5 +1,8 @@
 # Freestanding core / alloc / std candidate source audit
 
+This audit covers the structural source inventory. For production units
+that compilers adopt from that inventory, see [shared stdlib source](SHARED_STDLIB.md).
+
 Related normative specification: atto-lang/atto-spec PR #42. Integrated candidate for atto-common-source PR #30 from freestanding guard PR #23. The initial canonical `stdlib/core/identity.atto` stays unmodified; the canonical source byte manifest still independently pins its SHA and the other six `.atto` modules.
 
 ## Boundary
@@ -11,6 +14,11 @@ Related normative specification: atto-lang/atto-spec PR #42. Integrated candidat
 | `std` | core, alloc, hosted adapters | portability without per-target capability approval |
 
 All `stdlib/**/*.atto` files must have a manifest entry with the exact canonical path, layer, direct imports, capability requests and `NOT_EXECUTED` evidence state. A missing, duplicate or unclassified .atto source, undeclared import or upward dependency fails the structural gate. Import declarations are accepted only in the current conservative canonical forms `import module alias from "stdlib/layer/file.atto";` or `import "stdlib/layer/file.atto";`. Unknown forms are rejected pending an AST-aware resolver, not silently allowed.
+
+For shared production files, a quoted v1 built-in selector such as
+`import module mem from "atto.core/mem";` resolves to the same audited
+inventory path as `stdlib/core/mem.atto`. Hosted source using the `stdio`
+namespace declares `os.stdio`.
 
 The lexical guard ignores ordinary comments and string literals, but it is **not a compiler parser or a substitute for typed effect/linker analysis**. It catches a narrow banned set of host and allocator forms. Future compiler implementations must reject equivalent aliases, macros, dynamic/foreign imports, re-exports and generated calls, and verify the **final image**'s undefined symbols, relocations, host imports, startup, scheduler and panic handler. A mere import-free Wasm module or AOT build is not bare-metal guest proof.
 
@@ -55,3 +63,7 @@ No source files are moved, no networking, host authority, allocator, or actor ru
 ## Separate canonical library source ledger reconciliation (candidate)
 
 The source identity ledger under `library/` is distinct from the structural layer inventory under `stdlib/`. The broader Python suite on PR #192's first head failed in 16 setup cases because it still required a physical `numeric.ores` copy removed from the current tree. The migrated PR #90 records the conflict with a single canonical source. This candidate keeps `numeric.atto` and all eight historical pins unchanged, adds independent exact pins for the existing collections, future and protocols sources, and rejects physical legacy `.ores` copies even when byte-identical. This is a proposed explicit roster update for review; it does not alter module contents, prove the semantic effects of those modules or change compiler logical import alias resolution. The canonical ledger remains SOURCE_ONLY_NOT_COMPILED. Exact Git tree comparison: 11/11 .atto entries match both the manifest and the independent pin map, no physical .ores sources in those library roots. The focused Node suite passed 20/20 on prior head f75a09d0; the updated Python suite and complete candidate require exact-head CI.
+
+## Shared-library wave 1 inventory (2026-12-11)
+
+The inventory now registers 71 checked-in `.atto` paths: the v1 catalog units from #310/#311 and the 42 wave 1 units in [STDLIB_SHARING_PLAN_V1.md](STDLIB_SHARING_PLAN_V1.md). Units may sit one domain level below their layer (`stdlib/<layer>/policy/`, `stdlib/std/net/`). The layer stays the first path segment, so the existing `layerOf` rule classifies them without new aliases. The structural guard admits all 71 sources. The plan lists 21 wave 1 units that the guard would also admit at a lower layer, for review in wave 2. Every entry remains NOT_EXECUTED.
