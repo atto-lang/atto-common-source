@@ -8,6 +8,7 @@ on:
       - "tests/test_incremental*.py"
       - "tests/test_incremental_snapshot_budget.py"
       - "verification/formal/incremental-snapshot-byte-budget.smt2"
+      - "verification/formal/incremental-retained-generation.smt2"
       - "verification/formal/migration-dependency-publication.smt2"
       - "tests/migration_*_model.mjs"
       - ".github/workflows/incremental-query-prototype.yml"
@@ -18,6 +19,7 @@ on:
       - "tests/test_incremental*.py"
       - "tests/test_incremental_snapshot_budget.py"
       - "verification/formal/incremental-snapshot-byte-budget.smt2"
+      - "verification/formal/incremental-retained-generation.smt2"
       - "verification/formal/migration-dependency-publication.smt2"
       - "tests/migration_*_model.mjs"
       - ".github/workflows/incremental-query-prototype.yml"
@@ -75,4 +77,11 @@ jobs:
           actual="$(z3 -T:30 -smt2 verification/formal/migration-dependency-publication.smt2)"
           printf '%s\n' "$actual"
           test "$actual" = "$(printf 'unsat\nunsat\nunsat\nsat')"
+          test -z "$(git status --porcelain)"
+      - name: Replay bounded retained-generation admission model
+        run: |
+          set -euo pipefail
+          actual="$(z3 -T:30 -smt2 verification/formal/incremental-retained-generation.smt2)"
+          printf '%s\n' "$actual"
+          test "$actual" = "$(printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat')"
           test -z "$(git status --porcelain)"
