@@ -9,6 +9,7 @@ on:
       - 'verification/sqlite-*.mjs'
       - 'verification/sqlite-row-loan-v1.smt2'
       - 'verification/sqlite-row-ticket-finite-v1.smt2'
+      - 'verification/sqlite-row-issuer-rotation-v1.smt2'
       - 'contracts/std-sqlite-owned-host-v1.json'
       - 'docs/STD_SQLITE_OWNED_HOST_V1.md'
       - '.github/workflows/sql-relational-session-model.yml'
@@ -55,3 +56,4 @@ jobs:
           sudo apt-get install -y --no-install-recommends z3
           test "$(z3 verification/sqlite-row-loan-v1.smt2)" = "$(printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat')"
           test "$(z3 verification/sqlite-row-ticket-finite-v1.smt2)" = "$(printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat')"
+          test "$(z3 verification/sqlite-row-issuer-rotation-v1.smt2)" = "$(printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat')"
