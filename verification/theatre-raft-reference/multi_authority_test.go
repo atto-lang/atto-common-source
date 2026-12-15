@@ -10,6 +10,10 @@ import (
  "encoding/json"
  "fmt"
  "path/filepath"
+ "os"
+ "os/exec"
+ "strconv"
+ "syscall"
  "testing"
  "go.etcd.io/raft/v3"
 )
@@ -32,10 +36,18 @@ func multiDecision(t *testing.T,p string,id int,kind string,proof []reservationV
  if !reservationCertified(scope,id,len(multiPlans[id]),kind,proof){return false}
  ok,e:=multiStep(p,id,kind,0,"");must(t,e);return ok
 }
+func TestCertifiedMultiResourceWorker(t *testing.T){
+ if os.Getenv("ATTO_CERTIFIED_MULTI_WORKER")!="1"{return}
+ p:=os.Getenv("ATTO_CERTIFIED_MULTI_DB");id,e:=strconv.Atoi(os.Getenv("ATTO_CERTIFIED_MULTI_ID"));must(t,e)
+ var proof []reservationVote;must(t,json.Unmarshal([]byte(os.Getenv("ATTO_CERTIFIED_MULTI_PROOF")),&proof))
+ if !multiDecision(t,p,id,"commit",proof){t.Fatal("certificate denied in child")}
+ _,e=multiStep(p,id,"apply",0,os.Getenv("ATTO_CERTIFIED_MULTI_CUT"));must(t,e);t.Fatal("worker survived")
+}
 func TestCertifiedMultiResource(t *testing.T){
- for first:=0;first<2;first++{t.Run(fmt.Sprint(first),func(t *testing.T){
+ exe,e:=os.Executable();must(t,e)
+ for first:=0;first<2;first++{for _,cut:=range []string{"before","after"}{t.Run(fmt.Sprintf("%d/%s",first,cut),func(t *testing.T){
  root:=t.TempDir();p:=filepath.Join(root,"multi.db");multiCreate(t,p)
- d:=sha256.Sum256([]byte("multi-authority-instance"));instance:=hex.EncodeToString(d[:]);reservationInstance(t,p,instance)
+ d:=sha256.Sum256([]byte(fmt.Sprintf("multi-authority-instance-%d-%s",first,cut)));instance:=hex.EncodeToString(d[:]);reservationInstance(t,p,instance)
  c:=&cluster{t:t,nodes:map[uint64]*replica{},groups:map[uint64]int{}}
  for i:=uint64(1);i<=5;i++{c.nodes[i]=open(t,filepath.Join(root,fmt.Sprint(i)),i,true)}
  c.drain();must(t,c.nodes[1].raw.Campaign());c.drain();leader:=uint64(1)
@@ -67,6 +79,12 @@ func TestCertifiedMultiResource(t *testing.T){
  if reservationCertified(changed,first,receipt.Read,"commit",proof){t.Fatal("changed plan accepted")}
  if !multiDecision(t,p,first,"commit",proof){t.Fatal("valid certificate denied")}
  if first==0{multiRequire(t,p,second,"acquire",2,false)}else{multiRequire(t,p,second,"acquire",1,true);multiRequire(t,p,second,"acquire",2,false)}
+ raw,e:=json.Marshal(proof);must(t,e)
+ child:=exec.Command(exe,"-test.run=^TestCertifiedMultiResourceWorker$")
+ child.Env=append(os.Environ(),"ATTO_CERTIFIED_MULTI_WORKER=1","ATTO_CERTIFIED_MULTI_DB="+p,"ATTO_CERTIFIED_MULTI_ID="+strconv.Itoa(first),"ATTO_CERTIFIED_MULTI_PROOF="+string(raw),"ATTO_CERTIFIED_MULTI_CUT="+cut)
+ output,e:=child.CombinedOutput();killed,ok:=e.(*exec.ExitError);if !ok||killed.Sys().(syscall.WaitStatus).Signal()!=syscall.SIGKILL{t.Fatalf("expected SIGKILL: %v %s",e,output)}
+ owners,values:=multiView(t,p);for _,rank:=range multiPlans[first]{if cut=="before"{if owners[rank-1]!=first||values[rank-1]!=0{t.Fatal("partial application")}}else if owners[rank-1]!=-1||values[rank-1]!=1{t.Fatal("lost committed application")}}
+ if !multiDecision(t,p,first,"commit",proof){t.Fatal("recovered decision retry denied")}
  multiRequire(t,p,first,"apply",0,true);multiRequire(t,p,first,"apply",0,true)
  for _,rank:=range multiPlans[second]{multiRequire(t,p,second,"acquire",rank,true)}
  receipt=prep(second);propose(receipt);propose(reservationCommand{ID:second,Read:receipt.Read,Kind:"abort",Scope:receipt.Scope})
@@ -76,6 +94,6 @@ func TestCertifiedMultiResource(t *testing.T){
  if o!=[4]int{-1,-1,-1,-1}||v!=want{t.Fatal("wrong final effects")}
  for i:=uint64(1);i<=5;i++{c.groups[i]=0};c.tick(5)
  for i:=uint64(1);i<=5;i++{r:=open(t,c.nodes[i].path,i,false);for id,phase:=range map[int]int{first:2,second:3}{scope:=multiScope(instance,id,multiPlans[id]);if reservationReplay(t,r,scope)[id]!=(reservationDecision{len(multiPlans[id]),phase}){t.Fatal("recovery divergence")}}}
- t.Log("CERTIFIED_MULTI_RESOURCE_PASS commit=1 abort=1 plan_replay=1 minority=1 guest_atto=0")
- })}
+ t.Log("CERTIFIED_MULTI_RESOURCE_PASS commit=1 abort=1 plan_replay=1 minority=1 crash_cut=1 guest_atto=0")
+ })}}
 }
