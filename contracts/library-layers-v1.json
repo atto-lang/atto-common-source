@@ -376,7 +376,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/core/time_index_segment_ranges.atto",
+      "path": "stdlib/core/time_index_segment_range.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
@@ -385,7 +385,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/core/time_index_segment_range.atto",
+      "path": "stdlib/core/time_index_segment_ranges.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
