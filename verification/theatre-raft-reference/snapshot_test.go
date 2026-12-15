@@ -4,6 +4,7 @@ package reference
 // This snapshot retains the application command history (not compacted state).
 // Integrity digest detects accidental corruption, not a malicious store.
 import (
+ pb "go.etcd.io/raft/v3/raftpb"
  "fmt"
  "path/filepath"
  "testing"
