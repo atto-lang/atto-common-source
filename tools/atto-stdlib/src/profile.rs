@@ -5,6 +5,7 @@ use crate::{
 };
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::Path;
 
 const DOMAINS: &[&str] = &[
@@ -279,6 +280,51 @@ pub fn manifest(up: &Path, revision: &str, backend: &str) -> Result<Value> {
     }))
 }
 
+// Mini has one canonical library root. Do not permit an allowed source to
+// masquerade as another module by changing its output directory.
+fn mini_output(source: &str) -> Result<String> {
+    let suffix = source
+        .strip_prefix("stdlib/")
+        .ok_or_else(|| Error(format!("invalid Mini source: {source}")))?;
+    Ok(format!("library/{suffix}"))
+}
+
+fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
+    fn walk(root: &Path, path: &Path, out: &mut BTreeSet<String>) -> Result<()> {
+        let meta = match fs::symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(err) => return fail(format!("library inventory: {err}")),
+        };
+        if meta.file_type().is_symlink() {
+            return fail(format!("symlink in Mini library inventory: {}", path.display()));
+        }
+        if meta.is_dir() {
+            for entry in fs::read_dir(path).map_err(|e| Error(e.to_string()))? {
+                let entry = entry.map_err(|e| Error(e.to_string()))?;
+                walk(root, &entry.path(), out)?;
+            }
+        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("atto" | "ores")) {
+            if !meta.is_file() {
+                return fail(format!("nonregular Mini source: {}", path.display()));
+            }
+            let relative = path.strip_prefix(root).map_err(|e| Error(e.to_string()))?;
+            let name = relative.to_str().ok_or_else(|| Error("non-UTF-8 Mini source path".into()))?;
+            out.insert(name.replace('\\', "/"));
+        }
+        Ok(())
+    }
+    let mut result = BTreeSet::new();
+    for directory in ["library", "stdlib", "core", "alloc"] {
+        let path = root.join(directory);
+        if path.exists() && !path.is_dir() {
+            return fail(format!("invalid Mini library root: {directory}"));
+        }
+        walk(root, &path, &mut result)?;
+    }
+    Ok(result)
+}
+
 /// Verify the compiler's existing lock and assembled bytes, then check that
 /// its staged shared-source subset is admitted and dependency-closed.
 pub fn check(compiler: &Path, up: &Path, backend: &str) -> Result<usize> {
@@ -288,18 +334,28 @@ pub fn check(compiler: &Path, up: &Path, backend: &str) -> Result<usize> {
         return fail("profile pin differs from verified source lock");
     }
     let mut adopted = BTreeSet::new();
+    let mut outputs = BTreeSet::new();
     for unit in &report.units {
         if !profile.selected.contains(&unit.source) || !adopted.insert(unit.source.clone()) {
             return fail(format!("profile denies shared unit: {}", unit.source));
         }
-        if backend == "mini" && (unit.variant || unit.extension_bytes.is_some()) {
-            return fail(format!(
-                "Mini shared unit requires a separate adapter admission: {}",
-                unit.source
-            ));
+        if backend == "mini" {
+            if unit.variant || unit.extension_bytes.is_some() {
+                return fail(format!(
+                    "Mini shared unit requires a separate adapter admission: {}",
+                    unit.source
+                ));
+            }
+            if unit.output != mini_output(&unit.source)? {
+                return fail(format!("noncanonical Mini output: {}", unit.output));
+            }
+            outputs.insert(unit.output.clone());
         }
     }
     closure(&adopted, &profile.deps)?;
+    if backend == "mini" && mini_inventory(compiler)? != outputs {
+        return fail("Mini library inventory differs from its verified source lock");
+    }
     Ok(adopted.len())
 }
 
