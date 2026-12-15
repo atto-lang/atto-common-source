@@ -19,6 +19,8 @@ on:
       - 'contracts/stdlib-profiles-v1/**'
       - 'contracts/library-layers-v1.json'
       - 'tests/stdlib_profiles.rs'
+      - 'tools/atto-stdlib/**'
+      - '.github/workflows/shared-stdlib-admission.yml'
   push:
     branches: [main]
 permissions:
@@ -64,6 +66,15 @@ jobs:
         run: |
           rustc --edition=2021 --test -D warnings tests/stdlib_profiles.rs -o /tmp/atto-stdlib-profiles
           /tmp/atto-stdlib-profiles
+      - name: Profile-aware vendoring and immutable source lock regressions
+        run: |
+          set -euo pipefail
+          T=tools/atto-stdlib/Cargo.toml
+          cargo test --locked --manifest-path "$T"
+          cargo clippy --locked --manifest-path "$T" --all-targets -- -D warnings
+          cargo fmt --manifest-path "$T" --check
+          cargo run --locked --manifest-path "$T" -- profile --backend mini --upstream . --revision HEAD > "$RUNNER_TEMP/mini-profile.json"
+          cargo run --locked --manifest-path "$T" -- profile --backend llvm --upstream . --revision HEAD > "$RUNNER_TEMP/llvm-profile.json"
       - name: Shared C++20 allocator host test (NOT Atto guest)
         run: |
           cmake -S native -B /tmp/atto-common-native -DATTO_COMMON_SANITIZERS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo

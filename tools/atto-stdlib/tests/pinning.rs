@@ -2,7 +2,7 @@
 //! plus coverage for domain units, in-place outputs and the share ratio.
 
 use atto_stdlib::{
-    audit, parse_source, process, ratio, render_lock, sha256, valid_output, Mode, LOCK,
+    audit, parse_source, process, profile, ratio, render_lock, sha256, valid_output, Mode, LOCK,
 };
 use serde_json::{json, Value};
 use std::fs;
@@ -705,4 +705,85 @@ fn cli_reports_and_enforces_floor() {
         "{}",
         String::from_utf8_lossy(&check.stderr)
     );
+}
+
+fn profile_fixture() -> Fixture {
+    let f = Fixture::new();
+    write(
+        &f.upstream.join("stdlib/core/deploy_route.atto"),
+        b"pub fnc route(): int { return 0; }\n",
+    );
+    write(
+        &f.upstream.join("contracts/stdlib-profiles-v1/modules.tsv"),
+        b"path\tlayer\trequires\tdomains\nstdlib/core/cmp.atto\tcore\t-\tgeneral\nstdlib/core/deploy_route.atto\tcore\t-\thot_deployment\n",
+    );
+    write(
+        &f.upstream.join("contracts/stdlib-profiles-v1/backends.tsv"),
+        b"backend\tlibrary_mode\tconcurrency\texcludes\toutcome\nmini\thosted-std\ttasks_await\tactor_runtime,hot_code_loading\tNOT_EXECUTED\nllvm\thosted-std\tactors\t-\tNOT_EXECUTED\n",
+    );
+    write(
+        &f.upstream.join("contracts/library-layers-v1.json"),
+        json!({"schema": "atto.library.layers.v1", "sources": [
+            {"path": SOURCE, "layer": "core", "imports": []},
+            {"path": "stdlib/core/deploy_route.atto", "layer": "core", "imports": []}
+        ]})
+        .to_string()
+        .as_bytes(),
+    );
+    f.commit();
+    f.lock(json!([{"source": SOURCE, "output": OUTPUT}]));
+    f.sync().unwrap();
+    f
+}
+
+#[test]
+fn mini_profile_rejects_lock_selected_historical_policy() {
+    let f = profile_fixture();
+    assert_eq!(profile::check(&f.compiler, &f.upstream, "mini").unwrap(), 1);
+    f.commit();
+    let error = profile::check(&f.compiler, &f.upstream, "mini").unwrap_err();
+    assert!(error.0.contains("independently pinned upstream HEAD"));
+    // Full backends retain their existing staged revision behavior.
+    assert_eq!(profile::check(&f.compiler, &f.upstream, "llvm").unwrap(), 1);
+}
+
+#[test]
+fn mini_profile_inventory_and_alias_controls_are_persistent() {
+    let f = profile_fixture();
+    assert_eq!(profile::check(&f.compiler, &f.upstream, "mini").unwrap(), 1);
+    for path in ["library/core/extra.atto", "library/core/extra.ores"] {
+        write(&f.compiler.join(path), b"extra\n");
+        assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
+        fs::remove_file(f.compiler.join(path)).unwrap();
+    }
+    fs::remove_file(f.compiler.join(OUTPUT)).unwrap();
+    f.lock(json!([{"source": SOURCE, "output": "library/std/cmp.atto"}]));
+    f.sync().unwrap();
+    let error = profile::check(&f.compiler, &f.upstream, "mini").unwrap_err();
+    assert!(error.0.contains("noncanonical Mini output"));
+}
+
+#[cfg(unix)]
+#[test]
+fn mini_profile_rejects_backslash_path_and_symlink() {
+    let f = profile_fixture();
+    let alias = f.compiler.join("library/core\\cmp.atto");
+    write(&alias, CANONICAL);
+    assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
+    fs::remove_file(alias).unwrap();
+    std::os::unix::fs::symlink("cmp.atto", f.compiler.join("library/core/alias.atto")).unwrap();
+    assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
+}
+
+#[test]
+fn mini_profile_rejects_specialized_unit_but_full_backend_accepts_it() {
+    let f = profile_fixture();
+    fs::remove_file(f.compiler.join(OUTPUT)).unwrap();
+    f.lock(json!([{
+        "source": "stdlib/core/deploy_route.atto",
+        "output": "library/core/deploy_route.atto"
+    }]));
+    f.sync().unwrap();
+    assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
+    assert_eq!(profile::check(&f.compiler, &f.upstream, "llvm").unwrap(), 1);
 }
