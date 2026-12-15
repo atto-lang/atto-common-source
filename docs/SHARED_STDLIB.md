@@ -167,3 +167,7 @@ checks shared units, not backend-local imports, runtime linkage or permissions;
 compiler registry and real guest tests remain mandatory.
 
 For Mini, check-profile additionally requires the lock's upstream commit and tree to equal the independently pinned upstream checkout HEAD. CI must select and verify that trusted checkout independently of the lock. Persistent integration regressions exercise historical-pin substitution, extra files, cross-layer aliases, symlinks and the full-vs-Mini deployment boundary.
+
+### Reusable CI profile admission
+
+The existing `shared-stdlib-admission.yml` accepts an optional `profile_backend` input. A compiler selecting it must also set `require_lock: true`; invalid backend identifiers are rejected. Mini must select `mini` and pin `tool_revision` independently to the reviewed common revision. This augments the committed-source provenance audit with profile-aware source and dependency admission; it does not replace native compiler tests. The canonical source CI executes the tool's regression suite, strict lint, formatting and both Mini and LLVM manifest generation.
