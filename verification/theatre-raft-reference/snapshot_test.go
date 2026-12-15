@@ -56,7 +56,7 @@ func compactReplica(t *testing.T,r *replica){
  data,e:=encodeSnapshot(ix,term,r.applied);must(t,e)
  conf:=fixedConf();s,e:=r.mem.CreateSnapshot(ix,&conf,data);must(t,e)
  r.disk.Snapshot=s;r.disk.Entries=append([]pb.Entry(nil),r.disk.Entries[ix-base:]...)
- must(t,validateDisk(r.disk));persist(t,r.path,r.disk);must(t,r.mem.Compact(ix))
+ must(t,validateDisk(r.disk));persist(t,r.path,r.id,r.disk);must(t,r.mem.Compact(ix))
 }
 func TestRaftSnapshotTransferAndReopen(t *testing.T){
  c:=&cluster{t:t,nodes:map[uint64]*replica{},groups:map[uint64]int{}}
