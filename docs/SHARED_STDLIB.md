@@ -145,3 +145,23 @@ Backends supporting top-level functions can copy the unit directly. Backends
 requiring a named module should pin the reference and retain their module as
 a declared variant. Keep the same six signatures and run the 64 cases in
 `atto-platform-conformance/contracts/atto-core-borrow-ranges-v1.json`.
+
+## Profile-filtered adoption (candidate)
+
+The existing Rust tool can emit a deterministic eligible-source manifest from an
+immutable upstream Git revision and audit a staged lock subset:
+
+```sh
+T=../atto-common-source/tools/atto-stdlib/Cargo.toml
+cargo run --locked --manifest-path "$T" -- profile --backend mini --upstream ../atto-common-source --revision UPSTREAM_COMMIT
+cargo run --locked --manifest-path "$T" -- --compiler . check-profile --backend mini --upstream ../atto-common-source
+```
+
+The profile check verifies the lock's exact source and assembled bytes, refuses
+excluded units and missing adopted dependencies, and rejects Mini extensions and
+variants until separately reviewed adapter admission exists. The complete eligible
+set is not a promise that all units are implemented. Staged adoption is permitted
+only if dependency-closed. Legacy catalog paths outside the existing sync tool's
+path grammar must be normalized before adoption, not silently shadowed. This
+checks shared units, not backend-local imports, runtime linkage or permissions;
+compiler registry and real guest tests remain mandatory.

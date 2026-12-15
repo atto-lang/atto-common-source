@@ -1,4 +1,4 @@
-use atto_stdlib::{audit, process, ratio, Mode};
+use atto_stdlib::{audit, process, profile, ratio, Mode};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -8,6 +8,10 @@ usage: atto-stdlib [--compiler DIR] <command>
 commands:
   sync  --upstream DIR --revision REV   copy pinned units from an atto-common-source commit
   check [--upstream DIR]                verify lock, vendored copies and compiler sources
+  profile --backend NAME --upstream DIR --revision REV
+                                       emit pinned library eligibility manifest
+  check-profile --backend NAME --upstream DIR
+                                       verify adopted lock subset and dependency closure
   ratio [--min FRACTION] [--list N]     shared-source ratio of the compiler's stdlib/ and library/
   audit [--revision REV] [--upstream DIR --upstream-ref REF]
         [--require-lock] [--minimum PERCENT] [--baseline REV]
@@ -20,6 +24,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let mut upstream: Option<PathBuf> = None;
     let mut revision: Option<String> = None;
     let mut baseline = None;
+    let mut backend = None;
     let mut min: Option<f64> = None;
     let mut list = 0usize;
     let mut upstream_ref = None;
@@ -30,6 +35,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
     while let Some(arg) = it.next() {
         let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
         match arg.as_str() {
+            "--backend" => backend = Some(value("--backend")?),
             "--compiler" => compiler = PathBuf::from(value("--compiler")?),
             "--upstream" => upstream = Some(PathBuf::from(value("--upstream")?)),
             "--revision" => revision = Some(value("--revision")?),
@@ -72,7 +78,27 @@ fn run(args: Vec<String>) -> Result<(), String> {
             "--upstream-ref, --require-lock, --minimum and --baseline are audit options".into(),
         );
     }
+    if backend.is_some() && !matches!(command.as_deref(), Some("profile" | "check-profile")) {
+        return Err("--backend is a profile option".into());
+    }
     match command.as_deref() {
+        Some("profile") => {
+            let (Some(up), Some(rev), Some(name)) = (upstream, revision, backend) else {
+                return Err("profile requires --upstream, --revision and --backend".into());
+            };
+            let value = profile::manifest(&up, &rev, &name).map_err(|e| e.0)?;
+            println!("{}", serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?);
+        }
+        Some("check-profile") => {
+            if revision.is_some() {
+                return Err("check-profile uses the lock revision".into());
+            }
+            let (Some(up), Some(name)) = (upstream, backend) else {
+                return Err("check-profile requires --upstream and --backend".into());
+            };
+            let count = profile::check(&compiler, &up, &name).map_err(|e| e.0)?;
+            println!("ATTO_STDLIB_PROFILE_ADOPTED backend={name} units={count} execution=NOT_EXECUTED");
+        }
         Some("sync") => {
             let (Some(up), Some(rev)) = (upstream, revision) else {
                 return Err("sync requires --upstream and --revision".into());

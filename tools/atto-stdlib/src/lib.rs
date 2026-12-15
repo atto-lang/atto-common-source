@@ -18,6 +18,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 pub mod audit;
+pub mod profile;
 
 pub const LOCK: &str = "vendor/atto-stdlib/lock.json";
 pub const UPSTREAM_COPIES: &str = "vendor/atto-stdlib/upstream";
