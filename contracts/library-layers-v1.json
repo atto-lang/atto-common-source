@@ -349,6 +349,13 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/time_index_aligned_layout.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": ["pure"],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/time_index_fenwick_update.atto",
       "layer": "core",
       "imports": [],
