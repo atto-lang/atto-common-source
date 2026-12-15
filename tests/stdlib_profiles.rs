@@ -396,6 +396,11 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/deploy_route.atto",
         "stdlib/core/measure-derived-linear.atto",
         "stdlib/core/measure.atto",
+        "stdlib/core/time_index_partition.atto",
+        "stdlib/core/time_index_positions.atto",
+        "stdlib/core/time_index_rank4.atto",
+        "stdlib/core/time_index_tree_coordinates.atto",
+        "stdlib/core/timeseries_bounds.atto",
         "stdlib/std/compute.atto",
         "stdlib/std/deployment.atto",
     ]);

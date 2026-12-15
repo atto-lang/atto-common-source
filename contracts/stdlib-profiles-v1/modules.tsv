@@ -37,6 +37,11 @@ stdlib/core/random_philox.atto	core	-	general
 stdlib/core/random_range.atto	core	-	general
 stdlib/core/result.atto	core	-	general
 stdlib/core/size_math.atto	core	-	general
+stdlib/core/time_index_partition.atto	core	-	time_series
+stdlib/core/time_index_positions.atto	core	-	time_series
+stdlib/core/time_index_rank4.atto	core	-	time_series
+stdlib/core/time_index_tree_coordinates.atto	core	int64_exact	time_series
+stdlib/core/timeseries_bounds.atto	core	int64_exact	time_series
 stdlib/core/u32_endian.atto	core	-	general
 stdlib/core/unicode.atto	core	-	general
 stdlib/core/zorde.atto	core	-	general
