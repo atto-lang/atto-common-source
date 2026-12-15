@@ -4,59 +4,20 @@ package reference
 // This snapshot retains the application command history (not compacted state).
 // Integrity digest detects accidental corruption, not a malicious store.
 import (
- "crypto/sha256"
- "encoding/json"
+ pb "go.etcd.io/raft/v3/raftpb"
  "fmt"
  "path/filepath"
- "reflect"
  "testing"
 
- pb "go.etcd.io/raft/v3/raftpb"
 )
-const snapshotMax=1<<20
-type snapshotBody struct{
- Version uint8
- Index uint64
- Term uint64
- Commands []string
-}
-type snapshotEnvelope struct{
- Body snapshotBody
- Digest [32]byte
-}
-func fixedConf() pb.ConfState{return pb.ConfState{Voters:[]uint64{1,2,3,4,5}}}
-func encodeSnapshot(index,term uint64,commands []string)([]byte,error){
- body:=snapshotBody{Version:1,Index:index,Term:term,Commands:commands}
- b,e:=json.Marshal(body);if e!=nil{return nil,e}
- result,e:=json.Marshal(snapshotEnvelope{Body:body,Digest:sha256.Sum256(b)})
- if len(result)>snapshotMax{return nil,fmt.Errorf("snapshot too large")}
- return result,e
-}
-func decodeSnapshot(s pb.Snapshot)([]string,error){
- if s.Metadata.Index==0||s.Metadata.Term==0||!reflect.DeepEqual(s.Metadata.ConfState,fixedConf())||len(s.Data)>snapshotMax{return nil,fmt.Errorf("snapshot metadata")}
- var v snapshotEnvelope
- if e:=json.Unmarshal(s.Data,&v);e!=nil{return nil,e}
- b,e:=json.Marshal(v.Body);if e!=nil{return nil,e}
- if v.Digest!=sha256.Sum256(b)||v.Body.Version!=1||v.Body.Index!=s.Metadata.Index||v.Body.Term!=s.Metadata.Term||uint64(len(v.Body.Commands))>s.Metadata.Index{return nil,fmt.Errorf("snapshot integrity")}
- return v.Body.Commands,nil
-}
-func validateDisk(d disk)error{
- base,term:=d.Snapshot.Metadata.Index,d.Snapshot.Metadata.Term
- if base>d.Hard.Commit||d.Hard.Commit-base>uint64(len(d.Entries)){return fmt.Errorf("invalid durable commit index")}
- for i,e:=range d.Entries {
-  if base==^uint64(0)||uint64(i)>=^uint64(0)-base||e.Index!=base+uint64(i)+1||e.Term<term||e.Term>d.Hard.Term||e.Term==0{return fmt.Errorf("invalid log continuity")}
-  term=e.Term
- }
- return nil
-}
 func compactReplica(t *testing.T,r *replica){
- t.Helper();ix:=r.disk.Hard.Commit;base:=r.disk.Snapshot.Metadata.Index
+ t.Helper();if r.txBase!=nil{t.Fatal("cannot use command-history snapshot after compact transaction state")};ix:=r.disk.Hard.Commit;base:=r.disk.Snapshot.Metadata.Index
  if ix<=base{t.Fatal("nothing to compact")}
  term,e:=r.mem.Term(ix);must(t,e)
  data,e:=encodeSnapshot(ix,term,r.applied);must(t,e)
  conf:=fixedConf();s,e:=r.mem.CreateSnapshot(ix,&conf,data);must(t,e)
  r.disk.Snapshot=s;r.disk.Entries=append([]pb.Entry(nil),r.disk.Entries[ix-base:]...)
- must(t,validateDisk(r.disk));persist(t,r.path,r.disk);must(t,r.mem.Compact(ix))
+ must(t,validateDisk(r.disk));persist(t,r.path,r.id,r.disk);must(t,r.mem.Compact(ix))
 }
 func TestRaftSnapshotTransferAndReopen(t *testing.T){
  c:=&cluster{t:t,nodes:map[uint64]*replica{},groups:map[uint64]int{}}

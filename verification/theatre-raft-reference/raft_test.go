@@ -14,17 +14,14 @@ import (
 	pb "go.etcd.io/raft/v3/raftpb"
 )
 
-type disk struct {
-	Hard pb.HardState
-	Entries []pb.Entry
-	Snapshot pb.Snapshot
-}
 type replica struct {
+	id uint64
 	raw *raft.RawNode
 	mem *raft.MemoryStorage
 	path string
 	disk disk
 	applied []string
+	txBase *txState
 	reads map[string]uint64
 }
 type cluster struct {
@@ -34,7 +31,7 @@ type cluster struct {
 	queue []pb.Message
 }
 func must(t *testing.T, err error) {t.Helper();if err!=nil {t.Fatal(err)}}
-func persist(t *testing.T,path string,d disk){
+func persistFile(t *testing.T,path string,d disk){
 	t.Helper()
 	b,err:=json.Marshal(d);must(t,err)
 	f,err:=os.CreateTemp(filepath.Dir(path),".raft-");must(t,err)
@@ -45,13 +42,14 @@ func persist(t *testing.T,path string,d disk){
 }
 func open(t *testing.T,path string,id uint64,fresh bool)*replica{
 	t.Helper()
-	r:=&replica{mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
+	r:=&replica{id:id,mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
+	if fresh && sqliteMode(){must(t,sqliteCreate(path,id))}
 	if !fresh{
-		b,err:=os.ReadFile(path);must(t,err);must(t,json.Unmarshal(b,&r.disk))
+		if sqliteMode(){d,err:=sqliteLoad(path,id);must(t,err);r.disk=d}else{b,err:=os.ReadFile(path);must(t,err);must(t,json.Unmarshal(b,&r.disk))}
 		if !raft.IsEmptySnap(r.disk.Snapshot){
-			commands,err:=decodeSnapshot(r.disk.Snapshot);must(t,err)
+			body,err:=decodeSnapshotBody(r.disk.Snapshot);must(t,err)
 			if r.disk.Snapshot.Metadata.Index>r.disk.Hard.Commit{t.Fatal("snapshot beyond commit")}
-			r.applied=commands;must(t,r.mem.ApplySnapshot(r.disk.Snapshot))
+			r.applied=body.Commands;r.txBase=body.State;must(t,r.mem.ApplySnapshot(r.disk.Snapshot))
 		}
 		must(t,validateDisk(r.disk));must(t,r.mem.Append(r.disk.Entries));must(t,r.mem.SetHardState(r.disk.Hard))
 		// Bootstrap config entries remain in the uncompacted log. Supply
@@ -168,9 +166,9 @@ func TestReadIndexPartitionAndRecovery(t *testing.T){
 func(r *replica)ready(t *testing.T)[]pb.Message{
 			rd:=r.raw.Ready()
 			if !raft.IsEmptySnap(rd.Snapshot){
-				commands,err:=decodeSnapshot(rd.Snapshot);must(t,err)
+				body,err:=decodeSnapshotBody(rd.Snapshot);must(t,err)
 				if rd.Snapshot.Metadata.Index<=r.disk.Hard.Commit{t.Fatal("snapshot regresses committed prefix")}
-				r.disk.Snapshot=rd.Snapshot;r.disk.Entries=nil;r.applied=commands
+				r.disk.Snapshot=rd.Snapshot;r.disk.Entries=nil;r.applied=body.Commands;r.txBase=body.State
 				must(t,r.mem.ApplySnapshot(rd.Snapshot))
 			}
 			if len(rd.Entries)>0{
@@ -181,7 +179,7 @@ func(r *replica)ready(t *testing.T)[]pb.Message{
 				r.disk.Entries=append(r.disk.Entries[:first-base-1],rd.Entries...)
 			}
 			if !raft.IsEmptyHardState(rd.HardState){r.disk.Hard=rd.HardState}
-			if len(rd.Entries)>0||!raft.IsEmptyHardState(rd.HardState)||!raft.IsEmptySnap(rd.Snapshot){must(t,validateDisk(r.disk));persist(t,r.path,r.disk)}
+			if len(rd.Entries)>0||!raft.IsEmptyHardState(rd.HardState)||!raft.IsEmptySnap(rd.Snapshot){must(t,validateDisk(r.disk));persist(t,r.path,r.id,r.disk)}
 			must(t,r.mem.Append(rd.Entries))
 			if !raft.IsEmptyHardState(rd.HardState){must(t,r.mem.SetHardState(rd.HardState))}
 			for _,e:=range rd.CommittedEntries{
