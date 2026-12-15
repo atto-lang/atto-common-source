@@ -1,6 +1,7 @@
 """Executable red/green invalidation regression tests for the reference prototype."""
 
 import math
+import json
 import unittest
 
 from experiments.incremental_query import QueryEngine, QueryCycleError
@@ -136,6 +137,52 @@ class IncrementalQueryTests(unittest.TestCase):
         self.assertEqual(q.computations[("object", "llvm\0f")], old[("object", "llvm\0f")])
         self.assertGreater(q.computations[("object", "wasm\0f")], old[("object", "wasm\0f")])
 
+    def test_revision_validation_once_and_noop(self):
+        q = demo()
+        q.result("link", "llvm")
+        before = q.validations.copy()
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+        q.set_input("body:f", "return 9")
+        q.result("link", "llvm")
+        self.assertTrue(all(n - before[k] <= 1 for k, n in q.validations.items()))
+        before = q.validations.copy()
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+
+    def test_compact_diamond_expansion_and_cold_equivalence(self):
+        def build():
+            q = demo()
+            names = ["f", "g"] + ["layer" + str(i) for i in range(22)]
+            q.set_input("registry", names)
+            for i, name in enumerate(names[2:], 2):
+                q.set_input("signature:" + name, "fn(int) -> int")
+                q.set_input("effects:" + name, ["pure"])
+                q.set_input("body:" + name, "return 0")
+                q.set_input("calls:" + name, names[i-2:i])
+                q.set_input("inlines:" + name, names[i-2:i])
+            return q
+        q = build()
+        first = q.result("link", "llvm")
+        self.assertLess(len(json.dumps(first.value)), 3000)
+        self.assertTrue(all(n == 1 for n in q.validations.values()))
+        q.set_input("body:f", "return 77")
+        warm = q.result("link", "llvm")
+        cold = build()
+        cold.set_input("body:f", "return 77")
+        self.assertNotEqual(first.fingerprint, warm.fingerprint)
+        self.assertEqual(warm, cold.result("link", "llvm"))
+
+    def test_deleted_fact_invalidates_and_recovers(self):
+        q = demo()
+        original = q.result("link", "llvm")
+        self.assertTrue(q.remove_input("signature:f"))
+        self.assertFalse(q.remove_input("signature:f"))
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+        q.set_input("signature:f", "fn(int) -> int")
+        self.assertEqual(q.result("link", "llvm").fingerprint, original.fingerprint)
+
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
         with self.assertRaises(ValueError):
@@ -143,6 +190,53 @@ class IncrementalQueryTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             q.set_input("bad", object())
 
+
+    def test_selective_validation_skips_disconnected_query_cone(self):
+        q = demo()
+        q.set_input("calls:g", [])
+        q.result("link", "llvm")
+        before = q.validations.copy()
+        q.set_input("body:f", "return 23")
+        q.result("link", "llvm")
+        for kind, symbol in (("typed", "g"), ("mir", "g"), ("object", "llvm\0g")):
+            self.assertEqual(q.validations[(kind, symbol)], before[(kind, symbol)])
+        cold = demo()
+        cold.set_input("calls:g", [])
+        cold.set_input("body:f", "return 23")
+        self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
+
+    def test_reverse_edges_replace_on_success_and_failure_recovers(self):
+        q = demo()
+        q.set_input("inlines:g", ["f"])
+        q.result("link", "llvm")
+        q.set_input("inlines:g", [])
+        q.result("link", "llvm")
+        before = q.validations.copy()
+        q.set_input("body:f", "return 19")
+        q.result("link", "llvm")
+        self.assertEqual(q.validations[("object", "llvm\0g")],
+                         before[("object", "llvm\0g")])
+        q.remove_input("signature:f")
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+        q.set_input("signature:f", "fn(int) -> int")
+        cold = demo()
+        cold.set_input("body:f", "return 19")
+        self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
+
+    def test_multiple_unobserved_edits_invalidate_all_old_parents(self):
+        q = demo()
+        q.result("link", "llvm")
+        q.result("link", "wasm")
+        q.set_input("body:f", "return 20")
+        q.set_input("body:g", "return 21")
+        q.set_input("toolchain:wasm", "wasm@updated")
+        cold = demo()
+        cold.set_input("body:f", "return 20")
+        cold.set_input("body:g", "return 21")
+        cold.set_input("toolchain:wasm", "wasm@updated")
+        for target in ("llvm", "wasm"):
+            self.assertEqual(q.result("link", target), cold.result("link", target))
 
 if __name__ == "__main__":
     unittest.main()

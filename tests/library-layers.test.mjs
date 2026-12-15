@@ -244,3 +244,31 @@ test('returned profile metadata is immutable across admissions',()=>{
   assert.throws(()=>first.profiles.core.push('std'),TypeError);
   assert.deepEqual(check(manifest(),sources()).profiles.core,['core']);
 });
+
+test('legacy published std paths are exact hosted aliases, never core or alloc',()=>{
+  for(const path of ["stdlib/net/http3_frames.atto","stdlib/net/http_policy.atto","stdlib/net/quic_varint.atto","stdlib/test.atto"]){
+    const m=manifest(),s=sources();
+    add(m,s,path,'std',[],'pub fnc fixture() -> int { return 1; }');
+    assert.equal(check(m,s).libraryCount,2);
+    for(const layer of ['core','alloc']){
+      m.sources[1].layer=layer;
+      denied('E_LIBRARY_MANIFEST',()=>check(m,s));
+    }
+    m.sources[1].layer='std';
+    m.sources[0].imports=[path];
+    s.files[id]='import "'+path+'";';
+    denied('E_LIBRARY_LAYER',()=>check(m,s));
+    m.sources[0].imports=[];s.files[id]='';
+    add(m,s,al,'alloc',[path],'import "'+path+'";',['allocator']);
+    denied('E_LIBRARY_LAYER',()=>check(m,s));
+  }
+});
+test('legacy path exceptions do not classify unknown directories or filenames',()=>{
+  for(const path of ['stdlib/net/unknown.atto','stdlib/net/sub/http_policy.atto',
+      'stdlib/other/test.atto','stdlib/test2.atto','stdlib/net//http_policy.atto',
+      'stdlib/NET/http_policy.atto','stdlib/net/../test.atto']){
+    const m=manifest(),s=sources();
+    add(m,s,path,'std',[],'');
+    denied('E_LIBRARY_INVENTORY',()=>check(m,s));
+  }
+});
