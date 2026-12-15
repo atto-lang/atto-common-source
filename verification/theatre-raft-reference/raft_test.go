@@ -24,6 +24,7 @@ type replica struct {
 	path string
 	disk disk
 	applied []string
+	reads map[string]uint64
 }
 type cluster struct {
 	t *testing.T
@@ -43,7 +44,7 @@ func persist(t *testing.T,path string,d disk){
 }
 func open(t *testing.T,path string,id uint64,fresh bool)*replica{
 	t.Helper()
-	r:=&replica{mem:raft.NewMemoryStorage(),path:path}
+	r:=&replica{mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
 	if !fresh{
 		b,err:=os.ReadFile(path);must(t,err);must(t,json.Unmarshal(b,&r.disk))
 		must(t,r.mem.Append(r.disk.Entries));must(t,r.mem.SetHardState(r.disk.Hard))
@@ -96,6 +97,7 @@ func(c *cluster)drain(){
 				default:c.t.Fatal("unexpected config change")
 				}
 			}
+			for _,rs:=range rd.ReadStates {r.reads[string(rs.RequestCtx)]=rs.Index}
 			c.queue=append(c.queue,rd.Messages...)
 			r.raw.Advance(rd)
 		}
@@ -152,4 +154,28 @@ func TestFiveReplicasPartitionRestart(t *testing.T){
 	for i:=uint64(1);i<=5;i++{path:=c.nodes[i].path;c.nodes[i]=open(t,path,i,false)}
 	c.drain();c.assertPrefix("prepare/all","decision/commit")
 	t.Log("RAFT_FIVE_REPLICA_PASS voters=5 quorum=3 minority_uncommitted=1 restart=6 guest_atto=0")
+}
+
+func TestReadIndexPartitionAndRecovery(t *testing.T){
+	c:=&cluster{t:t,nodes:map[uint64]*replica{},groups:map[uint64]int{}}
+	for i:=uint64(1);i<=5;i++{c.nodes[i]=open(t,filepath.Join(t.TempDir(),fmt.Sprint(i)),i,true)}
+	c.drain();must(t,c.nodes[1].raw.Campaign());c.drain()
+	must(t,c.nodes[1].raw.Propose([]byte("decision/commit")));c.drain()
+	c.nodes[1].raw.ReadIndex([]byte("before"));c.drain()
+	if ix:=c.nodes[1].reads["before"];ix==0||ix>c.nodes[1].disk.Hard.Commit{t.Fatalf("read barrier %d",ix)}
+	c.groups[3]=1;c.groups[4]=1;c.groups[5]=1
+	c.nodes[1].raw.ReadIndex([]byte("minority"));c.drain()
+	if _,ok:=c.nodes[1].reads["minority"];ok{t.Fatal("minority read confirmed")}
+	var leader uint64
+	for j:=0;j<100&&leader==0;j++{c.tick(1);for _,i:=range []uint64{3,4,5}{if c.nodes[i].raw.Status().RaftState==raft.StateLeader{leader=i;break}}}
+	if leader==0{t.Fatal("no majority leader")}
+	must(t,c.nodes[leader].raw.Propose([]byte("applied/all")));c.drain()
+	c.nodes[leader].raw.ReadIndex([]byte("majority"));c.drain()
+	if ix:=c.nodes[leader].reads["majority"];ix==0||ix>c.nodes[leader].disk.Hard.Commit||fmt.Sprint(c.nodes[leader].applied)!="[decision/commit applied/all]"{t.Fatal("read before apply")}
+	if _,ok:=c.nodes[1].reads["minority"];ok{t.Fatal("partitioned read confirmed")}
+	for i:=uint64(1);i<=5;i++{c.groups[i]=0};c.tick(5);c.assertPrefix("decision/commit","applied/all")
+	path:=c.nodes[leader].path;c.nodes[leader]=open(t,path,leader,false);c.drain()
+	if len(c.nodes[leader].reads)!=0{t.Fatal("volatile read token resurrected")}
+	c.assertPrefix("decision/commit","applied/all")
+	t.Log("RAFT_READINDEX_PASS minority_denied=1 majority_applied=1 restart_token=0 guest_atto=0")
 }
