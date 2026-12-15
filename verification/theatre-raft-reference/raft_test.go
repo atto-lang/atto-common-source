@@ -14,11 +14,6 @@ import (
 	pb "go.etcd.io/raft/v3/raftpb"
 )
 
-type disk struct {
-	Hard pb.HardState
-	Entries []pb.Entry
-	Snapshot pb.Snapshot
-}
 type replica struct {
 	id uint64
 	raw *raft.RawNode
