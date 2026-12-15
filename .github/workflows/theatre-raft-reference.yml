@@ -21,5 +21,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           cd verification/theatre-raft-reference
           go version
-          go mod tidy
-          go test -race -count=3 -v .
+          go mod verify
+          go test -mod=readonly -race -count=3 -v .
+          git diff --exit-code -- go.mod go.sum
