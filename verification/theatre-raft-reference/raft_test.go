@@ -6,6 +6,7 @@ package reference
 import (
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	raft "go.etcd.io/raft/v3"
@@ -14,6 +15,7 @@ import (
 
 type replica struct {
 	id uint64
+	n uint64
 	raw *raft.RawNode
 	mem *raft.MemoryStorage
 	path string
@@ -35,7 +37,7 @@ func open(t *testing.T,path string,id uint64,fresh bool)*replica{
 func openFixed(t *testing.T,path string,id uint64,fresh bool,n uint64)*replica{
 	t.Helper()
 	if (n!=3&&n!=5)||id<1||id>n{t.Fatal("invalid fixed roster")}
-	r:=&replica{id:id,mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
+	r:=&replica{id:id,n:n,mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
 	if fresh {if sqliteMode(){must(t,sqliteCreate(path,id))}else{must(t,fileCreate(path,id))}}
 	if !fresh{
 		if sqliteMode(){d,err:=sqliteLoad(path,id);must(t,err);r.disk=d}else{d,err:=fileLoad(path,id);must(t,err);r.disk=d}
@@ -161,6 +163,7 @@ func(r *replica)ready(t *testing.T)[]pb.Message{
 			rd:=r.raw.Ready()
 			if !raft.IsEmptySnap(rd.Snapshot){
 				body,err:=decodeSnapshotBody(rd.Snapshot);must(t,err)
+				if !reflect.DeepEqual(rd.Snapshot.Metadata.ConfState,rosterConf(r.n)){t.Fatal("wrong incoming snapshot roster")}
 				if rd.Snapshot.Metadata.Index<=r.disk.Hard.Commit{t.Fatal("snapshot regresses committed prefix")}
 				r.disk.Snapshot=rd.Snapshot;r.disk.Entries=nil;r.applied=body.Commands;r.txBase=body.State
 				must(t,r.mem.ApplySnapshot(rd.Snapshot))
