@@ -403,6 +403,7 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/time_index_segment_range.atto",
         "stdlib/core/time_index_segment_ranges.atto",
         "stdlib/core/time_index_storage_sizing.atto",
+        "stdlib/core/time_index_strided_storage.atto",
         "stdlib/core/time_index_tree_coordinates.atto",
         "stdlib/core/timeseries_bounds.atto",
         "stdlib/std/compute.atto",
