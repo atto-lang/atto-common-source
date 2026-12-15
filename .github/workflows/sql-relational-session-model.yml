@@ -7,6 +7,7 @@ on:
       - 'verification/sql-async-credit-model.mjs'
       - 'verification/sql-supervisor-drain-model.mjs'
       - 'verification/sqlite-*.mjs'
+      - 'verification/sqlite-row-loan-v1.smt2'
       - 'contracts/std-sqlite-owned-host-v1.json'
       - 'docs/STD_SQLITE_OWNED_HOST_V1.md'
       - '.github/workflows/sql-relational-session-model.yml'
@@ -15,7 +16,7 @@ permissions:
 jobs:
   model:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -46,3 +47,9 @@ jobs:
           node verification/sqlite-receipt-mailbox-admission-model.mjs
           node verification/sqlite-round-robin-rank-model.mjs
           node verification/sqlite-snapshot-drain-model.mjs
+      - name: Prove serialized foreign row-loan obligations and weakened controls
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          test "$(z3 verification/sqlite-row-loan-v1.smt2)" = "$(printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\nsat')"
