@@ -708,5 +708,14 @@
     "satPositiveControls": 1,
     "satWeakenedControls": 3,
     "scope": "single fixed owner and serialized trusted issuer rotation at quiescence; unsigned 64-bit generation and serial; no durable monotonic generation allocator, multi-owner concurrency, native refinement or guest qualification"
+  },
+  "durableIssuerEvidence": {
+    "status": "ABSTRACT_MODEL_LOCALLY_EXECUTED",
+    "path": "verification/sqlite-durable-issuer-v1.smt2",
+    "blob": "527352cb323e22871cacdea446d471c55889778d",
+    "unsatSafetyQueries": 8,
+    "satPositiveControls": 1,
+    "satWeakenedControls": 3,
+    "scope": "serialized single allocator, unsigned 64-bit generation, assumed atomic durable commit and no storage rollback; no SQLite implementation, power-loss proof, multi-process fencing or guest qualification"
   }
 }
