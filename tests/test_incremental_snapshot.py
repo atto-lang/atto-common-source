@@ -134,3 +134,37 @@ print(r.fingerprint)
                     save_snapshot(path, q, **AUTH)
             self.assertEqual(path.read_bytes(), old)
             self.assertEqual(list(Path(root).iterdir()), [path])
+
+    def test_file_and_directory_sync_failure_publication_boundary(self):
+        import os
+        q = demo()
+        old_result = q.result("link", "llvm")
+        old_facts = dict(q._inputs)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "graph"
+            save_snapshot(path, q, **AUTH)
+            old = path.read_bytes()
+            q.set_input("body:f", "return 77")
+            new_result = q.result("link", "llvm")
+            self.assertNotEqual(old_result, new_result)
+            new = encode_snapshot(q, **AUTH)
+            sync = os.fsync
+            for fail_at in (1, 2):
+                path.write_bytes(old)
+                calls = []
+                def inject(fd):
+                    calls.append(fd)
+                    if len(calls) == fail_at:
+                        raise OSError("injected fsync failure")
+                    return sync(fd)
+                with patch("experiments.incremental_snapshot.os.fsync", side_effect=inject):
+                    with self.assertRaisesRegex(OSError, "injected fsync failure"):
+                        save_snapshot(path, q, **AUTH)
+                self.assertEqual(len(calls), fail_at)
+                self.assertEqual(path.read_bytes(), old if fail_at == 1 else new)
+                facts = old_facts if fail_at == 1 else dict(q._inputs)
+                expected = old_result if fail_at == 1 else new_result
+                restored = load_snapshot(path, current_inputs=facts, **AUTH)
+                self.assertEqual(restored.result("link", "llvm"), expected)
+                self.assertFalse(restored.validations)
+                self.assertEqual(list(Path(root).iterdir()), [path])
