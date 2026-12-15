@@ -1,0 +1,35 @@
+; MODEL_ONLY: local induction obligations for old reverse-cone sufficiency.
+(set-logic QF_UF)
+(declare-const seed Bool)
+(declare-const direct_change Bool)
+(declare-const old_edge Bool)
+(declare-const new_edge Bool)
+(declare-const source_clean Bool)
+(declare-const target_clean Bool)
+(define-fun seeded () Bool (=> (or direct_change (distinct old_edge new_edge)) seed))
+(define-fun clean () Bool (and (=> source_clean (not seed)) (=> (and source_clean old_edge) target_clean)))
+; An old-clean source cannot be a changed row.
+(push)
+(assert (and seeded clean source_clean (distinct old_edge new_edge)))
+(check-sat)
+(pop)
+; The old-clean set is closed under both old and new edges.
+(push)
+(assert (and seeded clean source_clean (or old_edge new_edge) (not target_clean)))
+(check-sat)
+(pop)
+; A directly changed source cannot remain clean.
+(push)
+(assert (and seeded clean source_clean direct_change))
+(check-sat)
+(pop)
+; Mutant: omit changed edge owners from seeds.
+(push)
+(assert (and clean source_clean new_edge (not old_edge) (not target_clean)))
+(check-sat)
+(pop)
+; Mutant: do not propagate over old edges.
+(push)
+(assert (and seeded source_clean (not seed) old_edge new_edge (not target_clean)))
+(check-sat)
+(pop)
