@@ -14,12 +14,26 @@ type disk struct {
 	Snapshot pb.Snapshot
 }
 
+type txState struct {
+ Prepared uint8
+ Decision uint8 // 0 pending, 1 commit, 2 abort
+ Applied uint8
+ Outbox bool
+ Rejected int
+}
+func validTxState(s txState)bool{
+ if s.Prepared>7||s.Applied>7||s.Decision>2||s.Rejected<0||s.Applied & ^s.Prepared!=0{return false}
+ if s.Decision==1&&s.Prepared!=7{return false}
+ if s.Decision!=1&&(s.Applied!=0||s.Outbox){return false}
+ return !s.Outbox||s.Applied==7
+}
 const snapshotMax=1<<20
 type snapshotBody struct{
  Version uint8
  Index uint64
  Term uint64
  Commands []string
+ State *txState `json:",omitempty"`
 }
 type snapshotEnvelope struct{
  Body snapshotBody
@@ -34,12 +48,20 @@ func encodeSnapshot(index,term uint64,commands []string)([]byte,error){
  return result,e
 }
 func decodeSnapshot(s pb.Snapshot)([]string,error){
- if s.Metadata.Index==0||s.Metadata.Term==0||!reflect.DeepEqual(s.Metadata.ConfState,fixedConf())||len(s.Data)>snapshotMax{return nil,fmt.Errorf("snapshot metadata")}
+ b,e:=decodeSnapshotBody(s);return b.Commands,e
+}
+func decodeSnapshotBody(s pb.Snapshot)(snapshotBody,error){
+ if s.Metadata.Index==0||s.Metadata.Term==0||!reflect.DeepEqual(s.Metadata.ConfState,fixedConf())||len(s.Data)>snapshotMax{return snapshotBody{},fmt.Errorf("snapshot metadata")}
  var v snapshotEnvelope
- if e:=json.Unmarshal(s.Data,&v);e!=nil{return nil,e}
- b,e:=json.Marshal(v.Body);if e!=nil{return nil,e}
- if v.Digest!=sha256.Sum256(b)||v.Body.Version!=1||v.Body.Index!=s.Metadata.Index||v.Body.Term!=s.Metadata.Term||uint64(len(v.Body.Commands))>s.Metadata.Index{return nil,fmt.Errorf("snapshot integrity")}
- return v.Body.Commands,nil
+ if e:=json.Unmarshal(s.Data,&v);e!=nil{return snapshotBody{},e}
+ b,e:=json.Marshal(v.Body);if e!=nil{return snapshotBody{},e}
+ if v.Digest!=sha256.Sum256(b)||v.Body.Index!=s.Metadata.Index||v.Body.Term!=s.Metadata.Term||uint64(len(v.Body.Commands))>s.Metadata.Index{return snapshotBody{},fmt.Errorf("snapshot integrity")}
+ switch v.Body.Version {
+ case 1:if v.Body.State!=nil{return snapshotBody{},fmt.Errorf("unexpected state")}
+ case 2:if len(v.Body.Commands)!=0||v.Body.State==nil||!validTxState(*v.Body.State){return snapshotBody{},fmt.Errorf("invalid compact state")}
+ default:return snapshotBody{},fmt.Errorf("snapshot version")
+ }
+ return v.Body,nil
 }
 func validateDisk(d disk)error{
  base,term:=d.Snapshot.Metadata.Index,d.Snapshot.Metadata.Term

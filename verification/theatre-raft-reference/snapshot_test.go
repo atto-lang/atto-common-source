@@ -11,7 +11,7 @@ import (
 
 )
 func compactReplica(t *testing.T,r *replica){
- t.Helper();ix:=r.disk.Hard.Commit;base:=r.disk.Snapshot.Metadata.Index
+ t.Helper();if r.txBase!=nil{t.Fatal("cannot use command-history snapshot after compact transaction state")};ix:=r.disk.Hard.Commit;base:=r.disk.Snapshot.Metadata.Index
  if ix<=base{t.Fatal("nothing to compact")}
  term,e:=r.mem.Term(ix);must(t,e)
  data,e:=encodeSnapshot(ix,term,r.applied);must(t,e)
