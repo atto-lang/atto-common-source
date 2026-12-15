@@ -87,7 +87,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 return Err("profile requires --upstream, --revision and --backend".into());
             };
             let value = profile::manifest(&up, &rev, &name).map_err(|e| e.0)?;
-            println!("{}", serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?
+            );
         }
         Some("check-profile") => {
             if revision.is_some() {
@@ -97,7 +100,9 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 return Err("check-profile requires --upstream and --backend".into());
             };
             let count = profile::check(&compiler, &up, &name).map_err(|e| e.0)?;
-            println!("ATTO_STDLIB_PROFILE_ADOPTED backend={name} units={count} execution=NOT_EXECUTED");
+            println!(
+                "ATTO_STDLIB_PROFILE_ADOPTED backend={name} units={count} execution=NOT_EXECUTED"
+            );
         }
         Some("sync") => {
             let (Some(up), Some(rev)) = (upstream, revision) else {

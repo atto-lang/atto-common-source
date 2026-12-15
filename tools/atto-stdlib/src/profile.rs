@@ -1,17 +1,32 @@
 //! Resolve declared library admission from a pinned upstream Git tree.
-use crate::{fail, git, parse_strict_json, process, read_upstream_source, upstream_pin, Error, Mode, Pin, Result};
+use crate::{
+    fail, git, parse_strict_json, process, read_upstream_source, upstream_pin, Error, Mode, Pin,
+    Result,
+};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const DOMAINS: &[&str] = &[
-    "general", "actors", "distributed", "scientific", "time_series",
-    "advanced_compute", "hot_deployment",
+    "general",
+    "actors",
+    "distributed",
+    "scientific",
+    "time_series",
+    "advanced_compute",
+    "hot_deployment",
 ];
 const FEATURES: &[&str] = &[
-    "classes", "mutable_receivers", "exceptions", "module_imports",
-    "quantity_declarations", "refinement_types", "int64_exact",
-    "collections_closures", "hot_code_loading", "actor_runtime",
+    "classes",
+    "mutable_receivers",
+    "exceptions",
+    "module_imports",
+    "quantity_declarations",
+    "refinement_types",
+    "int64_exact",
+    "collections_closures",
+    "hot_code_loading",
+    "actor_runtime",
 ];
 
 #[derive(Debug)]
@@ -42,13 +57,15 @@ fn rows<'a>(text: &'a str, header: &str, width: usize) -> Result<Vec<Vec<&'a str
     if lines.next() != Some(header) {
         return fail("unexpected profile schema/header");
     }
-    lines.map(|line| {
-        let fields: Vec<_> = line.split('\t').collect();
-        if fields.len() != width || fields.iter().any(|f| f.is_empty()) {
-            return fail(format!("malformed profile row: {line}"));
-        }
-        Ok(fields)
-    }).collect()
+    lines
+        .map(|line| {
+            let fields: Vec<_> = line.split('\t').collect();
+            if fields.len() != width || fields.iter().any(|f| f.is_empty()) {
+                return fail(format!("malformed profile row: {line}"));
+            }
+            Ok(fields)
+        })
+        .collect()
 }
 
 fn text_at(up: &Path, pin: &Pin, path: &str) -> Result<String> {
@@ -60,17 +77,29 @@ fn catalog(text: &str) -> Result<BTreeMap<String, Module>> {
     let mut out = BTreeMap::new();
     for row in rows(text, "path\tlayer\trequires\tdomains", 4)? {
         let path = row[0];
-        if !path.starts_with("stdlib/") || !path.ends_with(".atto")
-            || !path.split('/').all(|part| !part.is_empty() && part != "." && part != ".."
-                && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.'))
-            || !["core", "alloc", "std"].contains(&row[1]) {
+        if !path.starts_with("stdlib/")
+            || !path.ends_with(".atto")
+            || !path.split('/').all(|part| {
+                !part.is_empty()
+                    && part != "."
+                    && part != ".."
+                    && part
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.')
+            })
+            || !["core", "alloc", "std"].contains(&row[1])
+        {
             return fail(format!("invalid catalog module: {path}"));
         }
         let domains = tags(row[3], DOMAINS)?;
         if domains.is_empty() || (domains.contains("general") && domains.len() != 1) {
             return fail(format!("invalid domain classification: {path}"));
         }
-        let module = Module { layer: row[1].into(), requires: tags(row[2], FEATURES)?, domains };
+        let module = Module {
+            layer: row[1].into(),
+            requires: tags(row[2], FEATURES)?,
+            domains,
+        };
         if out.insert(path.to_string(), module).is_some() {
             return fail(format!("duplicate catalog module: {path}"));
         }
@@ -86,33 +115,48 @@ fn inventory(up: &Path, pin: &Pin) -> Result<BTreeSet<String>> {
     let text = String::from_utf8(bytes).map_err(|_| Error("non-UTF-8 library path".into()))?;
     let mut result = BTreeSet::new();
     for entry in text.split_terminator('\0') {
-        let (meta, path) = entry.split_once('\t').ok_or_else(|| Error("malformed Git tree".into()))?;
-        if path.ends_with(".atto") {
-            if !meta.starts_with("100644 blob ") || !result.insert(path.to_string()) {
-                return fail(format!("invalid library source blob: {path}"));
-            }
+        let (meta, path) = entry
+            .split_once('\t')
+            .ok_or_else(|| Error("malformed Git tree".into()))?;
+        if path.ends_with(".atto")
+            && (!meta.starts_with("100644 blob ") || !result.insert(path.to_string()))
+        {
+            return fail(format!("invalid library source blob: {path}"));
         }
     }
     Ok(result)
 }
 
-fn dependencies(text: &str, modules: &BTreeMap<String, Module>) -> Result<BTreeMap<String, BTreeSet<String>>> {
+fn dependencies(
+    text: &str,
+    modules: &BTreeMap<String, Module>,
+) -> Result<BTreeMap<String, BTreeSet<String>>> {
     let value = parse_strict_json(text.as_bytes())?;
     if value["schema"] != "atto.library.layers.v1" {
         return fail("unknown library layer manifest schema");
     }
-    let sources = value["sources"].as_array().ok_or_else(|| Error("missing layer sources".into()))?;
+    let sources = value["sources"]
+        .as_array()
+        .ok_or_else(|| Error("missing layer sources".into()))?;
     let mut result = BTreeMap::new();
     for row in sources {
-        let path = row["path"].as_str().ok_or_else(|| Error("missing layer path".into()))?;
-        let module = modules.get(path).ok_or_else(|| Error(format!("unclassified layer path: {path}")))?;
+        let path = row["path"]
+            .as_str()
+            .ok_or_else(|| Error("missing layer path".into()))?;
+        let module = modules
+            .get(path)
+            .ok_or_else(|| Error(format!("unclassified layer path: {path}")))?;
         if row["layer"].as_str() != Some(&module.layer) {
             return fail(format!("layer disagreement: {path}"));
         }
-        let imports = row["imports"].as_array().ok_or_else(|| Error(format!("missing imports: {path}")))?;
+        let imports = row["imports"]
+            .as_array()
+            .ok_or_else(|| Error(format!("missing imports: {path}")))?;
         let mut deps = BTreeSet::new();
         for item in imports {
-            let dep = item.as_str().ok_or_else(|| Error(format!("invalid import: {path}")))?;
+            let dep = item
+                .as_str()
+                .ok_or_else(|| Error(format!("invalid import: {path}")))?;
             if !modules.contains_key(dep) || !deps.insert(dep.to_string()) {
                 return fail(format!("unknown or duplicate dependency: {path} -> {dep}"));
             }
@@ -129,7 +173,9 @@ fn dependencies(text: &str, modules: &BTreeMap<String, Module>) -> Result<BTreeM
 
 fn closure(set: &BTreeSet<String>, deps: &BTreeMap<String, BTreeSet<String>>) -> Result<()> {
     for path in set {
-        let imports = deps.get(path).ok_or_else(|| Error(format!("unknown module: {path}")))?;
+        let imports = deps
+            .get(path)
+            .ok_or_else(|| Error(format!("unknown module: {path}")))?;
         if let Some(missing) = imports.difference(set).next() {
             return fail(format!("missing dependency: {path} -> {missing}"));
         }
@@ -137,12 +183,22 @@ fn closure(set: &BTreeSet<String>, deps: &BTreeMap<String, BTreeSet<String>>) ->
     Ok(())
 }
 
-fn select(backend: &str, text: &str, modules: &BTreeMap<String, Module>) -> Result<BTreeSet<String>> {
+fn select(
+    backend: &str,
+    text: &str,
+    modules: &BTreeMap<String, Module>,
+) -> Result<BTreeSet<String>> {
     let mut found = None;
     let mut seen = BTreeSet::new();
-    for row in rows(text, "backend\tlibrary_mode\tconcurrency\texcludes\toutcome", 5)? {
-        if !seen.insert(row[0]) || row[4] != "NOT_EXECUTED"
-            || !["actors", "tasks_await", "none"].contains(&row[2]) {
+    for row in rows(
+        text,
+        "backend\tlibrary_mode\tconcurrency\texcludes\toutcome",
+        5,
+    )? {
+        if !seen.insert(row[0])
+            || row[4] != "NOT_EXECUTED"
+            || !["actors", "tasks_await", "none"].contains(&row[2])
+        {
             return fail("invalid backend profile row");
         }
         let layers: &[&str] = match row[1] {
@@ -152,17 +208,27 @@ fn select(backend: &str, text: &str, modules: &BTreeMap<String, Module>) -> Resu
             _ => return fail("unknown library mode"),
         };
         let excluded = tags(row[3], FEATURES)?;
-        if row[2] != "actors" && (!excluded.contains("actor_runtime") || !excluded.contains("hot_code_loading")) {
+        if row[2] != "actors"
+            && (!excluded.contains("actor_runtime") || !excluded.contains("hot_code_loading"))
+        {
             return fail("actor-free profile must exclude actor runtime and hot loading");
         }
         if row[0] == "mini" && (row[1] != "hosted-std" || row[2] != "tasks_await") {
             return fail("unexpected Mini profile mode");
         }
         if row[0] == backend {
-            found = Some(modules.iter().filter(|(_, m)| {
-                layers.contains(&m.layer.as_str()) && m.requires.is_disjoint(&excluded)
-                    && (backend != "mini" || (m.domains.len() == 1 && m.domains.contains("general")))
-            }).map(|(p, _)| p.clone()).collect());
+            found = Some(
+                modules
+                    .iter()
+                    .filter(|(_, m)| {
+                        layers.contains(&m.layer.as_str())
+                            && m.requires.is_disjoint(&excluded)
+                            && (backend != "mini"
+                                || (m.domains.len() == 1 && m.domains.contains("general")))
+                    })
+                    .map(|(p, _)| p.clone())
+                    .collect(),
+            );
         }
     }
     found.ok_or_else(|| Error(format!("unknown backend profile: {backend}")))
@@ -176,14 +242,29 @@ struct Profile {
 
 fn resolve(up: &Path, revision: &str, backend: &str) -> Result<Profile> {
     let pin = upstream_pin(&Map::new(), Some(up), Some(revision))?;
-    let modules = catalog(&text_at(up, &pin, "contracts/stdlib-profiles-v1/modules.tsv")?)?;
+    let modules = catalog(&text_at(
+        up,
+        &pin,
+        "contracts/stdlib-profiles-v1/modules.tsv",
+    )?)?;
     if inventory(up, &pin)? != modules.keys().cloned().collect() {
         return fail("profile catalog does not cover exact Git source inventory");
     }
-    let deps = dependencies(&text_at(up, &pin, "contracts/library-layers-v1.json")?, &modules)?;
-    let selected = select(backend, &text_at(up, &pin, "contracts/stdlib-profiles-v1/backends.tsv")?, &modules)?;
+    let deps = dependencies(
+        &text_at(up, &pin, "contracts/library-layers-v1.json")?,
+        &modules,
+    )?;
+    let selected = select(
+        backend,
+        &text_at(up, &pin, "contracts/stdlib-profiles-v1/backends.tsv")?,
+        &modules,
+    )?;
     closure(&selected, &deps)?;
-    Ok(Profile { pin, selected, deps })
+    Ok(Profile {
+        pin,
+        selected,
+        deps,
+    })
 }
 
 /// Output a deterministic, pinned eligibility manifest. This is not guest evidence.
@@ -212,7 +293,10 @@ pub fn check(compiler: &Path, up: &Path, backend: &str) -> Result<usize> {
             return fail(format!("profile denies shared unit: {}", unit.source));
         }
         if backend == "mini" && (unit.variant || unit.extension_bytes.is_some()) {
-            return fail(format!("Mini shared unit requires a separate adapter admission: {}", unit.source));
+            return fail(format!(
+                "Mini shared unit requires a separate adapter admission: {}",
+                unit.source
+            ));
         }
     }
     closure(&adopted, &profile.deps)?;
@@ -238,7 +322,10 @@ mod tests {
     fn mini_excludes_pure_specialized_modules_and_unknown_backend() {
         let modules = catalog(&format!("{HEADER}stdlib/core/a.atto\tcore\t-\tgeneral\nstdlib/core/b.atto\tcore\t-\ttime_series\n")).unwrap();
         let backend = "backend\tlibrary_mode\tconcurrency\texcludes\toutcome\nmini\thosted-std\ttasks_await\tactor_runtime,hot_code_loading\tNOT_EXECUTED\n";
-        assert_eq!(select("mini", backend, &modules).unwrap(), BTreeSet::from(["stdlib/core/a.atto".into()]));
+        assert_eq!(
+            select("mini", backend, &modules).unwrap(),
+            BTreeSet::from(["stdlib/core/a.atto".into()])
+        );
         assert!(select("unknown", backend, &modules).is_err());
     }
     #[test]
