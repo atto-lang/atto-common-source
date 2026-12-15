@@ -82,6 +82,16 @@ def encode_snapshot(engine, *, secret, context):
     rows = []
     edge_count = 0
     for key, result in sorted(clean.items()):
+        # Apply the reader's identity and value admission before publication.
+        # A successful engine query is not necessarily a serializable node:
+        # a composite result may exceed the per-value bound even if each
+        # source fact was admitted independently.
+        _key(list(key))
+        if isinstance(result.value, _MissingInput):
+            if key != ("input", result.value.name) or result.value.name in engine._inputs:
+                raise ValueError("invalid missing fact")
+        else:
+            engine._snapshot(result.value)
         edge_count += len(result.dependencies)
         if edge_count > MAX_EDGES:
             raise ValueError("snapshot edge limit")
