@@ -238,5 +238,62 @@ class IncrementalQueryTests(unittest.TestCase):
         for target in ("llvm", "wasm"):
             self.assertEqual(q.result("link", target), cold.result("link", target))
 
+
+    def test_empty_link_requires_target_toolchain(self):
+        q = QueryEngine()
+        q.set_input("registry", [])
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+        q.set_input("toolchain:llvm", "llvm@pinned")
+        self.assertEqual(q.result("link", "llvm").value["toolchain"], "llvm@pinned")
+        q.remove_input("toolchain:llvm")
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+
+    def test_empty_link_tracks_toolchain_changes_and_target_isolation(self):
+        q = QueryEngine()
+        q.set_input("registry", [])
+        q.set_input("toolchain:llvm", "llvm@1")
+        q.set_input("toolchain:wasm", "wasm@1")
+        old = q.result("link", "llvm")
+        wasm = q.result("link", "wasm")
+        counts = q.validations.copy()
+        q.set_input("toolchain:llvm", "llvm@2")
+        new = q.result("link", "llvm")
+        self.assertNotEqual(old.fingerprint, new.fingerprint)
+        self.assertIn(("input", "toolchain:llvm"), dict(new.dependencies))
+        self.assertEqual(q.result("link", "wasm"), wasm)
+        self.assertEqual(q.validations[("link", "wasm")], counts[("link", "wasm")])
+        cold = QueryEngine()
+        cold.set_input("registry", [])
+        cold.set_input("toolchain:llvm", "llvm@2")
+        self.assertEqual(new, cold.result("link", "llvm"))
+
+    def test_empty_link_failed_revision_keeps_evidence(self):
+        q = QueryEngine()
+        q.set_input("registry", [])
+        q.set_input("toolchain:llvm", "llvm@1")
+        old = q.result("link", "llvm")
+        manifest = q.dependency_manifest()
+        with self.assertRaises(ValueError):
+            q.build_revision({}, ("toolchain:llvm",), (("link", "llvm"),))
+        self.assertEqual(q.dependency_manifest(), manifest)
+        self.assertEqual(q.result("link", "llvm"), old)
+
+
+    def test_toolchain_bound_link_uses_v5_fingerprint_namespace(self):
+        current = QueryEngine()
+        legacy_label = QueryEngine("incremental-demo-v4")
+        self.assertEqual(current.schema_version, "incremental-demo-v5")
+        for q in (current, legacy_label):
+            q.set_input("registry", [])
+            q.set_input("toolchain:llvm", "llvm@1")
+        new = current.result("link", "llvm")
+        old_namespace = legacy_label.result("link", "llvm")
+        self.assertEqual(new.value, old_namespace.value)
+        self.assertNotEqual(new.fingerprint, old_namespace.fingerprint)
+        self.assertEqual(json.loads(current.dependency_manifest())["schema"],
+                         "incremental-demo-v5")
+
 if __name__ == "__main__":
     unittest.main()
