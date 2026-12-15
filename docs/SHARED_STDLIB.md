@@ -165,3 +165,5 @@ only if dependency-closed. Legacy catalog paths outside the existing sync tool's
 path grammar must be normalized before adoption, not silently shadowed. This
 checks shared units, not backend-local imports, runtime linkage or permissions;
 compiler registry and real guest tests remain mandatory.
+
+For Mini, check-profile additionally requires the lock's upstream commit and tree to equal the independently pinned upstream checkout HEAD. CI must select and verify that trusted checkout independently of the lock. Persistent integration regressions exercise historical-pin substitution, extra files, cross-layer aliases, symlinks and the full-vs-Mini deployment boundary.

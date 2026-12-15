@@ -318,7 +318,15 @@ fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
             let name = relative
                 .to_str()
                 .ok_or_else(|| Error("non-UTF-8 Mini source path".into()))?;
-            out.insert(name.replace('\\', "/"));
+            // On Unix a literal backslash is not a directory separator.
+            // Reject it rather than normalizing an alias into a valid path.
+            #[cfg(unix)]
+            if name.contains('\\') {
+                return fail("backslash in Mini source path");
+            }
+            if !out.insert(name.replace('\\', "/")) {
+                return fail("duplicate Mini source identity");
+            }
         }
         Ok(())
     }
@@ -337,6 +345,14 @@ fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
 /// its staged shared-source subset is admitted and dependency-closed.
 pub fn check(compiler: &Path, up: &Path, backend: &str) -> Result<usize> {
     let report = process(compiler, Some(up), &Mode::Check)?;
+    // The caller must independently pin the upstream checkout. A Mini lock
+    // cannot choose its own historical or attacker-authored policy catalog.
+    if backend == "mini" {
+        let trusted = upstream_pin(&Map::new(), Some(up), Some("HEAD"))?;
+        if report.pin != trusted {
+            return fail("Mini source lock differs from independently pinned upstream HEAD");
+        }
+    }
     let profile = resolve(up, &report.pin.commit, backend)?;
     if report.pin != profile.pin {
         return fail("profile pin differs from verified source lock");
