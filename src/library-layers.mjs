@@ -22,8 +22,17 @@ const exact=(o,keys,where)=>{
   }))
     FAIL('E_LIBRARY_MANIFEST',where+' has missing/extra/accessor fields');
 };
-const canonical=p=>typeof p==='string' && /^stdlib\/(core|alloc|std)\/[A-Za-z0-9_/-]+\.atto$/.test(p)
- && !p.split('/').includes('..') && !p.includes('//');
+// Preserve published legacy module paths without making arbitrary stdlib
+// directories canonical. These exact paths belong to hosted std, not core.
+const LEGACY_STD = Object.freeze(["stdlib/net/http3_frames.atto","stdlib/net/http_policy.atto","stdlib/net/quic_varint.atto","stdlib/test.atto"]);
+const layerOf=p=>{
+  if(typeof p!=='string')return null;
+  if(LEGACY_STD.includes(p))return 'std';
+  if(/^stdlib\/(core|alloc|std)\/[A-Za-z0-9_/-]+\.atto$/.test(p)
+     && !p.split('/').includes('..') && !p.includes('//'))return p.split('/')[1];
+  return null;
+};
+const canonical=p=>layerOf(p)!==null;
 const uniqueArray=(v,where)=>{
   const reject=()=>FAIL('E_LIBRARY_MANIFEST',where+' is not dense, ordinary and unique');
   if (!Array.isArray(v)||Object.getPrototypeOf(v)!==Array.prototype ||
@@ -100,7 +109,10 @@ export function inspectAtto(source,layer){
         p=t[i+4].value;i+=4;
       }else if(t[i+1]?.kind==='string'){p=t[i+1].value;i++;}
       else FAIL('E_LIBRARY_IMPORT','unrecognized import syntax');
-      if(t[i].escaped || !canonical(p))FAIL('E_LIBRARY_IMPORT','import must use canonical stdlib path: '+p);
+      if(t[i].escaped)FAIL('E_LIBRARY_IMPORT','escaped library import: '+p);
+      const builtin=/^atto\.(core|alloc|std)\/([a-z][a-z0-9_]{0,63})$/.exec(p);
+      if(builtin) p=`stdlib/${builtin[1]}/${builtin[2]}.atto`;
+      if(!canonical(p))FAIL('E_LIBRARY_IMPORT','import must use a canonical library selector or stdlib path: '+p);
       if(at(t,i+1)!==';' || t[i+1]?.kind!=='punct')FAIL('E_LIBRARY_IMPORT','import must end with semicolon');
       imports.push(p);i++;continue;
     }
@@ -146,7 +158,7 @@ export function validateLibraryLayers(manifest,sources){
   const byPath=new Map;
   for(const e of manifest.sources){
     exact(e,['path','layer','imports','capabilities','execution'],'source');
-    if(!canonical(e.path)||e.path.split('/')[1]!==e.layer)
+    if(!canonical(e.path)||layerOf(e.path)!==e.layer)
       FAIL('E_LIBRARY_MANIFEST','invalid source path/layer');
     if(byPath.has(e.path))FAIL('E_LIBRARY_MANIFEST','duplicate source path');
     if(e.execution!=='NOT_EXECUTED')FAIL('E_LIBRARY_EVIDENCE','backend execution unverified');
@@ -167,9 +179,13 @@ export function validateLibraryLayers(manifest,sources){
     const imports=inspectAtto(sources.files[p],e.layer);
     // new-class construction is an allocator effect even inside hosted std;
     // a module with this effect cannot declare itself as pure-only.
-    if(lexAtto(sources.files[p]).some(token=>token.kind==='word'&&token.value==='new')
+    const tokens=lexAtto(sources.files[p]);
+    if(tokens.some(token=>token.kind==='word'&&token.value==='new')
        && !e.capabilities.includes('allocator'))
       FAIL('E_LIBRARY_CAPABILITY','allocation effect missing in '+p);
+    if(tokens.some((token,i)=>token.kind==='word' && token.value==='stdio' && tokens[i+1]?.value==='.')
+       && !e.capabilities.includes('os.stdio'))
+      FAIL('E_LIBRARY_CAPABILITY','stdio capability missing in '+p);
     if(JSON.stringify(imports.slice().sort())!==JSON.stringify(e.imports.slice().sort()))
       FAIL('E_LIBRARY_IMPORT','declared/actual imports differ for '+p);
     for(const dep of imports){

@@ -55,12 +55,40 @@ function checked(value, code = "E_I64_OVERFLOW") {
   return value;
 }
 
+// The v1 oracle accepts only the documented base-dimension declaration
+// records. In particular it must not silently interpret a compound declaration
+// or a differently shaped unit definition as a fresh base dimension/unit.
+function validateDeclarationRecord(declaration) {
+  if (!declaration || typeof declaration !== "object" || Array.isArray(declaration))
+    throw new TypeError("invalid quantity declaration record");
+  const { kind, name, dimension, relativeTo, factor = "1", divide = false } = declaration;
+  const nameOk = value => typeof value === "string" && value.length > 0;
+  if (!nameOk(name)) throw new TypeError("invalid quantity declaration name");
+  const allowed = kind === "dimension" ? ["kind", "name"] :
+    kind === "unit" ? ["kind", "name", "dimension", "relativeTo", "factor", "divide"] : [];
+  if (!allowed.length || Object.keys(declaration).some(key => !allowed.includes(key)))
+    throw new TypeError("unsupported quantity declaration record");
+  if (kind === "unit") {
+    if (!nameOk(dimension) || (relativeTo !== undefined && !nameOk(relativeTo)) ||
+        typeof divide !== "boolean")
+      throw new TypeError("invalid unit declaration record");
+    if (!(typeof factor === "bigint" ||
+        (typeof factor === "string" && /^[+-]?[0-9]+$/.test(factor)) ||
+        (typeof factor === "number" && Number.isSafeInteger(factor))))
+      reject("E_UNIT_SCALE", "unit factor must be an exact integer");
+    if (relativeTo === undefined && (BigInt(factor) !== 1n || divide))
+      throw new TypeError("a scaled unit must name its reference unit");
+  }
+}
+
 export function elaborateQuantityDeclarations(declarations) {
+  if (!Array.isArray(declarations)) throw new TypeError("quantity declarations must be an array");
   const dimensions = new Map();
   const units = new Map();
   const canonical = new Set();
   if (declarations.length > 128) reject("E_UNIT_LIMIT", "too many quantity declarations");
   for (const declaration of declarations) {
+    validateDeclarationRecord(declaration);
     const { kind, name, dimension, relativeTo, factor = "1", divide = false } = declaration;
     if (dimensions.has(name) || units.has(name)) reject("E_UNIT_DUPLICATE", name);
     if (kind === "dimension") {

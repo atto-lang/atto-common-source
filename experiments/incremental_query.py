@@ -17,6 +17,9 @@ import math
 from typing import Any
 
 
+DEFAULT_SCHEMA_VERSION = "incremental-demo-v5"
+
+
 class QueryCycleError(RuntimeError):
     """An invalid cycle was detected in the declared computation graph."""
 
@@ -43,7 +46,8 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v3") -> None:
+    # v5 binds link artifacts to a direct target toolchain contract.
+    def __init__(self, schema_version: str = DEFAULT_SCHEMA_VERSION) -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
@@ -51,9 +55,10 @@ class QueryEngine:
         self._cache: dict[tuple[str, str], QueryResult] = {}
         self.computations: Counter[tuple[str, str]] = Counter()
         self.validations: Counter[tuple[str, str]] = Counter()
-        self._revision = 0
+        self._verified: set[tuple[str, str]] = set()
+        # Height of the verified dependency graph, including this query.
+        self._heights: dict[tuple[str, str], int] = {}
         self._reverse: dict[tuple[str, str], set[tuple[str, str]]] = {}
-        self._dirty: set[tuple[str, str]] = set()
         self._frames: list[dict[tuple[str, str], str]] = []
         self._active: set[tuple[str, str]] = set()
 
@@ -64,31 +69,59 @@ class QueryEngine:
     @staticmethod
     def _snapshot(value: Any) -> Any:
         """Accept only bounded canonical JSON, and take a defensive snapshot."""
+        # Charge canonical JSON bytes before copying each occurrence. Shared
+        # Python objects are expanded as JSON values, not as graph references;
+        # the old post-copy size check could allocate an exponential DAG.
+        remaining = 1_048_576
+
+        def charge(count: int) -> None:
+            nonlocal remaining
+            if count > remaining:
+                raise ValueError("Input exceeds the 1 MiB reference-model limit")
+            remaining -= count
+
+        def scalar_bytes(v: Any) -> None:
+            # A JSON string cannot be shorter than its code point count.
+            # Bound the temporary serialization even before escaping.
+            if type(v) is str and len(v) + 2 > remaining:
+                raise ValueError("Input exceeds the 1 MiB reference-model limit")
+            charge(len(json.dumps(v, ensure_ascii=False, separators=(",", ":"),
+                                  allow_nan=False).encode("utf-8")))
+
         def walk(v: Any, depth: int = 0) -> Any:
             if depth > 64:
                 raise ValueError("Input nesting exceeds 64 levels")
             if v is None or type(v) in (str, int, bool):
+                scalar_bytes(v)
                 return v
             if type(v) is float:
                 if not math.isfinite(v):
                     raise ValueError("Nonfinite numbers are not valid inputs")
+                scalar_bytes(v)
                 return v
             if type(v) is list:
-                return [walk(item, depth + 1) for item in v]
+                charge(2)
+                out = []
+                for i, item in enumerate(v):
+                    if i:
+                        charge(1)
+                    out.append(walk(item, depth + 1))
+                return out
             if type(v) is dict:
-                if not all(type(key) is str for key in v):
-                    raise TypeError("Every JSON object key must be a string")
-                return {key: walk(item, depth + 1) for key, item in v.items()}
+                charge(2)
+                out = {}
+                for i, (key, item) in enumerate(v.items()):
+                    if type(key) is not str:
+                        raise TypeError("Every JSON object key must be a string")
+                    if i:
+                        charge(1)
+                    scalar_bytes(key)
+                    charge(1)
+                    out[key] = walk(item, depth + 1)
+                return out
             raise TypeError("Inputs must be canonical JSON values")
 
-        snapshot = walk(value)
-        data = json.dumps(
-            snapshot, sort_keys=True, ensure_ascii=False,
-            separators=(",", ":"), allow_nan=False,
-        ).encode("utf-8")
-        if len(data) > 1_048_576:
-            raise ValueError("Input exceeds the 1 MiB reference-model limit")
-        return snapshot
+        return walk(value)
 
     def _digest(self, value: Any) -> str:
         # Tagged envelopes make missing facts impossible to forge with JSON.
@@ -107,49 +140,150 @@ class QueryEngine:
         return sha256(encoded).hexdigest()
 
     def set_input(self, name: str, value: Any) -> bool:
-        """Update a source fact. Return True only for meaningful changes."""
-        if not isinstance(name, str) or not name:
+        """Update one source fact."""
+        if type(name) is not str or not name:
             raise ValueError("Input names must be nonempty strings")
-        if self._active:
-            raise RuntimeError("Cannot mutate inputs during query evaluation")
-        snapshot = self._snapshot(value)
-        previous = self._inputs.get(name, _ABSENT)
-        if previous is not _ABSENT and self._digest(previous) == self._digest(snapshot):
-            return False
-        self._inputs[name] = snapshot
-        self._invalidate_input(name)
-        return True
-
-    def _invalidate_input(self, name: str) -> None:
-        self._revision += 1
-        key = ("input", name)
-        self._cache.pop(key, None)
-        self._dirty.discard(key)
-        # Mark every reverse-reachable cached query. Never stop at an already
-        # dirty node: its reverse edges may have changed after a failed build.
-        pending, seen = [key], set()
-        while pending:
-            node = pending.pop()
-            if node in seen:
-                continue
-            seen.add(node)
-            # An evicted or never-requested input needs no dirty marker:
-            # cache absence already forces computation. Still visit its parents.
-            if node in self._cache:
-                self._dirty.add(node)
-            pending.extend(self._reverse.get(node, ()))
+        return bool(self.apply_inputs({name: value}))
 
     def remove_input(self, name: str) -> bool:
-        """Delete a fact, preserving a distinct negative lookup identity."""
-        if not isinstance(name, str) or not name:
-            raise ValueError("Input names must be nonempty strings")
+        """Remove one source fact."""
+        return bool(self.apply_inputs({}, (name,)))
+
+    def apply_inputs(self, updates: dict[str, Any],
+                     removals: tuple[str, ...] = ()) -> tuple[str, ...]:
+        """Stage a complete single-threaded input revision before publication.
+
+        Reject invalid or overlapping updates without changing inputs, cache
+        entries, validation state or counters. Walk the union of old reverse
+        cones exactly once. This is not durable or concurrent publication.
+        """
         if self._active:
-            raise RuntimeError("Cannot mutate inputs during query evaluation")
-        if name not in self._inputs:
-            return False
-        del self._inputs[name]
-        self._invalidate_input(name)
-        return True
+            raise RuntimeError("Cannot mutate inputs during evaluation")
+        if type(updates) is not dict or type(removals) is not tuple:
+            raise TypeError("Expected update dict and removal tuple")
+        if any(type(name) is not str or not name for name in updates):
+            raise ValueError("Input names must be nonempty strings")
+        if any(type(name) is not str or not name for name in removals):
+            raise ValueError("Input names must be nonempty strings")
+        removed = set(removals)
+        if len(removed) != len(removals) or removed.intersection(updates):
+            raise ValueError("Duplicate or overlapping input operations")
+        staged = {}
+        for name, value in updates.items():
+            snapshot = self._snapshot(value)
+            previous = self._inputs.get(name, _ABSENT)
+            if previous is _ABSENT or self._digest(previous) != self._digest(snapshot):
+                staged[name] = snapshot
+        deleted = removed.intersection(self._inputs)
+        changed = tuple(sorted(set(staged).union(deleted)))
+        if not changed:
+            return ()
+        roots = {("input", name) for name in changed}
+        affected = self._affected(roots)
+        # All format checks and graph discovery precede publication. This
+        # reference is single-threaded; process failure is out of scope.
+        for name in deleted:
+            del self._inputs[name]
+        self._inputs.update(staged)
+        self._verified.difference_update(affected)
+        for root in roots:
+            self._cache.pop(root, None)
+            self._heights.pop(root, None)
+        return changed
+
+    def build_revision(self, updates: dict[str, Any],
+                       removals: tuple[str, ...],
+                       requests: tuple[tuple[str, str], ...]) -> tuple[QueryResult, ...]:
+        """Publish inputs and query state only after every requested root succeeds.
+
+        Single-threaded reference transaction. The candidate shares immutable
+        cached records but owns its input table, reverse sets and counters.
+        Format errors or failed root evaluation leave the original untouched.
+        The caller must request every root required for its build; this is not
+        a durable store, concurrent protocol, or general compiler proof.
+        """
+        if self._active:
+            raise RuntimeError("Cannot build a revision during evaluation")
+        if type(requests) is not tuple or not requests or any(
+            type(key) is not tuple or len(key) != 2 or
+            any(type(part) is not str or not part for part in key)
+            for key in requests
+        ):
+            raise ValueError("Expected nonempty tuple of query keys")
+        candidate = QueryEngine(self.schema_version)
+        candidate._inputs = self._inputs.copy()
+        candidate._cache = self._cache.copy()
+        candidate._verified = self._verified.copy()
+        candidate._heights = self._heights.copy()
+        candidate._reverse = {key: parents.copy()
+                              for key, parents in self._reverse.items()}
+        candidate.computations = self.computations.copy()
+        candidate.validations = self.validations.copy()
+        candidate.apply_inputs(updates, removals)
+        results = tuple(candidate.result(*key) for key in requests)
+        # Rejected edits never reach this point. All tables remain owned by
+        # this engine; returned query values are already defensive copies.
+        self._inputs = candidate._inputs
+        self._cache = candidate._cache
+        self._verified = candidate._verified
+        self._heights = candidate._heights
+        self._reverse = candidate._reverse
+        self.computations = candidate.computations
+        self.validations = candidate.validations
+        return results
+
+    def dependency_manifest(self) -> bytes:
+        """Canonical portable evidence for currently verified query records.
+
+        Intended for persistence and differential audit, never cache admission.
+        Omit stale records; do not serialize executable code or query values.
+        Reverse edges can be reconstructed from the direct dependency records.
+        """
+        if self._active:
+            raise RuntimeError("Cannot export evidence during evaluation")
+        records = []
+        for key in sorted(self._verified):
+            result = self._cache[key]
+            records.append({
+                "key": list(key),
+                "fingerprint": result.fingerprint,
+                "dependencies": [[list(dep), fingerprint]
+                                 for dep, fingerprint in result.dependencies],
+            })
+        return json.dumps({
+            "format": "atto-incremental-reference-evidence-v1",
+            "schema": self.schema_version,
+            "records": records,
+        }, sort_keys=True, ensure_ascii=True,
+            separators=(",", ":")).encode("ascii")
+
+    def _affected(self, roots: set[tuple[str, str]]) -> set[tuple[str, str]]:
+        """Return the old reverse-reachable union, with one visit per key."""
+        pending = list(roots)
+        seen = set(roots)
+        while pending:
+            current = pending.pop()
+            for parent in self._reverse.get(current, ()):
+                if parent not in seen:
+                    seen.add(parent)
+                    pending.append(parent)
+        return seen
+
+    def _publish(self, key: tuple[str, str], result: QueryResult, height: int) -> None:
+        """Replace direct edges only after successful computation."""
+        old = self._cache.get(key)
+        previous = {dep for dep, _ in old.dependencies} if old else set()
+        current = {dep for dep, _ in result.dependencies}
+        for dep in previous - current:
+            parents = self._reverse[dep]
+            parents.remove(key)
+            if not parents:
+                del self._reverse[dep]
+        for dep in current - previous:
+            self._reverse.setdefault(dep, set()).add(key)
+        self._cache[key] = result
+        self._heights[key] = height
+        self._verified.add(key)
 
     def result(self, kind: str, symbol: str) -> QueryResult:
         """Evaluate a query and return the value plus its semantic fingerprint."""
@@ -166,7 +300,8 @@ class QueryEngine:
             self._frames[-1][key] = child.fingerprint
         return deepcopy(child.value)
 
-    def _use_fingerprint(self, kind: str, symbol: str) -> str:
+    def use_fingerprint(self, kind: str, symbol: str) -> str:
+        """Record the edge without copying its potentially large value."""
         key = (kind, symbol)
         child = self._evaluate(key)
         if self._frames:
@@ -176,16 +311,17 @@ class QueryEngine:
     def _evaluate(self, key: tuple[str, str]) -> QueryResult:
         if key in self._active:
             raise QueryCycleError("Cyclic query: " + repr(key))
-        # Complete reverse edges make a clean cached query independent of
-        # unrelated edits. Check active cycles before admitting reuse.
-        if key in self._cache and key not in self._dirty:
-            return self._cache[key]
         if len(self._active) >= 64:
             raise QueryCycleError("Query depth exceeds the reference-model limit")
+        cached = self._cache.get(key)
+        if cached is not None and key in self._verified:
+            # A cached suffix consumes the same structural depth as a cold walk.
+            if len(self._active) + self._heights[key] > 64:
+                raise QueryCycleError("Query depth exceeds the reference-model limit")
+            return cached
         self._active.add(key)
         self.validations[key] += 1
         try:
-            cached = self._cache.get(key)
             if cached is not None:
                 # Validation uses _evaluate, not use: we must not accidentally
                 # record transitive dependencies in the caller's query frame.
@@ -194,42 +330,36 @@ class QueryEngine:
                     try:
                         current = self._evaluate(dep)
                     except (ValueError, QueryCycleError):
-                        # A previously used edge may have disappeared. Retry
-                        # the current computation; required invalid edges will
-                        # still fail, while obsolete edges cannot poison it.
+                        # An obsolete edge can fail; recompute current dependencies.
                         green = False
                         break
                     if current.fingerprint != fingerprint:
                         green = False
                         break
                 if green:
-                    self._dirty.discard(key)
+                    # Equal value fingerprints do not imply equal graph heights.
+                    height = 1 + max((self._heights[dep] for dep, _ in cached.dependencies), default=0)
+                    if len(self._active) - 1 + height > 64:
+                        raise QueryCycleError("Query depth exceeds the reference-model limit")
+                    self._heights[key] = height
+                    self._verified.add(key)
                     return cached
 
             self._frames.append({})
             try:
                 value = self._compute(*key)
-                # Canonical JSON result shape, including ordered edge pairs.
                 if not isinstance(value, _MissingInput):
+                    # Preserve identical value shapes across serialized restart.
                     value = json.loads(json.dumps(value, allow_nan=False))
                 deps = tuple(sorted(self._frames[-1].items()))
                 result = QueryResult(value, self._digest(value), deps)
             finally:
                 self._frames.pop()
+            height = 1 + max((self._heights[dep] for dep, _ in result.dependencies), default=0)
+            if len(self._active) - 1 + height > 64:
+                raise QueryCycleError("Query depth exceeds the reference-model limit")
             self.computations[key] += 1
-            # Publish direct and reverse edges together only after success.
-            # The old graph survives a failed recomputation.
-            old_deps = {dep for dep, _ in cached.dependencies} if cached else set()
-            new_deps = {dep for dep, _ in result.dependencies}
-            for dep in old_deps - new_deps:
-                parents = self._reverse[dep]
-                parents.discard(key)
-                if not parents:
-                    del self._reverse[dep]
-            for dep in new_deps - old_deps:
-                self._reverse.setdefault(dep, set()).add(key)
-            self._cache[key] = result
-            self._dirty.discard(key)
+            self._publish(key, result, height)
             return result
         finally:
             self._active.remove(key)
@@ -285,9 +415,8 @@ class QueryEngine:
             inlines = self.use("input", "inlines:" + identity)
             if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
                 raise ValueError("Inlining dependencies must be a list of symbols")
-            embedded = [(name, self._use_fingerprint("inline", name)) for name in inlines]
-            # Compact Merkle-style edge references; no recursive value copying.
-            return {"mir": mir, "inlines": embedded}
+            embedded = [(name, self.use_fingerprint("inline", name)) for name in inlines]
+            return {"mir": self.use_fingerprint("mir", identity), "inlines": embedded}
         if kind == "object":
             # Backend and function are split with a NUL (for prototype only).
             target, _, function = identity.partition("\0")
@@ -299,25 +428,30 @@ class QueryEngine:
             inlines = self.use("input", "inlines:" + function)
             if not isinstance(inlines, list) or not all(isinstance(n, str) for n in inlines):
                 raise ValueError("Inlining dependencies must be a list of symbols")
-            embedded = [(name, self._use_fingerprint("inline", name)) for name in inlines]
+            embedded = [(name, self.use_fingerprint("inline", name)) for name in inlines]
             toolchain = self.use("input", "toolchain:" + target)
             if isinstance(toolchain, _MissingInput):
                 raise ValueError("Missing toolchain contract for " + target)
             return {
                 "target": target,
                 "toolchain": toolchain,
-                "mir": mir,
+                "mir": self.use_fingerprint("mir", function),
                 "inlines": embedded,
             }
         if kind == "link":
             symbols = self.use("input", "registry")
             if not isinstance(symbols, list):
                 raise ValueError("Registry must be a list")
+            # Empty links have no object dependency to carry the target contract.
+            # Record it directly, and fail closed even when no objects exist.
+            toolchain = self.use("input", "toolchain:" + identity)
+            if isinstance(toolchain, _MissingInput):
+                raise ValueError("Missing toolchain contract for " + identity)
             artifacts = [
-                (name, self._use_fingerprint("object", identity + "\0" + name))
+                (name, self.use_fingerprint("object", identity + "\0" + name))
                 for name in sorted(symbols)
             ]
-            return {"target": identity, "artifacts": artifacts}
+            return {"target": identity, "toolchain": toolchain, "artifacts": artifacts}
         raise ValueError("Unknown query type: " + kind)
 
 
