@@ -787,3 +787,23 @@ fn mini_profile_rejects_specialized_unit_but_full_backend_accepts_it() {
     assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
     assert_eq!(profile::check(&f.compiler, &f.upstream, "llvm").unwrap(), 1);
 }
+
+#[test]
+fn mini_profile_rejects_standalone_std_shadow_and_non_directory_root() {
+    let f = profile_fixture();
+    let shadow = f.compiler.join("std/hidden.atto");
+    write(&shadow, CANONICAL);
+    assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
+    fs::remove_file(&shadow).unwrap();
+    fs::remove_dir(f.compiler.join("std")).unwrap();
+    write(&f.compiler.join("std"), b"not a directory");
+    assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn mini_profile_rejects_dangling_standalone_root() {
+    let f = profile_fixture();
+    std::os::unix::fs::symlink("missing", f.compiler.join("std")).unwrap();
+    assert!(profile::check(&f.compiler, &f.upstream, "mini").is_err());
+}
