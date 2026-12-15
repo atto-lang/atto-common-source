@@ -4,9 +4,7 @@
 package reference
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -31,21 +29,12 @@ type cluster struct {
 	queue []pb.Message
 }
 func must(t *testing.T, err error) {t.Helper();if err!=nil {t.Fatal(err)}}
-func persistFile(t *testing.T,path string,d disk){
-	t.Helper()
-	b,err:=json.Marshal(d);must(t,err)
-	f,err:=os.CreateTemp(filepath.Dir(path),".raft-");must(t,err)
-	name:=f.Name();defer os.Remove(name)
-	_,err=f.Write(b);must(t,err);must(t,f.Sync());must(t,f.Close())
-	must(t,os.Rename(name,path))
-	dir,err:=os.Open(filepath.Dir(path));must(t,err);must(t,dir.Sync());must(t,dir.Close())
-}
 func open(t *testing.T,path string,id uint64,fresh bool)*replica{
 	t.Helper()
 	r:=&replica{id:id,mem:raft.NewMemoryStorage(),path:path,reads:map[string]uint64{}}
-	if fresh && sqliteMode(){must(t,sqliteCreate(path,id))}
+	if fresh {if sqliteMode(){must(t,sqliteCreate(path,id))}else{must(t,fileCreate(path,id))}}
 	if !fresh{
-		if sqliteMode(){d,err:=sqliteLoad(path,id);must(t,err);r.disk=d}else{b,err:=os.ReadFile(path);must(t,err);must(t,json.Unmarshal(b,&r.disk))}
+		if sqliteMode(){d,err:=sqliteLoad(path,id);must(t,err);r.disk=d}else{d,err:=fileLoad(path,id);must(t,err);r.disk=d}
 		if !raft.IsEmptySnap(r.disk.Snapshot){
 			body,err:=decodeSnapshotBody(r.disk.Snapshot);must(t,err)
 			if r.disk.Snapshot.Metadata.Index>r.disk.Hard.Commit{t.Fatal("snapshot beyond commit")}

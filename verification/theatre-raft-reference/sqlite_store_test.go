@@ -10,7 +10,7 @@ import (
 
 func persist(t *testing.T,path string,id uint64,d disk){
  t.Helper()
- if sqliteMode(){must(t,sqliteSave(path,id,d))}else{persistFile(t,path,d)}
+ if sqliteMode(){must(t,sqliteSave(path,id,d))}else{must(t,fileSave(path,id,d))}
 }
 func TestSQLiteVoterStore(t *testing.T){
  p:=filepath.Join(t.TempDir(),"voter")
