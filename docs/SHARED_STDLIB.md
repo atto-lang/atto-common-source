@@ -171,3 +171,5 @@ For Mini, check-profile additionally requires the lock's upstream commit and tre
 ### Reusable CI profile admission
 
 The existing `shared-stdlib-admission.yml` accepts an optional `profile_backend` input. A compiler selecting it must also set `require_lock: true`; invalid backend identifiers are rejected. Mini must select `mini` and pin `tool_revision` independently to the reviewed common revision. This augments the committed-source provenance audit with profile-aware source and dependency admission; it does not replace native compiler tests. The canonical source CI executes the tool's regression suite, strict lint, formatting and both Mini and LLVM manifest generation.
+
+Mini also scans the standalone `std` root for unpinned sources. A missing optional top-level root is permitted, but a missing enumerated child, non-directory root or dangling symlink is rejected. This is a checkout inventory check, not a concurrent filesystem sandbox.

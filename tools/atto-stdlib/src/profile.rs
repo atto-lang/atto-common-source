@@ -290,10 +290,17 @@ fn mini_output(source: &str) -> Result<String> {
 }
 
 fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
-    fn walk(root: &Path, path: &Path, out: &mut BTreeSet<String>) -> Result<()> {
+    fn walk(
+        root: &Path,
+        path: &Path,
+        out: &mut BTreeSet<String>,
+        optional_root: bool,
+    ) -> Result<()> {
         let meta = match fs::symlink_metadata(path) {
             Ok(meta) => meta,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(err) if optional_root && err.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(());
+            }
             Err(err) => return fail(format!("library inventory: {err}")),
         };
         if meta.file_type().is_symlink() {
@@ -302,10 +309,13 @@ fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
                 path.display()
             ));
         }
+        if optional_root && !meta.is_dir() {
+            return fail(format!("invalid Mini library root: {}", path.display()));
+        }
         if meta.is_dir() {
             for entry in fs::read_dir(path).map_err(|e| Error(e.to_string()))? {
                 let entry = entry.map_err(|e| Error(e.to_string()))?;
-                walk(root, &entry.path(), out)?;
+                walk(root, &entry.path(), out, false)?;
             }
         } else if matches!(
             path.extension().and_then(|e| e.to_str()),
@@ -331,12 +341,8 @@ fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
         Ok(())
     }
     let mut result = BTreeSet::new();
-    for directory in ["library", "stdlib", "core", "alloc"] {
-        let path = root.join(directory);
-        if path.exists() && !path.is_dir() {
-            return fail(format!("invalid Mini library root: {directory}"));
-        }
-        walk(root, &path, &mut result)?;
+    for directory in ["library", "stdlib", "core", "alloc", "std"] {
+        walk(root, &root.join(directory), &mut result, true)?;
     }
     Ok(result)
 }
