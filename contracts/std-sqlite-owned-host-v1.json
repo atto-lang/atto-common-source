@@ -699,5 +699,14 @@
     "satPositiveControls": 1,
     "satWeakenedControls": 4,
     "scope": "unsigned 64-bit last-issued counter, single serialized owner and fixed issuer; no cross-issuer uniqueness, signed representation parity, native refinement or guest qualification"
+  },
+  "rowIssuerRotationEvidence": {
+    "status": "ABSTRACT_MODEL_LOCALLY_EXECUTED",
+    "path": "verification/sqlite-row-issuer-rotation-v1.smt2",
+    "blob": "4bfd01c258e78f6a8d2f94cd5cec7d6869f1c04d",
+    "unsatSafetyQueries": 8,
+    "satPositiveControls": 1,
+    "satWeakenedControls": 3,
+    "scope": "single fixed owner and serialized trusted issuer rotation at quiescence; unsigned 64-bit generation and serial; no durable monotonic generation allocator, multi-owner concurrency, native refinement or guest qualification"
   }
 }
