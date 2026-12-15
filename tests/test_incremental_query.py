@@ -191,5 +191,52 @@ class IncrementalQueryTests(unittest.TestCase):
             q.set_input("bad", object())
 
 
+    def test_selective_validation_skips_disconnected_query_cone(self):
+        q = demo()
+        q.set_input("calls:g", [])
+        q.result("link", "llvm")
+        before = q.validations.copy()
+        q.set_input("body:f", "return 23")
+        q.result("link", "llvm")
+        for kind, symbol in (("typed", "g"), ("mir", "g"), ("object", "llvm\0g")):
+            self.assertEqual(q.validations[(kind, symbol)], before[(kind, symbol)])
+        cold = demo()
+        cold.set_input("calls:g", [])
+        cold.set_input("body:f", "return 23")
+        self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
+
+    def test_reverse_edges_replace_on_success_and_failure_recovers(self):
+        q = demo()
+        q.set_input("inlines:g", ["f"])
+        q.result("link", "llvm")
+        q.set_input("inlines:g", [])
+        q.result("link", "llvm")
+        before = q.validations.copy()
+        q.set_input("body:f", "return 19")
+        q.result("link", "llvm")
+        self.assertEqual(q.validations[("object", "llvm\0g")],
+                         before[("object", "llvm\0g")])
+        q.remove_input("signature:f")
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+        q.set_input("signature:f", "fn(int) -> int")
+        cold = demo()
+        cold.set_input("body:f", "return 19")
+        self.assertEqual(q.result("link", "llvm"), cold.result("link", "llvm"))
+
+    def test_multiple_unobserved_edits_invalidate_all_old_parents(self):
+        q = demo()
+        q.result("link", "llvm")
+        q.result("link", "wasm")
+        q.set_input("body:f", "return 20")
+        q.set_input("body:g", "return 21")
+        q.set_input("toolchain:wasm", "wasm@updated")
+        cold = demo()
+        cold.set_input("body:f", "return 20")
+        cold.set_input("body:g", "return 21")
+        cold.set_input("toolchain:wasm", "wasm@updated")
+        for target in ("llvm", "wasm"):
+            self.assertEqual(q.result("link", target), cold.result("link", target))
+
 if __name__ == "__main__":
     unittest.main()
