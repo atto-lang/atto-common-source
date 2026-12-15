@@ -11,7 +11,6 @@ import (
  "reflect"
  "testing"
 
- raft "go.etcd.io/raft/v3"
  pb "go.etcd.io/raft/v3/raftpb"
 )
 const snapshotMax=1<<20
