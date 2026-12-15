@@ -1,0 +1,15 @@
+backend	library_mode	concurrency	excludes	outcome
+atto	hosted-std	actors	-	NOT_EXECUTED
+cranelift	hosted-std	actors	-	NOT_EXECUTED
+forge	hosted-std	actors	-	NOT_EXECUTED
+hdl	freestanding-core	none	exceptions,classes,mutable_receivers,collections_closures,hot_code_loading,actor_runtime	NOT_EXECUTED
+java	hosted-std	actors	-	NOT_EXECUTED
+js	hosted-std	actors	-	NOT_EXECUTED
+llvm	hosted-std	actors	-	NOT_EXECUTED
+mini	hosted-std	tasks_await	hot_code_loading,actor_runtime	NOT_EXECUTED
+net	hosted-std	actors	-	NOT_EXECUTED
+realtime	hosted-std	actors	-	NOT_EXECUTED
+rs	hosted-std	actors	-	NOT_EXECUTED
+rust	hosted-std	actors	-	NOT_EXECUTED
+wasm	hosted-std	actors	-	NOT_EXECUTED
+wasmtime	hosted-std	actors	-	NOT_EXECUTED

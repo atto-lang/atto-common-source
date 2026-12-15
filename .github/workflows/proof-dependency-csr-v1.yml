@@ -4,6 +4,8 @@ on:
     paths:
       - 'experiments/proof_dependency_csr_v1.rs'
       - 'tests/proof_dependency_csr_v1.cpp'
+      - 'tests/proof_dependency_revision_v1.cpp'
+      - 'verification/formal/proof-revision-symbolic-four-v1.smt2'
       - 'tests/proof_dependency_stamped_v1.cpp'
       - 'verification/formal/proof-stamped-epoch-v1.smt2'
       - 'verification/formal/proof-stamped-budget-v1.smt2'
@@ -88,3 +90,17 @@ jobs:
           z3 verification/formal/proof-bound-revision-v1.smt2 > /tmp/bound-proof
           printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\n' > /tmp/bound-expected
           diff -u /tmp/bound-expected /tmp/bound-proof
+      - name: Execute independent C++ revision parity and symbolic closure
+        run: |
+          set -euo pipefail
+          test "$(git hash-object tests/proof_dependency_revision_v1.cpp)" = 9977f720002a7f0c31bc78670e26c2099d913468
+          test "$(git hash-object verification/formal/proof-revision-symbolic-four-v1.smt2)" = ff84b46da0cdc9b66684438c18c8ed8c47cd7e53
+          g++ -std=c++17 -Wall -Wextra -Werror -O2 tests/proof_dependency_revision_v1.cpp -o /tmp/revision-opt
+          /tmp/revision-opt | tee /tmp/revision-opt.txt
+          clang++ -std=c++17 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined tests/proof_dependency_revision_v1.cpp -o /tmp/revision-san
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/revision-san | tee /tmp/revision-san.txt
+          grep -Fx 'REVISION_PARITY_PASS exhaustive=131072 accepted=36320 denied=94752 context=256 layout=64 malformed=8 wide=1024 wide_comparisons=2048' /tmp/revision-opt.txt
+          diff -u /tmp/revision-opt.txt /tmp/revision-san.txt
+          z3 verification/formal/proof-revision-symbolic-four-v1.smt2 > /tmp/revision-symbolic
+          printf 'unsat\nunsat\nunsat\nunsat\nsat\nsat\n' > /tmp/revision-symbolic-expected
+          diff -u /tmp/revision-symbolic-expected /tmp/revision-symbolic
