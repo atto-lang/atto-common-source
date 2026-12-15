@@ -14,8 +14,8 @@ func compactReplica(t *testing.T,r *replica){
  t.Helper();if r.txBase!=nil{t.Fatal("cannot use command-history snapshot after compact transaction state")};ix:=r.disk.Hard.Commit;base:=r.disk.Snapshot.Metadata.Index
  if ix<=base{t.Fatal("nothing to compact")}
  term,e:=r.mem.Term(ix);must(t,e)
- data,e:=encodeSnapshot(ix,term,r.applied);must(t,e)
- conf:=fixedConf();s,e:=r.mem.CreateSnapshot(ix,&conf,data);must(t,e)
+ data,e:=encodeRosterSnapshot(ix,term,r.applied,r.n);must(t,e)
+ conf:=rosterConf(r.n);s,e:=r.mem.CreateSnapshot(ix,&conf,data);must(t,e)
  r.disk.Snapshot=s;r.disk.Entries=append([]pb.Entry(nil),r.disk.Entries[ix-base:]...)
  must(t,validateDisk(r.disk));persist(t,r.path,r.id,r.disk);must(t,r.mem.Compact(ix))
 }
