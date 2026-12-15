@@ -21,13 +21,6 @@ type txCommand struct {
  Participant uint8
  Signature []byte
 }
-type txState struct {
- Prepared uint8
- Decision uint8 // 0 pending, 1 commit, 2 abort
- Applied uint8
- Outbox bool
- Rejected int
-}
 var fixtureScope = sha256.Sum256([]byte("atto-theatre-raft-settlement-test-fixture-v1"))
 func receiptKey(i uint8) ed25519.PrivateKey {
  return ed25519.NewKeyFromSeed(bytes.Repeat([]byte{i},32))
@@ -69,7 +62,7 @@ func (s *txState) apply(c txCommand) bool {
  return false
 }
 func replayTx(t *testing.T,r *replica) txState {
- t.Helper();var s txState
+ t.Helper();var s txState;if r.txBase!=nil{s=*r.txBase}
  for _,raw:=range r.applied {
   var c txCommand
   must(t,json.Unmarshal([]byte(raw),&c))
