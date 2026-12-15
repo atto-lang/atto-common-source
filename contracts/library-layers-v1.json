@@ -403,6 +403,13 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/time_index_storage_sizing.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": ["pure"],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/time_index_tree_coordinates.atto",
       "layer": "core",
       "imports": [],
