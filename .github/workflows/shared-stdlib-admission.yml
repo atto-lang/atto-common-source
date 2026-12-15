@@ -18,6 +18,10 @@ on:
         description: Minimum percentage in each applicable layer, or zero for reporting
         type: number
         default: 0
+      profile_backend:
+        description: Optional declared backend profile to enforce on a production source lock (Mini must use mini)
+        type: string
+        default: ''
       compare_base:
         description: Reject a decrease in a layer against the pull request or merge queue base
         type: boolean
@@ -50,6 +54,7 @@ jobs:
           UPSTREAM_REF: ${{ inputs.upstream_ref }}
           REQUIRE_LOCK: ${{ inputs.require_lock }}
           MINIMUM: ${{ inputs.minimum }}
+          PROFILE_BACKEND: ${{ inputs.profile_backend }}
           BASELINE: ${{ inputs.compare_base && (github.event.pull_request.base.sha || github.event.merge_group.base_sha) || '' }}
         run: |
           set -euo pipefail
@@ -66,3 +71,15 @@ jobs:
           cargo run --locked --manifest-path common-source/tools/atto-stdlib/Cargo.toml -- \
             --compiler compiler audit --upstream common-source --upstream-ref "$UPSTREAM_REF" "${options[@]}" 2>&1 |
             tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$PROFILE_BACKEND" ]]; then
+            case "$PROFILE_BACKEND" in
+              atto|cranelift|forge|hdl|java|js|llvm|mini|net|realtime|rs|rust|wasm|wasmtime) ;;
+              *) echo "Unknown declared library backend profile" >&2; exit 1 ;;
+            esac
+            if [[ "$REQUIRE_LOCK" != "true" ]]; then
+              echo "Profile admission requires a production lock" >&2; exit 1
+            fi
+            cargo run --locked --manifest-path common-source/tools/atto-stdlib/Cargo.toml -- \
+              --compiler compiler check-profile --backend "$PROFILE_BACKEND" --upstream common-source 2>&1 |
+              tee -a "$GITHUB_STEP_SUMMARY"
+          fi
