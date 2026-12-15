@@ -82,36 +82,8 @@ func(c *cluster)drain(){
 		progress:=false
 		for i:=uint64(1);i<=5;i++{
 			r:=c.nodes[i];if r==nil||!r.raw.HasReady(){continue};progress=true
-			rd:=r.raw.Ready()
-			if !raft.IsEmptySnap(rd.Snapshot){
-				commands,err:=decodeSnapshot(rd.Snapshot);must(c.t,err)
-				if rd.Snapshot.Metadata.Index<=r.disk.Hard.Commit{c.t.Fatal("snapshot regresses committed prefix")}
-				r.disk.Snapshot=rd.Snapshot;r.disk.Entries=nil;r.applied=commands
-				must(c.t,r.mem.ApplySnapshot(rd.Snapshot))
-			}
-			if len(rd.Entries)>0{
-				first:=rd.Entries[0].Index
-				base:=r.disk.Snapshot.Metadata.Index
-				if first<=base||first-base>uint64(len(r.disk.Entries))+1{c.t.Fatal("log gap")}
-				if first<=r.disk.Hard.Commit{c.t.Fatal("overwrite committed prefix")}
-				r.disk.Entries=append(r.disk.Entries[:first-base-1],rd.Entries...)
-			}
-			if !raft.IsEmptyHardState(rd.HardState){r.disk.Hard=rd.HardState}
-			if len(rd.Entries)>0||!raft.IsEmptyHardState(rd.HardState)||!raft.IsEmptySnap(rd.Snapshot){must(c.t,validateDisk(r.disk));persist(c.t,r.path,r.disk)}
-			must(c.t,r.mem.Append(rd.Entries))
-			if !raft.IsEmptyHardState(rd.HardState){must(c.t,r.mem.SetHardState(rd.HardState))}
-			for _,e:=range rd.CommittedEntries{
-				switch e.Type{
-				case pb.EntryConfChange:
-					var cc pb.ConfChange;must(c.t,cc.Unmarshal(e.Data));r.raw.ApplyConfChange(cc)
-				case pb.EntryNormal:
-					if len(e.Data)>0{r.applied=append(r.applied,string(e.Data))}
-				default:c.t.Fatal("unexpected config change")
-				}
-			}
-			for _,rs:=range rd.ReadStates {r.reads[string(rs.RequestCtx)]=rs.Index}
-			c.queue=append(c.queue,rd.Messages...)
-			r.raw.Advance(rd)
+			c.queue=append(c.queue,r.ready(c.t)...)
+
 		}
 		if len(c.queue)>0{progress=true;msgs:=c.queue;c.queue=nil
 			for _,m:=range msgs{
@@ -190,4 +162,39 @@ func TestReadIndexPartitionAndRecovery(t *testing.T){
 	if len(c.nodes[leader].reads)!=0{t.Fatal("volatile read token resurrected")}
 	c.assertPrefix("decision/commit","applied/all")
 	t.Log("RAFT_READINDEX_PASS minority_denied=1 majority_applied=1 restart_token=0 guest_atto=0")
+}
+
+// One persisted Ready batch, shared by in-process and process transport.
+func(r *replica)ready(t *testing.T)[]pb.Message{
+			rd:=r.raw.Ready()
+			if !raft.IsEmptySnap(rd.Snapshot){
+				commands,err:=decodeSnapshot(rd.Snapshot);must(t,err)
+				if rd.Snapshot.Metadata.Index<=r.disk.Hard.Commit{t.Fatal("snapshot regresses committed prefix")}
+				r.disk.Snapshot=rd.Snapshot;r.disk.Entries=nil;r.applied=commands
+				must(t,r.mem.ApplySnapshot(rd.Snapshot))
+			}
+			if len(rd.Entries)>0{
+				first:=rd.Entries[0].Index
+				base:=r.disk.Snapshot.Metadata.Index
+				if first<=base||first-base>uint64(len(r.disk.Entries))+1{t.Fatal("log gap")}
+				if first<=r.disk.Hard.Commit{t.Fatal("overwrite committed prefix")}
+				r.disk.Entries=append(r.disk.Entries[:first-base-1],rd.Entries...)
+			}
+			if !raft.IsEmptyHardState(rd.HardState){r.disk.Hard=rd.HardState}
+			if len(rd.Entries)>0||!raft.IsEmptyHardState(rd.HardState)||!raft.IsEmptySnap(rd.Snapshot){must(t,validateDisk(r.disk));persist(t,r.path,r.disk)}
+			must(t,r.mem.Append(rd.Entries))
+			if !raft.IsEmptyHardState(rd.HardState){must(t,r.mem.SetHardState(rd.HardState))}
+			for _,e:=range rd.CommittedEntries{
+				switch e.Type{
+				case pb.EntryConfChange:
+					var cc pb.ConfChange;must(t,cc.Unmarshal(e.Data));r.raw.ApplyConfChange(cc)
+				case pb.EntryNormal:
+					if len(e.Data)>0{r.applied=append(r.applied,string(e.Data))}
+				default:t.Fatal("unexpected config change")
+				}
+			}
+			for _,rs:=range rd.ReadStates {r.reads[string(rs.RequestCtx)]=rs.Index}
+			
+			r.raw.Advance(rd)
+	return rd.Messages
 }
