@@ -690,5 +690,14 @@
     "satPositiveControls": 1,
     "satWeakenedControls": 4,
     "scope": "serialized single owner and statement with unbounded monotonic ticket; not finite representation exhaustion, native refinement, concurrent execution or guest qualification"
+  },
+  "finiteRowTicketEvidence": {
+    "status": "ABSTRACT_MODEL_LOCALLY_EXECUTED",
+    "path": "verification/sqlite-row-ticket-finite-v1.smt2",
+    "blob": "dce6b740958cd12d6f7254c19b8dc35fa2ef9505",
+    "unsatSafetyQueries": 8,
+    "satPositiveControls": 1,
+    "satWeakenedControls": 4,
+    "scope": "unsigned 64-bit last-issued counter, single serialized owner and fixed issuer; no cross-issuer uniqueness, signed representation parity, native refinement or guest qualification"
   }
 }
