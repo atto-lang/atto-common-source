@@ -23,4 +23,5 @@ jobs:
           go version
           go mod verify
           go test -mod=readonly -race -count=3 -v .
+          ATTO_RAFT_SQLITE=1 go test -mod=readonly -race -count=3 -v .
           git diff --exit-code -- go.mod go.sum
