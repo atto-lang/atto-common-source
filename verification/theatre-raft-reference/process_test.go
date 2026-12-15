@@ -7,6 +7,11 @@ import (
  "bufio"
  "bytes"
  "crypto/ed25519"
+ "crypto/hmac"
+ "crypto/rand"
+ "crypto/sha256"
+ "encoding/binary"
+ "encoding/hex"
  "encoding/json"
  "fmt"
  "io"
@@ -37,10 +42,26 @@ func openPeer(id uint64,v peerEnvelope)(pb.Message,bool){
  return m,true
 }
 type processRequest struct {Op,Value string; Peer peerEnvelope}
+// Control requests use per-process random keys and strictly increasing
+// sequence numbers. Key material is passed only in the trusted local env.
+type controlFrame struct {Seq uint64; Body,MAC []byte}
+func controlMAC(key []byte,id,seq uint64,body []byte)[]byte{
+ h:=hmac.New(sha256.New,key)
+ h.Write([]byte("atto-raft-control-fixture-v1\x00"))
+ var b [16]byte;binary.BigEndian.PutUint64(b[:8],id);binary.BigEndian.PutUint64(b[8:],seq)
+ h.Write(b[:]);h.Write(body);return h.Sum(nil)
+}
+func verifyControl(key []byte,id,high uint64,f controlFrame)(processRequest,bool){
+ var q processRequest
+ if f.Seq<=high||len(f.Body)>processFrameLimit/2||!hmac.Equal(f.MAC,controlMAC(key,id,f.Seq,f.Body)){return q,false}
+ if json.Unmarshal(f.Body,&q)!=nil{return q,false};return q,true
+}
 type processResponse struct {OK,Leader,Ready bool; Applied []string; Messages []peerEnvelope}
 func TestRaftProcessWorker(t *testing.T){
  if os.Getenv("ATTO_RAFT_WORKER")!="1"{return}
  id,e:=strconv.ParseUint(os.Getenv("ATTO_RAFT_ID"),10,64);must(t,e)
+ key,e:=hex.DecodeString(os.Getenv("ATTO_RAFT_CONTROL_KEY"));must(t,e);if len(key)!=32{t.Fatal("missing control key")}
+ var high uint64
  r:=open(t,os.Getenv("ATTO_RAFT_PATH"),id,os.Getenv("ATTO_RAFT_FRESH")=="1")
  ln,e:=net.Listen("tcp","127.0.0.1:0");must(t,e);defer ln.Close()
  fmt.Println("ATTO_PORT "+ln.Addr().String())
@@ -48,8 +69,11 @@ func TestRaftProcessWorker(t *testing.T){
   conn,e:=ln.Accept();must(t,e)
   func(){
    defer conn.Close();must(t,conn.SetDeadline(time.Now().Add(5*time.Second)))
-   var q processRequest
-   if json.NewDecoder(io.LimitReader(conn,processFrameLimit)).Decode(&q)!=nil{return}
+   var f controlFrame
+   if json.NewDecoder(io.LimitReader(conn,processFrameLimit)).Decode(&f)!=nil{return}
+   q,ok:=verifyControl(key,id,high,f)
+   if !ok{_ = json.NewEncoder(conn).Encode(processResponse{});return}
+   high=f.Seq
    out:=processResponse{OK:true}
    switch q.Op {
    case "campaign":must(t,r.raw.Campaign())
@@ -68,14 +92,15 @@ func TestRaftProcessWorker(t *testing.T){
   }()
  }
 }
-type workerProcess struct{cmd *exec.Cmd; address,path string; id uint64}
+type workerProcess struct{cmd *exec.Cmd; address,path string; id uint64; key []byte; seq uint64}
 func launchProcess(t *testing.T,path string,id uint64,fresh bool)*workerProcess{
  t.Helper();exe,e:=os.Executable();must(t,e)
  cmd:=exec.Command(exe,"-test.run=^TestRaftProcessWorker$")
- cmd.Env=append(os.Environ(),"ATTO_RAFT_WORKER=1","ATTO_RAFT_PATH="+path,"ATTO_RAFT_ID="+fmt.Sprint(id),"ATTO_RAFT_FRESH="+map[bool]string{true:"1",false:"0"}[fresh])
+ key:=make([]byte,32);_,e=rand.Read(key);must(t,e)
+ cmd.Env=append(os.Environ(),"ATTO_RAFT_CONTROL_KEY="+hex.EncodeToString(key),"ATTO_RAFT_WORKER=1","ATTO_RAFT_PATH="+path,"ATTO_RAFT_ID="+fmt.Sprint(id),"ATTO_RAFT_FRESH="+map[bool]string{true:"1",false:"0"}[fresh])
  stdout,e:=cmd.StdoutPipe();must(t,e);cmd.Stderr=os.Stderr
  must(t,cmd.Start())
- p:=&workerProcess{cmd:cmd,path:path,id:id}
+ p:=&workerProcess{cmd:cmd,path:path,id:id,key:key}
  t.Cleanup(func(){p.kill(t)})
  lines:=bufio.NewScanner(stdout)
  ch:=make(chan string,1)
@@ -88,8 +113,15 @@ func(p *workerProcess)kill(t *testing.T){
  t.Helper();if p.cmd==nil{return};must(t,p.cmd.Process.Kill());if p.cmd.Wait()==nil{t.Fatal("expected killed process")};p.cmd=nil
 }
 func(p *workerProcess)call(t *testing.T,q processRequest)processResponse{
+ t.Helper();return p.exchange(t,p.frame(t,q))
+}
+func(p *workerProcess)frame(t *testing.T,q processRequest)controlFrame{
+ t.Helper();p.seq++;b,e:=json.Marshal(q);must(t,e)
+ return controlFrame{p.seq,b,controlMAC(p.key,p.id,p.seq,b)}
+}
+func(p *workerProcess)exchange(t *testing.T,f controlFrame)processResponse{
  t.Helper();conn,e:=net.DialTimeout("tcp",p.address,5*time.Second);must(t,e);defer conn.Close()
- must(t,conn.SetDeadline(time.Now().Add(5*time.Second)));must(t,json.NewEncoder(conn).Encode(q))
+ must(t,conn.SetDeadline(time.Now().Add(5*time.Second)));must(t,json.NewEncoder(conn).Encode(f))
  var out processResponse;must(t,json.NewDecoder(io.LimitReader(conn,processFrameLimit)).Decode(&out));return out
 }
 func TestRaftFiveNetworkProcesses(t *testing.T){
@@ -111,6 +143,16 @@ func TestRaftFiveNetworkProcesses(t *testing.T){
  assertPrefix:=func(ids []uint64,want string){for _,i:=range ids{if fmt.Sprint(states[i].Applied)!=want{t.Fatalf("node %d: %v",i,states[i].Applied)}}}
  all:=[]uint64{1,2,3,4,5};major:=[]uint64{3,4,5}
  assertPrefix(all,"[prepare/all]")
+ // Control channel is also authenticated, including exact destination and
+ // per-boot sequence. Invalid proposals must not reach Raft.
+ stale:=nodes[3].frame(t,processRequest{Op:"poll"})
+ if !nodes[3].exchange(t,stale).OK||nodes[3].exchange(t,stale).OK{t.Fatal("control replay")}
+ bad:=nodes[1].frame(t,processRequest{Op:"propose",Value:"unauthorized"})
+ bad.MAC[0]^=1
+ if nodes[1].exchange(t,bad).OK{t.Fatal("forged control")}
+ wrongControl:=nodes[1].frame(t,processRequest{Op:"propose",Value:"wrong target"})
+ if nodes[2].exchange(t,wrongControl).OK{t.Fatal("wrong control target")}
+ drain();assertPrefix(all,"[prepare/all]")
  // Forged and wrong-target signed peer messages must be rejected before Step.
  forged:=sealPeer(t,pb.Message{From:1,To:2,Type:pb.MsgHeartbeat,Term:1});forged.Signature[0]^=1
  if nodes[2].call(t,processRequest{Op:"step",Peer:forged}).OK{t.Fatal("forged peer accepted")}
@@ -118,7 +160,7 @@ func TestRaftFiveNetworkProcesses(t *testing.T){
  if nodes[2].call(t,processRequest{Op:"step",Peer:wrong}).OK{t.Fatal("wrong target accepted")}
  for _,i:=range major{groups[i]=1}
  call(1,processRequest{Op:"propose",Value:"minority/forbidden"});drain();assertPrefix(all,"[prepare/all]")
- nodes[3].kill(t);nodes[3]=launchProcess(t,filepath.Join(root,"3"),3,false);drain()
+ nodes[3].kill(t);nodes[3]=launchProcess(t,filepath.Join(root,"3"),3,false);if nodes[3].exchange(t,stale).OK{t.Fatal("prior boot control replay")};drain()
  var leader uint64
  for j:=0;j<100&&leader==0;j++{
   for _,i:=range all{call(i,processRequest{Op:"tick"})};drain()
@@ -132,5 +174,6 @@ func TestRaftFiveNetworkProcesses(t *testing.T){
  assertPrefix(all,"[prepare/all decision/commit]")
  for _,i:=range all{nodes[i].kill(t);nodes[i]=launchProcess(t,filepath.Join(root,fmt.Sprint(i)),i,false)}
  drain();assertPrefix(all,"[prepare/all decision/commit]")
+ t.Log("RAFT_CONTROL_AUTH_PASS forged=1 wrong_target=1 replay=1 prior_boot=1 guest_atto=0")
  t.Log("RAFT_NETWORK_PROCESSES_PASS voters=5 kills=6 forged=2 guest_atto=0")
 }
