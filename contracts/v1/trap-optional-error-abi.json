@@ -37,5 +37,34 @@
     "terminal_effects": "bypass",
     "wire_catalog": "not_registered_in_std_error_v1",
     "allocation": "backend_may_elide_only_with_identity_and_ownership_proof"
+  },
+  "checked_extraction_candidate": {
+    "status": "CANDIDATE_UNREGISTERED",
+    "namespace": "checked_extraction",
+    "proposed_range": {
+      "start": 196608,
+      "end": 262143
+    },
+    "errors": [
+      {
+        "type": "OptionUnwrapError",
+        "parent": "Error",
+        "code": 196609,
+        "hex": "0x00030001",
+        "effect": "throw",
+        "payload": "none"
+      },
+      {
+        "type": "ResultUnwrapError",
+        "parent": "Error",
+        "code": 196610,
+        "hex": "0x00030002",
+        "effect": "throw",
+        "payload": "original_E_identity"
+      }
+    ],
+    "translation": "authenticated_internal_profile_and_nominal_kind_required",
+    "publication": "blocked_pending_independent_registry_review_and_backend_qualification",
+    "wire_catalog": "not_registered_in_std_error_v1"
   }
 }
