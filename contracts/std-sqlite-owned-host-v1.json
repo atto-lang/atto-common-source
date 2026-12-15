@@ -214,6 +214,18 @@
       "check": "supervisor-driven termination drains read before terminal cleanup; cleanup saturation returns retry, existing close is reused, and uncertain close failure remains terminal without false acknowledgement"
     },
     {
+      "id": "SQLITE-ROW-01",
+      "check": "row borrow is owner-bound and exact ticket; stale, foreign or absent row loan cannot read or release"
+    },
+    {
+      "id": "SQLITE-ROW-02",
+      "check": "step, reset, finalize, close, suspension and second borrow denied while a row loan is active"
+    },
+    {
+      "id": "SQLITE-ROW-03",
+      "check": "new row loan issues a fresh ticket; no wrap or reuse within a runtime issuer; exhausted ticket domain fails closed"
+    },
+    {
       "id": "SQLITE-GUEST-01",
       "check": "compile real guest and execute actual bound native/provider operations; reject capability denial"
     }
@@ -669,5 +681,14 @@
       "domainMin": "0",
       "domainMax": "9223372036854775806"
     }
+  },
+  "rowLoanModelEvidence": {
+    "status": "ABSTRACT_MODEL_LOCALLY_EXECUTED",
+    "path": "verification/sqlite-row-loan-v1.smt2",
+    "blob": "2d741d03064a99db76ac824d555a880f915e05de",
+    "unsatSafetyQueries": 6,
+    "satPositiveControls": 1,
+    "satWeakenedControls": 4,
+    "scope": "serialized single owner and statement with unbounded monotonic ticket; not finite representation exhaustion, native refinement, concurrent execution or guest qualification"
   }
 }
