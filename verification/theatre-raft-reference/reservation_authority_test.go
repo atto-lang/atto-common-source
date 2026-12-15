@@ -62,7 +62,7 @@ func reservationCertified(scope string,id,read int,kind string,proof []reservati
  for _,v:=range proof{
   if v.Voter<1||v.Voter>5{return false}
   bit:=uint8(1<<(v.Voter-1));if seen&bit!=0{return false};seen|=bit
-  if !ed25519.Verify(receiptKey(v.Voter).Public().(ed25519.PublicKey),reservationMsg(id,read,kind),v.Sig){return false}
+  if !ed25519.Verify(receiptKey(v.Voter).Public().(ed25519.PublicKey),reservationMsg(scope,id,read,kind),v.Sig){return false}
  }
  return true
 }
