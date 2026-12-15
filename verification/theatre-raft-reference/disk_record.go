@@ -62,7 +62,7 @@ func decodeSnapshotBody(s pb.Snapshot)(snapshotBody,error){
  b,e:=json.Marshal(v.Body);if e!=nil{return snapshotBody{},e}
  if v.Digest!=sha256.Sum256(b)||v.Body.Index!=s.Metadata.Index||v.Body.Term!=s.Metadata.Term||uint64(len(v.Body.Commands))>s.Metadata.Index{return snapshotBody{},fmt.Errorf("snapshot integrity")}
  n:=uint64(5);if v.Body.Version==3{n=3;if v.Body.Roster!=3{return snapshotBody{},fmt.Errorf("invalid roster binding")}}else if v.Body.Roster!=0{return snapshotBody{},fmt.Errorf("unexpected roster binding")}
- if s.Metadata.Index<n||!reflect.DeepEqual(s.Metadata.ConfState,rosterConf(n)){return snapshotBody{},fmt.Errorf("snapshot roster")}
+ if !reflect.DeepEqual(s.Metadata.ConfState,rosterConf(n)){return snapshotBody{},fmt.Errorf("snapshot roster")}
  switch v.Body.Version {
  case 1,3:if v.Body.State!=nil{return snapshotBody{},fmt.Errorf("unexpected state")}
  case 2:if len(v.Body.Commands)!=0||v.Body.State==nil||!validTxState(*v.Body.State){return snapshotBody{},fmt.Errorf("invalid compact state")}

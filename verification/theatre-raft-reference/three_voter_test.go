@@ -15,7 +15,7 @@ import (
 func validateFixedRoster(d disk,n uint64)error{
  if n!=3&&n!=5{return fmt.Errorf("invalid fixed roster")}
  if d.Snapshot.Metadata.Index!=0{
-  if !reflect.DeepEqual(d.Snapshot.Metadata.ConfState,rosterConf(n)){return fmt.Errorf("wrong snapshot roster")}
+  if d.Snapshot.Metadata.Index<n||!reflect.DeepEqual(d.Snapshot.Metadata.ConfState,rosterConf(n)){return fmt.Errorf("wrong snapshot roster")}
   if _,e:=decodeSnapshotBody(d.Snapshot);e!=nil{return e};for _,e:=range d.Entries{if e.Type!=pb.EntryNormal{return fmt.Errorf("unexpected dynamic membership")}};return nil
  }
  if d.Hard.Commit<n||uint64(len(d.Entries))<n{return fmt.Errorf("incomplete committed bootstrap")}

@@ -163,7 +163,7 @@ func(r *replica)ready(t *testing.T)[]pb.Message{
 			rd:=r.raw.Ready()
 			if !raft.IsEmptySnap(rd.Snapshot){
 				body,err:=decodeSnapshotBody(rd.Snapshot);must(t,err)
-				if !reflect.DeepEqual(rd.Snapshot.Metadata.ConfState,rosterConf(r.n)){t.Fatal("wrong incoming snapshot roster")}
+				if rd.Snapshot.Metadata.Index<r.n||!reflect.DeepEqual(rd.Snapshot.Metadata.ConfState,rosterConf(r.n)){t.Fatal("wrong incoming snapshot roster")}
 				if rd.Snapshot.Metadata.Index<=r.disk.Hard.Commit{t.Fatal("snapshot regresses committed prefix")}
 				r.disk.Snapshot=rd.Snapshot;r.disk.Entries=nil;r.applied=body.Commands;r.txBase=body.State
 				must(t,r.mem.ApplySnapshot(rd.Snapshot))
