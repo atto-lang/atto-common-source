@@ -66,7 +66,7 @@ export function forward_route(state,next,now) {
   if (!state || !uint(state.hops) || state.hops > MAX_HOPS || !uint(state.deadline) ||
       !Array.isArray(state.visited) || state.visited.length < 1 ||
       state.visited.length + state.hops > MAX_HOPS+1 ||
-      state.visited.some(id=>!validId(id)) || new Set(state.visited).size !== state.visited.length ||
+      Array.from(state.visited).some(id=>!validId(id)) || new Set(state.visited).size !== state.visited.length ||
       !validId(next) || !uint(now)) throw new TypeError('invalid forwarding state');
   if (now >= state.deadline) return {kind:'deadline'};
   if (!state.hops) return {kind:'exhausted'};
