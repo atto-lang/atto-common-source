@@ -211,6 +211,7 @@ fn detected(src: &str) -> BTreeSet<&'static str> {
         d.insert("refinement_types");
     }
     // Above 2^53 a double-backed integer is no longer exact.
+    // Literal scanning cannot infer the range of arithmetic expressions.
     if max_int_literal(&code) > (1u128 << 53) {
         d.insert("int64_exact");
     }
@@ -329,6 +330,11 @@ fn detectable_feature_tags_match_the_source() {
     for (p, m) in &c.modules {
         let found = detected(&read(&root().join(p)));
         for f in DETECTABLE {
+            if f == "int64_exact" && m.requires.contains(f) && !found.contains(f) {
+                // A semantic requirement may exceed the lexical lower bound.
+                // This is conservative admission, not a claim of guest support.
+                continue;
+            }
             assert_eq!(
                 found.contains(f),
                 m.requires.contains(f),
@@ -493,4 +499,14 @@ fn mini_domain_exclusion_exhaustive() {
             }
         }
     }
+}
+
+#[test]
+fn scientific_strided_ranges_require_exact_integer_and_exclude_mini() {
+    let c=load();
+    let p="stdlib/core/strided_ranges.atto";
+    let m=&c.modules[p];
+    assert!(m.requires.contains("int64_exact"));
+    assert_eq!(m.domains,BTreeSet::from(["scientific".to_string()]));
+    assert!(!ship_set(&c,"mini").contains(p));
 }

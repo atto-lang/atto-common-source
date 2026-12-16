@@ -349,6 +349,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/strided_ranges.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/time_index_aligned_layout.atto",
       "layer": "core",
       "imports": [],
