@@ -1,0 +1,20 @@
+# Shared/isolated actor delivery and independent supervision — IR and runtime interface target
+
+Review-pending proposal, NOT_EXECUTED. Depends on [spec #854](https://github.com/atto-lang/atto-spec/pull/854) and [spec #855](https://github.com/atto-lang/atto-spec/pull/855). This is a backend-neutral integration contract; not a new runtime, language rule, ABI encoding, or implementation claim.
+
+## Abstract compiler witness
+ActorDomain = SHARED | ISOLATED | UNTRUSTED, distinct from serial/concurrent dispatch, storage policy and authenticated tenant floor. Typed send IR preserves source and destination domain constraints, logical type, selected transfer/copy/lease/wire mode, ownership graph proof, copy-plan provenance, effect and bounds. Dynamic destinations require runtime classification and recheck; unknown policy cannot admit sharing. Guest-supplied enum/ID is never authority. Runtime revalidates endpoint incarnations, authorized domain and compiler witness at admission. No optimizer elides isolated copies into transfers or shared backing; reject unsupported explicit transfer/share rather than silently copy. Preserve copy!! vs copy! distinction, take! requires owned place, Map removal explicit. Existing Mailman ticket semantics apply; no CONTROL capability in DATA.
+
+## Abstract runtime records
+ActorRecord: identity, incarnation, authenticated memory policy, private heap/resource owner, mailbox owner, supervisor slot, budgets. SharedRegion: authorized domain, allocation identity/generation, owner/guard accounting, retirement barrier. CopyAdmission: source/destination identity and incarnation, fresh unpublished graph, destination charge, admission state and nonreusable ticket; commit exactly once or retire partial copy. SupervisorSlot: stable logical ID, active incarnation/epoch or runtime custody, bounded CONTROL notice journal and child edges; command effects fenced at linearization, rollback uses fresh epoch, actor-only code-image rules retained. These are conceptual fields, not serialized pointers, public constructors or an ABI version bump.
+
+## Backend integration responsibilities (no support assumed)
+- Java JVM/GraalVM: independent arena storage, no host object alias across isolated boundary, generated copy plan with native-image reachability evidence; control state outside supervisor heap.
+- LLVM/native, Forge, Cranelift: typed IR, private arenas, checked shared regions, independent deep copies, explicit lifetime/atomic admission and sanitizer/model refinement; no raw-pointer handoff to isolated actors.
+- .NET Native AOT: statically generated copy plans, private arenas, no managed reference alias across isolated boundary; no dynamic reflection fallback.
+- Rust compiler and Wasm hosts (JS and Wasmtime): preserve domain metadata through Wasm ABI, separate guest memories and reconstructed messages, no SharedArrayBuffer or transfer-list optimization for isolated data; host worker and handle lifecycle distinct.
+- Direct JS and HDL/embedded profiles: qualify capability and actual storage separation; report unsupported explicitly when resources/target cannot honor contract. Do not silently downgrade isolation.
+- All: preserve actor-private heaps, authenticated CONTROL, existing Theatre/Director/Ensemble/Proxy interfaces and AOT rules; no new library keyword or parallel scheduler.
+
+## Verification obligations
+For all operations prove isolated reachable data sets disjoint, no source heap pointer in destination mailbox, rollback cleanup exactly once, no premature shared-region reclamation, at most one live supervisor authority, no stale command effects, runtime custody retains bounded notices. Use independent abstract transition model with exhaustive bounded schedules, then show backend refinement using compiler negative diagnostics, positive guest runs, fault injection, actual heap identity/lifetime evidence and race testing. Exact source/tree/target/toolchain and nonzero executed steps required; distinguish host model from guest implementation. No test or backend support certified here.
