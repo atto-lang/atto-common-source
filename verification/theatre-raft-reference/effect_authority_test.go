@@ -6,6 +6,7 @@ package reference
 import (
  "bytes"
  "crypto/ed25519"
+ "crypto/sha256"
  "encoding/binary"
  "encoding/hex"
  "encoding/json"
@@ -63,6 +64,11 @@ func TestCommittedEffectAuthority(t *testing.T){
  for i:=uint8(1);i<=3;i++{
   proof:=[]effectProof{}
   for _,v:=range []uint64{3,4,5}{p,ok:=attestEffect(t,c.nodes[v],i);if !ok{t.Fatal("no committed attestation")};proof=append(proof,p)}
+  // Canonical public host-fixture evidence: three ordered (voter byte, signature) records.
+  var encoded []byte
+  for _,v:=range proof{encoded=append(encoded,v.ID);encoded=append(encoded,v.Signature...)}
+  golden:=[]string{"","3f8ac2c086d65c3e8b6b9e07e9ea3efee1964c52865eb12b87ad7f1fda3c720d","06a02143214095152c72cc8bc98c6beaf511edf329aadd629b8741a17af65f43","59f6920e9431d9bf89c18cdbbab89adad462a3241d4c7b1ba8b6d80b60326c93"}
+  digest:=sha256.Sum256(encoded);if len(encoded)!=195||hex.EncodeToString(digest[:])!=golden[i]{t.Fatal("actor effect proof golden mismatch")}
   if _,ok:=applyProof(t,paths[i],i,proof[:2]);ok{t.Fatal("minority proof")}
   bad:=append([]effectProof(nil),proof...);bad[1]=bad[0]
   if _,ok:=applyProof(t,paths[i],i,bad);ok{t.Fatal("duplicate proof")}
@@ -78,5 +84,5 @@ func TestCommittedEffectAuthority(t *testing.T){
  for i:=uint64(1);i<=5;i++{c.groups[i]=0};c.tick(5)
  p,ok:=attestEffect(t,c.nodes[1],1);if !ok||hex.EncodeToString(p.Signature)!="68006438130ef21b608ea4d859988705f497e47520a09e9ba811063d490cfb1f90d1bb2e39d4d6b40416b3d47504fe008bdff254a89b021f5effafd5c2481006"{t.Fatal("cross backend golden")}
  for i:=uint64(1);i<=5;i++{if s:=replayTx(t,c.nodes[i]);s.Applied!=7||!s.Outbox{t.Fatal("settlement divergence")}}
- t.Log("RAFT_COMMITTED_EFFECT_PROOF_PASS resources=3 minority_denied=1 golden=1 guest_atto=0")
+ t.Log("RAFT_COMMITTED_EFFECT_PROOF_PASS resources=3 minority_denied=1 golden=1 actor_wire_goldens=3 guest_atto=0")
 }
