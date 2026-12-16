@@ -690,5 +690,32 @@
     "satPositiveControls": 1,
     "satWeakenedControls": 4,
     "scope": "serialized single owner and statement with unbounded monotonic ticket; not finite representation exhaustion, native refinement, concurrent execution or guest qualification"
+  },
+  "finiteRowTicketEvidence": {
+    "status": "ABSTRACT_MODEL_LOCALLY_EXECUTED",
+    "path": "verification/sqlite-row-ticket-finite-v1.smt2",
+    "blob": "dce6b740958cd12d6f7254c19b8dc35fa2ef9505",
+    "unsatSafetyQueries": 8,
+    "satPositiveControls": 1,
+    "satWeakenedControls": 4,
+    "scope": "unsigned 64-bit last-issued counter, single serialized owner and fixed issuer; no cross-issuer uniqueness, signed representation parity, native refinement or guest qualification"
+  },
+  "rowIssuerRotationEvidence": {
+    "status": "ABSTRACT_MODEL_LOCALLY_EXECUTED",
+    "path": "verification/sqlite-row-issuer-rotation-v1.smt2",
+    "blob": "4bfd01c258e78f6a8d2f94cd5cec7d6869f1c04d",
+    "unsatSafetyQueries": 8,
+    "satPositiveControls": 1,
+    "satWeakenedControls": 3,
+    "scope": "single fixed owner and serialized trusted issuer rotation at quiescence; unsigned 64-bit generation and serial; no durable monotonic generation allocator, multi-owner concurrency, native refinement or guest qualification"
+  },
+  "durableIssuerEvidence": {
+    "status": "ABSTRACT_MODEL_LOCALLY_EXECUTED",
+    "path": "verification/sqlite-durable-issuer-v1.smt2",
+    "blob": "527352cb323e22871cacdea446d471c55889778d",
+    "unsatSafetyQueries": 8,
+    "satPositiveControls": 1,
+    "satWeakenedControls": 3,
+    "scope": "serialized single allocator, unsigned 64-bit generation, assumed atomic durable commit and no storage rollback; no SQLite implementation, power-loss proof, multi-process fencing or guest qualification"
   }
 }
