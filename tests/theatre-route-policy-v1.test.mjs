@@ -54,6 +54,32 @@ export function check_reference(select=select_route, forward=forward_route) {
     const e=make('x',{authorized:!!(mask&1),ready:!!(mask&2),draining:!(mask&4),slots:mask&8?1:0});
     eq(select([e],req,least),mask===15?hint('x'):unavailable);
   }
+  // Enumerate every ordered pair over a small fixed routing domain.
+  for(let n=1;n<=5;n++){
+    const es=Array.from({length:n},(_,i)=>make('e'+i,{outstanding:i}));
+    for(let index=0;index<n*Math.max(1,n-1);index++){
+      const i=index%n;
+      const j=n===1?i:(i+1+Math.floor(index/n)%(n-1))%n;
+      const policy={kind:'power_of_two',index};
+      eq(select(es,req,policy),hint('e'+Math.min(i,j)));
+      eq(select([...es].reverse(),req,policy),select(es,req,policy));
+    }
+  }
+  // Enumerate valid forwarding states and verify a decreasing hop bound.
+  const nodes=['a','b','c','d'];
+  function walk(s){
+    for(const next of nodes){
+      const got=forward(s,next,10);
+      if(!s.hops)eq(got,{kind:'exhausted'});
+      else if(s.visited.includes(next))eq(got,{kind:'cycle'});
+      else {
+        eq(got,{kind:'forward',state:{hops:s.hops-1,deadline:s.deadline,visited:[...s.visited,next]}});
+        walk(got.state);
+      }
+    }
+  }
+  for(let hops=0;hops<=3;hops++)walk({hops,deadline:100,visited:['a']});
+  rejects(()=>forward({hops:1,deadline:100,visited:Array(1)},'b',10));
   return checks;
 }
 test('routing reference deterministic, bounded, fail-closed policy vectors',()=>console.log('checks='+check_reference()));
