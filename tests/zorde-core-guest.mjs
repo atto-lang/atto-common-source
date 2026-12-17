@@ -667,14 +667,24 @@ function boundedGuests(unicode,zorde) {
     assert.ok(bytes.length<=33,'bounded fixture exceeds proved scan domain');
     let packed='1';
     let j=0;
-    for(;j+4<=bytes.length;j+=4)
+    const checkpoints=[];
+    // Keep the existing <=32 byte fixtures byte-identical. For longer
+    // admitted fixtures, bound syntactic nesting by materializing the first
+    // 16-byte prefix once, without changing scan order or metrics.
+    for(;j+4<=bytes.length;j+=4) {
       packed='scan_four('+[packed,p,...bytes.slice(j,j+4)].join(',')+')';
+      if(bytes.length>32 && j+4===16) {
+        checkpoints.push('  const packed_prefix = '+packed+';');
+        packed='packed_prefix';
+      }
+    }
     for(;j<bytes.length;j++)packed='scan_step('+[packed,p,bytes[j]].join(',')+')';
     const expected=negative?(status+1)%8:status;
     const body=[
       'fnc case_test() -> int {',
       '  const pre = zorde_string_preflight('+[min,max,p,bytes.length,65536].join(',')+');',
       '  if pre != 0 then return pre; fi',
+      ...checkpoints,
       '  const packed = '+packed+';',
       '  return zorde_string_finish('+[min,max,'scan_quotient(packed)','scan_state(packed)','scan_ascii(packed)'].join(', ')+');',
       '}',
