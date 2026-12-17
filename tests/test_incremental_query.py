@@ -1,6 +1,8 @@
 """Executable red/green invalidation regression tests for the reference prototype."""
 
 import math
+import json
+import random
 import unittest
 
 from experiments.incremental_query import QueryEngine, QueryCycleError
@@ -135,6 +137,103 @@ class IncrementalQueryTests(unittest.TestCase):
         self.assertEqual(q.computations[("typed", "g")], old[("typed", "g")])
         self.assertEqual(q.computations[("object", "llvm\0f")], old[("object", "llvm\0f")])
         self.assertGreater(q.computations[("object", "wasm\0f")], old[("object", "wasm\0f")])
+
+    def test_revision_fast_path_and_negative_input_deletion(self):
+        q = demo()
+        first = q.result("link", "llvm")
+        counts = q.validations.copy()
+        for _ in range(50):
+            self.assertEqual(q.result("link", "llvm"), first)
+        self.assertEqual(q.validations, counts)
+        self.assertFalse(q.remove_input("absent"))
+        self.assertEqual(q.result("link", "llvm"), first)
+        self.assertEqual(q.validations, counts)
+        self.assertTrue(q.remove_input("signature:f"))
+        with self.assertRaises(ValueError):
+            q.result("link", "llvm")
+        self.assertFalse(q.result("typed", "g").value["valid"])
+        q.set_input("signature:f", "fn(int) -> int")
+        self.assertEqual(q.result("link", "llvm"), first)
+
+    def test_shared_inline_dag_compact_and_once_per_revision(self):
+        q = QueryEngine()
+        names = [f"f{i}" for i in range(36)]
+        q.set_input("registry", names)
+        q.set_input("toolchain:llvm", "llvm@pinned")
+        for i, name in enumerate(names):
+            deps = names[max(0, i-2):i]
+            for kind, val in (("signature", "fn() -> int"), ("effects", []),
+                              ("body", str(i)), ("calls", deps), ("inlines", deps)):
+                q.set_input(kind + ":" + name, val)
+        old = q.result("link", "llvm")
+        self.assertLess(len(json.dumps(old.value)), 4000)
+        self.assertLessEqual(max(q.validations.values()), 1)
+        q.set_input("body:f0", "changed")
+        before = q.validations.copy()
+        new = q.result("link", "llvm")
+        self.assertNotEqual(old.fingerprint, new.fingerprint)
+        self.assertLessEqual(max((q.validations - before).values()), 1)
+        for name in names:
+            self.assertLess(len(json.dumps(q.result("inline", name).value)), 2000)
+        self.assertEqual(q.result("link", "llvm"), new)
+
+    def test_random_edits_match_fresh_reference(self):
+        rng = random.Random(377)
+        q = demo()
+        facts = dict(q._inputs)  # fixture snapshot only, not cache injection
+        keys = ["body:f", "body:g", "signature:f", "effects:f", "inlines:g",
+                "toolchain:llvm", "toolchain:wasm"]
+        values = [["return 1", "return 2"], ["return f(1)", "return f(2)"],
+                  ["fn(int) -> int", "fn(int) -> string"], [[], ["pure"]],
+                  [[], ["f"]], ["llvm@pinned", "llvm@new"], ["wasm@pinned", "wasm@new"]]
+        for _ in range(128):
+            i = rng.randrange(len(keys))
+            key, val = keys[i], rng.choice(values[i])
+            q.set_input(key, val)
+            facts[key] = val
+            cold = QueryEngine()
+            for k, v in facts.items():
+                cold.set_input(k, v)
+            for target in ("llvm", "wasm"):
+                self.assertEqual(q.result("link", target), cold.result("link", target))
+
+    def test_reverse_closure_excludes_unrelated_target(self):
+        q = demo()
+        q.result("link", "llvm")
+        q.result("link", "wasm")
+        before = q.validations.copy()
+        q.set_input("toolchain:wasm", "wasm@different")
+        q.result("link", "llvm")
+        self.assertEqual(q.validations, before)
+        q.result("link", "wasm")
+        self.assertEqual(q.validations[("typed", "f")], before[("typed", "f")])
+        self.assertGreater(q.validations[("object", "wasm\0f")], before[("object", "wasm\0f")])
+
+    def test_removed_invalid_inline_edge_does_not_poison_current_query(self):
+        q = demo()
+        q.set_input("inlines:g", ["f"])
+        q.result("object", "llvm\0g")
+        q.remove_input("body:f")
+        q.set_input("inlines:g", [])
+        # Ordinary call depends on f's signature, not its missing body.
+        result = q.result("object", "llvm\0g")
+        self.assertEqual(result.value["inlines"], [])
+        before = q.validations.copy()
+        q.set_input("body:f", "return 88")
+        self.assertEqual(q.result("object", "llvm\0g"), result)
+        self.assertEqual(q.validations, before)
+
+    def test_failed_recompute_preserves_old_reverse_edges(self):
+        q = demo()
+        q.set_input("inlines:g", ["f"])
+        q.result("object", "llvm\0g")
+        q.remove_input("body:f")
+        with self.assertRaises(ValueError):
+            q.result("object", "llvm\0g")
+        q.set_input("body:f", "return 99")
+        result = q.result("object", "llvm\0g")
+        q.set_input("body:f", "return 100")
+        self.assertNotEqual(q.result("object", "llvm\0g"), result)
 
     def test_untrusted_nonfinite_or_unserializable_inputs_rejected(self):
         q = demo()
