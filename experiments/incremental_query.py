@@ -52,7 +52,8 @@ class QueryEngine:
         self.computations: Counter[tuple[str, str]] = Counter()
         self.validations: Counter[tuple[str, str]] = Counter()
         self._revision = 0
-        self._verified_revision: dict[tuple[str, str], int] = {}
+        self._reverse: dict[tuple[str, str], set[tuple[str, str]]] = {}
+        self._dirty: set[tuple[str, str]] = set()
         self._frames: list[dict[tuple[str, str], str]] = []
         self._active: set[tuple[str, str]] = set()
 
@@ -121,8 +122,18 @@ class QueryEngine:
 
     def _invalidate_input(self, name: str) -> None:
         self._revision += 1
-        self._cache.pop(("input", name), None)
-        self._verified_revision.pop(("input", name), None)
+        key = ("input", name)
+        self._cache.pop(key, None)
+        # Mark every reverse-reachable cached query. Never stop at an already
+        # dirty node: its reverse edges may have changed after a failed build.
+        pending, seen = [key], set()
+        while pending:
+            node = pending.pop()
+            if node in seen:
+                continue
+            seen.add(node)
+            self._dirty.add(node)
+            pending.extend(self._reverse.get(node, ()))
 
     def remove_input(self, name: str) -> bool:
         """Delete a fact, preserving a distinct negative lookup identity."""
@@ -161,9 +172,9 @@ class QueryEngine:
     def _evaluate(self, key: tuple[str, str]) -> QueryResult:
         if key in self._active:
             raise QueryCycleError("Cyclic query: " + repr(key))
-        # Only successful results validated against the current immutable
-        # revision can take the fast path. Check active cycles first.
-        if self._verified_revision.get(key) == self._revision:
+        # Complete reverse edges make a clean cached query independent of
+        # unrelated edits. Check active cycles before admitting reuse.
+        if key in self._cache and key not in self._dirty:
             return self._cache[key]
         if len(self._active) >= 64:
             raise QueryCycleError("Query depth exceeds the reference-model limit")
@@ -176,11 +187,19 @@ class QueryEngine:
                 # record transitive dependencies in the caller's query frame.
                 green = True
                 for dep, fingerprint in cached.dependencies:
-                    if self._evaluate(dep).fingerprint != fingerprint:
+                    try:
+                        current = self._evaluate(dep)
+                    except (ValueError, QueryCycleError):
+                        # A previously used edge may have disappeared. Retry
+                        # the current computation; required invalid edges will
+                        # still fail, while obsolete edges cannot poison it.
+                        green = False
+                        break
+                    if current.fingerprint != fingerprint:
                         green = False
                         break
                 if green:
-                    self._verified_revision[key] = self._revision
+                    self._dirty.discard(key)
                     return cached
 
             self._frames.append({})
@@ -191,8 +210,19 @@ class QueryEngine:
             finally:
                 self._frames.pop()
             self.computations[key] += 1
+            # Publish direct and reverse edges together only after success.
+            # The old graph survives a failed recomputation.
+            old_deps = {dep for dep, _ in cached.dependencies} if cached else set()
+            new_deps = {dep for dep, _ in result.dependencies}
+            for dep in old_deps - new_deps:
+                parents = self._reverse[dep]
+                parents.discard(key)
+                if not parents:
+                    del self._reverse[dep]
+            for dep in new_deps - old_deps:
+                self._reverse.setdefault(dep, set()).add(key)
             self._cache[key] = result
-            self._verified_revision[key] = self._revision
+            self._dirty.discard(key)
             return result
         finally:
             self._active.remove(key)
