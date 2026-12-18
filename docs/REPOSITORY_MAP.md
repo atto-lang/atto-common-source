@@ -10,7 +10,7 @@ The table states the **intended owner** of work, not whether code exists or the 
 
 1. Canonical AttoLang source/library semantics use `.atto`; preserve legacy Oreslang repository, CLI and `.ores` compatibility explicitly.
 2. `atto-spec` defines semantics, `atto-common-source` shares portable contracts, each `atto-source.*` owns its backend, and conformance repos own execution evidence rather than implementations.
-3. `atto-playground` owns the static deployed compiler asset; `atto-source.rs` owns the Rust-authored compiler built *to* WebAssembly; `atto-source.wasm` owns guest Wasm/ABI backend contracts; `atto-source.js` owns JS lowering. **Wasmtime is native/server-side, not the browser runtime.**
+3. `atto-playground` owns the static deployed compiler asset; `atto-source.rs` owns the Rust-authored compiler built *to* WebAssembly; `atto-runtime.wasm` owns guest Wasm/ABI backend contracts; `atto-source.js` owns JS lowering. **Wasmtime is native/server-side, not the browser runtime.**
 4. Shared portable libraries do not depend on commercial `atto-co` hosting; demo repos do not silently become production services. Device/platform repos express explicit host capabilities, not a new language dialect.
 5. All feature claims require exact SHA/tree, target, toolchain, nonzero executed guest tests, negative controls and statuses. `steps=[]`, compilation-only checks, and source-free canaries are not guest execution.
 
@@ -37,7 +37,7 @@ The table states the **intended owner** of work, not whether code exists or the 
 | [`atto-source.llvm`](https://github.com/atto-lang/atto-source.llvm) | LLVM native lowering, actor/tenant memory and target code generation |
 | [`atto-source.net`](https://github.com/atto-lang/atto-source.net) | .NET/CIL and NativeAOT compilation and runtime |
 | [`atto-source.rs`](https://github.com/atto-lang/atto-source.rs) | Rust-authored compiler; Rust-to-Wasm browser compiler artifact |
-| [`atto-source.wasm`](https://github.com/atto-lang/atto-source.wasm) | Wasm backend, guest/host ABI, actor runtime contracts |
+| [`atto-runtime.wasm`](https://github.com/atto-lang/atto-runtime.wasm) | Wasm backend, guest/host ABI, actor runtime contracts |
 | [`atto-source.js`](https://github.com/atto-lang/atto-source.js) | AttoLang-to-JavaScript transpiler and worker runtime |
 | [`atto-source.forge`](https://github.com/atto-lang/atto-source.forge) | Independent Forge compiler/runtime JIT/AOT experiments |
 | [`atto-source.cranelift`](https://github.com/atto-lang/atto-source.cranelift) | Cranelift code generation and independent native runtime tests |
