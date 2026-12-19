@@ -40,3 +40,11 @@ Follow [shared source pinning](SHARED_STDLIB.md). Portable units belong under `s
 These are proposed type relationships. A relation from Note to Task rejects reversed endpoints at type checking where known. Imported records undergo equivalent validation at admission. A missing optional target can remain unresolved. A hidden target must reveal no identity. Apply link changes through the same vault writer as the source edit, then derive reverse edges after commit.
 
 Test endpoint reversal, same local ID in a different workspace, permission revocation between pages and cancellation during traversal. Release all reader pins on terminal exit and require a new query when a cursor expires.
+
+## Bound traversal and retrieval
+
+Reserve visited-set bytes, frontier capacity, result bytes and continuation state before traversal. Enforce an edge inspection limit even when every neighbor is denied. A page token references a bounded, expiring server-side traversal or a validated restart position. Reject stale cursors and release pins after the reader exits. Never serialize a growing visited set into successive tokens.
+
+Preflight vector count × dimensions × element width with checked arithmetic. Include model scratch, query batches, postings, ranking candidates and both generations during replacement. Limit the number of simultaneous queries. Fall back to a smaller declared plan only when it preserves the requested semantics. Otherwise report resource exhaustion.
+
+Exercise a high-degree cycle, a one-byte view into a large backing buffer, a disconnected reader and a full rebuild while old readers remain pinned. Verify that accounting follows the backing allocation until its last reader retires.
