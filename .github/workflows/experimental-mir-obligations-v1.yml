@@ -1,0 +1,36 @@
+name: Experimental MIR verification obligations
+on:
+  pull_request:
+    paths:
+      - 'experiments/ir_v1/verification-obligation-sidecar-v1.mjs'
+      - 'fixtures/ir-v1/arithmetic.mir.json'
+      - '.github/workflows/experimental-mir-obligations-v1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require same-repository head
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Execute candidate-only sidecar at exact head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          for p in experiments/ir_v1/verification-obligation-sidecar-v1.mjs fixtures/ir-v1/arithmetic.mir.json; do
+            test "$(git rev-parse "HEAD:$p")" = "$(git hash-object --no-filters "$p")"
+          done
+          node --version
+          node experiments/ir_v1/verification-obligation-sidecar-v1.mjs
+          echo CANDIDATE_OBLIGATIONS_ONLY
