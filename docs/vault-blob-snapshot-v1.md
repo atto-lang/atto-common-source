@@ -26,3 +26,20 @@ Test power loss on both sides of publication, a corrupt final chunk, concurrent 
 ## Integration
 
 Follow [shared source pinning](SHARED_STDLIB.md). Portable units belong under `stdlib/`. Backends own host adapters and capability admission. Use statically selected codecs, bounded allocation and explicit cleanup. Suspending operations must release resources on cancellation in single-threaded and multithreaded guest modes.
+
+## Typed API review
+
+The following are interface descriptions. Exact declarations await registry and syntax review.
+
+| Operation | Inputs | Successful result | Failure examples |
+| --- | --- | --- | --- |
+| open | Workspace locator, access capability, byte limits | Scoped Vault | Access denied, unsupported format |
+| read_at | Vault, TypedKey<T>, revision | Owned T with object revision | Missing, wrong schema, migration required |
+| begin_write | Vault, base revision, operation ID | Exclusive Writer | Busy, stale base |
+| put | Writer, TypedKey<T>, owned T | Staged update | Wrong workspace, quota exceeded |
+| commit | Consumed Writer | Revision and receipt | Conflict, indeterminate outcome |
+| abort | Consumed Writer | Released staging | Already consumed is invalid |
+
+Writer ownership transfers exactly once into commit or abort. Stage owned values before any suspension. The caller retains no borrow into the store across a wait. An abandoned writer schedules cleanup without publishing. Keep operation IDs outside the writer so lookup remains possible after cancellation.
+
+Check a Note key against Task bytes of the same size, then repeat with a revoked capability. Require a schema error in the first case and denial before metadata disclosure in the second.
