@@ -1,0 +1,28 @@
+# Propose std.vault, std.blob and std.snapshot for durable workspaces
+
+Draft proposal · NOT_EXECUTED · No implementation or backend support claimed.
+
+## Proposed operations
+
+| Unit | Operations | Result and lifetime |
+| --- | --- | --- |
+| `std.vault` | `open`, `read_at`, `begin_write`, `commit`, `lookup_commit` | A scoped handle, owned values and a durable revision receipt |
+| `std.blob` | `put_stream`, `open_reader`, `verify` | An immutable BlobId with algorithm, digest and length |
+| `std.snapshot` | `capture`, `validate`, `restore`, `release` | A pinned SnapshotId and explicit restore outcome |
+
+## Publication protocol
+
+1. Bind a writer to workspace identity, expected revision and operation ID. Preserve object IDs across file renames. Treat externally edited Markdown as candidate input. Validate paths, metadata and schema before admission.
+2. Stream bytes with bounded buffers. Verify the declared size and digest before making a blob reachable. Recheck scope when opening a reader. Knowing a digest grants no read access.
+3. Publish the new manifest, references and operation receipt in one durable conditional commit. The same ID and payload recover the receipt. Reject ID reuse with different content. A stale base returns a conflict without changing the head.
+4. Release the writer on every exit. Cancellation before publication aborts staging. After an uncertain reply use lookup_commit. Retain payloads reachable from current heads, reader pins, pending writes or retained snapshots.
+
+## Restore example
+
+Capture revision 8, edit to 9, then restore 8 against expected head 9. Publish the old contents as revision 10, preserving history. If another writer reached 10 first, return a conflict. Reject missing blobs, unknown versions, oversized decoded lengths and incompatible schemas before publishing any object. Migration builds a separate validated candidate using precompiled codecs. Never serialize raw pointers, live handles or grants.
+
+Test power loss on both sides of publication, a corrupt final chunk, concurrent release and restore, and an expired receipt. An expired receipt gives an indeterminate outcome and requires reconciliation.
+
+## Integration
+
+Follow [shared source pinning](SHARED_STDLIB.md). Portable units belong under `stdlib/`. Backends own host adapters and capability admission. Use statically selected codecs, bounded allocation and explicit cleanup. Suspending operations must release resources on cancellation in single-threaded and multithreaded guest modes.
