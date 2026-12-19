@@ -43,3 +43,11 @@ The following are interface descriptions. Exact declarations await registry and 
 Writer ownership transfers exactly once into commit or abort. Stage owned values before any suspension. The caller retains no borrow into the store across a wait. An abandoned writer schedules cleanup without publishing. Keep operation IDs outside the writer so lookup remains possible after cancellation.
 
 Check a Note key against Task bytes of the same size, then repeat with a revoked capability. Require a schema error in the first case and denial before metadata disclosure in the second.
+
+## Bound pins, staging and reclamation
+
+Reserve before reading a declared length. Check decoded bytes, chunk count, nesting and expansion independently of compressed size. A write must fit its worst simultaneous source, destination, codec scratch and manifest buffers. Stream larger inputs in bounded chunks. Fail before staging if even one chunk exceeds the available budget.
+
+A reader holds a generation-tagged pin. Limit pins by bytes, count and duration. Expiration blocks renewal and requests cancellation. Physical reclamation still waits for confirmed reader exit. Durable snapshot retention ends only by explicit policy. Compute reachability from retained manifests, snapshots, staging leases, in-flight transfers and pinned generations. Recheck roots under a deletion fence before reclaiming a candidate. Use a bounded resumable scan with a persisted cursor. Race a new pin against final deletion and require one winner.
+
+For an uncertain commit, retain a durable operation marker through the retry horizon. A crashed writer's staging lease must be fenced before cleanup. Verify that reusing an old release token cannot free a newer generation.
