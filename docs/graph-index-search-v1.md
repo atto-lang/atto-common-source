@@ -27,3 +27,16 @@ Create A → B → A, rename B and then remove A’s edge. A depth-limited trave
 ## Integration
 
 Follow [shared source pinning](SHARED_STDLIB.md). Portable units belong under `stdlib/`. Backends own host adapters and capability admission. Use statically selected codecs, bounded allocation and explicit cleanup. Suspending operations must release resources on cancellation in single-threaded and multithreaded guest modes.
+
+## Typed graph API review
+
+| Operation | Inputs | Successful result |
+| --- | --- | --- |
+| link | Writer, NodeId<S>, EdgeKind<S,T>, NodeId<T> | Staged EdgeId |
+| unlink | Writer, scoped EdgeId | Staged removal |
+| backlinks | Read view, NodeId<T>, EdgeKind<S,T>, page limit | Owned page of incoming references to T from S |
+| traverse | Read view, root, permitted kinds, budgets, optional cursor | Owned node page and explicit complete or truncated status |
+
+These are proposed type relationships. A relation from Note to Task rejects reversed endpoints at type checking where known. Imported records undergo equivalent validation at admission. A missing optional target can remain unresolved. A hidden target must reveal no identity. Apply link changes through the same vault writer as the source edit, then derive reverse edges after commit.
+
+Test endpoint reversal, same local ID in a different workspace, permission revocation between pages and cancellation during traversal. Release all reader pins on terminal exit and require a new query when a cursor expires.
