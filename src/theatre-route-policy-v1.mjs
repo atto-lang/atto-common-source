@@ -73,3 +73,52 @@ export function forward_route(state,next,now) {
   if (state.visited.includes(next)) return {kind:'cycle'};
   return {kind:'forward',state:{hops:state.hops-1,deadline:state.deadline,visited:[...state.visited,next]}};
 }
+
+// HOST_ONLY, one serialized receiver per tenant/service endpoint. Keep this
+// ledger alive across handoffs until all old work has physically retired.
+// The adapter supplies fresh, plain data for current (including authenticated
+// principal, graph/capability decisions and receiver-clock deadline). Never
+// deserialize current from a DATA frame. Epochs come from trusted placement.
+export function create_receiver({endpoint, tenant, service, slots, bytes}) {
+  if (![endpoint, tenant, service].every(validId) || !uint(slots) || !slots ||
+      !uint(bytes) || !bytes) throw new TypeError('invalid receiver limits');
+  const held = new Map();
+  let used = 0;
+
+  function admit(hint, request, current, payload) {
+    if (hint?.kind !== 'hint' || !request || !current || !Buffer.isBuffer(payload) ||
+        ![request.actor, request.correlation, request.principal, request.protocol].every(validId) ||
+        ![request.generation, request.epoch, request.bytes, current.now,
+          current.deadline, current.expires_at].every(uint) ||
+        request.bytes !== payload.length) return {kind:'invalid'};
+    if (request.tenant !== tenant || request.service !== service ||
+        current.tenant !== tenant || current.service !== service ||
+        current.principal !== request.principal || current.protocol !== request.protocol ||
+        current.authorized !== true || current.graph_allowed !== true ||
+        current.capable !== true || current.compatible !== true) return {kind:'denied'};
+    if (current.now >= current.deadline) return {kind:'deadline'};
+    if (hint.endpoint !== endpoint || current.owner !== endpoint || current.actor !== request.actor ||
+        hint.generation !== request.generation || current.generation !== request.generation ||
+        current.epoch !== request.epoch || current.now >= current.expires_at)
+      return {kind:'fenced'};
+    if (current.ready !== true || current.draining !== false) return {kind:'unavailable'};
+
+    // No suspension between checking both bounds and taking both charges.
+    // A lease stays local. Cancellation alone never returns capacity.
+    const size = payload.length;
+    if (held.size >= slots || size > bytes - used) return {kind:'overloaded'};
+    const lease = Symbol();
+    held.set(lease, size);
+    used += size;
+    return {kind:'admitted', lease};
+  }
+
+  function retire(lease) {
+    if (!held.has(lease)) return false;
+    used -= held.get(lease);
+    held.delete(lease);
+    return true;
+  }
+
+  return {admit, retire, usage: () => ({slots:held.size, bytes:used})};
+}
