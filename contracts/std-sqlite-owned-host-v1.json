@@ -530,7 +530,7 @@
       "assertions": 1042,
       "faultAssertions": 17,
       "scope": "one shared run for byte-identical JS and WASM files; independent Node SQLite storage format, not canonical C provider; hand-encoded Wasm module, no generated Atto guest, browser, async or sync transport",
-      "pr": "atto-lang/atto-source.wasm#824",
+      "pr": "atto-lang/atto-runtime.wasm#824",
       "head": "1a0a3c2b587b2dff0b3e0c259c7aa2f507a25b17",
       "nativeDifferential": {
         "run": "https://github.com/praxonne/atto-ci/actions/runs/48116350236",
