@@ -155,3 +155,28 @@ test('separate receiver process fences a handoff while old work drains', {timeou
   assert.equal(await send({control:'drained'}),false);
   assert.equal(await send(fresh),'admitted');
 });
+
+test('preflight binds the admitted identity until physical retirement', () => {
+  const receiver = create_receiver(limits);
+  const mutable = {...request};
+  const {lease} = receiver.admit({...hint}, mutable, live, Buffer.alloc(3));
+  assert.equal(receiver.recheck(lease,live).kind,'current');
+  for (const change of [{epoch:8},{actor:'other'},{generation:3},{principal:'other'},
+    {authorized:false},{draining:true},{now:30},{expires_at:12}]) {
+    Object.assign(mutable, request, change);
+    assert.notEqual(receiver.recheck(lease,{...live,...change}).kind,'current');
+    assert.deepEqual(receiver.usage(),{slots:1,bytes:3});
+  }
+  assert.equal(create_receiver(limits).recheck(lease,live).kind,'fenced');
+  assert.equal(receiver.retire(lease),true);
+  assert.equal(receiver.recheck(lease,live).kind,'fenced');
+});
+
+test('own length properties cannot discount a payload', () => {
+  const receiver = create_receiver(limits);
+  const data = Buffer.alloc(6);
+  Object.defineProperty(data,'length',{value:3});
+  assert.equal(receiver.admit(hint,request,live,data).kind,'invalid');
+  assert.equal(receiver.admit(hint,{...request,bytes:6},live,data).kind,'overloaded');
+  assert.deepEqual(receiver.usage(),{slots:0,bytes:0});
+});
