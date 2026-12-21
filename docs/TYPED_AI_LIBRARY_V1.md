@@ -6,12 +6,16 @@ Depends on the typed AI inference proposal in atto-spec. Candidate modules and A
 |---|---|
 | std.ai | InferenceClient, request/response, typed errors |
 | std.ai.schema | Build-time descriptors, version identity |
+| std.ai.prompt | Typed prompt templates, slot binding, secret handling |
+| std.ai.provider | Provider capability negotiation, local/remote adapters |
 | std.ai.decode | Strict and bounded recovering decoding |
 | std.ai.stream | Partial values, revision and terminal events |
 | std.ai.tools | Capability-checked dispatch |
 | std.ai.policy | Deadline, retry, fallback and token/byte budgets |
 | std.ai.test | Fake providers and deterministic replay |
 | std.ai.trace | Redacted provenance and timing |
+
+Namespace reconciliation (2026-12-21): `std.ai.prompt` and `std.ai.provider` are added above to match the atto-spec review proposal. There is no separate `std.ai.validation` module in v1 — validation is the `validate` operation producing `Validated<T,P>` — and no `std.ai.eval` module until deterministic fake-provider replay is qualified; evaluation belongs in `std.ai.test` for now. Do not invent parallel namespaces in backend repos.
 
 Use snake_case functions and UpperCamelCase types; candidate operations include infer, infer_stream, decode_strict, decode_recovering, from_replay. Integrate existing suspends, Futures, Channels, Streams and Rx contracts through typed adapters; no second scheduler. Provider capability negotiation must fail closed when a requested guarantee is unavailable. Distinguish local model inference from network clients.
 
@@ -28,6 +32,7 @@ Candidate names only; keep portable implementations under stdlib/ after canonica
 | Prompt / render | finite named slots, typed input, no secret interpolation by default |
 | Schema / build_plan | static IR with stable identities, canonical digest; unsupported fields rejected |
 | Predicted / validate | opaque complete value; matching predicate binds exact immutable value |
+| Validated<T,P> | predicate-checked value; construction restricted to the predicate evaluator, evidence bound to exact value, predicate and schema version |
 | Verified / Proven | restricted constructors, independent evidence/checker, no inferred fact |
 | Partial / infer_stream | attempt and revision, owned immutable provisional snapshot |
 | InferenceClient / infer | provider capability negotiation; explicit suspension and errors |
