@@ -85,12 +85,16 @@ export function create_receiver({endpoint, tenant, service, slots, bytes}) {
   const held = new Map();
   let used = 0;
 
-  function admit(hint, request, current, payload) {
-    if (hint?.kind !== 'hint' || !request || !current || !Buffer.isBuffer(payload) ||
+  // Use the underlying view length even if an own property shadows length.
+  const byteLength = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(Uint8Array.prototype), 'byteLength').get;
+
+  function check(hint, request, current, size) {
+    if (hint?.kind !== 'hint' || !request || !current || !uint(size) ||
         ![request.actor, request.correlation, request.principal, request.protocol].every(validId) ||
         ![request.generation, request.epoch, request.bytes, current.now,
           current.deadline, current.expires_at].every(uint) ||
-        request.bytes !== payload.length) return {kind:'invalid'};
+        request.bytes !== size) return {kind:'invalid'};
     if (request.tenant !== tenant || request.service !== service ||
         current.tenant !== tenant || current.service !== service ||
         current.principal !== request.principal || current.protocol !== request.protocol ||
@@ -103,22 +107,41 @@ export function create_receiver({endpoint, tenant, service, slots, bytes}) {
       return {kind:'fenced'};
     if (current.ready !== true || current.draining !== false) return {kind:'unavailable'};
 
+    return {kind:'current'};
+  }
+
+  function admit(hint, request, current, payload) {
+    if (!Buffer.isBuffer(payload)) return {kind:'invalid'};
+    let size;
+    try { size = byteLength.call(payload); } catch { return {kind:'invalid'}; }
+    const result = check(hint, request, current, size);
+    if (result.kind !== 'current') return result;
     // No suspension between checking both bounds and taking both charges.
     // A lease stays local. Cancellation alone never returns capacity.
-    const size = payload.length;
+
     if (held.size >= slots || size > bytes - used) return {kind:'overloaded'};
     const lease = Symbol();
-    held.set(lease, size);
+    held.set(lease, {size, hint:{kind:'hint', endpoint, generation:request.generation},
+      request:{tenant, service, actor:request.actor, principal:request.principal,
+        protocol:request.protocol, generation:request.generation, epoch:request.epoch,
+        correlation:request.correlation, bytes:size}});
     used += size;
     return {kind:'admitted', lease};
   }
 
+  // Advisory preflight only. Storage must compare authority atomically
+  // with publication. A rejected preflight does not retire in-flight work.
+  function recheck(lease, current) {
+    const entry = held.get(lease);
+    return entry ? check(entry.hint, entry.request, current, entry.size) : {kind:'fenced'};
+  }
+
   function retire(lease) {
     if (!held.has(lease)) return false;
-    used -= held.get(lease);
+    used -= held.get(lease).size;
     held.delete(lease);
     return true;
   }
 
-  return {admit, retire, usage: () => ({slots:held.size, bytes:used})};
+  return {admit, recheck, retire, usage: () => ({slots:held.size, bytes:used})};
 }
