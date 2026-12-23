@@ -747,6 +747,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/thread.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/time.atto",
       "layer": "std",
       "imports": [],

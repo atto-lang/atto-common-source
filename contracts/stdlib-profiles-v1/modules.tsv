@@ -81,6 +81,7 @@ stdlib/std/quic.atto	std	int64_exact	general
 stdlib/std/reflect.atto	std	classes,mutable_receivers,collections_closures	general
 stdlib/std/stream_watermarks.atto	std	-	general
 stdlib/std/test_assert.atto	std	classes	general
+stdlib/std/thread.atto	std	-	general
 stdlib/std/time.atto	std	classes,mutable_receivers,int64_exact	general
 stdlib/std/websocket.atto	std	-	general
 stdlib/std/zorde.atto	std	classes,mutable_receivers,collections_closures	general
