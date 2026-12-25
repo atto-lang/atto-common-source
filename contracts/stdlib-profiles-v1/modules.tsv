@@ -69,6 +69,9 @@ stdlib/std/fs_io_policy.atto	std	-	general
 stdlib/std/fs_path_policy.atto	std	-	general
 stdlib/std/fs_text_policy.atto	std	-	general
 stdlib/std/http_response_policy.atto	std	-	general
+stdlib/std/incremental/count_delta.atto	std	int64_exact	advanced_compute
+stdlib/std/incremental/preflight.atto	std	int64_exact	advanced_compute
+stdlib/std/incremental/single_key_transaction.atto	std	int64_exact	advanced_compute
 stdlib/std/io.atto	std	-	general
 stdlib/std/json.atto	std	classes,mutable_receivers,int64_exact,collections_closures	general
 stdlib/std/metrics.atto	std	classes,mutable_receivers,collections_closures	general
@@ -85,4 +88,5 @@ stdlib/std/test_assert.atto	std	classes	general
 stdlib/std/time.atto	std	classes,mutable_receivers,int64_exact	general
 stdlib/std/websocket.atto	std	-	general
 stdlib/std/zorde.atto	std	classes,mutable_receivers,collections_closures	general
+stdlib/std/zset_weights.atto	std	int64_exact	advanced_compute
 stdlib/test.atto	std	classes,collections_closures	general
