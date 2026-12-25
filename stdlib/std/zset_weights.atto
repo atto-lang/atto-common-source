@@ -26,4 +26,23 @@ define module zset_weights as
   pub fnc is_present(int weight): bool {
     return weight != 0;
   }
+  pub fnc checked_multiply(int a, int b): Option<int> {
+    if a == 0 || b == 0 then return Some(0); fi
+    let int hi = 9223372036854775807;
+    let int lo = 0 - 9223372036854775807 - 1;
+    if a > 0 then
+      if b > 0 then
+        if a > hi / b then return None; fi
+      else
+        if b < lo / a then return None; fi
+      fi
+    else
+      if b > 0 then
+        if a < lo / b then return None; fi
+      else
+        if a < hi / b then return None; fi
+      fi
+    fi
+    return Some(a * b);
+  }
 end
