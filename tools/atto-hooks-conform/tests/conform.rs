@@ -147,3 +147,14 @@ fn rs_manifest_is_honest_about_the_coverage_profile() {
     assert_eq!(r["tools"]["index"]["manifest_supports"], "L2");
     assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L1");
 }
+
+#[test]
+fn java_manifest_declares_position_free_index_as_partial() {
+    // Real `--instrument-capabilities` output of atto-source.java (#3937).
+    let (r, ok) = check_capabilities(&json("java-capabilities.json"));
+    assert!(ok, "{r:#}");
+    assert_eq!(r["tools"]["index"]["manifest_supports"], "L1");
+    for t in ["coverage", "profiler", "debugger", "tracer"] {
+        assert_eq!(r["tools"][t]["manifest_supports"], "L0", "{t}");
+    }
+}
