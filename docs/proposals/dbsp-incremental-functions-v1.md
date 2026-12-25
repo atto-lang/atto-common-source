@@ -11,3 +11,6 @@ incremental fnc revenue(orders: ZSet<Order>) -> decimal {
     return orders.sum(|o| -> o.price);
 }
 ```
+
+## Transaction lifecycle refinement (integration of #494)
+Proposed abstract IR operations, not ratified API spellings: Begin(snapshot, epoch), Observe(exact/absent/range/upstream dependency), ApplyDelta, Validate(read versions and writer epoch), Publish(output and read set atomically), Abort(release candidate ownership), Fork(new lineage with immutable roots), Retire(release roots after last live owner). Version identity is dataset-scoped; node keys include semantic function identity, generic instantiation, deterministic environment and input versions. Cache entries retain explicit ownership handles. Validate and publish must be atomic with respect to conflicting writers. Lower cancellation and exception edges to explicit cleanup. Reuse existing shared HIR/MIR and stdlib interfaces; portable implementation under stdlib/. AI: OpenAI ChatGPT.
