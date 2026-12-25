@@ -45,4 +45,21 @@ define module zset_weights as
     fi
     return Some(a * b);
   }
+  // Atomic candidate for a single key; caller publishes only on success.
+  pub fnc apply_weight_delta(int old_weight, int delta): Option<int> {
+    return checked_add(old_weight, delta);
+  }
+  // Candidate full join weight after simultaneous changes to both inputs.
+  // This computes the new product, not a potentially overflowing delta.
+  pub fnc updated_join_weight(int a, int b, int da, int db): Option<int> {
+    match checked_add(a, da) over
+      on None -> { return None; }
+      on Some(next_a) -> {
+        match checked_add(b, db) over
+          on None -> { return None; }
+          on Some(next_b) -> { return checked_multiply(next_a, next_b); }
+        end
+      }
+    end
+  }
 end
