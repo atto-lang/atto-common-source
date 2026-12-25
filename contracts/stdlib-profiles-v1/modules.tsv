@@ -36,6 +36,7 @@ stdlib/core/ptr.atto	core	-	general
 stdlib/core/random_philox.atto	core	-	general
 stdlib/core/random_range.atto	core	-	general
 stdlib/core/result.atto	core	-	general
+stdlib/core/shard_route.atto	core	int64_exact	actors,distributed
 stdlib/core/size_math.atto	core	-	general
 stdlib/core/strided_ranges.atto	core	int64_exact	scientific
 stdlib/core/time_index_aligned_layout.atto	core	int64_exact	time_series
