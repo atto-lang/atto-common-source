@@ -666,6 +666,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/incremental/zset_int.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/std/zset_weights.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/io.atto",
       "layer": "std",
       "imports": [],
