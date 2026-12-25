@@ -1,0 +1,29 @@
+// Candidate portable scalar weight kernel. Not a generic collection.
+// Signed multiplicities; None means arithmetic overflow, never weight zero.
+define module zset_weights as
+  pub fnc checked_add(int a, int b): Option<int> {
+    if b > 0 then
+      if a > 9223372036854775807 - b then return None; fi
+    fi
+    if b < 0 then
+      if a < (0 - 9223372036854775807 - 1) - b then return None; fi
+    fi
+    return Some(a + b);
+  }
+  pub fnc checked_retract(int a, int b): Option<int> {
+    if b < 0 then
+      if a > 9223372036854775807 + b then return None; fi
+    fi
+    if b > 0 then
+      if a < (0 - 9223372036854775807 - 1) + b then return None; fi
+    fi
+    return Some(a - b);
+  }
+  pub fnc checked_negate(int a): Option<int> {
+    if a == (0 - 9223372036854775807 - 1) then return None; fi
+    return Some(0 - a);
+  }
+  pub fnc is_present(int weight): bool {
+    return weight != 0;
+  }
+end
