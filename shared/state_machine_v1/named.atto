@@ -1,0 +1,18 @@
+define distinct CartId = int;
+define distinct ReceiptId = int;
+define distinct TrackingId = int;
+
+define state_machine Order as
+    initial state Pending { CartId cart; }
+    state Paid { CartId cart; ReceiptId receipt; }
+    terminal state Shipped { ReceiptId receipt; TrackingId tracking; }
+    transition pay: Pending -> Paid;
+    transition ship: Paid -> Shipped;
+end
+
+fnc main(cart:CartId, receipt:ReceiptId, tracking:TrackingId):ReceiptId {
+    const pending = Order.Pending(cart);
+    const paid = Order.pay(take! pending, receipt);
+    const shipped = Order.ship(take! paid, tracking);
+    return shipped.receipt;
+}
