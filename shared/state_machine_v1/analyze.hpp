@@ -19,7 +19,7 @@ struct State {
   bool initial, terminal;
   std::vector<Field> fields;
 };
-struct Edge { Name from, to; };
+struct Edge { Name from, to, operation; };
 struct Machine {
   Name name;
   std::vector<State> states;
@@ -87,8 +87,13 @@ public:
       if (take("transition")) {
         if (m.edges.size() >= 1024) reject("LIMIT",start);
         auto from = identifier();
+        Name operation{"",0};
+        if (take(":")) {
+          operation = from;
+          from = identifier();
+        }
         expect("->");
-        m.edges.push_back({from,identifier()});
+        m.edges.push_back({from,identifier(),operation});
         expect(";");
         continue;
       }
@@ -131,7 +136,11 @@ inline void validate(const Machine& m) {
   }
   if (root == count) reject("MISSING_INITIAL",m.name.offset);
   std::vector<std::set<std::size_t>> successors(count);
+  std::set<std::string> operations;
   for (const auto& e : m.edges) {
+    if (!e.operation.text.empty() &&
+        (ids.contains(e.operation.text) || !operations.insert(e.operation.text).second))
+      reject("OPERATION_COLLISION",e.operation.offset);
     for (const Name* n : {&e.from,&e.to})
       if (!ids.contains(n->text)) reject("UNKNOWN_STATE",n->offset);
     const auto from = ids.at(e.from.text);
@@ -185,7 +194,9 @@ inline std::string analyze(std::string_view input) {
   for (const auto& e : m.edges) {
     if (comma) out << ',';
     comma = true;
-    out << R"({"from":")" << e.from.text << R"(","to":")" << e.to.text
+    out << '{';
+    if (!e.operation.text.empty()) out << R"("operation":")" << e.operation.text << R"(",)";
+    out << R"("from":")" << e.from.text << R"(","to":")" << e.to.text
         << R"(","offset":)" << e.from.offset << '}';
   }
   out << "]}\n";

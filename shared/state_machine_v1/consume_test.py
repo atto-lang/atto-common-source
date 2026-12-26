@@ -41,6 +41,46 @@ negative = [
      "return paid.receipt;","UNRESOLVED_OWNER"),
     ("return shipped.receipt;", "const again = Order.Cancelled(take! shipped, cart); return again.reason;", "ILLEGAL_EDGE"),
 ]
+named = Path(__file__).with_name("named.atto").read_text(encoding="utf-8")
+positive.extend([(named,1),(named.replace("):ReceiptId","):TrackingId")
+                         .replace("shipped.receipt","shipped.tracking"),2)])
+branch = Path(__file__).with_name("branch.atto").read_text(encoding="utf-8")
+positive.append((branch,lambda row: row[0] if row[1]==0 else row[2]))
+def expected(row,slot):
+    return slot(row) if callable(slot) else row[slot]
+
+def invalid_sources():
+    for old,new,code in [
+        ("return done.reason", "return pending.cart", "MOVED"),
+        ("return done.receipt", "return pending.cart", "MOVED"),
+        ("const done = Order.cancel(take! pending, reason);\n        return done.reason;", "return pending.cart;", "UNRESOLVED_OWNER"),
+        ("Order.cancel(take! pending", "Order.cancel(take! done", "UNKNOWN_OWNER"),
+        ("if decision", "if missing", "GUARD_TYPE"),
+    ]:
+        require(old in branch,old)
+        yield branch.replace(old,new,1),code
+
+    for old,new,code in negative:
+        require(old in template,old)
+        yield template.replace(old,new,1),code
+    for old,new,code in [
+        ("Order.pay(","Order.Paid(","WRONG_OPERATION"),
+        ("Order.ship(","Order.shipped(","UNKNOWN_STATE"),
+        ("transition ship:", "transition pay:", "OPERATION_COLLISION"),
+        ("transition pay:", "transition Paid:", "OPERATION_COLLISION"),
+        ("pending, receipt", "pending, cart", "PAYLOAD_TYPE"),
+        ("paid, tracking", "paid, receipt", "PAYLOAD_TYPE"),
+        ("Paid { CartId", "Paid { ReceiptId", "RETAIN_TYPE"),
+        ("shipped.receipt", "shipped.tracking", "RESULT_TYPE"),
+        ("):ReceiptId", "):int", "RESULT_TYPE"),
+        ("cart:CartId", "cart:int", "PAYLOAD_TYPE"),
+        ("distinct ReceiptId", "distinct CartId", "DUPLICATE_TYPE"),
+        ("take! paid", "take! pending", "MOVED"),
+        ("take! pending", "rt take pending", "USE_TAKE_BANG"),
+    ]:
+        require(old in named,old)
+        yield named.replace(old,new,1),code
+
 inputs = [(17,42,99),(-9,0,1),(2**63-1,-2**63,-100)]
 def require(ok,reason):
     if not ok:
@@ -74,15 +114,14 @@ int main(int n,char** v){
         for values in inputs:
             args=list(map(str,values))
             for result in (call(*run,*args),subprocess.run([exe,*args],capture_output=True,timeout=5)):
-                require((result.returncode,result.stdout,result.stderr)==(0,f"{values[slot]}\n".encode(),b""),result)
-    for old,new,code in negative:
-        require(old in template,old)
-        src.write_text(template.replace(old,new,1))
+                require((result.returncode,result.stdout,result.stderr)==(0,f"{expected(values,slot)}\n".encode(),b""),result)
+    for invalid,code in invalid_sources():
+        src.write_text(invalid)
         for args in (emit,(*run,"1","2","3")):
             r=call(*args)
             require(r.returncode==1 and not r.stdout and
                     ("E_SM_"+code+" at byte ").encode() in r.stderr,(code,r))
-    print(f"{len(positive)*len(inputs)} interpreter/native pairs, {len(negative)} semantic negatives on both paths")
+    print(f"{len(positive)*len(inputs)} interpreter/native pairs, {len(list(invalid_sources()))} semantic negatives on both paths")
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:

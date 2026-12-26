@@ -4,7 +4,7 @@ import ctypes.util
 from pathlib import Path
 import subprocess
 import sys
-from consume_test import positive, negative, template, inputs, require
+from consume_test import expected, positive, invalid_sources, inputs, require
 
 binary = Path(sys.argv[1]).resolve(strict=True)
 lib = c.CDLL(ctypes.util.find_library("LLVM-19") or "libLLVM-19.so")
@@ -51,8 +51,8 @@ for target in ["llvm","wasm"]:
         else:
             cmd=["node","-e",node,*[",".join(map(str,row)) for row in inputs]]
             values=list(map(int,subprocess.check_output(cmd,input=r.stdout,timeout=10).splitlines()))
-        require(values==[row[slot] for row in inputs],(target,slot,values))
-    for old,new,code in negative:
-        r=emit(template.replace(old,new,1))
+        require(values==[expected(row,slot) for row in inputs],(target,slot,values))
+    for invalid,code in invalid_sources():
+        r=emit(invalid)
         require(r.returncode==1 and not r.stdout and r.stderr.startswith(("E_SM_"+code+" at byte ").encode()),r)
-    print(target,"15 executions, 21 rejected sources")
+    print(target,len(positive)*len(inputs),"executions,",len(list(invalid_sources())),"rejected sources")

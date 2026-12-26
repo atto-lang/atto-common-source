@@ -14,9 +14,9 @@ The checker exercises the proposed Order example, UTF-8 comment offsets, a forwa
 
 ## Executable scalar profile
 
-The optional typed.hpp pass accepts one declaration followed by one straight-line main with one to four int parameters. See consume.atto. Each const binding is a new owner. Only the initial constructor starts a chain. Subsequent state constructors require an adjacent take! prefix followed by whitespace and the current owner. Old bindings are inaccessible. Matching int fields transfer by name. Other destination fields require int arguments in declaration order. Unretained scalar fields need no destructor. A terminal owner must supply the returned field. The compiler rejects unresolved field types, a live nonterminal at exit, a second owner chain, and reuse after transfer.
+The optional typed.hpp pass accepts one declaration followed by one main with one to four int or distinct int parameters. See consume.atto. Each const binding is a new owner. Only the initial constructor starts a chain. Subsequent state constructors require an adjacent take! prefix followed by whitespace and the current owner. Old bindings are inaccessible. Matching int fields transfer by name. Other destination fields require int arguments in declaration order. Unretained scalar fields need no destructor. A terminal owner must supply the returned field. The compiler rejects unresolved field types, a live nonterminal at exit, a second owner chain, and reuse after transfer.
 
-This profile has no effects, branching, external identities, fallible transitions, implicit grants or resource drops. Its typed IR records a predecessor index, state index, field-to-parameter mapping and retention bit per step. Once checked, the only observable result is a parameter projection. The target must never use this erasure for effectful or fallible transitions. Order.Paid(...) is pilot syntax, pending language review.
+This profile has no effects, general control flow, external identities, fallible transitions, implicit grants or resource drops. Its typed IR records a predecessor index, state index, field-to-parameter mapping and retention bit per step. Once checked, the result is a parameter projection or a conditional choice between two projections. The target must never use this erasure for effectful or fallible transitions. Order.Paid(...) is pilot syntax, pending language review.
 
 Run the Forge CLI with `run-machine-v1 consume.atto 17 42 99` or `emit-machine-asm-v1 x86_64 consume.atto`. Run the following commands from this directory on Linux x86-64.
 
@@ -28,3 +28,13 @@ python3 check_actor.py
 ~~~
 
 The independent target emitters share the typed frontend and take ASCII source on stdin. LLVM 19 MCJIT and Node WebAssembly execute the results. This is reference lowering only. The actor model uses libz3 and assumes an atomic serialized writer, authenticated inputs, and an authoritative freshness predicate. It checks one abstract step, independent of code generation. The returned source in the model is the caller's local obligation on rejection, never a renewed right to publish a stale revision. No actor runtime, durable delivery, authentication implementation or progress proof is implied.
+
+### Named transitions and path checking
+
+The executable pilot accepts local declarations such as `define distinct ReceiptId = int;`. Parameter, retained field and return types must agree by nominal identity before erasure to the i64 ABI. The host supplies the typed arguments. This does not validate external identities or support arbitrary class payloads.
+
+See named.atto for `transition pay: Pending -> Paid;`. An operation name must be unique and distinct from all state names. Once named, an edge requires that exact operation. Calling the destination constructor directly fails. Anonymous edges retain their prior spelling.
+
+The branch.atto fixture exercises one terminal `if decision eq 0 then ... else ... fi` with an int parameter. Each branch starts with an independent copy of the compiler's ownership facts. Both branches must finish with a valid terminal owner and matching return type. A local actor session selects the path at construction using the immutable arguments. A denied request leaves the revision unchanged. The same unrevoked grant can retry the expected operation. This covers local denial only. No external payment is attempted.
+
+The portable and solver commands above run in atto-common-source. Forge uses the shared compiler headers and guest corpus and adds the local mailbox session tests.

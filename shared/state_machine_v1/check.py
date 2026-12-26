@@ -31,6 +31,10 @@ def run(binary, path, source, error=None):
 
 def check(binary, path):
     order = Path(__file__).with_name("order.atto").read_text(encoding="utf-8")
+    declaration = Path(__file__).with_name("branch.atto").read_text().split("fnc main",1)[0]
+    operations = run(binary, path, declaration)["edges"]
+    require([(edge["operation"],edge["from"],edge["to"]) for edge in operations] ==
+            [("pay","Pending","Paid"),("cancel","Pending","Cancelled")], operations)
     graph = run(binary, path, order)
     require(graph["machine"] == "Order", graph)
     require([(s["name"], s["kind"], [(f["type"], f["name"]) for f in s["fields"]])
@@ -88,7 +92,7 @@ def check(binary, path):
         if not reason:
             require([(e["from"],e["to"]) for e in data["edges"]] == edges, data)
             accepted += 1
-    print(f"3 positive fixtures, 16 diagnostic cases, 512 graphs ({accepted} accepted)")
+    print(f"4 positive fixtures, 16 diagnostic cases, 512 graphs ({accepted} accepted)")
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
