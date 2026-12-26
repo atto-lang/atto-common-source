@@ -4,7 +4,7 @@
 
 ## Scope
 
-`library/atto-library-source-v1.json` pins eight AttoLang-language guest sources with exact Git blob SHA-1 identities. These are unmodified, byte-for-byte copies of the existing `.ores` language-source modules in `ores-truffle-oreslang/oreslang-source.java`, not translations of Java runtime classes.
+`library/atto-library-source-v1.json` pins eight AttoLang-language guest sources with exact Git blob SHA-1 identities. They originate from byte-for-byte copies of the `.ores` language-source modules in `ores-truffle-oreslang/oreslang-source.java`, not translations of Java runtime classes. `assert`, `trace`, `db_pool` and `actor_persistence` have since diverged: the removed `rt fail(...)` operation is now `throw! new Error(...)`, as required by atto-spec `language/exception-control-bang-spellings-v1.md`.
 
 - Freestanding: `library/ores.core/numeric.atto`.
 - Hosted: `library/ores.std/{core,assert,compute,trace,db_pool,http_wire,actor_persistence}.atto`.
