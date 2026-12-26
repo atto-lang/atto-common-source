@@ -13,6 +13,7 @@ fn json(n: &str) -> Value { serde_json::from_str(&fx(n)).unwrap() }
 #[test]
 fn key_grammar() {
     assert!(is_function_key("process/1") && is_function_key("Counter.receive/1") && is_function_key("f/2~3"));
+    assert!(is_function_key("$lambda_0/2") && is_site_key("$lambda_2_1/0/site/3") && !is_function_key("$/0") && !is_function_key("$$x/0"));
     assert!(!is_function_key("process") && !is_function_key("1x/1") && !is_function_key("f/2~03"));
     assert!(is_site_key("process/1/site/0") && is_site_key("f/2~1/site/12"));
     assert!(!is_site_key("process/1/site/01") && !is_site_key("process/1/coverage/3"));
@@ -139,13 +140,18 @@ fn per_tool_hook_status() {
 }
 
 #[test]
-fn rs_manifest_is_honest_about_the_coverage_profile() {
-    // Real `attoc --instrument-capabilities` output: throwing/cleanup programs are
-    // refused under coverage, so coverage is L1 while index stays L2.
+fn rs_manifest_covers_error_hooks_but_not_actors() {
+    // Real `attoc --instrument-capabilities` output: coverage counts every
+    // required hook, and says per tool that it does not probe actor programs.
     let (r, ok) = check_capabilities(&json("rs-capabilities-honest.json"));
     assert!(ok, "{r:#}");
     assert_eq!(r["tools"]["index"]["manifest_supports"], "L2");
-    assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L1");
+    assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L2");
+    let m = json("rs-capabilities-honest.json");
+    let hooks = m["hooks"].as_object().unwrap();
+    assert_eq!(hook_status(hooks, "error.catch", "coverage"), Some("supported"));
+    assert_eq!(hook_status(hooks, "error.catch", "index"), Some("unsupported"));
+    assert_eq!(hook_status(hooks, "actor.receive", "coverage"), Some("unsupported"));
 }
 
 #[test]

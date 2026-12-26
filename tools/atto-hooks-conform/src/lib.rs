@@ -15,8 +15,10 @@ pub fn contract() -> Value {
     serde_json::from_str(CONTRACT).expect("embedded contract is valid JSON")
 }
 
+/// Source names start with a letter or `_`; a leading `$` marks a body the
+/// compiler synthesized (e.g. a lifted lambda, `$lambda_0`).
 fn is_name(s: &str) -> bool {
-    let mut c = s.chars();
+    let mut c = s.strip_prefix('$').unwrap_or(s).chars();
     matches!(c.next(), Some(ch) if ch.is_ascii_alphabetic() || ch == '_')
         && c.all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | '$'))
 }
