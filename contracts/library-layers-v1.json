@@ -52,6 +52,28 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/graph_history.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/alloc/graph_snapshot.atto"
+      ],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/graph_snapshot.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/core/graph.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/perf_trace_buffer.atto",
       "layer": "alloc",
       "imports": [],
@@ -206,6 +228,15 @@
     },
     {
       "path": "stdlib/core/fmt.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/graph.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
@@ -565,6 +596,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/compute_plan.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/std/graph_walk.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/crypto_envelope.atto",
       "layer": "std",
       "imports": [],
@@ -624,6 +666,18 @@
       "path": "stdlib/std/fs_text_policy.atto",
       "layer": "std",
       "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/graph_walk.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/core/graph.atto",
+        "stdlib/alloc/graph_snapshot.atto"
+      ],
       "capabilities": [
         "pure"
       ],
