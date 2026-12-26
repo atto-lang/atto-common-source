@@ -46,10 +46,43 @@ positive.extend([(named,1),(named.replace("):ReceiptId","):TrackingId")
                          .replace("shipped.receipt","shipped.tracking"),2)])
 branch = Path(__file__).with_name("branch.atto").read_text(encoding="utf-8")
 positive.append((branch,lambda row: row[0] if row[1]==0 else row[2]))
+value_branch = Path(__file__).with_name("value_branch.atto").read_text(encoding="utf-8")
+bound = value_branch.replace("return if", "const outcome = if").replace("    fi\n","    fi;\n    return outcome;\n")
+for source in [
+    value_branch, bound, value_branch.replace("return if","if"),
+    value_branch.replace("return if","^ if").replace("done.receipt;", "done.receipt"),
+    value_branch.replace("done.", "return done."),
+    value_branch.replace("done.", "^ done."),
+    bound.replace("done.receipt;", "^ done.receipt;"),
+    branch.replace("return done.", "^ done."),
+    branch.replace("eq 0 do","eq 0 then"),
+]:
+    positive.append((source,lambda row: row[0] if row[1]==0 else row[2]))
+
+continued = bound.replace("return outcome;", "return decision;")
+positive.extend([
+    (continued,1),
+    (continued.replace("done.receipt;", "return done.receipt;"),lambda row: row[0] if row[1]==0 else row[1]),
+    (continued.replace("done.reason;", "^ done.reason;"),lambda row: row[1] if row[1]==0 else row[2]),
+])
 def expected(row,slot):
     return slot(row) if callable(slot) else row[slot]
 
 def invalid_sources():
+    for invalid,code in [
+        (branch.replace("return done.reason", "done.reason"), "RETURN_REQUIRED"),
+        (branch.replace("return done.receipt", "done.receipt"), "RETURN_REQUIRED"),
+        (value_branch.replace("eq 0 then", "eq 0 do"), "STATEMENT_VALUE"),
+        (value_branch.replace("done.reason;", ""), "MISSING_RESULT"),
+        (value_branch.replace("done.receipt;", "pending.cart;"), "MOVED"),
+        (value_branch.replace("done.reason;", "^ pending.cart;"), "MOVED"),
+        (value_branch.replace("done.reason;", "return done.receipt;"), "FIELD_ACCESS"),
+        (value_branch.replace("done.reason;", "done.reason; done.reason;"), "SYNTAX"),
+        (value_branch.replace("else", "fi"), "SYNTAX"),
+        (bound.replace("return outcome;", "return pending;"), "RESULT_BINDING"),
+        (bound.replace("const outcome", "const pending"), "DUPLICATE_BINDING"),
+    ]:
+        yield invalid,code
     for old,new,code in [
         ("return done.reason", "return pending.cart", "MOVED"),
         ("return done.receipt", "return pending.cart", "MOVED"),
