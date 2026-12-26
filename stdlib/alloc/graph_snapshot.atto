@@ -1,0 +1,27 @@
+import module graph from "atto.core/graph";
+
+// Row i contains the immediate predecessors of slot i.
+// A valid snapshot may contain cycles. Scheduling checks those separately.
+define module graph_snapshot as
+  pub fnc valid(borrow Array<int> rows): bool {
+    let int n = rows.size;
+    if n < 0 || n > 62 then return false; fi
+    for (let int i = 0; i < n; i = i + 1) {
+      if !graph.valid_mask(n, rows.get(i)) then return false; fi
+    }
+    return true;
+  }
+
+  pub fnc replace_inputs(borrow Array<int> rows, int slot, int inputs): Result<Array<int>, String> {
+    if !valid(rows) then return Err("invalid snapshot"); fi
+    if !graph.valid_slot(rows.size, slot) then return Err("invalid slot"); fi
+    if !graph.valid_mask(rows.size, inputs) then return Err("invalid inputs"); fi
+    let mut Array<int> staged = new Array<int>();
+    for (let int i = 0; i < rows.size; i = i + 1) {
+      let mut int row = rows.get(i);
+      if i == slot then row = inputs; fi
+      staged.add(row);
+    }
+    return Ok(take! staged);
+  }
+end
