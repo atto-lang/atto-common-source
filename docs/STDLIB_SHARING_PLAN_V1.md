@@ -193,10 +193,23 @@ Not hoisted in wave 1, and why:
   undecided (D1).
 * `log`, `core/borrow_ranges`: each has two competing variants, held by 4
   backends apiece. Reconcile in wave 2.
-* `stdlib/net/{http3_frames,http_policy,quic_varint}` in this repository are
-  identical in 5 backends. Their legacy path is outside `stdlib/<layer>/`, so
-  they cannot be pinned yet. About 30 hash-pinned contracts, docs and tests
-  name these paths, so moving them is a separate change (wave 4).
+* `stdlib/net/{http3_frames,http_policy,quic_varint}` were identical in 5
+  backends but outside `stdlib/<layer>/`, so they could not be pinned. They
+  moved to `stdlib/std/net/` in wave 2 (below).
+
+### Wave 2, first part
+
+* `stdlib/net/*` moved to `stdlib/std/net/*` with its contracts. Bytes are
+  unchanged. Compilers keep their own `stdlib/net/` output paths.
+* Hoisted, code-identical in the number of backends shown:
+  `core/error` (8), `core/types` (8) and `core/cell` (6).
+* Not hoisted: the integer-array units `core/{slice,iter,cmp}`, 329 lines,
+  identical in 8 backends (in llvm, net and rs as `slice_array`,
+  `iter_array` and `cmp_array`). They do not allocate, but they take
+  `Array<int>`, which the layer guard does not admit in `core`. See D3.
+* Still local in 7 backends: `alloc/string`. The shared source uses in-class
+  methods and explicit `borrow!`; the copies use `pub mtd (Utf8String self)`
+  receivers. Adopting it needs a guest run on each compiler.
 
 ### Measured effect
 
@@ -256,7 +269,7 @@ is not evidence of execution.
 | 1 | The 42 units in §5. One PR per backend: lock, vendored copies, header-only source changes, CI `check` and `ratio --min` at the measured floor. | all nine backends pinned; floors recorded |
 | 2 | **Relayer** the 21 units from finding 6 to the lowest admissible layer, after review of each, with backend registries updated together. **Reconcile** drift forks: `log`, `core/borrow_ranges`, `alloc/{slab,pool,deque,arc,weak,aligned,capacity_plan}`, `core/{cell,contracts,num,cmp,mem}`, `net/tcp_policy`. Gaps become `variant_reason` entries with an issue each. | llvm, net and rs ≥ 0.65 |
 | 3 | **Upstream Java's portable code** (finding 5) here, then adopt it in the other backends. | java ≥ 0.50; every floor ≥ 0.50 |
-| 4 | Move `stdlib/net/*` to `stdlib/std/net/*` with its contracts. Hoist `actor/*` once D1 is decided. | no unpinnable shared source remains |
+| 4 | Hoist `actor/*` once D1 is decided. | no unpinnable shared source remains |
 
 Each wave's compiler PRs run that compiler's normal library guest corpus. The
 change is comment-only for wave 1, but the corpus still runs because the
@@ -279,6 +292,13 @@ vendored copies are new inputs to the build.
   `std/time`) under a fixed layer. Recommendation: relayer only units that are
   not in the normative catalog. Propose catalog changes to atto-spec
   separately.
+* **D3, borrowed arrays in `core`.** The integer-array slice, iterator and
+  compare units only read an array their caller already owns, as Rust's
+  `core::slice` does. `Array<int>` is a heap-backed type, so the guard
+  rejects it in `core`. Options: (a) a non-owning `Slice<T>` parameter type
+  that `core` admits; (b) put these units in `alloc`, which means moving them
+  out of each compiler's top-level `core/` folder. Recommendation: (a), since
+  slices without a heap are what freestanding targets need.
 
 ## 9. Superseded statements
 

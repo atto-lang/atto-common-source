@@ -18,9 +18,11 @@ stdlib/core/borrow_admission.atto	core	-	general
 stdlib/core/borrow_ranges.atto	core	-	general
 stdlib/core/byte_bounds.atto	core	-	general
 stdlib/core/byte_budget.atto	core	-	general
+stdlib/core/cell.atto	core	-	general
 stdlib/core/cmp.atto	core	-	general
 stdlib/core/convert.atto	core	int64_exact	general
 stdlib/core/deploy_route.atto	core	int64_exact	hot_deployment
+stdlib/core/error.atto	core	-	general
 stdlib/core/fmt.atto	core	-	general
 stdlib/core/identity.atto	core	-	general
 stdlib/core/measure-derived-linear.atto	core	quantity_declarations	scientific
@@ -50,12 +52,10 @@ stdlib/core/time_index_storage_sizing.atto	core	int64_exact	time_series
 stdlib/core/time_index_strided_storage.atto	core	int64_exact	time_series
 stdlib/core/time_index_tree_coordinates.atto	core	int64_exact	time_series
 stdlib/core/timeseries_bounds.atto	core	int64_exact	time_series
+stdlib/core/types.atto	core	int64_exact	general
 stdlib/core/u32_endian.atto	core	-	general
 stdlib/core/unicode.atto	core	-	general
 stdlib/core/zorde.atto	core	-	general
-stdlib/net/http3_frames.atto	std	int64_exact	general
-stdlib/net/http_policy.atto	std	-	general
-stdlib/net/quic_varint.atto	std	int64_exact	general
 stdlib/std/assert.atto	std	classes	general
 stdlib/std/buffer.atto	std	classes,mutable_receivers,exceptions,module_imports	general
 stdlib/std/byte_ops.atto	std	exceptions,module_imports	general
@@ -72,6 +72,9 @@ stdlib/std/http_response_policy.atto	std	-	general
 stdlib/std/io.atto	std	-	general
 stdlib/std/json.atto	std	classes,mutable_receivers,int64_exact,collections_closures	general
 stdlib/std/metrics.atto	std	classes,mutable_receivers,collections_closures	general
+stdlib/std/net/http3_frames.atto	std	int64_exact	general
+stdlib/std/net/http_policy.atto	std	-	general
+stdlib/std/net/quic_varint.atto	std	int64_exact	general
 stdlib/std/net/udp.atto	std	-	general
 stdlib/std/net/udp_stream_budget.atto	std	classes	general
 stdlib/std/path_posix.atto	std	-	general

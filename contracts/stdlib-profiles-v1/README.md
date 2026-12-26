@@ -41,7 +41,7 @@ rustc --edition=2021 --test -D warnings tests/stdlib_profiles.rs -o /tmp/stdlib-
 
 ## Integration with the expanded shared catalog
 
-The profile table covers all canonical sources (72 at the December 12 integration snapshot including the shared borrow-range predicates; `core/shard_route.atto` added December 25 as actors,distributed). Classes and mutable receivers include both declaration spellings used by the hoisted modules. The profile is a planned ship set, not a compiler support or execution certificate. Collection requirements remain explicit advisory tags; full semantic capability validation belongs to compiler guest testing.
+The profile table covers all canonical sources (72 at the December 12 integration snapshot including the shared borrow-range predicates; `core/shard_route.atto` added December 25 as actors,distributed; `core/{cell,error,types}.atto` hoisted from the compilers December 26). Classes and mutable receivers include both declaration spellings used by the hoisted modules. The profile is a planned ship set, not a compiler support or execution certificate. Collection requirements remain explicit advisory tags; full semantic capability validation belongs to compiler guest testing.
 
 ## Distribution versus authority
 
