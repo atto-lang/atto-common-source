@@ -171,7 +171,7 @@ L2 for a tool counts only hooks whose status for that tool is `supported`.
 
 `atto-hooks-conform` checks L1 and L2 mechanically. L3 needs executed evidence (a corpus run) and is reported as `NOT_EXECUTED` until supplied.
 
-### Backend status (2026-12-25)
+### Backend status (2026-12-26)
 
 Levels come from each backend's real `--instrument-capabilities` output, checked by `atto-hooks-conform capabilities`. Fixtures are in `tools/atto-hooks-conform/tests/fixtures/`.
 
@@ -179,6 +179,7 @@ Levels come from each backend's real `--instrument-capabilities` output, checked
 | --- | --- | --- | --- | --- | --- | --- |
 | atto-source.rs | aot L2 | aot L1 | L0 | L0 | L0 | Manifest on #897 (open draft). Coverage refuses throw/raise/trap/catch/defer/recover/finally programs, so the error.\* and cleanup.\* coverage hooks are never emitted. |
 | atto-source.java | aot L1 | L0 | L0 | L0 | L0 | Merged #3937. Exact keys but position-free facts (`precision: none`); top-level non-actor `fnc` only. |
-| atto-source.llvm, atto-source.net | – | – | – | – | – | No manifest yet. |
+| atto-source.llvm | aot L1 | L0 | L0 | L0 | L0 | Merged #2507. Closed root scalar callables only. Position-free function and call keys; no statement sites or guards. |
+| atto-source.net | aot L1 | L0 | L0 | L0 | L0 | Merged #1272. Closed scalar profile only. Position-free function and call keys; no statement sites or guards. |
 
 No backend emits `jit` hooks yet. For Java, a Truffle instrument keyed by the same site keys is the expected route. Keys must be scoped per code unit, so a hot-upgraded actor attributes to its new unit.
