@@ -3,17 +3,17 @@
   "status": "RS_WASM_LLVM_SCALAR_AND_BOUNDED_NATIVE_ACTOR_PASSED_NO_HTTP3_NETWORK",
   "canonical_modules": [
     {
-      "path": "stdlib/net/http_policy.atto",
+      "path": "stdlib/std/net/http_policy.atto",
       "git_blob_sha": "68831fd1022f09ac5a4fd74b29fc34a6dcf9e13a",
       "category": "pure_policy"
     },
     {
-      "path": "stdlib/net/quic_varint.atto",
+      "path": "stdlib/std/net/quic_varint.atto",
       "git_blob_sha": "838929f85b66a646fb7b018dd0a882e7fe96a5d5",
       "category": "quic_varint_decoder"
     },
     {
-      "path": "stdlib/net/http3_frames.atto",
+      "path": "stdlib/std/net/http3_frames.atto",
       "git_blob_sha": "a30d5301be194e91737fa17ac8c17d976619929a",
       "category": "http3_frame_admission"
     }

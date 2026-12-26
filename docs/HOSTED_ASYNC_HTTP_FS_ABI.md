@@ -45,7 +45,7 @@ This is **not** a promise that all five primitives have landed in any backend. P
 
 ### Current overlap and integration obligations
 
-* `atto-common-source#14` and existing `stdlib/net/*.atto` are **pure** HTTP/3/QUIC codecs/policy, not an HTTP client.
+* `atto-common-source#14` and existing `stdlib/std/net/*.atto` are **pure** HTTP/3/QUIC codecs/policy, not an HTTP client.
 * `atto-common-source#23` and `atto-spec#42` enforce the freestanding/alloc/hosted layering; new modules must be inventoried and permitted by that layer gate. No freestanding core import may gain hosted networking/filesystem dependencies.
 * `atto-source.rs#186` owns existing async/await draft integration and `#386` owns typed browser HTTP host tickets; integrate there rather than create an overlapping emitter.
 * Legacy Java `oreslang-source.java#221/#584/#2114/#2126/#2055/#3118` contain related work. Assess migration rights and dependencies before porting; source-private cross-org mirroring is not implicitly authorized.

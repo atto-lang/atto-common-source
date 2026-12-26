@@ -1,7 +1,7 @@
 name: Native Atto HTTP3 codec source and ABI contract audit
 on:
   pull_request:
-    paths: ['stdlib/net/**', 'contracts/http3-*.json', 'tests/test_http3_codec_contract.py', '.github/workflows/http3-codec-source.yml']
+    paths: ['stdlib/std/net/**', 'contracts/http3-*.json', 'tests/test_http3_codec_contract.py', '.github/workflows/http3-codec-source.yml']
   push:
     branches: [main]
 permissions:

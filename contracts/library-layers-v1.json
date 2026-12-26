@@ -268,6 +268,33 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/cell.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/error.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/types.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/perf_ids.atto",
       "layer": "core",
       "imports": [],
@@ -370,7 +397,9 @@
       "path": "stdlib/core/time_index_aligned_layout.atto",
       "layer": "core",
       "imports": [],
-      "capabilities": ["pure"],
+      "capabilities": [
+        "pure"
+      ],
       "execution": "NOT_EXECUTED"
     },
     {
@@ -431,14 +460,18 @@
       "path": "stdlib/core/time_index_storage_sizing.atto",
       "layer": "core",
       "imports": [],
-      "capabilities": ["pure"],
+      "capabilities": [
+        "pure"
+      ],
       "execution": "NOT_EXECUTED"
     },
     {
       "path": "stdlib/core/time_index_strided_storage.atto",
       "layer": "core",
       "imports": [],
-      "capabilities": ["pure"],
+      "capabilities": [
+        "pure"
+      ],
       "execution": "NOT_EXECUTED"
     },
     {
@@ -487,7 +520,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/net/http_policy.atto",
+      "path": "stdlib/std/net/http_policy.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -496,7 +529,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/net/http3_frames.atto",
+      "path": "stdlib/std/net/http3_frames.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
@@ -505,7 +538,7 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/net/quic_varint.atto",
+      "path": "stdlib/std/net/quic_varint.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [

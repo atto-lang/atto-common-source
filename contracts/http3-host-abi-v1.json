@@ -2,9 +2,9 @@
   "schema": "atto.net.http3.host-abi.v1",
   "status": "SPECIFICATION_ONLY_NO_TRANSPORT_ENGINE_BOUND",
   "canonical_source": [
-    "stdlib/net/http_policy.atto",
-    "stdlib/net/quic_varint.atto",
-    "stdlib/net/http3_frames.atto"
+    "stdlib/std/net/http_policy.atto",
+    "stdlib/std/net/quic_varint.atto",
+    "stdlib/std/net/http3_frames.atto"
   ],
   "source_policy": "PORTABLE_USER_FACING_LOGIC_MUST_BE_NATIVE_ATTO",
   "boundary": "Host-only QUIC/TLS/UDP primitives may be implemented per target. HTTP/3 framing, admission, validation, request/response logic, actor ownership policy remain .atto; never replace with Java/C#/Rust/JS stdlib classes.",

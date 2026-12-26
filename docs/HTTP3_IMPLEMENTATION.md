@@ -8,9 +8,9 @@ These exact `.atto` files are present at byte-identical Git blob IDs in the cano
 
 | Source | Git blob |
 |---|---|
-| `stdlib/net/http_policy.atto` | `68831fd1022f09ac5a4fd74b29fc34a6dcf9e13a` |
-| `stdlib/net/quic_varint.atto` | `838929f85b66a646fb7b018dd0a882e7fe96a5d5` |
-| `stdlib/net/http3_frames.atto` | `a30d5301be194e91737fa17ac8c17d976619929a` |
+| `stdlib/std/net/http_policy.atto` | `68831fd1022f09ac5a4fd74b29fc34a6dcf9e13a` |
+| `stdlib/std/net/quic_varint.atto` | `838929f85b66a646fb7b018dd0a882e7fe96a5d5` |
+| `stdlib/std/net/http3_frames.atto` | `a30d5301be194e91737fa17ac8c17d976619929a` |
 
 **Do not substitute `.java`, C#, JavaScript, or Rust code for the public stdlib.** Native transport engines can supply low-level QUIC, UDP, TLS, wakeups and I/O bindings. Actor-facing policy, request lifecycle, frame admission, QPACK limits and request/response semantics belong in `.atto`. The normative proposed host ABI is `contracts/http3-host-abi-v1.json` (not implemented).
 

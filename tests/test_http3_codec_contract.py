@@ -22,7 +22,7 @@ class Http3CodecContractTest(unittest.TestCase):
         self.assertEqual(len(self.contract["canonical_modules"]), 3)
         for module in self.contract["canonical_modules"]:
             path = module["path"]
-            self.assertTrue(path.startswith("stdlib/net/") and path.endswith(".atto"))
+            self.assertTrue(path.startswith("stdlib/std/net/") and path.endswith(".atto"))
             raw = (ROOT / path).read_bytes()
             self.assertEqual(git_blob_sha(raw), module["git_blob_sha"])
             self.assertNotIn(b"\0", raw)
@@ -240,13 +240,13 @@ class Http3CodecContractTest(unittest.TestCase):
         self.assertFalse(proof["scope"]["real_quic_tls_http3_wire"])
 
     def test_codec_guards_have_required_entrypoints(self):
-        src = (ROOT / "stdlib/net/quic_varint.atto").read_text()
+        src = (ROOT / "stdlib/std/net/quic_varint.atto").read_text()
         for name in ("quic_varint_width", "quic_varint_min_width",
                      "quic_varint_decode_1", "quic_varint_decode_2",
                      "quic_varint_decode_4", "quic_varint_decode_8",
                      "quic_varint_can_read"):
             self.assertIn("pub fnc " + name + "(", src)
-        frames = (ROOT / "stdlib/net/http3_frames.atto").read_text()
+        frames = (ROOT / "stdlib/std/net/http3_frames.atto").read_text()
         for name in ("http3_control_frame_allowed",
                      "http3_request_frame_allowed",
                      "http3_push_frame_allowed",
