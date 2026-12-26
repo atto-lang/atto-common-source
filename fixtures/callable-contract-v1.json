@@ -1,0 +1,20 @@
+{
+  "schema": "atto.callable-contract.v1",
+  "status": "REFERENCE_IMPLEMENTED_BACKENDS_UNQUALIFIED",
+  "tracks": ["atto-spec#992", "atto-spec#993", "atto-spec#994", "atto-spec#995", "atto-spec#996", "atto-spec#997", "atto-common-source#481"],
+  "implementation": "tools/callable-contract-v1.mjs",
+  "tests": "tests/callable-contract-v1.test.mjs",
+  "note": "Reference checker only. No backend (Java, Rust, LLVM, .NET, Cranelift, JS, Forge, Wasmtime) is qualified by this fixture set; guest execution evidence is required in atto-platform-conformance.",
+  "cases": [
+    {"id": "optional-conditional", "interval": "optional", "expected": "accept", "note": "0..1 consuming callable invoked on one branch only"},
+    {"id": "once-missing-branch", "interval": "once", "expected": "reject", "diagnostic": "obligation-unmet-on-success", "note": "min=1 obligation on successful exit only"},
+    {"id": "never-retire-drops-captures", "interval": "never", "expected": "accept", "note": "zero-call retirement drops captures exactly once"},
+    {"id": "second-consuming-call", "interval": "optional", "expected": "reject", "diagnostic": "permission-exceeded"},
+    {"id": "borrow-escapes-scope", "capture": "borrow!", "expected": "reject", "diagnostic": "borrow-escapes-scope"},
+    {"id": "double-take", "capture": "take!", "expected": "reject", "diagnostic": "double-take"},
+    {"id": "retire-with-active-lease", "expected": "accept", "note": "fence closes admission, drop waits for lease completion"},
+    {"id": "self-retirement", "expected": "reject", "diagnostic": "self-retirement-deadlock"},
+    {"id": "ffi-missing-retirement-ack", "expected": "reject", "diagnostic": "ffi-contract-missing-field"},
+    {"id": "dce-removes-retirement", "transform": "dce", "expected": "reject", "diagnostic": "dce-removed-retirement"}
+  ]
+}
