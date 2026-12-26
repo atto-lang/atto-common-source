@@ -400,6 +400,7 @@ fn mini_excludes_specialized_domains() {
     assert_eq!(missing, vec![
         "stdlib/alloc/code_lease.atto",
         "stdlib/core/deploy_route.atto",
+        "stdlib/core/incremental_scalar.atto",
         "stdlib/core/measure-derived-linear.atto",
         "stdlib/core/measure.atto",
         "stdlib/core/shard_route.atto",
@@ -417,6 +418,11 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/timeseries_bounds.atto",
         "stdlib/std/compute.atto",
         "stdlib/std/deployment.atto",
+        "stdlib/std/incremental/count_delta.atto",
+        "stdlib/std/incremental/preflight.atto",
+        "stdlib/std/incremental/single_key_transaction.atto",
+        "stdlib/std/incremental/zset_int.atto",
+        "stdlib/std/zset_weights.atto",
     ]);
     for p in ["stdlib/core/num.atto", "stdlib/alloc/stats.atto", "stdlib/std/io.atto", "stdlib/std/net/udp.atto"] {
         assert!(mini.contains(p), "mini must retain general-purpose module {p}");

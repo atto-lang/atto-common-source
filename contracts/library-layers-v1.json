@@ -223,6 +223,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/incremental_scalar.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/measure-derived-linear.atto",
       "layer": "core",
       "imports": [],
@@ -639,6 +648,44 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/incremental/count_delta.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/incremental/preflight.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/incremental/single_key_transaction.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/incremental/zset_int.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/std/zset_weights.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/io.atto",
       "layer": "std",
       "imports": [],
@@ -779,6 +826,15 @@
       "imports": [],
       "capabilities": [
         "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/zset_weights.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
       ],
       "execution": "NOT_EXECUTED"
     },

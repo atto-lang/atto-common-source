@@ -1,0 +1,92 @@
+// Candidate bounded integer-key ZSet kernel. NOT_EXECUTED on Atto guests.
+// AI attribution: OpenAI ChatGPT GPT-6.2 Sol.
+// Canonical encoding is [key, weight, key, weight, ...], strictly increasing
+// signed i64 keys, nonzero signed i64 weights; both inputs are consolidated.
+// Read-only input loans; no publication or mutation; independent owned output.
+// The logical key cap is not a byte quota or allocator admission proof.
+import module weights from "stdlib/std/zset_weights.atto";
+
+define module zset_int as
+  pub fnc apply_batch(borrow Array<int> base, borrow Array<int> delta,
+      int max_keys): Result<Array<int>, String> {
+    if max_keys < 0 || max_keys > 4096; do
+      return Err("zset invalid output key budget");
+    fi
+    let int n = base.size;
+    let int m = delta.size;
+    // Bound CPU work independently of the output budget; avoid arithmetic
+    // on sizes until they have been checked.
+    if n < 0 || n > 8192 || m < 0 || m > 8192; do
+      return Err("zset input exceeds key budget");
+    fi
+    if n - (n / 2) * 2 != 0 || m - (m / 2) * 2 != 0; do
+      return Err("zset malformed key weight pairs");
+    fi
+    // Validate both complete inputs before allocating anything.
+    for (let int k = 0; k < n; k = k + 2) {
+      if base.get(k + 1) == 0; do return Err("zset zero input weight"); fi
+      if k > 0; do
+        if base.get(k - 2) >= base.get(k); do
+          return Err("zset input keys not strictly increasing");
+        fi
+      fi
+    }
+    for (let int k = 0; k < m; k = k + 2) {
+      if delta.get(k + 1) == 0; do return Err("zset zero input weight"); fi
+      if k > 0; do
+        if delta.get(k - 2) >= delta.get(k); do
+          return Err("zset input keys not strictly increasing");
+        fi
+      fi
+    }
+    let mut Array<int> output = new Array<int>();
+    let int i = 0;
+    let int j = 0;
+    let int emitted = 0;
+    while i < n || j < m; do
+      let int key = 0;
+      let int value = 0;
+      if i >= n; do
+        key = delta.get(j);
+        value = delta.get(j + 1);
+        j = j + 2;
+      else
+        if j >= m; do
+          key = base.get(i);
+          value = base.get(i + 1);
+          i = i + 2;
+        else
+          if base.get(i) < delta.get(j); do
+            key = base.get(i);
+            value = base.get(i + 1);
+            i = i + 2;
+          else
+            if delta.get(j) < base.get(i); do
+              key = delta.get(j);
+              value = delta.get(j + 1);
+              j = j + 2;
+            else
+              key = base.get(i);
+              match weights.checked_add(base.get(i + 1), delta.get(j + 1)) over
+                on None -> { return Err("zset weight overflow"); }
+                on Some(sum) -> { value = sum; }
+              end
+              i = i + 2;
+              j = j + 2;
+            fi
+          fi
+        fi
+      fi
+      // A zero result is removed before charging the output key budget.
+      if value != 0; do
+        if emitted >= max_keys; do return Err("zset output exceeds key budget"); fi
+        output.add(key);
+        output.add(value);
+        emitted = emitted + 1;
+      fi
+    done
+    // Error exits must release local output by ownership-based cleanup.
+    // Only success transfers the independently owned collection to caller.
+    return Ok(rt take output);
+  }
+end
