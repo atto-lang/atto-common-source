@@ -1,0 +1,18 @@
+import module graph from "atto.core/graph";
+import module graph_snapshot from "atto.alloc/graph_snapshot";
+
+define module graph_walk as
+  // Least downstream closure including the changed slots. Cycles terminate.
+  pub fnc affected(borrow Array<int> rows, int changed): int {
+    if !graph_snapshot.valid(rows) || !graph.valid_mask(rows.size, changed) then return -1; fi
+    let mut int dirty = changed;
+    for (let int pass = 0; pass < rows.size; pass = pass + 1) {
+      let int before = dirty;
+      for (let int i = 0; i < rows.size; i = i + 1) {
+        if (rows.get(i) & dirty) != 0 then dirty = dirty | (1 <<< i); fi
+      }
+      if dirty == before then return dirty; fi
+    }
+    return dirty;
+  }
+end

@@ -1,0 +1,15 @@
+import module graph_snapshot from "atto.alloc/graph_snapshot";
+
+// Compare two revisions of the same immutable slot mapping.
+// A remap or a change of graph identity requires fresh evaluation.
+define module graph_history as
+  pub fnc changed_rows(borrow Array<int> prior, borrow Array<int> current): int {
+    if prior.size != current.size then return -1; fi
+    if !graph_snapshot.valid(prior) || !graph_snapshot.valid(current) then return -1; fi
+    let mut int dirty = 0;
+    for (let int i = 0; i < prior.size; i = i + 1) {
+      if prior.get(i) != current.get(i) then dirty = dirty | (1 <<< i); fi
+    }
+    return dirty;
+  }
+end

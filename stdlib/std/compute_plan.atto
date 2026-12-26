@@ -1,0 +1,27 @@
+import module graph_walk from "atto.std/graph_walk";
+
+define module compute_plan as
+  // Validate the entire DAG before returning any waves, even for a warm cache.
+  // Use all bits for a cold run. A warm run requires validated clean results.
+  pub fnc waves(borrow Array<int> rows, int changed): Result<Array<int>, String> {
+    let int dirty = graph_walk.affected(rows, changed);
+    if dirty < 0 then return Err("invalid graph or changes"); fi
+    let int all_bits = (1 <<< rows.size) - 1;
+    let mut int finished = 0;
+    let mut Array<int> plan = new Array<int>();
+    while finished != all_bits; do
+      let mut int ready = 0;
+      for (let int i = 0; i < rows.size; i = i + 1) {
+        let int bit = 1 <<< i;
+        let int inputs = rows.get(i);
+        if (finished & bit) == 0 && (finished & inputs) == inputs then
+          ready = ready | bit;
+        fi
+      }
+      if ready == 0 then return Err("dependency cycle"); fi
+      if (ready & dirty) != 0 then plan.add(ready & dirty); fi
+      finished = finished | ready;
+    done
+    return Ok(take! plan);
+  }
+end
