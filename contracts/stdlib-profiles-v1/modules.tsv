@@ -23,6 +23,7 @@ stdlib/core/convert.atto	core	int64_exact	general
 stdlib/core/deploy_route.atto	core	int64_exact	hot_deployment
 stdlib/core/fmt.atto	core	-	general
 stdlib/core/identity.atto	core	-	general
+stdlib/core/incremental_scalar.atto	core	int64_exact	advanced_compute
 stdlib/core/measure-derived-linear.atto	core	quantity_declarations	scientific
 stdlib/core/measure.atto	core	quantity_declarations,refinement_types	scientific
 stdlib/core/mem.atto	core	int64_exact	general
