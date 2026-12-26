@@ -25,7 +25,7 @@ define module perf_trace_buffer as
 
     pub constructor(int capacity) {
       if capacity < 1 || capacity > 65536; do
-        rt fail("perf_trace_buffer: capacity must be 1..65536");
+        throw! new Error("perf_trace_buffer: capacity must be 1..65536");
       fi
       self.capacity = capacity;
     }
