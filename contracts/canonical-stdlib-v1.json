@@ -5,8 +5,8 @@
   "sources": [
     {
       "path": "stdlib/alloc/byte_region.atto",
-      "sha256": "0f832ff43de76ceaeda33234b96426cf3728e1fb10540aa1b97cd9ed0bfd876f",
-      "bytes": 1859
+      "sha256": "7c6dcc5f1a9f329bb407f8db59784b04c96911c989f5cf888ad911a22af79b12",
+      "bytes": 1872
     },
     {
       "path": "stdlib/core/borrow_ranges.atto",
@@ -40,13 +40,13 @@
     },
     {
       "path": "stdlib/std/buffer.atto",
-      "sha256": "e2f3a749f6ed0bb78b741384a5e0cf8ba0649790be00644c0e660fbf11c8f412",
-      "bytes": 4816
+      "sha256": "05c0e49ef0313dd7a2abe516f00fb321c61470fc4e692588c046151679865291",
+      "bytes": 4864
     },
     {
       "path": "stdlib/std/byte_ops.atto",
-      "sha256": "42215814f6c2c80b4ee9278b9cd22a9f0d32da346998e8b9965824d07e45cb3f",
-      "bytes": 549
+      "sha256": "4f8e0c3871aff6463bcc15edbdd231e084306ebea8e7d0cf2d863fbc41d77172",
+      "bytes": 542
     }
   ],
   "targets": [

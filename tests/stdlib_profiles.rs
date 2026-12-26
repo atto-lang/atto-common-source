@@ -512,3 +512,79 @@ fn scientific_strided_ranges_require_exact_integer_and_exclude_mini() {
     assert_eq!(m.domains,BTreeSet::from(["scientific".to_string()]));
     assert!(!ship_set(&c,"mini").contains(p));
 }
+
+// Shared sources import other shared units only as
+//   import module <unit> from "atto.<layer>/<unit>";
+// The rs, Java, LLVM and .NET registries all resolve atto.<layer>/<unit>
+// (atto-spec static-imports-v2 §1: a compatibility spelling of the dotted
+// canonical <layer>.<unit>, which Java/LLVM/.NET do not resolve yet). rs
+// rejects a legacy `module` binding that differs from the unit name. A
+// repository path such as "stdlib/core/x.atto" resolves on no backend.
+fn import_clauses(src: &str) -> Vec<(String, String)> {
+    src.lines()
+        .map(str::trim_start)
+        .filter(|l| l.starts_with("import "))
+        .map(|l| {
+            let words: Vec<&str> = l.split_whitespace().collect();
+            let q = l.find('"').unwrap_or_else(|| panic!("import without a quoted selector: {l}"));
+            let rest = &l[q + 1..];
+            let end = rest.find('"').unwrap_or_else(|| panic!("unterminated selector: {l}"));
+            assert!(
+                words.len() == 5 && words[1] == "module" && words[3] == "from" && rest[end + 1..].trim() == ";",
+                "shared import must be `import module <unit> from \"atto.<layer>/<unit>\";`: {l}"
+            );
+            (words[2].to_string(), rest[..end].to_string())
+        })
+        .collect()
+}
+
+fn selector_path(selector: &str) -> Option<(String, String)> {
+    let (layer, unit) = selector.strip_prefix("atto.")?.split_once('/')?;
+    let ok = LAYERS.contains(&layer)
+        && !unit.is_empty()
+        && unit.len() <= 64
+        && unit.as_bytes()[0].is_ascii_lowercase()
+        && unit.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+    ok.then(|| (unit.to_string(), format!("stdlib/{layer}/{unit}.atto")))
+}
+
+#[test]
+fn shared_imports_use_unit_bound_compiler_selectors() {
+    let c = load();
+    for p in c.modules.keys() {
+        let mut resolved = Vec::new();
+        for (binding, selector) in import_clauses(&read(&root().join(p))) {
+            let (unit, path) = selector_path(&selector)
+                .unwrap_or_else(|| panic!("{p}: import {selector:?} is not atto.<layer>/<unit>"));
+            assert_eq!(binding, unit, "{p}: module binding must equal the unit name");
+            assert!(c.modules.contains_key(&path), "{p}: imports {path}, not a shared stdlib unit");
+            resolved.push(path);
+        }
+        let mut declared = c.layers[p].1.clone();
+        resolved.sort();
+        declared.sort();
+        assert_eq!(resolved, declared, "{p}: source imports differ from library-layers-v1.json");
+    }
+}
+
+#[test]
+fn selector_rule_rejects_paths_dotted_and_mismatched_forms() {
+    assert_eq!(
+        selector_path("atto.core/byte_bounds"),
+        Some(("byte_bounds".into(), "stdlib/core/byte_bounds.atto".into()))
+    );
+    for bad in [
+        "stdlib/core/byte_bounds.atto", "./byte_bounds.atto", "core/byte_bounds", "core.byte_bounds",
+        "atto.kernel/x", "atto.core/", "atto.core/Byte", "atto.core/a/b", "atto.core/../x", "ores.core/x",
+    ] {
+        assert_eq!(selector_path(bad), None, "accepted {bad}");
+    }
+    // A binding that differs from the unit is caught by the main test.
+    for bad in [
+        "import module byte_bounds from \"atto.core/byte_bounds\"",
+        "import namespace byte_bounds from \"atto.core/byte_bounds\";",
+        "import module byte_bounds as b from \"atto.core/byte_bounds\";",
+    ] {
+        assert!(std::panic::catch_unwind(|| import_clauses(bad)).is_err(), "accepted {bad}");
+    }
+}

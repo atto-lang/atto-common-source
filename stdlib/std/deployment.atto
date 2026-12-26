@@ -22,7 +22,7 @@
 // A schema-changing candidate (stage_migrating) has no reverse migrator in
 // v1: it is promote-all or abort-before-routing. Partial traffic, or less
 // traffic once members migrated, returns 9 (atto-spec #662 s5, #680).
-import module route from "stdlib/core/deploy_route.atto";
+import module deploy_route from "atto.core/deploy_route";
 
 define class CohortRouting as
   private let mut int stable_image = 0;
@@ -57,7 +57,7 @@ define class CohortRouting as
 
   // Image a member with this bucket runs right now.
   pub member_image(int bucket): int {
-    if self.candidate_image != 0 && route.deploy_routes_to_candidate(bucket, self.candidate_bps) then
+    if self.candidate_image != 0 && deploy_route.deploy_routes_to_candidate(bucket, self.candidate_bps) then
       return self.candidate_image;
     fi
     return self.stable_image;
@@ -99,16 +99,16 @@ pub mtd (mut self: CohortRouting) stage_migrating(int image, bool compatible, bo
 }
 
 pub mtd (mut self: CohortRouting) set_traffic(int bps, int expected): int {
-  if route.deploy_bps_valid(bps) == false then
+  if deploy_route.deploy_bps_valid(bps) == false then
     return 7;
   fi
-  if route.deploy_epoch_accepts(expected, self.epoch) == false then
+  if deploy_route.deploy_epoch_accepts(expected, self.epoch) == false then
     return 3;
   fi
   if bps > 0 && self.candidate_image == 0 then
     return 5;
   fi
-  val next = route.deploy_generation_next(self.epoch);
+  val next = deploy_route.deploy_generation_next(self.epoch);
   if next < 0 then
     return 8;
   fi
@@ -122,7 +122,7 @@ pub mtd (mut self: CohortRouting) set_traffic(int bps, int expected): int {
 
 // Full rollout only: the candidate becomes stable.
 pub mtd (mut self: CohortRouting) promote(int expected): int {
-  if route.deploy_epoch_accepts(expected, self.epoch) == false then
+  if deploy_route.deploy_epoch_accepts(expected, self.epoch) == false then
     return 3;
   fi
   if self.candidate_image == 0 then
@@ -131,7 +131,7 @@ pub mtd (mut self: CohortRouting) promote(int expected): int {
   if self.candidate_bps != 10000 then
     return 4;
   fi
-  val next = route.deploy_generation_next(self.epoch);
+  val next = deploy_route.deploy_generation_next(self.epoch);
   if next < 0 then
     return 8;
   fi
@@ -145,7 +145,7 @@ pub mtd (mut self: CohortRouting) promote(int expected): int {
 
 // Drop the candidate after traffic rollback (bps must already be 0).
 pub mtd (mut self: CohortRouting) abort(int expected): int {
-  if route.deploy_epoch_accepts(expected, self.epoch) == false then
+  if deploy_route.deploy_epoch_accepts(expected, self.epoch) == false then
     return 3;
   fi
   if self.candidate_image == 0 then
@@ -154,7 +154,7 @@ pub mtd (mut self: CohortRouting) abort(int expected): int {
   if self.candidate_bps != 0 then
     return 4;
   fi
-  val next = route.deploy_generation_next(self.epoch);
+  val next = deploy_route.deploy_generation_next(self.epoch);
   if next < 0 then
     return 8;
   fi
