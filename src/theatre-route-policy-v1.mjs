@@ -73,3 +73,75 @@ export function forward_route(state,next,now) {
   if (state.visited.includes(next)) return {kind:'cycle'};
   return {kind:'forward',state:{hops:state.hops-1,deadline:state.deadline,visited:[...state.visited,next]}};
 }
+
+// HOST_ONLY, one serialized receiver per tenant/service endpoint. Keep this
+// ledger alive across handoffs until all old work has physically retired.
+// The adapter supplies fresh, plain data for current (including authenticated
+// principal, graph/capability decisions and receiver-clock deadline). Never
+// deserialize current from a DATA frame. Epochs come from trusted placement.
+export function create_receiver({endpoint, tenant, service, slots, bytes}) {
+  if (![endpoint, tenant, service].every(validId) || !uint(slots) || !slots ||
+      !uint(bytes) || !bytes) throw new TypeError('invalid receiver limits');
+  const held = new Map();
+  let used = 0;
+
+  // Use the underlying view length even if an own property shadows length.
+  const byteLength = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(Uint8Array.prototype), 'byteLength').get;
+
+  function check(hint, request, current, size) {
+    if (hint?.kind !== 'hint' || !request || !current || !uint(size) ||
+        ![request.actor, request.correlation, request.principal, request.protocol].every(validId) ||
+        ![request.generation, request.epoch, request.bytes, current.now,
+          current.deadline, current.expires_at].every(uint) ||
+        request.bytes !== size) return {kind:'invalid'};
+    if (request.tenant !== tenant || request.service !== service ||
+        current.tenant !== tenant || current.service !== service ||
+        current.principal !== request.principal || current.protocol !== request.protocol ||
+        current.authorized !== true || current.graph_allowed !== true ||
+        current.capable !== true || current.compatible !== true) return {kind:'denied'};
+    if (current.now >= current.deadline) return {kind:'deadline'};
+    if (hint.endpoint !== endpoint || current.owner !== endpoint || current.actor !== request.actor ||
+        hint.generation !== request.generation || current.generation !== request.generation ||
+        current.epoch !== request.epoch || current.now >= current.expires_at)
+      return {kind:'fenced'};
+    if (current.ready !== true || current.draining !== false) return {kind:'unavailable'};
+
+    return {kind:'current'};
+  }
+
+  function admit(hint, request, current, payload) {
+    if (!Buffer.isBuffer(payload)) return {kind:'invalid'};
+    let size;
+    try { size = byteLength.call(payload); } catch { return {kind:'invalid'}; }
+    const result = check(hint, request, current, size);
+    if (result.kind !== 'current') return result;
+    // No suspension between checking both bounds and taking both charges.
+    // A lease stays local. Cancellation alone never returns capacity.
+
+    if (held.size >= slots || size > bytes - used) return {kind:'overloaded'};
+    const lease = Symbol();
+    held.set(lease, {size, hint:{kind:'hint', endpoint, generation:request.generation},
+      request:{tenant, service, actor:request.actor, principal:request.principal,
+        protocol:request.protocol, generation:request.generation, epoch:request.epoch,
+        correlation:request.correlation, bytes:size}});
+    used += size;
+    return {kind:'admitted', lease};
+  }
+
+  // Advisory preflight only. Storage must compare authority atomically
+  // with publication. A rejected preflight does not retire in-flight work.
+  function recheck(lease, current) {
+    const entry = held.get(lease);
+    return entry ? check(entry.hint, entry.request, current, entry.size) : {kind:'fenced'};
+  }
+
+  function retire(lease) {
+    if (!held.has(lease)) return false;
+    used -= held.get(lease).size;
+    held.delete(lease);
+    return true;
+  }
+
+  return {admit, recheck, retire, usage: () => ({slots:held.size, bytes:used})};
+}
