@@ -35,6 +35,10 @@ def check(binary, path):
     operations = run(binary, path, declaration)["edges"]
     require([(edge["operation"],edge["from"],edge["to"]) for edge in operations] ==
             [("pay","Pending","Paid"),("cancel","Pending","Cancelled")], operations)
+    guarded = Path(__file__).with_name("recover.atto").read_text().split("fnc main",1)[0]
+    guarded_edges = run(binary, path, guarded)["edges"]
+    require(guarded_edges[0]["nonzero"]=="receipt" and "nonzero" not in guarded_edges[1], guarded_edges)
+    run(binary,path,guarded.replace("where receipt","where cart"),"GUARD_FIELD")
     graph = run(binary, path, order)
     require(graph["machine"] == "Order", graph)
     require([(s["name"], s["kind"], [(f["type"], f["name"]) for f in s["fields"]])
@@ -92,7 +96,7 @@ def check(binary, path):
         if not reason:
             require([(e["from"],e["to"]) for e in data["edges"]] == edges, data)
             accepted += 1
-    print(f"4 positive fixtures, 16 diagnostic cases, 512 graphs ({accepted} accepted)")
+    print(f"5 positive fixtures, 17 diagnostic cases, 512 graphs ({accepted} accepted)")
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:

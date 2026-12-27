@@ -46,10 +46,70 @@ positive.extend([(named,1),(named.replace("):ReceiptId","):TrackingId")
                          .replace("shipped.receipt","shipped.tracking"),2)])
 branch = Path(__file__).with_name("branch.atto").read_text(encoding="utf-8")
 positive.append((branch,lambda row: row[0] if row[1]==0 else row[2]))
+value_branch = Path(__file__).with_name("value_branch.atto").read_text(encoding="utf-8")
+bound = value_branch.replace("return if", "const outcome = if").replace("    fi\n","    fi;\n    return outcome;\n")
+for source in [
+    value_branch, bound, value_branch.replace("return if","if"),
+    value_branch.replace("return if","^ if").replace("done.receipt;", "done.receipt"),
+    value_branch.replace("done.", "return done."),
+    value_branch.replace("done.", "^ done."),
+    bound.replace("done.receipt;", "^ done.receipt;"),
+    branch.replace("return done.", "^ done."),
+    branch.replace("eq 0 do","eq 0 then"),
+]:
+    positive.append((source,lambda row: row[0] if row[1]==0 else row[2]))
+
+continued = bound.replace("return outcome;", "return decision;")
+positive.extend([
+    (continued,1),
+    (continued.replace("done.receipt;", "return done.receipt;"),lambda row: row[0] if row[1]==0 else row[1]),
+    (continued.replace("done.reason;", "^ done.reason;"),lambda row: row[1] if row[1]==0 else row[2]),
+])
 def expected(row,slot):
     return slot(row) if callable(slot) else row[slot]
 
+recover = Path(__file__).with_name("recover.atto").read_text(encoding="utf-8")
+positive.extend([
+    (recover,lambda row: row[1] if row[1] else row[0]),
+    (recover.replace("cancelled.cart","cancelled.reason"),lambda row: row[1] if row[1] else row[2]),
+])
 def invalid_sources():
+    for old,new,code in [
+        ("take! original", "take! pending", "MOVED"),
+        ("paid.receipt", "pending.cart", "MOVED"),
+        ("take! original", "take! paid", "UNKNOWN_OWNER"),
+        ("paid.receipt", "original.cart", "UNKNOWN_OWNER"),
+        ("Failure(original, _)", "Failure(pending, _)", "DUPLICATE_BINDING"),
+        ("Success(paid)", "Success(pending)", "DUPLICATE_BINDING"),
+        ("where receipt", "where missing", "GUARD_FIELD"),
+        ("where receipt neq 0", "", "INFALLIBLE"),
+        ("on Failure", "on Success", "OUTCOME_ARM"),
+        ("take! pending", "rt take pending", "USE_TAKE_BANG"),
+        ("take! pending", "pending", "MISSING_TAKE"),
+        ("take! original", "original", "MISSING_TAKE"),
+        ("const cancelled = Order.cancel(take! original, reason);", "","UNRESOLVED_OWNER"),
+    ]:
+        require(old in recover,old)
+        bad=recover.replace(old,new,1)
+        if code=="UNRESOLVED_OWNER":
+            bad=bad.replace("cancelled.cart","original.cart")
+        yield bad,code
+    yield recover.split("return match")[0]+"const paid = Order.pay(take! pending, receipt); return paid.receipt; }", "UNHANDLED_FAILURE"
+
+    for invalid,code in [
+        (branch.replace("return done.reason", "done.reason"), "RETURN_REQUIRED"),
+        (branch.replace("return done.receipt", "done.receipt"), "RETURN_REQUIRED"),
+        (value_branch.replace("eq 0 then", "eq 0 do"), "STATEMENT_VALUE"),
+        (value_branch.replace("done.reason;", ""), "MISSING_RESULT"),
+        (value_branch.replace("done.receipt;", "pending.cart;"), "MOVED"),
+        (value_branch.replace("done.reason;", "^ pending.cart;"), "MOVED"),
+        (value_branch.replace("done.reason;", "return done.receipt;"), "FIELD_ACCESS"),
+        (value_branch.replace("done.reason;", "done.reason; done.reason;"), "SYNTAX"),
+        (value_branch.replace("else", "fi"), "SYNTAX"),
+        (bound.replace("return outcome;", "return pending;"), "RESULT_BINDING"),
+        (bound.replace("const outcome", "const pending"), "DUPLICATE_BINDING"),
+    ]:
+        yield invalid,code
     for old,new,code in [
         ("return done.reason", "return pending.cart", "MOVED"),
         ("return done.receipt", "return pending.cart", "MOVED"),

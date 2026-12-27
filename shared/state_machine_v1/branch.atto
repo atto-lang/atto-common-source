@@ -7,7 +7,7 @@ define state_machine Order as
 end
 fnc main(receipt:int, decision:int, reason:int):int {
     const pending = Order.Pending(receipt);
-    if decision eq 0 then
+    if decision eq 0 do
         const done = Order.pay(take! pending, receipt);
         return done.receipt;
     else

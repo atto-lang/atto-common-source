@@ -19,7 +19,7 @@ struct State {
   bool initial, terminal;
   std::vector<Field> fields;
 };
-struct Edge { Name from, to, operation; };
+struct Edge { Name from, to, operation, nonzero; };
 struct Machine {
   Name name;
   std::vector<State> states;
@@ -93,7 +93,14 @@ public:
           from = identifier();
         }
         expect("->");
-        m.edges.push_back({from,identifier(),operation});
+        auto to = identifier();
+        Name nonzero{"",0};
+        if (take("where")) {
+          if (operation.text.empty()) reject("GUARD_NAME",start);
+          nonzero = identifier();
+          expect("neq"); expect("0");
+        }
+        m.edges.push_back({from,to,operation,nonzero});
         expect(";");
         continue;
       }
@@ -143,6 +150,12 @@ inline void validate(const Machine& m) {
       reject("OPERATION_COLLISION",e.operation.offset);
     for (const Name* n : {&e.from,&e.to})
       if (!ids.contains(n->text)) reject("UNKNOWN_STATE",n->offset);
+    if (!e.nonzero.text.empty()) {
+      bool found = false;
+      for (const auto& field : m.states.at(ids.at(e.to.text)).fields)
+        if (field.name.text == e.nonzero.text && field.type.text == "int") found = true;
+      if (!found) reject("GUARD_FIELD",e.nonzero.offset);
+    }
     const auto from = ids.at(e.from.text);
     if (m.states[from].terminal) reject("TERMINAL_EDGE",e.from.offset);
     if (!successors[from].insert(ids.at(e.to.text)).second)
@@ -196,6 +209,7 @@ inline std::string analyze(std::string_view input) {
     comma = true;
     out << '{';
     if (!e.operation.text.empty()) out << R"("operation":")" << e.operation.text << R"(",)";
+    if (!e.nonzero.text.empty()) out << R"("nonzero":")" << e.nonzero.text << R"(",)";
     out << R"("from":")" << e.from.text << R"(","to":")" << e.to.text
         << R"(","offset":)" << e.from.offset << '}';
   }
