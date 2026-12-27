@@ -32,11 +32,14 @@ const INF = Infinity;
 export function parseInterval(spec) {
   if (typeof spec !== 'string') throw new TypeError('interval must be a string');
   const s = spec.trim();
+  for (const digits of s.match(/\d+/g) ?? []) {
+    if (!Number.isSafeInteger(Number(digits))) throw new RangeError('unsafe invocation bound');
+  }
   const named = {
     never: [0, 0], once: [1, 1], optional: [0, 1],
     many: [0, INF], some: [1, INF],
   };
-  if (s in named) return { min: named[s][0], max: named[s][1], spelling: s };
+  if (Object.hasOwn(named, s)) return { min: named[s][0], max: named[s][1], spelling: s };
   let m = /^exactly<(\d+)>$/.exec(s);
   if (m) { const n = Number(m[1]); if (n < 1) throw new RangeError(`exactly<${n}> requires N >= 1`); return { min: n, max: n, spelling: s }; }
   m = /^at_most<(\d+)>$/.exec(s);
@@ -76,13 +79,14 @@ export function checkCounts(iv, { starts, completions, successfulCompletions, ex
 // calls with target: 'unknown' and cannot prove exactly-once.
 // ---------------------------------------------------------------------------
 function zeroState(instances) {
-  const s = {};
-  for (const id of instances) s[id] = { starts: [0, 0], completions: [0, 0], successes: [0, 0] };
+  const s = Object.create(null);
+  for (const id of instances) s[id] = { activeMin: 0, starts: [0, 0], completions: [0, 0], successes: [0, 0] };
   return s;
 }
 function hull(a, b) {
-  const out = {};
+  const out = Object.create(null);
   for (const id of Object.keys(a)) out[id] = {
+    activeMin: Math.min(a[id].activeMin, b[id].activeMin),
     starts: [Math.min(a[id].starts[0], b[id].starts[0]), Math.max(a[id].starts[1], b[id].starts[1])],
     completions: [Math.min(a[id].completions[0], b[id].completions[0]), Math.max(a[id].completions[1], b[id].completions[1])],
     successes: [Math.min(a[id].successes[0], b[id].successes[0]), Math.max(a[id].successes[1], b[id].successes[1])],
@@ -92,9 +96,10 @@ function hull(a, b) {
 function widen(prev, next) {
   // Loop widening: after repeated growth, hi -> Infinity. lo is a minimum
   // over paths (a loop may be skipped), so lo never widens upward.
-  const out = {};
+  const out = Object.create(null);
   for (const id of Object.keys(next)) {
     out[id] = {
+      activeMin: next[id].activeMin,
       starts: [next[id].starts[0], next[id].starts[1] > prev[id].starts[1] ? INF : next[id].starts[1]],
       completions: [next[id].completions[0], next[id].completions[1] > prev[id].completions[1] ? INF : next[id].completions[1]],
       successes: [next[id].successes[0], next[id].successes[1] > prev[id].successes[1] ? INF : next[id].successes[1]],
@@ -103,14 +108,15 @@ function widen(prev, next) {
   return out;
 }
 function transfer(state, block) {
-  const out = JSON.parse(JSON.stringify(state));
+  const out = structuredClone(state);
   for (const call of block.calls ?? []) {
-    if (call.target === 'unknown') continue; // handled as unknown below
+    if (call.effect === 'publish' || call.target === 'unknown') continue; // handled as unknown below
     const c = out[call.instance];
-    if (!c) continue;
+    if (!Object.hasOwn(out, call.instance)) throw new Error('unknown callable');
+    c.activeMin = Math.max(0, c.activeMin + (call.effect === 'start' ? 1 : -1));
     if (call.effect === 'start') { c.starts[0] += 1; c.starts[1] += 1; }
     else if (call.effect === 'complete') { c.completions[0] += 1; c.completions[1] += 1; }
-    else if (call.effect === 'success') { c.successes[0] += 1; c.successes[1] += 1; }
+    else if (call.effect === 'success') { c.completions[0]++; c.completions[1]++; c.successes[0] += 1; c.successes[1] += 1; }
     else throw new Error(`unknown call effect ${call.effect}`);
   }
   return out;
@@ -118,43 +124,79 @@ function transfer(state, block) {
 
 export function analyzeProgram(program, contracts) {
   const instances = Object.keys(contracts);
-  const intervals = {};
+  const intervals = Object.create(null);
   for (const id of instances) intervals[id] = parseInterval(contracts[id]);
-  const states = { [program.entry]: zeroState(instances) };
-  const visits = {};
+  const states = { __proto__: null, [program.entry]: zeroState(instances) };
+  const visits = Object.create(null);
+  // Must analysis over trusted, activation-local normal-edge publications.
+  const after = program.after ?? {};
+  const valid = x => typeof x === 'string' && x.length > 0;
+  for (const [cb, events] of Object.entries(after)) {
+    if (!Object.hasOwn(contracts, cb) || !Array.isArray(events) || !events.every(valid))
+      throw new TypeError('invalid order requirement');
+  }
+  const facts = new Map([[program.entry, new Set()]]);
   const worklist = [program.entry];
   const unknownTargets = new Set();
-  for (const b of Object.values(program.blocks)) for (const c of b.calls ?? []) if (c.target === 'unknown') unknownTargets.add(c.instance);
+  for (const b of Object.values(program.blocks)) for (const c of b.calls ?? []) if (c.target === 'unknown') {
+    if (!Object.hasOwn(contracts, c.instance)) throw new Error('unresolved indirect instance');
+    unknownTargets.add(c.instance);
+  }
   while (worklist.length) {
     const id = worklist.shift();
     const block = program.blocks[id];
     if (!block) throw new Error(`missing block ${id}`);
     visits[id] = (visits[id] ?? 0) + 1;
     const out = transfer(states[id], block);
+    const published = new Set(facts.get(id));
+    for (const c of block.calls ?? []) {
+      if (c.effect === 'publish') {
+        if (!valid(c.event) || c.target === 'unknown') throw new Error('invalid publication');
+        published.add(c.event);
+      }
+    }
     for (const succ of block.succ ?? []) {
+      const old = facts.get(succ);
+      const meet = old ? new Set([...old].filter(e => published.has(e))) : published;
+      facts.set(succ, meet);
       const merged = states[succ] ? (visits[succ] >= 3 ? widen(states[succ], hull(states[succ], out)) : hull(states[succ], out)) : out;
-      if (JSON.stringify(merged) !== JSON.stringify(states[succ])) { states[succ] = merged; worklist.push(succ); }
+      if (old?.size !== meet.size || JSON.stringify(merged) !== JSON.stringify(states[succ])) { states[succ] = merged; worklist.push(succ); }
     }
   }
-  const results = {};
+  const results = Object.create(null);
   const violations = [];
   for (const id of instances) {
     const iv = intervals[id];
-    const perBlock = {};
+    const perBlock = Object.create(null);
     for (const [bid, st] of Object.entries(states)) {
-      if (program.blocks[bid].exit) {
-        perBlock[bid] = st[id];
-        const v = checkCounts(iv, {
-          starts: st[id].starts[1], completions: st[id].completions[1],
-          successfulCompletions: st[id].successes[0], exitKind: program.blocks[bid].exit,
-        });
-        // Permission uses hi (any path may exceed); obligation uses lo
-        // (every path must reach min on success). Re-check with lo for starts.
-        if (st[id].starts[1] > iv.max) violations.push({ code: 'permission-exceeded', instance: id, block: bid, startsHi: st[id].starts[1], max: iv.max });
-        if (program.blocks[bid].exit === 'success' && st[id].successes[0] < iv.min) {
-          violations.push({ code: 'obligation-unmet-on-success', instance: id, block: bid, successesLo: st[id].successes[0], min: iv.min });
+      const block = program.blocks[bid];
+      const seen = new Set(facts.get(bid));
+      let active = st[id].activeMin;
+      let hi = st[id].starts[1];
+      for (const [index, c] of (block.calls ?? []).entries()) {
+        if (c.effect === 'publish') { seen.add(c.event); continue; }
+        if (c.instance !== id) continue;
+        if (c.target === 'unknown') {
+          if (!isExactlyOnce(iv) && (iv.max !== INF || iv.min || after[id]?.length))
+            violations.push({ code: 'unproved-indirect-call', instance: id, block: bid, index });
+          continue;
         }
-        void v;
+        if (c.effect !== 'start') {
+          if (!active) violations.push({ code: 'completion-without-start', instance: id, block: bid, index });
+          else active--;
+          continue;
+        }
+        active++;
+        if (++hi > iv.max) violations.push({ code: 'permission-exceeded', instance: id, block: bid, index, startsHi: hi, max: iv.max });
+        for (const event of Object.hasOwn(after, id) ? after[id] : []) {
+          if (!seen.has(event)) violations.push({ code: 'missing-prerequisite', instance: id, block: bid, index, event });
+        }
+      }
+      if (block.exit) {
+        const end = transfer(st, block)[id];
+        perBlock[bid] = end;
+        if (block.exit === 'success' && end.successes[0] < iv.min)
+          violations.push({ code: 'obligation-unmet-on-success', instance: id, block: bid, successesLo: end.successes[0], min: iv.min });
       }
     }
     results[id] = { interval: iv, unknownTarget: unknownTargets.has(id), exits: perBlock };
@@ -203,15 +245,33 @@ export function checkEscape({ captures, sinks }) {
 // ---------------------------------------------------------------------------
 // Retirement state machine with admission fencing and invocation leases.
 // ---------------------------------------------------------------------------
+// Give the publishing authority only to the producer. Pass the opaque
+// observer to the consumer. Allocate a new pair per dynamic activation.
+const observers = new WeakMap();
+export function milestone() {
+  let ready = false;
+  const observer = Object.freeze({});
+  observers.set(observer, () => ready);
+  return { observer, publish() { ready = true; } };
+}
+
 export class CallableInstance {
-  constructor({ id, interval, concurrency = 'serial', reentrant = false }) {
+  #leases = new Set();
+  #requires;
+  get active() { return this.#leases.size; }
+  constructor({ id, interval, concurrency = 'serial', reentrant = false, requires = [] }) {
+    if (!Array.isArray(requires)) throw new TypeError('invalid prerequisites');
+    this.#requires = Array.from(requires, token => {
+      if (!observers.has(token)) throw new TypeError('invalid milestone');
+      return observers.get(token);
+    });
     this.id = id;
     this.interval = parseInterval(interval);
     this.concurrency = concurrency;
     this.reentrant = reentrant;
     this.state = 'created'; // created -> registered -> active -> closing -> retired -> reclaimed
     this.admissionOpen = true;
-    this.active = 0;
+
     this.starts = 0;
     this.completions = 0;
     this.successes = 0;
@@ -226,12 +286,16 @@ export class CallableInstance {
     if (!this.admissionOpen || this.state === 'closing' || this.state === 'retired' || this.state === 'reclaimed') return { admitted: false, reason: 'admission-closed' };
     if (this.starts + 1 > this.interval.max) return { admitted: false, reason: 'permission-exceeded' };
     if (this.concurrency === 'serial' && this.active > 0 && !this.reentrant) return { admitted: false, reason: 'serial-active' };
-    this.starts += 1; this.active += 1; this.state = 'active';
-    return { admitted: true, lease: this.starts };
+    if (!this.#requires.every(ready => ready())) return { admitted: false, reason: 'missing-prerequisite' };
+    const lease = Symbol();
+    this.#leases.add(lease);
+    this.starts += 1; this.state = 'active';
+    return { admitted: true, lease };
   }
-  complete(outcome) {
-    if (this.active <= 0) return { ok: false, reason: 'no-active-lease' };
-    this.active -= 1; this.completions += 1;
+  complete(lease, outcome) {
+    if (!EXIT_KINDS.includes(outcome)) return { ok: false, reason: 'invalid-outcome' };
+    if (!this.#leases.delete(lease)) return { ok: false, reason: 'invalid-lease' };
+    this.completions += 1;
     if (outcome === 'success') this.successes += 1;
     if (this.state === 'closing' && this.active === 0) this.#maybeDrop();
     return { ok: true };
@@ -260,7 +324,8 @@ export class CallableInstance {
   }
   lateCallback() {
     if (!this.admissionOpen) { this.lateCallbacks += 1; return { dispatched: false, counted: true }; }
-    return { dispatched: true };
+    const grant = this.admit();
+    return { ...grant, dispatched: grant.admitted };
   }
   checkObligationOnSuccess() {
     return checkCounts(this.interval, { starts: this.starts, completions: this.completions, successfulCompletions: this.successes, exitKind: 'success' });
