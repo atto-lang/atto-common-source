@@ -888,6 +888,33 @@
         "allocator"
       ],
       "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/transaction_set.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/coordination.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/transaction_policy.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
     }
   ],
   "proof": {

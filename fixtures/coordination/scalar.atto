@@ -1,0 +1,24 @@
+// Candidate guest checks. Requires adoption of both shared modules.
+import module coordination from "atto.core/coordination";
+import module transaction_policy from "atto.std/transaction_policy";
+
+pub fnc check_coordination(): bool {
+  return coordination.majority(3, 2) &&
+    !coordination.majority(4, 2) &&
+    !coordination.majority(3, 4) &&
+    !coordination.majority(0, 0) &&
+    coordination.next_epoch(7, 8) == Some(8) &&
+    coordination.next_epoch(8, 8) == None &&
+    coordination.matches_guard(1, 1, 0, 0) &&
+    !coordination.matches_guard(1, 2, 0, 0) &&
+    !coordination.matches_guard(2, 2, 0, 1) &&
+    !coordination.valid_transition(0, 2) &&
+    coordination.valid_transition(1, 2) &&
+    !coordination.valid_transition(2, 3) &&
+    !coordination.valid_transition(3, 2) &&
+    !transaction_policy.may_decide_commit(3, 2, false) &&
+    transaction_policy.may_decide_commit(3, 3, false) &&
+    !transaction_policy.may_decide_commit(3, 3, true) &&
+    transaction_policy.observation(false, false) == 0 &&
+    transaction_policy.observation(true, true) == -1;
+}

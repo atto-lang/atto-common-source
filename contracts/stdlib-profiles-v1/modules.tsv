@@ -13,6 +13,7 @@ stdlib/alloc/string.atto	alloc	classes,mutable_receivers,int64_exact,collections
 stdlib/alloc/task.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/text_convert.atto	alloc	int64_exact	general
 stdlib/alloc/text_fmt.atto	alloc	int64_exact,collections_closures	general
+stdlib/alloc/transaction_set.atto	alloc	classes,mutable_receivers	general
 stdlib/core/atomic.atto	core	-	general
 stdlib/core/borrow_admission.atto	core	-	general
 stdlib/core/borrow_ranges.atto	core	-	general
@@ -21,6 +22,7 @@ stdlib/core/byte_budget.atto	core	-	general
 stdlib/core/cell.atto	core	-	general
 stdlib/core/cmp.atto	core	-	general
 stdlib/core/convert.atto	core	int64_exact	general
+stdlib/core/coordination.atto	core	-	general
 stdlib/core/deploy_route.atto	core	int64_exact	hot_deployment
 stdlib/core/error.atto	core	-	general
 stdlib/core/fmt.atto	core	-	general
@@ -92,6 +94,7 @@ stdlib/std/stream_watermarks.atto	std	-	general
 stdlib/std/test_assert.atto	std	classes	general
 stdlib/std/thread.atto	std	-	general
 stdlib/std/time.atto	std	classes,mutable_receivers,int64_exact	general
+stdlib/std/transaction_policy.atto	std	-	general
 stdlib/std/websocket.atto	std	-	general
 stdlib/std/zorde.atto	std	classes,mutable_receivers,collections_closures	general
 stdlib/std/zset_weights.atto	std	int64_exact	advanced_compute

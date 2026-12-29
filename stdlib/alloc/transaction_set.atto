@@ -1,0 +1,28 @@
+// Bounded, insertion-ordered staging for transaction participants.
+// Freeze the set before preparing. The coordinator must reject duplicate IDs.
+define module transaction_set as
+  define pub class ParticipantSet as
+    let mut Array<int> ids = new Array<int>();
+  end
+
+  pub fnc empty() -> ParticipantSet {
+    return new ParticipantSet();
+  }
+
+  pub mtd (mut self: ParticipantSet) stage(int id, int capacity) -> bool {
+    if id < 0 || self.ids.size >= capacity then return false; fi
+    let mut int i = 0;
+    while i < self.ids.size do
+      if self.ids.get(i) == id then return false; fi
+      i = i + 1;
+    done
+    self.ids.add(copy! id);
+    return true;
+  }
+
+  pub mtd (mut self: ParticipantSet) drain() -> Array<int> {
+    let Array<int> staged = take! self.ids;
+    self.ids = new Array<int>();
+    return take! staged;
+  }
+end

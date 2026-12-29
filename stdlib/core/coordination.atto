@@ -1,0 +1,28 @@
+// Pure policy. The authority authenticates and deduplicates voters for
+// one membership, term, log position and proposal before counting.
+define module coordination as
+  pub fnc majority(int members, int votes): bool {
+    return members > 0 && votes > 0 && votes <= members && votes > members - votes;
+  }
+
+  // Never wrap or reuse an epoch. Zero is the unowned initial value.
+  pub fnc next_epoch(int previous, int ceiling): Option<int> {
+    if previous < 0 || previous >= ceiling then return None; fi
+    return Some(previous + 1);
+  }
+
+  // The store must check resource, owner incarnation and active lease
+  // together with these fields in the same atomic update.
+  pub fnc matches_guard(int epoch, int current_epoch, int revision, int current_revision): bool {
+    return epoch > 0 && epoch == current_epoch && revision >= 0 && revision == current_revision;
+  }
+
+  // 0 active, 1 prepared, 2 committed, 3 aborted. Unknown is an
+  // observation by the client, never a durable coordinator decision.
+  pub fnc valid_transition(int prior, int next): bool {
+    if prior < 0 || prior > 3 then return false; fi
+    if prior == next then return true; fi
+    if prior == 0 then return next == 1 || next == 3; fi
+    return prior == 1 && (next == 2 || next == 3);
+  }
+end

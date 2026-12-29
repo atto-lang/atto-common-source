@@ -1,0 +1,16 @@
+// Pure admission policy for an authenticated immutable participant set.
+// A majority of participants cannot substitute for unanimous preparation.
+define module transaction_policy as
+  pub fnc may_decide_commit(int participants, int prepared, bool abort_requested): bool {
+    return !abort_requested && participants > 0 && participants == prepared;
+  }
+
+  // 0 resolve by transaction ID, 1 committed, 2 aborted.
+  // Conflicting evidence requires investigation and must never trigger retry.
+  pub fnc observation(bool committed, bool aborted): int {
+    if committed && aborted then return -1; fi
+    if committed then return 1; fi
+    if aborted then return 2; fi
+    return 0;
+  }
+end
