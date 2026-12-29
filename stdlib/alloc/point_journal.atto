@@ -1,0 +1,46 @@
+// One point per key. Stage the original snapshot revision on reads and writes.
+// A deletion retains the revision. Never reset a previously used key to zero.
+define module point_journal as
+  define pub class Journal as
+    let mut Array<int> entries = new Array<int>();
+  end
+
+  pub fnc empty() -> Journal {
+    return new Journal();
+  }
+
+  // Each entry stores key, snapshot revision, operation and value.
+  // 0 read, 1 put, 2 delete. Duplicate keys must be coalesced by the caller.
+  pub mtd (mut self: Journal) stage(int key, int revision, int op, int value) -> bool {
+    if key < 0 || revision < 0 || op < 0 || op > 2 then return false; fi
+    if op != 1 && value != 0 then return false; fi
+    if self.entries.size >= 1024 then return false; fi
+    let mut int i = 0;
+    while i < self.entries.size do
+      if self.entries.get(i) == key then return false; fi
+      i = i + 4;
+    done
+    self.entries.add(copy! key);
+    self.entries.add(copy! revision);
+    self.entries.add(copy! op);
+    self.entries.add(copy! value);
+    return true;
+  }
+
+  pub mtd (Journal self) validates(int key, int current_revision) -> bool {
+    let mut int i = 0;
+    while i < self.entries.size do
+      if self.entries.get(i) == key then
+        return self.entries.get(i + 1) == current_revision;
+      fi
+      i = i + 4;
+    done
+    return false;
+  }
+
+  pub mtd (mut self: Journal) drain() -> Array<int> {
+    let Array<int> batch = take! self.entries;
+    self.entries = new Array<int>();
+    return take! batch;
+  }
+end

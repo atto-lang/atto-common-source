@@ -16,6 +16,8 @@ pub fnc check_coordination(): bool {
     coordination.valid_transition(1, 2) &&
     !coordination.valid_transition(2, 3) &&
     !coordination.valid_transition(3, 2) &&
+    !transaction_policy.may_decide_commit(65, 65, false) &&
+    transaction_policy.may_decide_commit(64, 64, false) &&
     !transaction_policy.may_decide_commit(3, 2, false) &&
     transaction_policy.may_decide_commit(3, 3, false) &&
     !transaction_policy.may_decide_commit(3, 3, true) &&

@@ -1,0 +1,33 @@
+// Nominal wire data only. These fields cannot authorize a host operation.
+// This profile admits positive signed identifiers and nonnegative revisions.
+define module coordination_types as
+  define pub struct TransactionId { high: int; low: int; }
+  define pub struct Epoch { value: int; }
+  define pub struct Revision { value: int; }
+  define pub struct LeaseId { authority: int; resource: int; epoch: Epoch; }
+  define pub struct FencingToken {
+    lease: LeaseId;
+    owner_incarnation: int;
+    revision: Revision;
+  }
+
+  pub fnc valid_transaction_id(TransactionId id): bool {
+    return id.high >= 0 && id.low >= 0 && (id.high > 0 || id.low > 0);
+  }
+
+  pub fnc valid_token(FencingToken token): bool {
+    return token.lease.authority > 0 && token.lease.resource > 0 &&
+      token.lease.epoch.value > 0 && token.owner_incarnation > 0 &&
+      token.revision.value >= 0;
+  }
+
+  // A successful comparison still requires an active lease and atomic CAS.
+  pub fnc matches(FencingToken a, FencingToken b): bool {
+    return valid_token(a) && valid_token(b) &&
+      a.lease.authority == b.lease.authority &&
+      a.lease.resource == b.lease.resource &&
+      a.lease.epoch.value == b.lease.epoch.value &&
+      a.owner_incarnation == b.owner_incarnation &&
+      a.revision.value == b.revision.value;
+  }
+end

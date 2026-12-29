@@ -10,7 +10,7 @@ define module transaction_set as
   }
 
   pub mtd (mut self: ParticipantSet) stage(int id, int capacity) -> bool {
-    if id < 0 || self.ids.size >= capacity then return false; fi
+    if id <= 0 || capacity > 64 || self.ids.size >= capacity then return false; fi
     let mut int i = 0;
     while i < self.ids.size do
       if self.ids.get(i) == id then return false; fi

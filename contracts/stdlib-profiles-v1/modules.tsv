@@ -5,6 +5,7 @@ stdlib/alloc/byte_region.atto	alloc	classes,mutable_receivers,exceptions,module_
 stdlib/alloc/code_lease.atto	alloc	classes,mutable_receivers,hot_code_loading	hot_deployment
 stdlib/alloc/env.atto	alloc	-	general
 stdlib/alloc/perf_trace_buffer.atto	alloc	classes,mutable_receivers,collections_closures	general
+stdlib/alloc/point_journal.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/policy/arena_lifecycle.atto	alloc	-	general
 stdlib/alloc/policy/vec.atto	alloc	classes,mutable_receivers,collections_closures	general
 stdlib/alloc/secure.atto	alloc	classes,mutable_receivers,collections_closures	general
@@ -23,6 +24,7 @@ stdlib/core/cell.atto	core	-	general
 stdlib/core/cmp.atto	core	-	general
 stdlib/core/convert.atto	core	int64_exact	general
 stdlib/core/coordination.atto	core	-	general
+stdlib/core/coordination_types.atto	core	-	general
 stdlib/core/deploy_route.atto	core	int64_exact	hot_deployment
 stdlib/core/error.atto	core	-	general
 stdlib/core/fmt.atto	core	-	general
