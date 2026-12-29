@@ -35,5 +35,26 @@ Reserve E_BACKEND_ for the indicated backend. Omit legacy for new codes.
 Only the named backend may resolve its old spelling. When promoting a code,
 coordinate updates to all manifests and keep old snapshots for historical
 interpretation. Never recycle published identities. Review the sorted output
-and test actual producer fixtures before claiming parity. The current version
+and test actual producer fixtures before claiming parity. The initial version
 covers E_ identifiers only. Runtime Error subclasses are a separate domain.
+
+## Multi-diagnostic proposal
+
+The generator now derives severity from E_ (error), W_ (warning), N_ (note),
+H_ (hint) and ICE_ (internal_error). These supersede the original E-only
+restriction. New entries are proposed tooling vocabulary. Only E_ entries
+can participate in checker families. For Rust, legacy.rs provides named
+constants for original backend wire spellings during adoption.
+
+observed.json records candidate tokens from selected sources at pinned
+revisions. The keys identify atto-source.* repositories. Extract using the
+regular expression below. Comments and strings may include examples.
+No entry establishes execution, coverage or equivalence.
+
+    \b(?:E|W|N|H|ICE)_[A-Z0-9_]+\b
+
+atto-compiler-diagnostics-v3 retains v2 fields and validation and allows
+0–128 items in source-reported order. Reject the compilation exactly when
+at least one error or internal_error is present. Each code must match
+its severity. No automated edits are authorized by hints. This profile is
+opt-in for AttoIndex history only.

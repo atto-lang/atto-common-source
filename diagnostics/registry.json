@@ -810,6 +810,54 @@
       "families": [
         "E_WEAK_PROVENANCE"
       ]
+    },
+    {
+      "code": "W_REDUNDANT_VAL_MUT",
+      "title": "val already implies const mut",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "W_UNREACHABLE_ARM",
+      "title": "An earlier arm matches every value handled here",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "N_MOVE_ORIGIN",
+      "title": "Ownership was transferred here",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "N_PREVIOUS_DECLARATION",
+      "title": "Previous declaration is here",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "H_REMOVE_REDUNDANT_MUT",
+      "title": "Remove the redundant mut after val",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "H_BORROW_INSTEAD",
+      "title": "Consider borrowing if ownership transfer is unnecessary",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "ICE_INVALID_IR",
+      "title": "Compiler produced invalid intermediate representation",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "ICE_INVARIANT",
+      "title": "An internal compiler invariant failed",
+      "kind": "Frontend",
+      "families": []
     }
   ]
 }

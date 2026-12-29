@@ -28,6 +28,15 @@ class Catalog(unittest.TestCase):
                 self.ext['definitions'][0].update(change)
                 self.assertRaises(ValueError,self.combine)
 
+    def test_severities(self):
+        defs = self.combine()['definitions']
+        self.assertEqual({d['severity'] for d in defs.values()},
+                         {'error','warning','note','hint','internal_error'})
+        self.ext['definitions'][0].update(code='W_WASM_EXAMPLE',legacy='W_EXAMPLE')
+        self.assertRaises(ValueError,self.combine)
+        self.ext['definitions'][0]['families'] = []
+        self.assertEqual(self.combine()['aliases']['wasm']['W_EXAMPLE'],'W_WASM_EXAMPLE')
+
     def test_duplicate(self):
         self.assertRaises(ValueError,unique,[('x',1),('x',2)])
         self.ext['definitions'] *= 2
