@@ -1,0 +1,39 @@
+# Compiler diagnostic bank v1
+
+Run with Python 3.10+ from the repository root. Supply explicit, reviewed
+backend manifests. Omit both arguments for a shared-only build.
+
+```sh
+python3 diagnostics/test_bank.py
+python3 diagnostics/build.py out java=../atto-source.java/diagnostics/extensions.json rs=../atto-source.rs/diagnostics/extensions.json
+```
+
+The generator emits an offline JSON catalog for AttoIndex and source constants
+for Rust, C++17, Java, C# and TypeScript. Generated constants identify codes.
+Their existence says nothing about which checks a compiler implements.
+
+The shared seed mirrors all 100 entries of atto-borrow-checker.rs
+src/conformance_v1.rs REGISTRY at the recorded source_revision, including
+the constant resolved in src/wire_v1.rs. Retain the checker's classifications.
+Adapter, Budget and ModelLimit never establish a language violation.
+Families are direct acceptable source verdicts, including a self-reference
+for E_PIN_BOUNDARY_TRANSFER. Do not follow them transitively or collapse
+them into aliases. Frontend entries are additional spellings observed in both
+the Java ownership enum and Rust src/check.rs. This inventory does not change
+the language specification or the checker's scoring rules.
+
+Each atto-source.* repository owns diagnostics/extensions.json. Use this shape
+with the full inspected compiler commit as source_revision.
+
+```json
+{"schema":"atto-diagnostic-catalog-v1","owner":"wasm","source_revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","definitions":[
+  {"code":"E_WASM_EXAMPLE","kind":"Backend","title":"Example limitation","families":[],"legacy":"E_EXAMPLE"}
+]}
+```
+
+Reserve E_BACKEND_ for the indicated backend. Omit legacy for new codes.
+Only the named backend may resolve its old spelling. When promoting a code,
+coordinate updates to all manifests and keep old snapshots for historical
+interpretation. Never recycle published identities. Review the sorted output
+and test actual producer fixtures before claiming parity. The current version
+covers E_ identifiers only. Runtime Error subclasses are a separate domain.
