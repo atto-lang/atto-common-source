@@ -1,0 +1,3 @@
+pub fnc main(int members, int votes): int {
+    return votes - (members - votes);
+}
