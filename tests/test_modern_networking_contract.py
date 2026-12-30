@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "contracts" / "modern-networking-v1.json"
-SOURCE = ROOT / "stdlib" / "net" / "http_policy.atto"
+SOURCE = ROOT / "stdlib" / "std" / "net" / "http_policy.atto"
 
 
 def git_blob_sha(raw: bytes) -> str:
@@ -20,7 +20,7 @@ class ModernNetworkingContractTest(unittest.TestCase):
 
     def test_native_atto_pinned_source(self):
         source = self.contract["canonical_source"]
-        self.assertEqual(source["path"], "stdlib/net/http_policy.atto")
+        self.assertEqual(source["path"], "stdlib/std/net/http_policy.atto")
         self.assertEqual(source["source_extension"], ".atto")
         self.assertEqual(source["scope"], "PURE_POLICY_ONLY")
         self.assertEqual(git_blob_sha(self.data), source["git_blob_sha"])

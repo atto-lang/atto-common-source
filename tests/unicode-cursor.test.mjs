@@ -5,9 +5,9 @@ const source=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url)
 const js=source.replace('return value / 64;', 'return Math.trunc(value / 64);')
  .replace(/^\/\/.*$/gm,'')
  .replace(/pub fnc (\w+)\(([^)]*)\) -> (?:int|bool) \{/g,(_,n,args)=>'function '+n+'('+args.replace(/\bint /g,'')+') {')
- .replace(/if (.*?) then return (.*?); fi/g,'if ($1) { return $2; }')
- .replace(/if (.*?) then/g,'if ($1) {').replace(/\bfi\b/g,'}');
-assert.doesNotMatch(js,/\b(?:pub|fnc|then|fi|new|import)\b/);
+ .replace(/if (.*?) do return (.*?); fi/g,'if ($1) { return $2; }')
+ .replace(/if (.*?) do/g,'if ($1) {').replace(/\bfi\b/g,'}');
+assert.doesNotMatch(js,/\b(?:pub|fnc|then|do|fi|new|import)\b/);
 const {utf8_view_extent:view,utf8_cursor_probe:probe,utf8_cursor_width:width,utf8_cursor_advance:advance}=Function(js+';return {utf8_view_extent,utf8_cursor_probe,utf8_cursor_width,utf8_cursor_advance};')();
 const limit=2**32;
 test('nested allocation extent oracle across small domain and widened boundary',()=>{

@@ -5,9 +5,9 @@ const source=readFileSync(new URL('../stdlib/core/unicode.atto',import.meta.url)
 // Host translation restricted to checked scalar source. Not guest lowering.
 const js=source.replace('return value / 64;', 'return Math.trunc(value / 64);').replace(/^\/\/.*$/gm,'')
  .replace(/pub fnc (\w+)\(([^)]*)\) -> (?:int|bool) \{/g,(_,n,args)=>'function '+n+'('+args.replace(/\bint /g,'')+') {')
- .replace(/if (.*?) then return (.*?); fi/g,'if ($1) { return $2; }')
- .replace(/if (.*?) then/g,'if ($1) {').replace(/\bfi\b/g,'}');
-assert.doesNotMatch(js,/\b(?:pub|fnc|then|fi|new|import)\b/);
+ .replace(/if (.*?) do return (.*?); fi/g,'if ($1) { return $2; }')
+ .replace(/if (.*?) do/g,'if ($1) {').replace(/\bfi\b/g,'}');
+assert.doesNotMatch(js,/\b(?:pub|fnc|then|do|fi|new|import)\b/);
 const {utf8_scalar_width:width,utf8_scalar_octet:octet,utf8_scalar_decode:decode}=Function(js+';return {utf8_scalar_width,utf8_scalar_octet,utf8_scalar_decode};')();
 const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 const staged=b=>decode(b.length,b[0]??-1,b[1]??-1,b[2]??-1,b[3]??-1);

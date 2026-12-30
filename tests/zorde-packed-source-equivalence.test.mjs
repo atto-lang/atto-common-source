@@ -15,9 +15,9 @@ function translate(source,names) {
   const js=source.replace(/^\s*\/\/.*$/gm,'')
     .replace(/(?:pub )?fnc (\w+)\(([^)]*)\) -> (?:int|bool) \{/g,(_,n,args)=>
       'function '+n+'('+args.replace(/\b(?:int|bool) /g,'')+') {')
-    .replace(/if (.*?) then return (.*?); fi/g,'if ($1) { return $2; }')
-    .replace(/if (.*?) then/g,'if ($1) {').replace(/\bfi\b/g,'}');
-  assert.doesNotMatch(js,/\b(?:pub|fnc|then|fi|new|import|eval|require|process|globalThis)\b/);
+    .replace(/if (.*?) do return (.*?); fi/g,'if ($1) { return $2; }')
+    .replace(/if (.*?) do/g,'if ($1) {').replace(/\bfi\b/g,'}');
+  assert.doesNotMatch(js,/\b(?:pub|fnc|then|do|fi|new|import|eval|require|process|globalThis)\b/);
   return Function(js+';return {'+names.join(',')+'};')();
 }
 function load() {

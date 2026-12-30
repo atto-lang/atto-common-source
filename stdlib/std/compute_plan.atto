@@ -5,7 +5,7 @@ define module compute_plan as
   // Use all bits for a cold run. A warm run requires validated clean results.
   pub fnc waves(borrow Array<int> rows, int changed): Result<Array<int>, String> {
     let int dirty = graph_walk.affected(rows, changed);
-    if dirty < 0 then return Err("invalid graph or changes"); fi
+    if dirty < 0 do return Err("invalid graph or changes"); fi
     let int all_bits = (1 <<< rows.size) - 1;
     let mut int finished = 0;
     let mut Array<int> plan = new Array<int>();
@@ -14,12 +14,12 @@ define module compute_plan as
       for (let int i = 0; i < rows.size; i = i + 1) {
         let int bit = 1 <<< i;
         let int inputs = rows.get(i);
-        if (finished & bit) == 0 && (finished & inputs) == inputs then
+        if (finished & bit) == 0 && (finished & inputs) == inputs do
           ready = ready | bit;
         fi
       }
-      if ready == 0 then return Err("dependency cycle"); fi
-      if (ready & dirty) != 0 then plan.add(ready & dirty); fi
+      if ready == 0 do return Err("dependency cycle"); fi
+      if (ready & dirty) != 0 do plan.add(ready & dirty); fi
       finished = finished | ready;
     done
     return Ok(take! plan);

@@ -551,12 +551,12 @@ const cases = [
 ];
 const sha = x => createHash('sha256').update(x).digest('hex');
 function guest(core, negativeControl) {
-  const out = [core, 'fnc scalar_increment(int state) -> int { if state == 0 then return 1; fi return 0; }'];
+  const out = [core, 'fnc scalar_increment(int state) -> int { if state == 0 do return 1; fi return 0; }'];
   for (const [i,c] of cases.entries()) {
     const {bytes,min,max,p,status}=c;
     out.push('fnc case_'+i+'() -> int {');
     out.push('  const pre = zorde_string_preflight('+[min,max,p,bytes.length,65536].join(',')+');');
-    out.push('  if pre != 0 then return pre; fi');
+    out.push('  if pre != 0 do return pre; fi');
     out.push('  const state0 = 0;');
     const terms=['0'], ascii=['true'];
     for (const [j,b] of bytes.entries()) {
@@ -569,7 +569,7 @@ function guest(core, negativeControl) {
   out.push('pub fnc main() -> int {');
   for (const [i,c] of cases.entries()) {
     const expected=negativeControl && i===0 ? (c.status+1)%8 : c.status;
-    out.push('  if case_'+i+'() != '+expected+' then return '+(i+1)+'; fi');
+    out.push('  if case_'+i+'() != '+expected+' do return '+(i+1)+'; fi');
   }
   const checks=[
     ['zorde_string_preflight(0,65537,1,65536,65536)',0],
@@ -581,7 +581,7 @@ function guest(core, negativeControl) {
     ['utf8_step(0,256)',-1],
   ];
   for(const [i,[expr,expected]] of checks.entries())
-    out.push('  if '+expr+' != '+expected+' then return '+(cases.length+i+1)+'; fi');
+    out.push('  if '+expr+' != '+expected+' do return '+(cases.length+i+1)+'; fi');
   out.push('  return 0;','}');
   return out.join('\n')+'\n';
 }
@@ -596,9 +596,9 @@ function compactGuest(core, negativeControl) {
   assert.ok(start>=0 && main>start);
   const prefix=original.slice(0,start);
   const lines=[prefix.trimEnd(),
-    'fnc compact_count(int n, int state, int octet) -> int { if n == 0 then return 0; fi const next = utf8_step(state, octet); return scalar_increment(next) + compact_count(n - 1, next, octet); }',
-    'fnc compact_state(int n, int state, int octet) -> int { if n == 0 then return state; fi return compact_state(n - 1, utf8_step(state, octet), octet); }',
-    'fnc compact_ascii(int n, int p, int octet) -> bool { if n == 0 then return true; fi return zorde_ascii_octet(p, octet) && compact_ascii(n - 1, p, octet); }'];
+    'fnc compact_count(int n, int state, int octet) -> int { if n == 0 do return 0; fi const next = utf8_step(state, octet); return scalar_increment(next) + compact_count(n - 1, next, octet); }',
+    'fnc compact_state(int n, int state, int octet) -> int { if n == 0 do return state; fi return compact_state(n - 1, utf8_step(state, octet), octet); }',
+    'fnc compact_ascii(int n, int p, int octet) -> bool { if n == 0 do return true; fi return zorde_ascii_octet(p, octet) && compact_ascii(n - 1, p, octet); }'];
   let rewritten=0;
   for(const [i,c] of cases.entries()) {
     const begin=original.indexOf('fnc case_'+i+'()',start);
@@ -609,7 +609,7 @@ function compactGuest(core, negativeControl) {
       const n=bytes.length, b=bytes[0];
       lines.push('fnc case_'+i+'() -> int {',
         '  const pre = zorde_string_preflight('+[min,max,p,n,65536].join(',')+');',
-        '  if pre != 0 then return pre; fi',
+        '  if pre != 0 do return pre; fi',
         '  return zorde_string_finish('+[min,max,'compact_count('+n+',0,'+b+')','compact_state('+n+',0,'+b+')','compact_ascii('+n+','+p+','+b+')'].join(', ')+');','}');
       rewritten++;
     } else lines.push(original.slice(begin,end).trimEnd());
@@ -625,7 +625,7 @@ function compactGuest(core, negativeControl) {
   }
   lines.push('pub fnc main() -> int {');
   for(const [i,name] of groups.entries()) {
-    lines.push('  const group'+i+' = '+name+'();','  if group'+i+' != 0 then return group'+i+'; fi');
+    lines.push('  const group'+i+' = '+name+'();','  if group'+i+' != 0 do return group'+i+'; fi');
   }
   lines.push('  return 0;','}');
   return lines.join('\n')+'\n';
@@ -634,7 +634,7 @@ function compactGuest(core, negativeControl) {
 // recursion or large per-function local arrays. The original source remains
 // the authoritative identical-source gate. All byte inputs come from cases.
 function boundedCore(unicode,zorde) {
-  const marker='  if state == 0 then\n', end='\n  fi\n';
+  const marker='  if state == 0 do\n', end='\n  fi\n';
   const i=unicode.indexOf(marker), j=unicode.indexOf(end,i);
   assert.ok(i>=0 && j>i && unicode.endsWith('}\n'));
   const lead=unicode.slice(i+marker.length,j).replace(/^  /gm,'');
@@ -644,7 +644,7 @@ function boundedCore(unicode,zorde) {
     'fnc utf8_lead(int octet) -> int {',lead,'}',
     'fnc utf8_continue(int state, int octet) -> int {',tail.trimEnd(),'}',
     unicode.slice(0,i).trimEnd(),
-    '  if state == 0 then return utf8_lead(octet); fi',
+    '  if state == 0 do return utf8_lead(octet); fi',
     '  return utf8_continue(state, octet);','}',zorde.trimEnd()
   ];
   return split.join('\n')+'\n';
@@ -661,12 +661,12 @@ function boundedGuests(unicode,zorde) {
   // Quotient is only defined on [0,800): the fixture count is <=33.
   // Avoid cross-backend differences in the type/result of '/'.
   const helpers=[
-    'fnc scan_minor(int p) -> int { if p >= 140 then return 7; fi if p >= 120 then return 6; fi if p >= 100 then return 5; fi if p >= 80 then return 4; fi if p >= 60 then return 3; fi if p >= 40 then return 2; fi if p >= 20 then return 1; fi return 0; }',
-    'fnc scan_quotient(int p) -> int { if p >= 640 then return 32 + scan_minor(p - 640); fi if p >= 480 then return 24 + scan_minor(p - 480); fi if p >= 320 then return 16 + scan_minor(p - 320); fi if p >= 160 then return 8 + scan_minor(p - 160); fi return scan_minor(p); }',
-    'fnc scan_state(int packed) -> int { const low = packed - (scan_quotient(packed)) * 20; if low >= 10 then return low - 11; fi return low - 1; }',
+    'fnc scan_minor(int p) -> int { if p >= 140 do return 7; fi if p >= 120 do return 6; fi if p >= 100 do return 5; fi if p >= 80 do return 4; fi if p >= 60 do return 3; fi if p >= 40 do return 2; fi if p >= 20 do return 1; fi return 0; }',
+    'fnc scan_quotient(int p) -> int { if p >= 640 do return 32 + scan_minor(p - 640); fi if p >= 480 do return 24 + scan_minor(p - 480); fi if p >= 320 do return 16 + scan_minor(p - 320); fi if p >= 160 do return 8 + scan_minor(p - 160); fi return scan_minor(p); }',
+    'fnc scan_state(int packed) -> int { const low = packed - (scan_quotient(packed)) * 20; if low >= 10 do return low - 11; fi return low - 1; }',
     'fnc scan_ascii(int packed) -> bool { return packed - (scan_quotient(packed)) * 20 < 10; }',
-    'fnc scan_encode(int count, int state, bool ascii_ok) -> int { if ascii_ok then return count * 20 + state + 1; fi return count * 20 + state + 11; }',
-    'fnc scan_count(int count, int state) -> int { if state == 0 then return count + 1; fi return count; }',
+    'fnc scan_encode(int count, int state, bool ascii_ok) -> int { if ascii_ok do return count * 20 + state + 1; fi return count * 20 + state + 11; }',
+    'fnc scan_count(int count, int state) -> int { if state == 0 do return count + 1; fi return count; }',
     'fnc scan_step(int packed, int policy, int octet) -> int { const state = utf8_step(scan_state(packed), octet); return scan_encode(scan_count(scan_quotient(packed), state), state, scan_ascii(packed) && zorde_ascii_octet(policy, octet)); }',
     'fnc scan_four(int packed, int p, int a, int b, int c, int d) -> int { return scan_step(scan_step(scan_step(scan_step(packed,p,a),p,b),p,c),p,d); }'
   ];
@@ -693,12 +693,12 @@ function boundedGuests(unicode,zorde) {
     const body=[
       'fnc case_test() -> int {',
       '  const pre = zorde_string_preflight('+[min,max,p,bytes.length,65536].join(',')+');',
-      '  if pre != 0 then return pre; fi',
+      '  if pre != 0 do return pre; fi',
       ...checkpoints,
       '  const packed = '+packed+';',
       '  return zorde_string_finish('+[min,max,'scan_quotient(packed)','scan_state(packed)','scan_ascii(packed)'].join(', ')+');',
       '}',
-      'pub fnc main() -> int { if case_test() != '+expected+' then return '+(i+1)+'; fi return 0; }'
+      'pub fnc main() -> int { if case_test() != '+expected+' do return '+(i+1)+'; fi return 0; }'
     ].join('\n')+'\n';
     output.push({name:negative?'negative-control':'case-'+String(i).padStart(2,'0'),expected:negative?i+1:0,source:core+body});
   }

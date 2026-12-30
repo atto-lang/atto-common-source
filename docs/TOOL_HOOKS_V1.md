@@ -1,4 +1,4 @@
-# Atto tool hooks v1: what every compiler must instrument
+. A body the compiler synthesized (such as a lifted lambda) has a name starting with `$`, for example `$lambda_0/2`, which no source name can use# Atto tool hooks v1: what every compiler must instrument
 
 **Status:** normative contract (v1). It doesn't certify any backend; each backend declares its support in a capability manifest, and the checker validates its real outputs.
 **Machine-readable authority:** [`contracts/v1/tool-hooks-v1.json`](../contracts/v1/tool-hooks-v1.json).
@@ -171,14 +171,15 @@ L2 for a tool counts only hooks whose status for that tool is `supported`.
 
 `atto-hooks-conform` checks L1 and L2 mechanically. L3 needs executed evidence (a corpus run) and is reported as `NOT_EXECUTED` until supplied.
 
-### Backend status (2026-12-25)
+### Backend status (2026-12-26)
 
 Levels come from each backend's real `--instrument-capabilities` output, checked by `atto-hooks-conform capabilities`. Fixtures are in `tools/atto-hooks-conform/tests/fixtures/`.
 
 | backend | index | coverage | profiler | debugger | tracer | notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| atto-source.rs | aot L2 | aot L1 | L0 | L0 | L0 | Manifest on #897 (open draft). Coverage refuses throw/raise/trap/catch/defer/recover/finally programs, so the error.\* and cleanup.\* coverage hooks are never emitted. |
+| atto-source.rs | aot L2 | aot L2 | L0 | L0 | L0 | Manifest on #897 (open draft, based on the main repair #2295). Coverage instruments synchronous and actor programs, including throw/raise/trap/catch/defer/recover/finally. Each actor instance has its own counters, which the host adds up. Programs with generators or tasks are refused with E_COVERAGE_UNSUPPORTED. |
 | atto-source.java | aot L1 | L0 | L0 | L0 | L0 | Merged #3937. Exact keys but position-free facts (`precision: none`); top-level non-actor `fnc` only. |
-| atto-source.llvm, atto-source.net | – | – | – | – | – | No manifest yet. |
+| atto-source.llvm | aot L1 | L0 | L0 | L0 | L0 | Merged #2507. Closed root scalar callables only. Position-free function and call keys; no statement sites or guards. |
+| atto-source.net | aot L1 | L0 | L0 | L0 | L0 | Merged #1272. Closed scalar profile only. Position-free function and call keys; no statement sites or guards. |
 
 No backend emits `jit` hooks yet. For Java, a Truffle instrument keyed by the same site keys is the expected route. Keys must be scoped per code unit, so a hot-upgraded actor attributes to its new unit.

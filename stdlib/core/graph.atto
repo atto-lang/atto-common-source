@@ -1,7 +1,7 @@
 // Dense snapshot-local slots. Bits 62 and 63 stay reserved on signed i64.
 define module graph as
   pub fnc valid_mask(int count, int bits): bool {
-    if count < 0 || count > 62 || bits < 0 then return false; fi
+    if count < 0 || count > 62 || bits < 0 do return false; fi
     return bits < (1 <<< count);
   }
 
