@@ -6,23 +6,36 @@ import {compareCanonicalStdlibBytes as compare} from '../src/canonical-stdlib-by
 const manifest=JSON.parse(readFileSync(new URL('../contracts/canonical-stdlib-v1.json',import.meta.url)));
 const filename='stdlib/core/identity.atto';
 const source=readFileSync(new URL('../stdlib/core/identity.atto',import.meta.url));
-const targetNames=['java','llvm','net','wasm','forge'];
-const canonical=()=>({[filename]:Buffer.from(source)});
-const replicas=()=>Object.fromEntries(targetNames.map(b=>[b,{[filename]:Buffer.from(source)}]));
+const targetNames=["atto","cranelift","forge","hdl","java","js","llvm","net","realtime","rs","wasm"];
+const canonical=()=>Object.fromEntries(manifest.sources.map(s=>[s.path,readFileSync(new URL('../'+s.path,import.meta.url))]));
+const replicas=()=>Object.fromEntries(targetNames.map(b=>[b,canonical()]));
 const denied=f=>assert.throws(f,/E_STDLIB_/);
 
-test('one canonical .atto module is pinned to exact bytes, not a .ores alias',()=>{
+test('nine canonical .atto modules are SHA-pinned, never a .ores alias',()=>{
  assert.equal(manifest.status,'CANDIDATE_NOT_COMPILED');
  assert.equal(manifest.sourcePolicy,'CANONICAL_ATTO_BYTES_ONLY');
- assert.equal(manifest.sources.length,1);
- assert.equal(manifest.sources[0].path,filename);
+ assert.deepEqual(manifest.sources.map(s=>s.path),[
+   'stdlib/alloc/byte_region.atto','stdlib/core/borrow_ranges.atto',
+   'stdlib/core/byte_bounds.atto',
+   'stdlib/core/identity.atto','stdlib/core/measure.atto','stdlib/core/size_math.atto','stdlib/core/u32_endian.atto',
+   'stdlib/std/buffer.atto','stdlib/std/byte_ops.atto'
+ ]);
+ const bounds=readFileSync(new URL('../stdlib/core/byte_bounds.atto',import.meta.url));
+ assert.equal(bounds.byteLength,718);
+ assert.equal(createHash('sha256').update(bounds).digest('hex'),'a6bfcafbba814ff6d28a84147f5300b18d3d47b04f93bc95501829a0d5368a8f');
+ const endian=readFileSync(new URL('../stdlib/core/u32_endian.atto',import.meta.url));
+ assert.equal(endian.byteLength,944);
+ assert.equal(createHash('sha256').update(endian).digest('hex'), '68c318400ae3d94689ae81d0fd6bf0e29f54990def2ddd859732a2fd9825090c');
+ const bufferSource=readFileSync(new URL('../stdlib/std/buffer.atto',import.meta.url));
+ assert.equal(bufferSource.byteLength,4854);
+ assert.equal(createHash('sha256').update(bufferSource).digest('hex'),'0295dd69953268f345debd21c2dee94108365fac083b11d44fba01f1901f43a5');
  assert.equal(source.byteLength,55);
- assert.equal(manifest.sources[0].sha256,'bed9da0b8cc8c9bee0e6e7fe302df1a1b2734699fd220f59af8a52ac67c18688');
+ assert.equal(manifest.sources.find(s=>s.path===filename).sha256,'bed9da0b8cc8c9bee0e6e7fe302df1a1b2734699fd220f59af8a52ac67c18688');
  assert.equal(readFileSync(new URL('../stdlib/core/identity.atto',import.meta.url),'utf8'),
   'pub fnc identity(int value) -> int {\n  return value;\n}\n');
 });
 
-test('all five supplied backend copies are byte-identical without any compiler claim',()=>{
+test('all eleven supplied backend copies are byte-identical without any compiler claim',()=>{
  const res=compare(manifest,canonical(),replicas());
  assert.equal(res.sourceByteIdentical,true);
  assert.equal(res.evidence,'SUPPLIED_BYTES_ONLY');
@@ -56,7 +69,7 @@ test('bad UTF-8, source BOM and missing trailing newline cannot masquerade as ca
    denied(()=>compare(manifest,c,replicas()));
  }
 });
-test('false evidence labels and unsafe source paths cannot claim five-backend execution',()=>{
+test('false evidence labels and unsafe source paths cannot claim eleven-backend execution',()=>{
  for(const mutate of [
    m=>m.targets[0].execution='PASS',
    m=>m.targets.pop(),
@@ -70,9 +83,20 @@ test('false evidence labels and unsafe source paths cannot claim five-backend ex
 test('matching BOM bytes and corresponding manifest hash still fail closed',()=>{
  const bom=Buffer.from('\ufeff'+source.toString('utf8'),'utf8');
  const m=structuredClone(manifest);
- m.sources[0].bytes=bom.byteLength;
- m.sources[0].sha256=createHash('sha256').update(bom).digest('hex');
- const c={[filename]:Buffer.from(bom)};
- const replicasWithBom=Object.fromEntries(targetNames.map(b=>[b,{[filename]:Buffer.from(bom)}]));
+ m.sources.find(s=>s.path===filename).bytes=bom.byteLength;
+ m.sources.find(s=>s.path===filename).sha256=createHash('sha256').update(bom).digest('hex');
+ const c=canonical(); c[filename]=Buffer.from(bom);
+ const replicasWithBom=replicas();
+ for(const b of targetNames) replicasWithBom[b][filename]=Buffer.from(bom);
  denied(()=>compare(m,c,replicasWithBom));
+});
+
+test('portable library statements use do and explicit set arrows', async () => {
+  const {readdirSync} = await import('node:fs');
+  const root = new URL('../stdlib/', import.meta.url);
+  for (const file of readdirSync(root, {recursive:true}).filter(f=>f.endsWith('.atto'))) {
+    const code = readFileSync(new URL(file,root),'utf8').replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g,' ');
+    assert.doesNotMatch(code, /(?:^|[;{}]|\b(?:do|else)\b)\s*[a-zA-Z_]\w*\s*(?:=(?![=>])|[-+*/]=)/m, file);
+    assert.doesNotMatch(code, /(?:^|[;{}]|\belse\b)\s*(?:if|elif|unless|ifnot)\b[^;{}]*?\bthen\b/m, file);
+  }
 });

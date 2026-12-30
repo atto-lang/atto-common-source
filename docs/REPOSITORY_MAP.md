@@ -2,13 +2,15 @@
 
 Internal cross-repository routing index, audited **2026-11-08**. This directory lives in a private repository because it names repositories that may not be public. Do not copy this complete inventory into the public `.github` profile or marketing site.
 
-The table states the **intended owner** of work, not whether code exists or the feature is complete. Each repository's root README defines its own inclusion/exclusion and security boundaries. Issue/PR changes should link to the proper owner, not fork normative contracts across backends.
+The table states the **intended owner** of work, not whether code exists or the feature is complete.
+
+**Historical snapshot boundary (2026-11-30 audit):** the 68-row map and its pinned governance manifest describe the 2026-11-08 inventory, not current exhaustive coverage. In particular, the current source family also includes the Atto-authored compiler `atto-source.atto`, whose external Stage-0 bootstrap is not a self-hosting or independent compiler parity proof. The [dated 11-source inventory](https://github.com/atto-lang/atto-compilers-parity-testing/blob/main/contracts/v1/atto-backend-inventory-v1.json) is a separate snapshot. Treat its historical Wasm label as inventory metadata, not an independent compiler claim; the current Wasm repository documents delegated Rust compiler artifacts. Do not use the fixed 68-row validator as proof of live organization completeness. Any refreshed inventory must verify repository identities and visibility and preserve the privacy boundary. Each repository's root README defines its own inclusion/exclusion and security boundaries. Issue/PR changes should link to the proper owner, not fork normative contracts across backends.
 
 ## Routing principles
 
 1. Canonical AttoLang source/library semantics use `.atto`; preserve legacy Oreslang repository, CLI and `.ores` compatibility explicitly.
 2. `atto-spec` defines semantics, `atto-common-source` shares portable contracts, each `atto-source.*` owns its backend, and conformance repos own execution evidence rather than implementations.
-3. `atto-playground` owns the static deployed compiler asset; `atto-source.rs` owns the Rust-authored compiler built *to* WebAssembly; `atto-source.wasm` owns guest Wasm/ABI backend contracts; `atto-source.js` owns JS lowering. **Wasmtime is native/server-side, not the browser runtime.**
+3. `atto-playground` owns the static deployed compiler asset; `atto-source.rs` owns the Rust-authored compiler built *to* WebAssembly; `atto-runtime.wasm` owns guest Wasm/ABI backend contracts; `atto-source.js` owns JS lowering. **Wasmtime is native/server-side, not the browser runtime.**
 4. Shared portable libraries do not depend on commercial `atto-co` hosting; demo repos do not silently become production services. Device/platform repos express explicit host capabilities, not a new language dialect.
 5. All feature claims require exact SHA/tree, target, toolchain, nonzero executed guest tests, negative controls and statuses. `steps=[]`, compilation-only checks, and source-free canaries are not guest execution.
 
@@ -35,7 +37,7 @@ The table states the **intended owner** of work, not whether code exists or the 
 | [`atto-source.llvm`](https://github.com/atto-lang/atto-source.llvm) | LLVM native lowering, actor/tenant memory and target code generation |
 | [`atto-source.net`](https://github.com/atto-lang/atto-source.net) | .NET/CIL and NativeAOT compilation and runtime |
 | [`atto-source.rs`](https://github.com/atto-lang/atto-source.rs) | Rust-authored compiler; Rust-to-Wasm browser compiler artifact |
-| [`atto-source.wasm`](https://github.com/atto-lang/atto-source.wasm) | Wasm backend, guest/host ABI, actor runtime contracts |
+| [`atto-runtime.wasm`](https://github.com/atto-lang/atto-runtime.wasm) | Wasm backend, guest/host ABI, actor runtime contracts |
 | [`atto-source.js`](https://github.com/atto-lang/atto-source.js) | AttoLang-to-JavaScript transpiler and worker runtime |
 | [`atto-source.forge`](https://github.com/atto-lang/atto-source.forge) | Independent Forge compiler/runtime JIT/AOT experiments |
 | [`atto-source.cranelift`](https://github.com/atto-lang/atto-source.cranelift) | Cranelift code generation and independent native runtime tests |

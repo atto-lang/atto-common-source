@@ -1,0 +1,8 @@
+// AsyncComputed publication filter inside the owner's serialized turn.
+// The hosted adapter owns cancellation and terminal registration cleanup.
+pub fnc reactive_current_completion(int current, int completed, bool closed, bool cancelled): bool {
+    if closed then return false; fi
+    if cancelled then return false; fi
+    if current < 0 then return false; fi
+    return completed eq current;
+}
