@@ -11,9 +11,9 @@ pub fnc count_selected(selection_mask.SelectionMask selection) -> int throws Err
       throw BufferBoundsError("invalid selection count state");
     fi
     if selection.selected(visited) do
-      set selected = selected + 1;
+      set selected <- selected + 1;
     fi
-    set visited = visited + 1;
+    set visited <- visited + 1;
   done
   return selected;
 }
