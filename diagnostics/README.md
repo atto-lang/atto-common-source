@@ -79,3 +79,18 @@ frontend outcomes and catalog resolution only. They do not execute guests.
 The two compiler files embed a subset of diagnostics.mjs for standalone
 use. Select the E_REMOVED_RT_FAIL and E_BANG_KEYWORD_WHITESPACE lines and
 remove the export prefix when refreshing.
+
+## Native v3 parity
+
+With trusted compiler checkouts and a built AttoIndex, run
+
+```sh
+node diagnostics/native-parity.mjs ../atto-source.js ../atto-source.hdl ../atto-index.rs/target/debug/atto-index \
+  "$(git -C ../atto-source.js rev-parse HEAD)" "$(git -C ../atto-source.hdl rev-parse HEAD)"
+```
+
+The compiler commands produce the reports. The test checks their source
+hashes, declared identities, outcomes and code-specific positions with
+CRLF and a supplementary Unicode character. It then checks catalog audit,
+import and per-backend history, including an unregistered-code mutation.
+Run on reviewed clean trees. A revision string alone does not attest a build.
