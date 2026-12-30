@@ -1,5 +1,5 @@
 // Standalone reference emitters for the scalar profile. Input is ASCII on stdin.
-#include "typed.hpp"
+#include "scalar_targets.hpp"
 #include <iostream>
 
 using atto::state_machine_v1::TypedProgram;
@@ -90,6 +90,8 @@ int main(int argc,char** argv) try {
   const std::string_view target(argv[1]);
   if (target == "llvm") std::cout << llvm_ir(ir);
   else if (target == "wasm") std::cout << wasm(ir);
+  else if (target=="projection" || target=="c" || target=="java" || target=="net" || target=="rust")
+    std::cout << atto::state_machine_v1::scalar_target(ir,target);
   else return 2;
   return std::cout.flush() ? 0 : 2;
 } catch (const std::exception& e) {

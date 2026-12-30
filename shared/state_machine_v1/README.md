@@ -189,3 +189,33 @@ indices. The checker specializes one straight-line continuation per incoming
 path, bounded by 256 owners per path. Every path must still settle at a
 terminal projection. This subset has one live owner and one join per main.
 It does not merge arbitrary graphs or guarded transition results.
+
+### Scalar target execution
+
+Build the standalone checked emitter and select one target per run.
+
+```sh
+g++ -std=c++20 -Wall -Wextra -Werror portable.cpp -o emit
+python3 -O portable_test.py ./emit
+for target in c java net rust; do
+  python3 -O target_test.py "$target" ./emit "$target" || exit 1
+done
+```
+
+The second runner takes a target and an explicit compiler command. It sends
+one ASCII guest on stdin. Success must emit only a translation unit with
+entry and signed 64-bit arguments. Semantic rejection requires exit 1, no
+output and the expected diagnostic with an in-range byte offset. Missing
+tools fail the run. C uses C11 and UBSan, Java uses the JDK compiler and JVM
+verification, net uses C# and Mono, and Rust uses rustc. The JS adapter
+expects an ES module with a named entry export and BigInt values. Cases are
+batched under unique names for host compilation. These tests qualify only
+the selected command. They cannot certify a separate compiler or Native AOT.
+
+The projection command is a build-time interface for scalar code generators.
+After checking the complete program it emits one LF-terminated ASCII line
+such as `atto.scalar.projection.v1 3 p0 p2 z1`. Arity is 1 through 4.
+Each pN pushes parameter N. Each zN pops the nonzero and then zero values,
+selecting the latter when argument N equals zero. A maximum of 127 operations
+must leave exactly one result. Slots are zero-based. This erased representation
+does not carry capabilities and must never authorize an actor operation.
