@@ -196,6 +196,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/counter_math.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/deploy_route.atto",
       "layer": "core",
       "imports": [],
@@ -814,6 +823,18 @@
       "imports": [],
       "capabilities": [
         "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/sharded_counter.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/core/counter_math.atto"
+      ],
+      "capabilities": [
+        "allocator",
+        "host.scheduler"
       ],
       "execution": "NOT_EXECUTED"
     },

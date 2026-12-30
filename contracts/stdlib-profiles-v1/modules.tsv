@@ -21,6 +21,7 @@ stdlib/core/byte_budget.atto	core	-	general
 stdlib/core/cell.atto	core	-	general
 stdlib/core/cmp.atto	core	-	general
 stdlib/core/convert.atto	core	int64_exact	general
+stdlib/core/counter_math.atto	core	int64_exact	general
 stdlib/core/deploy_route.atto	core	int64_exact	hot_deployment
 stdlib/core/error.atto	core	-	general
 stdlib/core/fmt.atto	core	-	general
@@ -88,6 +89,7 @@ stdlib/std/perf.atto	std	-	general
 stdlib/std/policy/io.atto	std	classes,mutable_receivers,collections_closures	general
 stdlib/std/quic.atto	std	int64_exact	general
 stdlib/std/reflect.atto	std	classes,mutable_receivers,collections_closures	general
+stdlib/std/sharded_counter.atto	std	module_imports,int64_exact	general
 stdlib/std/stream_watermarks.atto	std	-	general
 stdlib/std/test_assert.atto	std	classes	general
 stdlib/std/thread.atto	std	-	general
