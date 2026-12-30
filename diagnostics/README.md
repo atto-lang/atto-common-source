@@ -107,3 +107,29 @@ The check reports the first file and line of each missing literal. It scans
 whole words including comments and test fixtures in those files. Dynamic
 codes and files outside the inventory need separate review. Pair this check
 with AttoIndex diagnostics audit on actual reports.
+
+## Negative lexical matrix
+
+    python3 diagnostics/negative_gate.py ../atto-index.rs/target/debug/atto-index \
+      --reporter js ../atto-source.js/bin/diagnostics-v3.mjs "$JS_REVISION" \
+      --reporter rs ../atto-source.rs/target/debug/attoc "$RUST_REVISION" \
+      --full --selected-only
+
+Supply a trusted tool path and its independent 40-character revision per
+profile. Use the v3 Node scripts for js and hdl, the scalar v3 executable
+for forge, attoc for rs, the frontend diagnostics_v3 example for llvm-browser
+and llvm-isolated, the native Lexer probe executable for llvm-lexer,
+and a compiled LexerDiagnosticsV4 class directory for
+java-lexer. The runner does not authenticate the executable or revision.
+
+Default smoke mode checks ten lexical errors. Full mode varies leading
+and trailing trivia to generate 1,000 distinct source strings across two
+codes. The runner checks rejection, identity, catalog membership and files
+left in a fresh working directory. It cannot detect writes outside that
+directory or exercise guest execution. Run only trusted reporters.
+
+The default exit is nonzero until all profiles are implemented and pass
+the full matrix. Use --selected-only for a local or per-profile check.
+Missing profiles remain not_run. Java compiler, native LLVM, .NET and
+Cranelift qualification are pending. Passing a lexical probe alone never
+certifies a complete compiler.
