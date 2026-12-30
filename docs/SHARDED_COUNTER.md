@@ -12,7 +12,7 @@ pub async fnc main(): void {
   };
   sharded_counter.add_int(requests, 1);
   await worker;
-  if sharded_counter.resize_int(requests, 1) then
+  if sharded_counter.resize_int(requests, 1) do
     stdio.stdout.write(sharded_counter.value_int(requests));
   fi
   return;
