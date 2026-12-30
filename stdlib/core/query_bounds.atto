@@ -8,7 +8,7 @@ pub fnc query_count_can_advance(int selected, int visited, int count) -> bool {
 }
 
 pub fnc query_flag(bool selected) -> int {
-  if selected then return 1; fi
+  if selected do return 1; fi
   return 0;
 }
 

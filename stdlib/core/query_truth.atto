@@ -6,28 +6,28 @@ pub fnc query_truth_valid(int value) -> bool {
 }
 
 pub fnc query_truth_and(int left, int right) -> int {
-  if !query_truth_valid(left) || !query_truth_valid(right) then return -1; fi
-  if left == 0 || right == 0 then return 0; fi
-  if left == 1 && right == 1 then return 1; fi
+  if !query_truth_valid(left) || !query_truth_valid(right) do return -1; fi
+  if left == 0 || right == 0 do return 0; fi
+  if left == 1 && right == 1 do return 1; fi
   return 2;
 }
 
 pub fnc query_truth_or(int left, int right) -> int {
-  if !query_truth_valid(left) || !query_truth_valid(right) then return -1; fi
-  if left == 1 || right == 1 then return 1; fi
-  if left == 0 && right == 0 then return 0; fi
+  if !query_truth_valid(left) || !query_truth_valid(right) do return -1; fi
+  if left == 1 || right == 1 do return 1; fi
+  if left == 0 && right == 0 do return 0; fi
   return 2;
 }
 
 pub fnc query_truth_not(int value) -> int {
-  if !query_truth_valid(value) then return -1; fi
-  if value == 2 then return 2; fi
+  if !query_truth_valid(value) do return -1; fi
+  if value == 2 do return 2; fi
   return 1 - value;
 }
 
 // Callers must reject -1 rather than interpret it as false.
 pub fnc query_truth_keep(int value) -> int {
-  if !query_truth_valid(value) then return -1; fi
-  if value == 1 then return 1; fi
+  if !query_truth_valid(value) do return -1; fi
+  if value == 1 do return 1; fi
   return 0;
 }

@@ -5,12 +5,12 @@ pub fnc query_range_contains(int lower, int upper, int value) -> bool {
 }
 
 pub fnc query_range_lower(int left, int right) -> int {
-  if left > right then return left; fi
+  if left > right do return left; fi
   return right;
 }
 
 pub fnc query_range_upper(int left, int right) -> int {
-  if left < right then return left; fi
+  if left < right do return left; fi
   return right;
 }
 

@@ -1,0 +1,7 @@
+# Borrow-range scalar proof v1
+This models the six source predicates at Git blob a5373903f6752c40b0e667a46a4654342bca5142. It uses mathematical integers constrained to the signed i64 input domain and proves bounds equivalence, half-open overlap equivalence, invalid-range rejection, safe guarded subtractions, reader capacity and exclusive/live move preconditions. Three satisfiable defect scenarios exercise missing empty-range handling, inclusive adjacency and a missing queued-writer guard. These are witnesses, not automated mutations of compiler code.
+Local libZ3 4.13.3.0 returned 7 UNSAT and 3 SAT, no unknown, on model blob 2d9edd9f3c0f62270e499129b3a53a636a71f385. The workflow requires the exact source/model blobs and full ordered transcript.
+Scope: manually translated scalar model, no proof of translation, owner identity, runtime synchronization, loan lifetime, suspend safety, actual guest compilation or backend refinement. The compiler-specific guest corpus remains necessary.
+
+## Strengthened verification
+The CI gate mutates the actual SMT definitions individually (empty-range guard, strict adjacency comparison, queued-writer guard), replays all ten original queries, and checks each ordered transcript. A standalone Rust host oracle compares guarded i64 range arithmetic against independent i128 endpoints over 161,051 boundary tuples; 1,458 loan-slot combinations exercise capacity and writer exclusion. Neither the SMT translation nor the Rust mirror certifies compiled Atto guests. Exact-head execution evidence remains separate.

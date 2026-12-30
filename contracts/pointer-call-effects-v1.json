@@ -70,7 +70,7 @@
       "status": "NOT_EXECUTED"
     },
     {
-      "id": "atto-source.wasm",
+      "id": "atto-runtime.wasm",
       "status": "NOT_EXECUTED"
     }
   ],

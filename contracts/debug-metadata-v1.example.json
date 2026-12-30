@@ -1,0 +1,31 @@
+{
+  "schema": "atto.debug.metadata.v1",
+  "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "compiler_backend": "atto-source.llvm",
+  "allocation_sites": [
+    {
+      "site_id": 1042,
+      "file": "orders.atto",
+      "line": 142,
+      "col": 17,
+      "type_name": "OrderPayload",
+      "copy_disposition": "copy_elided_by_compiler",
+      "reclamation": {
+        "strategy": "compiler_managed_drop",
+        "drop_site_file": "orders.atto",
+        "drop_site_line": 198
+      }
+    }
+  ],
+  "borrow_intervals": [
+    {
+      "pc_start": 4198912,
+      "pc_end": 4199080,
+      "allocation_site_id": 1042,
+      "kind": "shared_read",
+      "reason": "borrowed immutably by audit_logger at orders.atto:155",
+      "site_file": "orders.atto",
+      "site_line": 155
+    }
+  ]
+}

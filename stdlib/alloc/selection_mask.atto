@@ -1,17 +1,17 @@
 // Candidate actor-owned byte-per-ordinal selection vector.
 // Compose the existing alloc ByteRegion facade; never use the sealed primitive directly.
 // Never expose OwnedBytes or accept a caller-supplied storage handle.
-import module query from "stdlib/core/query_bounds.atto";
-import module alloc_bytes from "stdlib/alloc/byte_region.atto";
+import module query_bounds from "atto.core/query_bounds";
+import module byte_region from "atto.alloc/byte_region";
 
 define class SelectionMask as
-  private let mut alloc_bytes.ByteRegion storage = alloc_bytes.ByteRegion.empty();
+  private let mut byte_region.ByteRegion storage = byte_region.ByteRegion.empty();
 
   constructor(int count) throws Error {
-    if count < 0 then
+    if count < 0 do
       throw BufferAllocationError("negative selection length");
     fi
-    self.storage = alloc_bytes.ByteRegion.allocate_zeroed(count);
+    self.storage = byte_region.ByteRegion.allocate_zeroed(count);
   }
 
   pub length() -> int {
@@ -19,11 +19,11 @@ define class SelectionMask as
   }
 
   pub selected(int ordinal) -> bool throws Error {
-    if !query.query_row_valid(self.storage.length(), ordinal) then
+    if !query_bounds.query_row_valid(self.storage.length(), ordinal) do
       throw BufferBoundsError("selection ordinal out of bounds");
     fi
     const flag = self.storage.read_byte(ordinal);
-    if !query.query_flag_valid(flag) then
+    if !query_bounds.query_flag_valid(flag) do
       throw BufferValueError("noncanonical selection flag");
     fi
     return flag == 1;
@@ -31,8 +31,8 @@ define class SelectionMask as
 end
 
 pub mtd (mut self: SelectionMask) set_selected(int ordinal, bool selected) -> void throws Error {
-  if !query.query_row_valid(self.storage.length(), ordinal) then
+  if !query_bounds.query_row_valid(self.storage.length(), ordinal) do
     throw BufferBoundsError("selection ordinal out of bounds");
   fi
-  self.storage.write_byte(ordinal, query.query_flag(selected));
+  self.storage.write_byte(ordinal, query_bounds.query_flag(selected));
 }

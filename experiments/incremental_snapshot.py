@@ -13,7 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 import tempfile
 from collections import deque
-from .incremental_query import QueryEngine, QueryResult, _MissingInput
+from .incremental_query import DEFAULT_SCHEMA_VERSION, QueryEngine, QueryResult, _MissingInput
 
 LIMIT = 8 * 1024 * 1024
 MAX_NODES = 8192
@@ -25,6 +25,23 @@ DOMAIN = b"atto-reference-query-snapshot-v1\0"
 def _canonical(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False,
                       separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+
+def _canonical_bounded(value, limit):
+    """Bound aggregate retained UTF-8 bytes before appending each JSON token.
+
+    The reference engine's per-value bounds remain separate. This does not
+    claim a bound on the encoder's temporary allocation for a single token.
+    """
+    encoder = json.JSONEncoder(sort_keys=True, ensure_ascii=False,
+                               separators=(',', ':'), allow_nan=False)
+    payload = bytearray()
+    for chunk in encoder.iterencode(value):
+        encoded = chunk.encode('utf-8')
+        if len(encoded) > limit - len(payload):
+            raise ValueError('snapshot byte limit')
+        payload.extend(encoded)
+    return bytes(payload)
 
 
 def _key(value):
@@ -65,6 +82,16 @@ def encode_snapshot(engine, *, secret, context):
     rows = []
     edge_count = 0
     for key, result in sorted(clean.items()):
+        # Apply the reader's identity and value admission before publication.
+        # A successful engine query is not necessarily a serializable node:
+        # a composite result may exceed the per-value bound even if each
+        # source fact was admitted independently.
+        _key(list(key))
+        if isinstance(result.value, _MissingInput):
+            if key != ("input", result.value.name) or result.value.name in engine._inputs:
+                raise ValueError("invalid missing fact")
+        else:
+            engine._snapshot(result.value)
         edge_count += len(result.dependencies)
         if edge_count > MAX_EDGES:
             raise ValueError("snapshot edge limit")
@@ -74,14 +101,18 @@ def encode_snapshot(engine, *, secret, context):
         missing = isinstance(result.value, _MissingInput)
         rows.append([key, missing, result.value.name if missing else result.value,
                      result.fingerprint, result.dependencies])
-    payload = _canonical({"schema": engine.schema_version, "context": context,
-                          "inputs": engine._inputs, "nodes": rows})
-    if len(payload) > LIMIT:
-        raise ValueError("snapshot byte limit")
+    payload = _canonical_bounded(
+        {"schema": engine.schema_version, "context": context,
+         "inputs": engine._inputs, "nodes": rows}, LIMIT)
     return _tag(secret, payload) + payload
 
 
-def restore_snapshot(data, *, secret, context, current_inputs, schema_version="incremental-demo-v4"):
+def restore_snapshot(data, *, secret, context, current_inputs, schema_version=DEFAULT_SCHEMA_VERSION):
+    # Older built-in versions do not implement the current link semantics.
+    # Even an authenticated old snapshot must be rebuilt, not relabelled.
+    if schema_version in ("incremental-demo-v1", "incremental-demo-v2",
+                          "incremental-demo-v3", "incremental-demo-v4"):
+        raise ValueError("retired snapshot schema; rebuild required")
     _authority(secret, context)
     if type(data) is not bytes or not 32 < len(data) <= LIMIT + 32:
         raise ValueError("snapshot byte limit")

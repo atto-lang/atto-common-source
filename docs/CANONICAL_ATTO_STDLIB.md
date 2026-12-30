@@ -23,7 +23,7 @@ The canonical manifest now SHA-256-pins seven `.atto` sources. New pieces are:
 
 `native/include/atto/tenant_bytes_v1.hpp` is a proposed C++20 host reference for LLVM/Forge comparison, with independently testable bounds, zeroing, budget accounting, revocation and per-arena authority checks. The host test is under `native/tests/` and can run with CMake plus ASan/UBSan. This C++ reference **does not** implement the production sealed `OwnedBytes` ABI, complete allocator accounting, arbitrary untrusted machine-code isolation or cross-actor transfers. The draft LLVM #68 and Forge #48 branches consume an exact-blob copy of the shared native header and test, checked with SHA-256 at CMake configure time. They do **not** yet lower or execute canonical `.atto` allocation guests.
 
-Before any parity claim, verify each backend executes the pinned guest fixtures against its independently maintained library implementation, links a sealed allocator with nonforgeable actor/tenant authority, performs real guest positive/negative executions, and supplies exact-head CI receipts. Unsupported backends must report unsupported or not executed, not pass.
+Before any parity claim, verify each backend executes the pinned guest fixtures against the library sources its lock pins (shared plus declared backend variants), links a sealed allocator with nonforgeable actor/tenant authority, performs real guest positive/negative executions, and supplies exact-head CI receipts. Unsupported backends must report unsupported or not executed, not pass.
 
 Native hardening additionally rejects negative allocation sizes with a distinct code, charges the physical byte reserved by zero-length allocations, uses a locked length getter and offers trusted idempotent `drop_now()` for cancellation cleanup. The exact common/LLVM/Forge native blobs passed GCC and Clang `-O1`/`-O2` host ASan/UBSan tests locally (four combinations). This is not a TenantVM isolation or compiled-guest proof; current GitHub Actions show zero executed steps.
 
@@ -34,6 +34,8 @@ The exact-source byte comparator now requires an explicitly supplied byte copy f
 The freestanding `library-layers-v1.json` guard from #23 is consolidated into this PR; all seven canonical sources are registered, actor/scheduler leaks and missing allocator effect declarations fail closed. The earlier test expectation for `stdlib/std/buffer.atto` still referenced a superseded source version; it now matches the existing seven-source manifest (4816 UTF-8 bytes, SHA-256 `e2f3a749f6ed0bb78b741384a5e0cf8ba0649790be00644c0e660fbf11c8f412`). The source file itself and its SHA-256 entry were not modified by this registry update.
 
 ## Integration ownership clarification (2026-11-26)
+
+> **Superseded 2026-12-11** by [STDLIB_SHARING_PLAN_V1.md](STDLIB_SHARING_PLAN_V1.md): production core/alloc/std source is now shared here and pinned by each compiler through `vendor/atto-stdlib/lock.json`; only compiler-specific bindings, extensions and declared variants stay backend-local. The byte comparator below still covers only the reference manifest.
 
 The `CANONICAL_ATTO_BYTES_ONLY` manifest and byte comparator intentionally validate copies of the shared reference artifacts only. They do not require identical production library implementations across backends, which remain backend-owned. Behavioral guest parity and source-copy identity are separate checks. Common-source #150's import-token and inventory hardening is incorporated in the reconciled #30 candidate; its earlier passing run does not certify the new integration head.
 

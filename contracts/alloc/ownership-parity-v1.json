@@ -40,9 +40,9 @@
     },
     {
       "id": "wasm",
-      "repository": "atto-lang/atto-source.wasm",
+      "repository": "atto-lang/atto-runtime.wasm",
       "profile": "hosted",
-      "candidate_pr": "https://github.com/atto-lang/atto-source.wasm/pull/282",
+      "candidate_pr": "https://github.com/atto-lang/atto-runtime.wasm/pull/282",
       "evidence_state": "NOT_VERIFIED"
     },
     {
