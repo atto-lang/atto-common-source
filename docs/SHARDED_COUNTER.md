@@ -24,6 +24,7 @@ The example prints `43`. Choose the matching family of operations for each handl
 | Handle | Create at zero | Add | Read | Change active shards |
 | --- | --- | --- | --- | --- |
 | `ShardedCounter<int>` | `new_int(width)` | `add_int(handle, delta)` | `value_int(handle)` | `resize_int(handle, width)` |
+| `ShardedCounter<u64>` | `new_u64(width)` | `handle.add(delta)` | `value_u64(handle)` | `resize_u64(handle, width)` |
 | `ShardedCounter<float>` | `new_float(width)` | `add_float(handle, delta)` | `value_float(handle)` | `resize_float(handle, width)` |
 
 Construction rejects widths outside 1 through 4096. Resize returns false for an invalid width and preserves the previous layout. Shrink changes which shards receive new writes. All previously allocated cells remain readable. Integer updates and reduction wrap modulo 2⁶⁴. Floating-point results reflect binary64 rounding both within shards and during reduction.
@@ -43,7 +44,16 @@ Run the programs under [fixtures/sharded-counter](../fixtures/sharded-counter) t
 
 Use `automatic_int()` or `automatic_float()` to let the scheduler choose the write width. Each update may use the current carrier pool's width and slot. Workers outside a pool may share fallback cells. A successful explicit resize switches to a fixed width. Neither switching pools nor retiring workers clears a cell. This is a locality hint, with no thread affinity guarantee.
 
-For unsigned counts, use the integer handle with `add_u64(handle, high, low)`. The two arguments are unsigned 32-bit halves, high first. An out-of-range half returns false without an update. A valid pair encodes a single 64-bit delta and takes one atomic update, including when the low half carries. Read the signed bit pattern **once**, then decode both halves from that sample.
+Use `automatic_u64()` for the current scheduler width, or specify a width explicitly. The [u64 fixture](../fixtures/sharded-counter/u64.atto) exercises unsigned comparison, printing, concurrent addition and shrink. Use decimal literals with the `u64` suffix. Signed deltas and values above 2⁶⁴ − 1 are rejected.
+
+```atto
+val bytes: ShardedCounter<u64> = sharded_counter.new_u64(4);
+bytes.add(18446744073709551615u64);
+bytes.add(1u64);
+val total: u64 = sharded_counter.value_u64(bytes); // 0
+```
+
+Existing signed handles still accept `add_u64(handle, high, low)`. The two arguments are unsigned 32-bit halves, high first. An out-of-range half returns false without an update. A valid pair encodes a single 64-bit delta and takes one atomic update, including when the low half carries. Read the signed bit pattern **once**, then decode both halves from that sample.
 
 ```atto
 val count = sharded_counter.automatic_int();
