@@ -21,14 +21,14 @@ test('nine canonical .atto modules are SHA-pinned, never a .ores alias',()=>{
    'stdlib/std/buffer.atto','stdlib/std/byte_ops.atto'
  ]);
  const bounds=readFileSync(new URL('../stdlib/core/byte_bounds.atto',import.meta.url));
- assert.equal(bounds.byteLength,726);
- assert.equal(createHash('sha256').update(bounds).digest('hex'),'7465eb4b8e3325957d47fd0fc92206e75231c1ad140b5605cec56c5262cb5c7e');
+ assert.equal(bounds.byteLength,718);
+ assert.equal(createHash('sha256').update(bounds).digest('hex'),'a6bfcafbba814ff6d28a84147f5300b18d3d47b04f93bc95501829a0d5368a8f');
  const endian=readFileSync(new URL('../stdlib/core/u32_endian.atto',import.meta.url));
  assert.equal(endian.byteLength,944);
  assert.equal(createHash('sha256').update(endian).digest('hex'), '68c318400ae3d94689ae81d0fd6bf0e29f54990def2ddd859732a2fd9825090c');
  const bufferSource=readFileSync(new URL('../stdlib/std/buffer.atto',import.meta.url));
- assert.equal(bufferSource.byteLength,4816);
- assert.equal(createHash('sha256').update(bufferSource).digest('hex'),'e2f3a749f6ed0bb78b741384a5e0cf8ba0649790be00644c0e660fbf11c8f412');
+ assert.equal(bufferSource.byteLength,4854);
+ assert.equal(createHash('sha256').update(bufferSource).digest('hex'),'0295dd69953268f345debd21c2dee94108365fac083b11d44fba01f1901f43a5');
  assert.equal(source.byteLength,55);
  assert.equal(manifest.sources.find(s=>s.path===filename).sha256,'bed9da0b8cc8c9bee0e6e7fe302df1a1b2734699fd220f59af8a52ac67c18688');
  assert.equal(readFileSync(new URL('../stdlib/core/identity.atto',import.meta.url),'utf8'),
@@ -89,4 +89,14 @@ test('matching BOM bytes and corresponding manifest hash still fail closed',()=>
  const replicasWithBom=replicas();
  for(const b of targetNames) replicasWithBom[b][filename]=Buffer.from(bom);
  denied(()=>compare(m,c,replicasWithBom));
+});
+
+test('portable library statements use do and explicit set arrows', async () => {
+  const {readdirSync} = await import('node:fs');
+  const root = new URL('../stdlib/', import.meta.url);
+  for (const file of readdirSync(root, {recursive:true}).filter(f=>f.endsWith('.atto'))) {
+    const code = readFileSync(new URL(file,root),'utf8').replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g,' ');
+    assert.doesNotMatch(code, /(?:^|[;{}]|\b(?:do|else)\b)\s*[a-zA-Z_]\w*\s*(?:=(?![=>])|[-+*/]=)/m, file);
+    assert.doesNotMatch(code, /(?:^|[;{}]|\belse\b)\s*(?:if|elif|unless|ifnot)\b[^;{}]*?\bthen\b/m, file);
+  }
 });

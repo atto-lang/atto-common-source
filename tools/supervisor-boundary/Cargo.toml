@@ -1,0 +1,11 @@
+[package]
+name = "supervisor-boundary"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Exhaustively checks contracts/v1/supervisor-boundary/boundary-machine-v1.tsv"
+publish = false
+
+[dependencies]
+
+[workspace]

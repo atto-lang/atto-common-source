@@ -1,0 +1,12 @@
+// Acceptance target for the public define model Classifier snippet.
+// PROPOSED compiler/backend acceptance target only; not evidence of guest
+// execution on current backends. The forward path and the
+// one-forward-one-backward gradient path are both admissible: every layer on
+// the path carries a VJP, and the Dense dimensions are canonical static
+// configuration. See tests/model-graph-classifier-acceptance.test.mjs for the
+// source-free typed admission evidence.
+define model Classifier as
+    Dense(784, 512)
+    ReLU()
+    Dense(512, 10)
+end

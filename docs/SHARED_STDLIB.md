@@ -148,15 +148,16 @@ a declared variant. Keep the same six signatures and run the 64 cases in
 
 ## Alloc capacity growth
 
-`stdlib/alloc/capacity_growth.atto` shares the checked growth and reservation
-arithmetic. Existing capacity-plan wrappers can pass their own initial floor,
-such as 4 for LLVM and 16 for .NET, while keeping their public signatures.
+`stdlib/core/capacity_growth.atto` shares the checked growth and reservation
+arithmetic without allocating or depending on allocator services. Existing
+capacity-plan wrappers can pass their own initial floor, such as 4 for LLVM,
+8 for Java and 16 for .NET, while keeping their public signatures.
 The allocator retains authority over allocation and ownership. The growth
 function returns -1 for invalid inputs and requests above the inclusive limit.
 Growth keeps existing capacity when it suffices and falls back to the requested
 capacity when doubling would exceed the limit.
 
-The guest in `tests/fixtures/alloc-capacity-growth-v1.atto` checks both floors,
+The guest in `tests/fixtures/alloc-capacity-growth-v1.atto` checks all three floors,
 the signed limit and invalid requests. It imports the source from the same
 directory.
 

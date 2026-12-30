@@ -8,7 +8,7 @@ test('exact canonical source and deterministic generated guest',()=>{
   const guest=emitCanonical();
   assert.ok(guest.startsWith(source.toString('utf8')));
   assert.equal(guest,emit(source,vectors));
-  assert.equal(blob(Buffer.from(guest)),'1fc38c11fd6b686b83ef1459832d33a348e0387e');
+  assert.equal(blob(Buffer.from(guest)),'a620fda408add99222e02db3b0f75c1070e9753f');
 });
 test('all 42 vector operations are called once and checked in order',()=>{
   const guest=emitCanonical();
@@ -17,7 +17,7 @@ test('all 42 vector operations are called once and checked in order',()=>{
   let n=0;
   assert.deepEqual(actual,cases.flatMap((c,i)=>c.steps.map(([op])=>[++n,i,op])));
   assert.equal(n,42);
-  const exitCodes=[...guest.matchAll(/then return (\d+); fi$/gm)].map(m=>Number(m[1]));
+  const exitCodes=[...guest.matchAll(/do return (\d+); fi$/gm)].map(m=>Number(m[1]));
   assert.deepEqual(exitCodes.filter(x=>x<=42),Array.from({length:42},(_,i)=>i+1));
   assert.deepEqual(exitCodes.filter(x=>x>=101),[101,102,103,104,105,106,107]);
   assert.ok(guest.endsWith('  stdio.println("ATTO_CODE_LEASE_V1=42");\n  return 0;\n}\n'));

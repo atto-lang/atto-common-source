@@ -1,0 +1,24 @@
+// Capacity arithmetic for allocator policies. The caller supplies its initial floor.
+define module capacity_growth as
+  // Return -1 for invalid inputs or when the requested capacity exceeds the limit.
+  pub fnc next_capacity(int existing, int required, int limit, int initial_floor): int {
+    if existing < 0 || required < 0 || limit < 0 do return -1; fi
+    if initial_floor < 1 || existing > limit || required > limit do return -1; fi
+    if required <= existing do return existing; fi
+    if existing == 0 do
+      if initial_floor > limit do return limit; fi
+      if required > initial_floor do return required; fi
+      return initial_floor;
+    fi
+    if existing > limit - existing do return required; fi
+    val int doubled = existing + existing;
+    if doubled < required do return required; fi
+    return doubled;
+  }
+
+  pub fnc reservation_fits(int reserved, int additional, int limit): bool {
+    if reserved < 0 || additional < 0 || limit < 0 do return false; fi
+    if reserved > limit do return false; fi
+    return additional <= limit - reserved;
+  }
+end

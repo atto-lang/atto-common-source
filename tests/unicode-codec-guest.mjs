@@ -541,12 +541,12 @@ const cases = [
 ];
 const sha = x => createHash('sha256').update(x).digest('hex');
 function guest(core, negativeControl) {
-  const out = [core, 'fnc scalar_increment(int state) -> int { if state == 0 then return 1; fi return 0; }'];
+  const out = [core, 'fnc scalar_increment(int state) -> int { if state == 0 do return 1; fi return 0; }'];
   for (const [i,c] of cases.entries()) {
     const {bytes,min,max,p,status}=c;
     out.push('fnc case_'+i+'() -> int {');
     out.push('  const pre = zorde_string_preflight('+[min,max,p,bytes.length,65536].join(',')+');');
-    out.push('  if pre != 0 then return pre; fi');
+    out.push('  if pre != 0 do return pre; fi');
     out.push('  const state0 = 0;');
     const terms=['0'], ascii=['true'];
     for (const [j,b] of bytes.entries()) {
@@ -559,7 +559,7 @@ function guest(core, negativeControl) {
   out.push('pub fnc main() -> int {');
   for (const [i,c] of cases.entries()) {
     const expected=negativeControl && i===0 ? (c.status+1)%8 : c.status;
-    out.push('  if case_'+i+'() != '+expected+' then return '+(i+1)+'; fi');
+    out.push('  if case_'+i+'() != '+expected+' do return '+(i+1)+'; fi');
   }
   const checks=[
     ['zorde_string_preflight(0,65537,1,65536,65536)',0],
@@ -629,7 +629,7 @@ function guest(core, negativeControl) {
     ["utf8_scalar_decode(4,240,159,152,-1)",-1],
   ];
   for(const [i,[expr,expected]] of checks.entries())
-    out.push('  if '+expr+' != '+expected+' then return '+(cases.length+i+1)+'; fi');
+    out.push('  if '+expr+' != '+expected+' do return '+(cases.length+i+1)+'; fi');
   out.push('  return 0;','}');
   return out.join('\n')+'\n';
 }

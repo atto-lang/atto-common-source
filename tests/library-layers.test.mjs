@@ -263,7 +263,7 @@ test('returned profile metadata is immutable across admissions',()=>{
 });
 
 test('legacy published std paths are exact hosted aliases, never core or alloc',()=>{
-  for(const path of ["stdlib/net/http3_frames.atto","stdlib/net/http_policy.atto","stdlib/net/quic_varint.atto","stdlib/test.atto"]){
+  for(const path of ["stdlib/test.atto"]){
     const m=manifest(),s=sources();
     add(m,s,path,'std',[],'pub fnc fixture() -> int { return 1; }');
     assert.equal(check(m,s).libraryCount,2);
@@ -282,6 +282,8 @@ test('legacy published std paths are exact hosted aliases, never core or alloc',
 });
 test('legacy path exceptions do not classify unknown directories or filenames',()=>{
   for(const path of ['stdlib/net/unknown.atto','stdlib/net/sub/http_policy.atto',
+      // moved to stdlib/std/net/; the old paths are no longer canonical
+      'stdlib/net/http3_frames.atto','stdlib/net/http_policy.atto','stdlib/net/quic_varint.atto',
       'stdlib/other/test.atto','stdlib/test2.atto','stdlib/net//http_policy.atto',
       'stdlib/NET/http_policy.atto','stdlib/net/../test.atto']){
     const m=manifest(),s=sources();

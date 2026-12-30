@@ -22,9 +22,9 @@ const exact=(o,keys,where)=>{
   }))
     FAIL('E_LIBRARY_MANIFEST',where+' has missing/extra/accessor fields');
 };
-// Preserve published legacy module paths without making arbitrary stdlib
-// directories canonical. These exact paths belong to hosted std, not core.
-const LEGACY_STD = Object.freeze(["stdlib/net/http3_frames.atto","stdlib/net/http_policy.atto","stdlib/net/quic_varint.atto","stdlib/test.atto"]);
+// Preserve the one published legacy module path without making arbitrary stdlib
+// directories canonical. This exact path belongs to hosted std, not core.
+const LEGACY_STD = Object.freeze(["stdlib/test.atto"]);
 const layerOf=p=>{
   if(typeof p!=='string')return null;
   if(LEGACY_STD.includes(p))return 'std';
