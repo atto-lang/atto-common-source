@@ -19,9 +19,9 @@ define module single_key_transaction as
   pub fnc publish(Option<int> staged, int base_version,
       int current_version, int expected_epoch, int current_epoch,
       bool cancelled, bool read_set_valid): Option<Option<int>> {
-    if cancelled || !read_set_valid then return None; fi
-    if base_version < 0 || base_version != current_version then return None; fi
-    if expected_epoch < 0 || expected_epoch != current_epoch then return None; fi
+    if cancelled || !read_set_valid do return None; fi
+    if base_version < 0 || base_version != current_version do return None; fi
+    if expected_epoch < 0 || expected_epoch != current_epoch do return None; fi
     return Some(staged);
   }
 end

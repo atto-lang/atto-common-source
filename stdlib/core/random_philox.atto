@@ -47,14 +47,14 @@ fnc philox_xor3(int x, int y, int z) -> int {
 }
 pub fnc philox_word_valid(int x) -> bool { return x >= 0 && x <= 4294967295; }
 pub fnc philox_word_at(int a0, int b0, int c0, int d0, int k0, int l0, int lane) -> Option<int> {
-  if philox_word_valid(a0) eq false then return None; fi
-  if philox_word_valid(b0) eq false then return None; fi
-  if philox_word_valid(c0) eq false then return None; fi
-  if philox_word_valid(d0) eq false then return None; fi
-  if philox_word_valid(k0) eq false then return None; fi
-  if philox_word_valid(l0) eq false then return None; fi
-  if lane < 0 then return None; fi
-  if lane > 3 then return None; fi
+  if philox_word_valid(a0) eq false do return None; fi
+  if philox_word_valid(b0) eq false do return None; fi
+  if philox_word_valid(c0) eq false do return None; fi
+  if philox_word_valid(d0) eq false do return None; fi
+  if philox_word_valid(k0) eq false do return None; fi
+  if philox_word_valid(l0) eq false do return None; fi
+  if lane < 0 do return None; fi
+  if lane > 3 do return None; fi
   val int a1 = philox_xor3(philox_mul_high(3449720151,c0),b0,k0);
   val int b1 = philox_mul_low(3449720151,c0);
   val int c1 = philox_xor3(philox_mul_high(3528531795,a0),d0,l0);
@@ -113,8 +113,8 @@ pub fnc philox_word_at(int a0, int b0, int c0, int d0, int k0, int l0, int lane)
   val int b10 = philox_mul_low(3449720151,c9);
   val int c10 = philox_xor3(philox_mul_high(3528531795,a9),d9,l9);
   val int d10 = philox_mul_low(3528531795,a9);
-  if lane eq 0 then return Some(a10); fi
-  if lane eq 1 then return Some(b10); fi
-  if lane eq 2 then return Some(c10); fi
+  if lane eq 0 do return Some(a10); fi
+  if lane eq 1 do return Some(b10); fi
+  if lane eq 2 do return Some(c10); fi
   return Some(d10);
 }

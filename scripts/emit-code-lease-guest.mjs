@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const root = new URL('../', import.meta.url);
 const operations = new Set(['acquire_lease','release_lease','add_reference','drop_reference','retire']);
-const sourcePin = '80198d5a8cc6e3de32fb891e6069df7ee8f39d06';
+const sourcePin = '4f4162af437a1dc2377b96b9b919359990796189';
 const vectorsPin = 'bb3a22116440c44d48680465d9ef8c55d752f016';
 export const blob = b => createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex');
 export function emit(source, raw) {
@@ -21,7 +21,7 @@ export function emit(source, raw) {
     assert.ok(Number.isSafeInteger(c.id));
     const name = `ledger_${i}`;
     lines.push(`  let mut ${name} = CodeImageLedger.open(${c.id});`);
-    lines.push(`  if ${name}.id() != ${Math.max(0,c.id)} || ${name}.lease_count() != 0 || ${name}.reference_count() != 0 || ${name}.is_retired() || ${name}.retire_admissible() != ${c.id>0} then return ${101+i}; fi`);
+    lines.push(`  if ${name}.id() != ${Math.max(0,c.id)} || ${name}.lease_count() != 0 || ${name}.reference_count() != 0 || ${name}.is_retired() || ${name}.retire_admissible() != ${c.id>0} do return ${101+i}; fi`);
     for (const [op,result,leases,refs,retired] of c.steps) {
       assert.ok(operations.has(op));
       assert.ok([result,leases,refs].every(Number.isSafeInteger));
@@ -29,7 +29,7 @@ export function emit(source, raw) {
       ++step;
       const admissible = c.id>0 && !retired && leases===0 && refs===0;
       lines.push(`  let actual_${step} = ${name}.${op}();`);
-      lines.push(`  if actual_${step} != ${result} || ${name}.lease_count() != ${leases} || ${name}.reference_count() != ${refs} || ${name}.is_retired() != ${retired} || ${name}.retire_admissible() != ${admissible} then return ${step}; fi`);
+      lines.push(`  if actual_${step} != ${result} || ${name}.lease_count() != ${leases} || ${name}.reference_count() != ${refs} || ${name}.is_retired() != ${retired} || ${name}.retire_admissible() != ${admissible} do return ${step}; fi`);
     }
   }
   assert.equal(step,42);

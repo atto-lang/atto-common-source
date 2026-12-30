@@ -85,7 +85,182 @@ discard = custom.replace("original, failure)", "original, _)").replace("failure.
 for source in (custom, direct, second, discard):
     positive.append((source,lambda row: row[0] if row[1] else row[2]))
 
+multi = Path(__file__).with_name("multi_error.atto").read_text(encoding="utf-8")
+code_result = multi.replace("):int {", "):ReasonCode {").replace("paid.receipt","paid.reason").replace("cancelled.denied","cancelled.cause")
+swapped = multi.replace("ReasonCode code, int requested","int requested, ReasonCode code").replace("Declined(reason, amount)", "Declined(amount, reason)")
+same = multi.replace("ReasonCode", "int").split("\n",1)[1]
+for sample in (multi,swapped,same):
+    positive.append((sample,lambda row: row[1] if row[1] else row[0]))
+positive.append((code_result,2))
+positive.append((same.replace("Declined(reason, amount)", "Declined(amount, reason)"),lambda row: row[1] if row[1] else row[2]))
+forward = Path(__file__).with_name("forward.atto").read_text(encoding="utf-8")
+signature = "TransitionResult<Order<Paid>, Order<Pending>, PaymentError>"
+typed_move = forward.replace("const forwarded", "const "+signature+" forwarded")
+chain = forward.replace("return match take! forwarded", "const last = take! forwarded; return match take! last")
+for sample in (forward, typed_move, chain, forward.replace(signature+" ","")):
+    positive.append((sample,lambda row: row[1] if row[1] else row[0]))
+positive.append((result.replace("const attempt", "const "+signature.replace("PaymentError","NonZeroGuardError")+" attempt"),lambda row: row[0] if row[1] else row[1]))
+relay = Path(__file__).with_name("relay.atto").read_text(encoding="utf-8")
+twice = relay.replace("return match take! forwarded", "const final_result = relay(take! forwarded); return match take! final_result")
+for sample in (relay, twice, relay.replace("return take! value", "^ take! value"), relay.replace("return take! value","take! value")):
+    positive.append((sample,lambda row: row[1] if row[1] else row[0]))
+settle=Path(__file__).with_name("settle.atto").read_text(encoding="utf-8")
+straight=settle.replace("    const forwarded = relay(take! attempt);\n","").replace("take! forwarded","take! attempt")
+for source in (settle, straight, settle.replace("return settle","^ settle"), settle.replace("return match","match").replace("return settle","settle"),
+               settle.replace("Success(paid)", "Success(pending)").replace("paid.receipt","pending.receipt")):
+    positive.append((source,lambda row: row[1] if row[1] else row[0]))
+nominal=settle.replace("):int {", "):ReasonCode {").replace("paid.receipt","paid.reason").replace("cancelled.denied","cancelled.cause")
+positive.append((nominal,2))
+nested=Path(__file__).with_name("nested.atto").read_text(encoding="utf-8")
+imperative=nested.replace("return if","if").replace("eq 0 then","eq 0 do").replace("done.receipt;", "return done.receipt;").replace("done.reason;", "^ done.reason;").replace("done.cart;", "return done.cart;")
+for sample in (nested,imperative,nested.replace("if receipt","return if receipt")):
+    positive.append((sample,lambda r:r[0] if not r[1] else (r[1] if not r[0] else r[2])))
+joined=nested.replace("return if","const choice = if").replace("done.cart;", "^ done.cart;").replace("    fi\n}", "    fi; return receipt;\n}")
+positive.append((joined,lambda r:r[1] if r[1] and not r[0] else r[0]))
+guarded=recover.replace("return match","return if reason eq 0 then const done = Order.cancel(take! pending, reason); done.reason; else match").replace("end;\n}","end; fi\n}")
+positive.append((guarded,lambda r:0 if not r[2] else (r[1] if r[1] else r[0])))
+def tree(depth):
+    if not depth:
+        return "const done = Order.pay(take! pending, receipt); done.receipt;"
+    arm=tree(depth-1)
+    return "if decision eq 0 then "+arm+" else "+arm+" fi"
+def wide(depth):
+    return nested.split("return if")[0]+"return "+tree(depth)+" }"
+positive.append((wide(6),0))
+def deep(depth):
+    arm=tree(0)
+    for _ in range(depth):
+        arm="if decision eq 0 then "+arm+" else "+tree(0)+" fi"
+    return nested.split("return if")[0]+"return "+arm+" }"
+positive.append((deep(8),0))
+join=Path(__file__).with_name("join.atto").read_text(encoding="utf-8")
+card="Order.pay_card(take! pending, card);"
+cash="Order.pay_cash(take! pending, cash);"
+local=join.replace(card,"const tmp = "+card+" take! tmp;")
+longer=join.replace("    state Paid", "    state Held { int cart; } state Paid").replace(
+    "pay_card: Pending", "hold: Pending -> Held; transition pay_card: Held").replace(
+    card,"const tmp = Order.hold(take! pending); Order.pay_card(take! tmp, card);")
+early="const tmp = "+card+" const sent = Order.ship(take! tmp); return sent.cart;"
+for sample in (join,local,longer,join.replace(cash,"if cash eq 0 then "+card+" else "+cash+" fi;")):
+    positive.append((sample,lambda r:r[0] if not r[1] else r[2]) if "if cash" not in sample else
+                    (sample,lambda r:r[0] if not r[1] or not r[2] else r[2]))
+positive.append((join.replace("shipped.receipt","shipped.cart"),1))
+for marker in ("return","^"):
+    positive.append((join.replace(card,early.replace("return",marker)),lambda r:r[2] if r[1] else r[1]))
+positive.append((join.replace(card,"take! pending;").replace(cash,"take! pending;").replace(
+    "const shipped", "const real = Order.pay_card(take! paid, card); const shipped").replace(
+    "ship(take! paid)", "ship(take! real)"),0))
 def invalid_sources():
+    yield join.replace(card,"take! pending;"),"JOIN_STATE"
+    yield join.replace(cash,"take! pending;"),"JOIN_STATE"
+    yield join.replace(card,early.replace("return ","")),"JOIN_KIND"
+    yield join.replace("take! paid","take! pending"),"MOVED"
+    yield local.replace("take! tmp","take! pending"),"MOVED"
+    yield local.replace("take! paid","take! tmp"),"UNKNOWN_OWNER"
+    yield local.replace("take! tmp","rt take tmp"),"USE_TAKE_BANG"
+    yield join.replace("take! paid","paid"),"MISSING_TAKE"
+    yield join.replace("Order.pay_cash","Order.Paid"),"WRONG_OPERATION"
+    yield join.replace("shipped.receipt","paid.receipt"),"MOVED"
+    yield join.replace("const shipped = Order.ship(take! paid);","").replace(
+        "shipped.receipt","paid.receipt"),"UNRESOLVED_OWNER"
+    yield longer.replace("Order.pay_card(take! tmp","Order.pay_cash(take! tmp"),"WRONG_OPERATION"
+    yield join.replace("const paid","const pending"),"DUPLICATE_BINDING"
+    yield wide(7),"LIMIT"
+    yield deep(9),"LIMIT"
+    yield imperative.replace("^ done.reason;", "done.reason;"),"RETURN_REQUIRED"
+    yield nested.replace("if receipt", "if missing"),"GUARD_TYPE"
+    yield nested.replace("done.cart;", "pending.cart;"),"MOVED"
+    yield nested.replace("done.reason;", "done.cart;"),"FIELD_ACCESS"
+    yield nested.replace("const done = Order.defer_order(take! pending);", "").replace("done.cart;","pending.cart;"),"UNRESOLVED_OWNER"
+    yield nested.replace("take! pending, reason","take! done, reason"),"UNKNOWN_OWNER"
+    yield nested.replace("if receipt","if decision").replace("done.cart;", "pending.cart;"),"MOVED"
+    yield guarded.replace("take! original","take! pending"),"MOVED"
+
+    for old,new,code in [
+        ("take! outcome:", "outcome:", "MISSING_TAKE"),
+        ("take! outcome over", "outcome over", "MISSING_TAKE"),
+        ("take! outcome over", "take! pending over", "RESULT_BINDING"),
+        ("settle(take! forwarded)", "settle(forwarded)", "MISSING_TAKE"),
+        ("settle(take! forwarded)", "settle(rt take forwarded)", "USE_TAKE_BANG"),
+        ("settle(take! forwarded)", "settle(take! attempt)", "RESULT_BINDING"),
+        ("settle(take! forwarded)", "settle(take! pending)", "RESULT_BINDING"),
+        ("settle(take! forwarded)", "settle(take! forwarded, take! forwarded)", "SYNTAX"),
+        ("paid.receipt", "pending.amount", "UNKNOWN_OWNER"),
+        ("paid.receipt", "outcome.receipt", "MOVED"),
+        ("paid.receipt", "paid.reason", "RESULT_TYPE"),
+        ("failure.requested", "amount", "PAYLOAD_TYPE"),
+        ("failure.code", "reason", "PAYLOAD_TYPE"),
+        ("take! original", "take! pending", "UNKNOWN_OWNER"),
+        ("on Failure", "on Success", "OUTCOME_ARM"),
+        ("Success(paid)", "Success(outcome)", "DUPLICATE_BINDING"),
+        ("original, failure", "original, outcome", "DUPLICATE_BINDING"),
+        ("reason:ReasonCode):int", "reason:ReasonCode):ReasonCode", "RESULT_TYPE"),
+        ("const forwarded", "const settle", "RESULT_BINDING"),
+    ]:
+        require(old in settle,old)
+        yield settle.replace(old,new,1),code
+    yield settle.replace("const cancelled = Order.cancel(take! original, failure.requested, failure.code);","").replace("cancelled.denied","original.amount"),"UNRESOLVED_OWNER"
+    # An unused consumer must still type-check independently of the caller.
+    yield settle.split("fnc main")[0].replace("failure.requested","amount")+"fnc main"+relay.split("fnc main")[1],"PAYLOAD_TYPE"
+
+    for old,new,code in [
+        ("take! value:", "value:", "MISSING_TAKE"),
+        ("return take! value", "return value", "MISSING_TAKE"),
+        ("return take! value", "return take! other", "RESULT_BINDING"),
+        ("return take! value;", "return take! value; return take! value;", "SYNTAX"),
+        ("relay(take! attempt)", "relay(attempt)", "MISSING_TAKE"),
+        ("relay(take! attempt)", "relay(take! pending)", "RESULT_BINDING"),
+        ("relay(take! attempt)", "relay(rt take attempt)", "USE_TAKE_BANG"),
+        ("Order<Paid>", "Order<Cancelled>", "RESULT_SIGNATURE"),
+        ("Order<Pending>", "Order<Paid>", "RESULT_SIGNATURE"),
+        ("PaymentError>", "NonZeroGuardError>", "RESULT_SIGNATURE"),
+        ("return match take! forwarded","return match take! attempt","RESULT_BINDING"),
+        ("relay(take! attempt)", "relay(take! attempt, take! attempt)", "SYNTAX"),
+    ]:
+        require(old in relay,old)
+        yield relay.replace(old,new,1),code
+    yield twice.replace("relay(take! forwarded)", "relay(take! attempt)"),"RESULT_BINDING"
+    yield relay.replace("relay(take! attempt)", "take! attempt").replace("Order<Paid>", "Order<Cancelled>",2),"RESULT_SIGNATURE"
+
+    for old,new,code in [
+        ("Order<Paid>", "Other<Paid>", "RESULT_MACHINE"),
+        ("Order<Paid>", "Order<Cancelled>", "RESULT_SUCCESSOR"),
+        ("Order<Pending>", "Order<Paid>", "RESULT_ORIGINAL"),
+        ("PaymentError>", "NonZeroGuardError>", "RESULT_ERROR"),
+        ("take! attempt", "take! pending", "RESULT_BINDING"),
+        ("take! attempt", "attempt", "UNHANDLED_FAILURE"),
+        ("take! attempt", "rt take attempt", "USE_TAKE_BANG"),
+        ("take! forwarded", "take! attempt", "RESULT_BINDING"),
+        ("const forwarded", "const receipt", "DUPLICATE_BINDING"),
+        ("const forwarded", "const attempt", "DUPLICATE_BINDING"),
+        ("paid.receipt", "forwarded.receipt", "MOVED"),
+        ("take! original", "take! forwarded", "MOVED"),
+        ("original, failure", "original, forwarded", "DUPLICATE_BINDING"),
+        ("return match", "return forwarded; match", "UNHANDLED_FAILURE"),
+    ]:
+        require(old in forward,old)
+        yield forward.replace(old,new,1),code
+    yield typed_move.replace("PaymentError> forwarded", "Other> forwarded"),"RESULT_ERROR"
+    yield chain.replace("take! last","take! forwarded"),"RESULT_BINDING"
+
+    for old,new,code in [
+        ("Declined(reason, amount)", "Declined(amount, reason)", "ERROR_PAYLOAD_TYPE"),
+        ("Declined(reason, amount)", "Declined(reason, reason)", "ERROR_PAYLOAD_TYPE"),
+        ("Declined(reason, amount)", "Declined(reason)", "ERROR_ARITY"),
+        ("Declined(reason, amount)", "Declined(reason, amount, reason)", "ERROR_ARITY"),
+        ("Declined(reason, amount)", "Declined(reason, receipt)", "ERROR_SOURCE"),
+        ("int requested", "int code", "DUPLICATE_FIELD"),
+        ("int requested", "Money requested", "ERROR_FIELD_TYPE"),
+        ("failure.requested", "failure.amount", "ERROR_FIELD"),
+        ("failure.code", "failure.requested", "PAYLOAD_TYPE"),
+        ("failure.requested", "failure.code", "PAYLOAD_TYPE"),
+        ("failure.code", "original.reason", "PAYLOAD_TYPE"),
+        ("failure.code", "paid.reason", "PAYLOAD_TYPE"),
+    ]:
+        require(old in multi,old)
+        yield multi.replace(old,new,1),code
+    yield multi.replace("transition pay:", "terminal state Retry { int count; } transition retry: Pending -> Retry where count neq 0 fails PaymentError.Declined(reason); transition pay:"), "ERROR_ARITY"
+
     for old,new,code in [
         ("where receipt neq 0 ", "", "ERROR_WITHOUT_GUARD"),
         ("fails PaymentError.", "fails Other.", "ERROR_TYPE"),
@@ -214,7 +389,7 @@ def invalid_sources():
         require(old in named,old)
         yield named.replace(old,new,1),code
 
-inputs = [(17,42,99),(-9,0,1),(2**63-1,-2**63,-100)]
+inputs = [(0,7,33),(2,8,0),(17,42,99),(-9,0,1),(2**63-1,-2**63,-100)]
 def require(ok,reason):
     if not ok:
         raise RuntimeError(reason)

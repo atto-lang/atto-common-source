@@ -6,12 +6,12 @@
   "sources": [
     {
       "path": "stdlib/std/fs_text_policy.atto",
-      "git_blob_sha1": "0cd53216e91ef8de1a764ba5b80ce85c5796c1f2",
+      "git_blob_sha1": "4e8d6bd08c7cb9978b2cc09c9c6d3e8ba141ecbd",
       "description": "pure signed byte-size, range and replacement quota checks"
     },
     {
       "path": "stdlib/std/http_response_policy.atto",
-      "git_blob_sha1": "22757dafe89bc9601d04c8726a09ddf676206c7e",
+      "git_blob_sha1": "ac931ab1f249619ead9e0ac946c665aacbd9c869",
       "description": "pure HTTP GET status and body policy"
     }
   ],

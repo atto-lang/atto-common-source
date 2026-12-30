@@ -1,0 +1,875 @@
+{
+  "schema": "atto-diagnostic-catalog-v1",
+  "owner": "shared",
+  "source_revision": "de0f9cb7d18686302d5d9ef607ffd4eba2dc05a6",
+  "definitions": [
+    {
+      "code": "E_ACTOR_BORROW_ESCAPE",
+      "title": "Actor borrow escape",
+      "kind": "Semantic",
+      "families": [
+        "E_ACTOR_LOAN_ESCAPE"
+      ]
+    },
+    {
+      "code": "E_ACTOR_COPY_SEND_PROOF_REQUIRED",
+      "title": "Actor copy send proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_ACTOR_SEND"
+      ]
+    },
+    {
+      "code": "E_ACTOR_LOAN_ESCAPE",
+      "title": "Loan escapes the actor turn",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_ACTOR_SEND",
+      "title": "Actor send",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_ACTOR_SEND_PENDING",
+      "title": "Actor send pending",
+      "kind": "Semantic",
+      "families": [
+        "E_ACTOR_SEND"
+      ]
+    },
+    {
+      "code": "E_ACTOR_SEND_PROOF_REQUIRED",
+      "title": "Actor send proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_ACTOR_SEND"
+      ]
+    },
+    {
+      "code": "E_ACTOR_SEND_UNRESOLVED",
+      "title": "Actor send unresolved",
+      "kind": "Semantic",
+      "families": [
+        "E_ACTOR_SEND"
+      ]
+    },
+    {
+      "code": "E_ALREADY_PINNED",
+      "title": "Already pinned",
+      "kind": "Semantic",
+      "families": [
+        "E_PIN"
+      ]
+    },
+    {
+      "code": "E_ARITY",
+      "title": "Incorrect argument count",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_BORROW",
+      "title": "Conflicting borrow or ownership operation",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_BORROW_CONFLICT",
+      "title": "Borrow conflict",
+      "kind": "Semantic",
+      "families": [
+        "E_BORROW",
+        "E_SHARE_ALIAS"
+      ]
+    },
+    {
+      "code": "E_CFG_BUDGET",
+      "title": "Cfg budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_CFG_CYCLE_UNPROVEN",
+      "title": "Cfg cycle unproven",
+      "kind": "ModelLimit",
+      "families": []
+    },
+    {
+      "code": "E_CFG_DUPLICATE_BLOCK",
+      "title": "Cfg duplicate block",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CFG_EDGE",
+      "title": "Cfg edge",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CFG_ENTRY",
+      "title": "Cfg entry",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CFG_JOIN_UNPROVEN",
+      "title": "Cfg join unproven",
+      "kind": "ModelLimit",
+      "families": []
+    },
+    {
+      "code": "E_CFG_UNREACHABLE",
+      "title": "Cfg unreachable",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CHANNEL_SEND_OWNER_MISMATCH",
+      "title": "Channel send owner mismatch",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CHANNEL_SEND_PAIRED_REQUIRED",
+      "title": "Channel send paired required",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_COPY_GRAPH_UNPROVEN",
+      "title": "Copy graph unproven",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_COPY_PROOF_REQUIRED",
+      "title": "Copy proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_COPY_SHALLOW_ALIAS",
+        "E_MOVED"
+      ]
+    },
+    {
+      "code": "E_COPY_SHALLOW_ALIAS",
+      "title": "Copy shallow alias",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_CRITICAL_EFFECT_UNPROVEN",
+      "title": "Critical effect unproven",
+      "kind": "Semantic",
+      "families": [
+        "E_CRITICAL_READ_WRITE",
+        "E_LOAN_SUSPEND"
+      ]
+    },
+    {
+      "code": "E_CRITICAL_PENDING_SEND",
+      "title": "Critical pending send",
+      "kind": "Semantic",
+      "families": [
+        "E_CRITICAL_READ_WRITE",
+        "E_ACTOR_SEND"
+      ]
+    },
+    {
+      "code": "E_CRITICAL_PREEXISTING_LOAN",
+      "title": "Critical preexisting loan",
+      "kind": "Semantic",
+      "families": [
+        "E_CRITICAL_READ_WRITE",
+        "E_BORROW"
+      ]
+    },
+    {
+      "code": "E_CRITICAL_READ_WRITE",
+      "title": "Critical read write",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_CRITICAL_REENTRANT",
+      "title": "Critical reentrant",
+      "kind": "Semantic",
+      "families": [
+        "E_CRITICAL_READ_WRITE"
+      ]
+    },
+    {
+      "code": "E_CRITICAL_SCOPE_BUDGET",
+      "title": "Critical scope budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_CRITICAL_SCOPE_DEF_REUSED",
+      "title": "Critical scope def reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CRITICAL_SCOPE_ESCAPE",
+      "title": "Critical scope escape",
+      "kind": "Semantic",
+      "families": [
+        "E_CRITICAL_READ_WRITE",
+        "E_LIFETIME"
+      ]
+    },
+    {
+      "code": "E_CRITICAL_SCOPE_ID_ZERO",
+      "title": "Critical scope id zero",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CRITICAL_SCOPE_REQUIRED",
+      "title": "Critical scope required",
+      "kind": "Semantic",
+      "families": [
+        "E_CRITICAL_READ_WRITE"
+      ]
+    },
+    {
+      "code": "E_CRITICAL_STATE_ID_ZERO",
+      "title": "Critical state id zero",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_CRITICAL_WRITE_REQUIRED",
+      "title": "Critical write required",
+      "kind": "Semantic",
+      "families": [
+        "E_CRITICAL_READ_WRITE",
+        "E_MUTABILITY"
+      ]
+    },
+    {
+      "code": "E_DEEP_COPY_PROOF_REQUIRED",
+      "title": "Deep copy proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_COPY_GRAPH_UNPROVEN"
+      ]
+    },
+    {
+      "code": "E_DEEP_FREEZE_PROOF_REQUIRED",
+      "title": "Deep freeze proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_SHARE_ALIAS"
+      ]
+    },
+    {
+      "code": "E_DETACHED_COPY_PROOF_REQUIRED",
+      "title": "Detached copy proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_LIFETIME",
+        "E_BORROW"
+      ]
+    },
+    {
+      "code": "E_DROPPED",
+      "title": "Dropped",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_DUPLICATE",
+      "title": "Duplicate",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_FROZEN_BORROW_MUT",
+      "title": "Frozen borrow mut",
+      "kind": "Semantic",
+      "families": [
+        "E_SHARED_MUTATION",
+        "E_BORROW"
+      ]
+    },
+    {
+      "code": "E_FROZEN_WRITE",
+      "title": "Frozen write",
+      "kind": "Semantic",
+      "families": [
+        "E_SHARED_MUTATION"
+      ]
+    },
+    {
+      "code": "E_IMPLICIT_EXIT",
+      "title": "Implicit exit",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_INIT",
+      "title": "Incomplete initialization",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_LIFETIME",
+      "title": "Loan outlives its permitted scope",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_LOAN_BUDGET",
+      "title": "Loan budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_LOAN_DEF_REUSED",
+      "title": "Loan def reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_LOAN_ESCAPE",
+      "title": "Loan escape",
+      "kind": "Semantic",
+      "families": [
+        "E_BORROW",
+        "E_LIFETIME"
+      ]
+    },
+    {
+      "code": "E_LOAN_ID_REUSED",
+      "title": "Loan id reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_LOAN_ID_ZERO",
+      "title": "Loan id zero",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_LOAN_NOT_ACTIVE_OR_WRONG_OWNER",
+      "title": "Loan not active or wrong owner",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_LOAN_SUSPEND",
+      "title": "Live loan across suspension",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_MIR_CFG_BUDGET",
+      "title": "Mir cfg budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_MIR_DUPLICATE_EXPECTED_ID",
+      "title": "Mir duplicate expected id",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_MIR_DUPLICATE_OR_MISSING_ID",
+      "title": "Mir duplicate or missing id",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_MIR_EFFECT_MISMATCH",
+      "title": "Mir effect mismatch",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_MIR_INCOMPLETE_INVENTORY",
+      "title": "Mir incomplete inventory",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_MIR_INVENTORY_BUDGET",
+      "title": "Mir inventory budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_MIR_PRODUCER",
+      "title": "Mir producer",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_MIR_UNSUPPORTED_EFFECT",
+      "title": "Mir unsupported effect",
+      "kind": "ModelLimit",
+      "families": []
+    },
+    {
+      "code": "E_MIR_VERSION",
+      "title": "Mir version",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_MOVED",
+      "title": "Owner already moved or dropped",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_MUTABILITY",
+      "title": "Mutation through a read-only binding or loan",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_MUT_LOAN_REQUIRED",
+      "title": "Mut loan required",
+      "kind": "Semantic",
+      "families": [
+        "E_BORROW",
+        "E_MUTABILITY"
+      ]
+    },
+    {
+      "code": "E_OWNER_DEF_REUSED",
+      "title": "Owner def reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_OWNER_ID_BUDGET",
+      "title": "Owner id budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_OWNER_ID_REUSED_OR_BUDGET",
+      "title": "Owner id reused or budget",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_OWNER_ID_ZERO",
+      "title": "Owner id zero",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_PIN",
+      "title": "Pin",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_PIN_ADDRESS_PROOF_REQUIRED",
+      "title": "Pin address proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_PIN"
+      ]
+    },
+    {
+      "code": "E_PIN_BOUNDARY_TRANSFER",
+      "title": "Pin boundary transfer",
+      "kind": "Semantic",
+      "families": [
+        "E_PIN_BOUNDARY_TRANSFER"
+      ]
+    },
+    {
+      "code": "E_PIN_RELOCATION",
+      "title": "Pin relocation",
+      "kind": "Semantic",
+      "families": [
+        "E_PIN"
+      ]
+    },
+    {
+      "code": "E_PIN_STORAGE_TRANSFER",
+      "title": "Pin storage transfer",
+      "kind": "Semantic",
+      "families": [
+        "E_PIN_BOUNDARY_TRANSFER"
+      ]
+    },
+    {
+      "code": "E_REGION_BUDGET",
+      "title": "Region budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_REGION_DEF_REUSED",
+      "title": "Region def reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_REGION_ID_ZERO",
+      "title": "Region id zero",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_RETURN_WITH_SUCCESSOR",
+      "title": "Return with successor",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_SEND_TICKET_BUDGET",
+      "title": "Send ticket budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_SEND_TICKET_DEF_REUSED",
+      "title": "Send ticket def reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_SEND_TICKET_ID_ZERO",
+      "title": "Send ticket id zero",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_SEND_TICKET_REUSED",
+      "title": "Send ticket reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_SHADOW_EVENT_BUDGET",
+      "title": "Shadow event budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_SHARED_FROZEN_PROOF_REQUIRED",
+      "title": "Shared frozen proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_SHARE_ALIAS"
+      ]
+    },
+    {
+      "code": "E_SHARED_MUTATION",
+      "title": "Shared mutation",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_SHARE_ALIAS",
+      "title": "Share alias",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_SUSPEND_WITH_LIVE_LOAN",
+      "title": "Suspend with live loan",
+      "kind": "Semantic",
+      "families": [
+        "E_LOAN_SUSPEND"
+      ]
+    },
+    {
+      "code": "E_SYNTAX",
+      "title": "Invalid source syntax",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_TASK_CAPTURE",
+      "title": "Task capture",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_TASK_CAPTURE_PROOF",
+      "title": "Task capture proof",
+      "kind": "Semantic",
+      "families": [
+        "E_TASK_CAPTURE"
+      ]
+    },
+    {
+      "code": "E_TRANSFER_BINDING_CHANGED",
+      "title": "Transfer binding changed",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_BOUNDARY_UNSUPPORTED",
+      "title": "Transfer boundary unsupported",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_CENSUS_BUDGET",
+      "title": "Transfer census budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_CENSUS_DUPLICATE",
+      "title": "Transfer census duplicate",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_CENSUS_EXTRA",
+      "title": "Transfer census extra",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_CENSUS_MISSING",
+      "title": "Transfer census missing",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_CENSUS_PRODUCER",
+      "title": "Transfer census producer",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_CENSUS_SITE",
+      "title": "Transfer census site",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_CENSUS_UNATTESTED",
+      "title": "Transfer census unattested",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_DOMAIN_OR_BACKING",
+      "title": "Transfer domain or backing",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TRANSFER_OUTCOME_COVERAGE",
+      "title": "Transfer outcome coverage",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_TYPE",
+      "title": "Type mismatch",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_UNKNOWN_ACTOR_SEND_TICKET",
+      "title": "Unknown actor send ticket",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_UNKNOWN_LOAN",
+      "title": "Unknown loan",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_UNKNOWN_WEAK",
+      "title": "Unknown weak",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_UNSUPPORTED",
+      "title": "Unsupported compiler operation",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_USE_AFTER_MOVE_OR_DROP",
+      "title": "Use after move or drop",
+      "kind": "Semantic",
+      "families": [
+        "E_MOVED",
+        "E_DROPPED"
+      ]
+    },
+    {
+      "code": "E_WAIT_CENSUS_BUDGET",
+      "title": "Wait census budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_CENSUS_DUPLICATE",
+      "title": "Wait census duplicate",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_CENSUS_EXTRA",
+      "title": "Wait census extra",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_CENSUS_MISSING",
+      "title": "Wait census missing",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_CENSUS_PRODUCER",
+      "title": "Wait census producer",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_CENSUS_SITE",
+      "title": "Wait census site",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_CENSUS_UNATTESTED",
+      "title": "Wait census unattested",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_EFFECT_LOWERING",
+      "title": "Wait effect lowering",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WAIT_EFFECT_UNKNOWN",
+      "title": "Wait effect unknown",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WEAK_BUDGET",
+      "title": "Weak budget",
+      "kind": "Budget",
+      "families": []
+    },
+    {
+      "code": "E_WEAK_DEF_REUSED",
+      "title": "Weak def reused",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WEAK_GENERATION_PROOF_REQUIRED",
+      "title": "Weak generation proof required",
+      "kind": "Semantic",
+      "families": [
+        "E_WEAK_PROVENANCE"
+      ]
+    },
+    {
+      "code": "E_WEAK_ID_REUSED_OR_BUDGET",
+      "title": "Weak id reused or budget",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WEAK_ID_ZERO",
+      "title": "Weak id zero",
+      "kind": "Adapter",
+      "families": []
+    },
+    {
+      "code": "E_WEAK_PROVENANCE",
+      "title": "Weak provenance",
+      "kind": "Family",
+      "families": []
+    },
+    {
+      "code": "E_WEAK_SHARED_REGION_REQUIRED",
+      "title": "Weak shared region required",
+      "kind": "Semantic",
+      "families": [
+        "E_WEAK_PROVENANCE"
+      ]
+    },
+    {
+      "code": "W_REDUNDANT_VAL_MUT",
+      "title": "val already implies const mut",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "W_UNREACHABLE_ARM",
+      "title": "An earlier arm matches every value handled here",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "N_MOVE_ORIGIN",
+      "title": "Ownership was transferred here",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "N_PREVIOUS_DECLARATION",
+      "title": "Previous declaration is here",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "H_REMOVE_REDUNDANT_MUT",
+      "title": "Remove the redundant mut after val",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "H_BORROW_INSTEAD",
+      "title": "Consider borrowing if ownership transfer is unnecessary",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "ICE_INVALID_IR",
+      "title": "Compiler produced invalid intermediate representation",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "ICE_INVARIANT",
+      "title": "An internal compiler invariant failed",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_BANG_KEYWORD_WHITESPACE",
+      "title": "Keep the bang attached to the keyword and separate the operand with ASCII whitespace",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_REMOVED_RT_FAIL",
+      "title": "Removed rt fail operation. Use throw! or raise! with a typed Error according to the intended handler",
+      "kind": "Frontend",
+      "families": []
+    }
+  ]
+}

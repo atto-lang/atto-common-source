@@ -128,8 +128,8 @@ export function inspectAtto(source,layer){
     // Portable core/alloc may not depend on the actor scheduler or suspend.
     // Hosted std can use async adapters, but the actor platform is separate.
     if(isWord &&
-       ((layer!=='std' && ['spawn','await','select','suspend','actor','supervisor','mailbox','Channel','ActorGroup'].includes(w)) ||
-        (layer==='std' && ['actor','supervisor','ActorGroup'].includes(w))))
+       (['spawn','actor','supervisor','mailbox','ActorGroup'].includes(w) ||
+        (layer!=='std' && ['await','select','suspend','Channel'].includes(w))))
       FAIL('E_LIBRARY_RUNTIME','actor/scheduler construct in '+layer+': '+w);
     if(layer==='core' && isWord){
       if(w==='new')FAIL('E_LIBRARY_ALLOCATION','new in core');

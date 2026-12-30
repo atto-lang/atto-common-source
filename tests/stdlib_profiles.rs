@@ -400,6 +400,7 @@ fn mini_excludes_specialized_domains() {
     assert_eq!(missing, vec![
         "stdlib/alloc/code_lease.atto",
         "stdlib/core/deploy_route.atto",
+        "stdlib/core/fp64_storage.atto",
         "stdlib/core/incremental_scalar.atto",
         "stdlib/core/measure-derived-linear.atto",
         "stdlib/core/measure.atto",

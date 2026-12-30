@@ -1,6 +1,6 @@
 # Scalar Philox arithmetic obligations (candidate, host only)
 
-Source blob: 0b0572e94c83458653f163072118d4ed4bd72964.
+Source blob: 3abd0f8e41e8b117ff08b6102d6b8f9a440c98b3.
 This establishes arithmetic identities for admitted words, not compiler refinement.
 
 Let B=65536, M=B^2, and x=xh*B+xl, y=yh*B+yl with all four limbs in [0,B-1].

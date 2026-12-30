@@ -48,7 +48,7 @@ try{
       const reported=d.match(/\bbyte(?:=|\s+)(\d+)\b/i);
       if(!reported||Number(reported[1])<at)throw Error('operator site not reached');
       const control=join(tmp,c.id+'-control.atto'),controlOut=join(tmp,c.id+'-control'+(isForge?'.s':'.o'));
-      writeFileSync(control,'pub fnc main(): int { val bool b = true; if b then return 42; else return 0; fi }');
+      writeFileSync(control,'pub fnc main(): int { val bool b = true; if b do return 42; else return 0; fi }');
       const w=emit(control);
       if(w.error||w.signal||w.status!==0||!w.stdout?.length)throw Error('bound Boolean control not admitted: '+str(w.stderr));
       writeFileSync(controlOut,w.stdout,{flag:'wx'});

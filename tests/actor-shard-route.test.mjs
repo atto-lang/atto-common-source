@@ -80,7 +80,7 @@ function parseModule(src) {
       const tok = next();
       if (tok === 'val') { const n = next(); eat('='); stmts.push({k: 'val', n, e: expr(0)}); eat(';'); }
       else if (tok === 'return') { stmts.push({k: 'ret', e: expr(0)}); eat(';'); }
-      else if (tok === 'if') { const c = expr(0); eat('then'); const body = block('fi'); eat('fi'); stmts.push({k: 'if', c, body}); }
+      else if (tok === 'if') { const c = expr(0); eat('do'); const body = block('fi'); eat('fi'); stmts.push({k: 'if', c, body}); }
       else throw new Error(`unsupported statement ${tok}`);
     }
     return stmts;

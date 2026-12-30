@@ -3,11 +3,11 @@
 import module byte_region from "atto.alloc/byte_region";
 
 pub fnc bytes_equal(byte_region.ByteRegion left, byte_region.ByteRegion right) -> bool throws Error {
-  if left.length() != right.length() then return false; fi
+  if left.length() != right.length() do return false; fi
   let int index = 0;
   while index < left.length() do
-    if left.read_byte(index) != right.read_byte(index) then return false; fi
-    index = index + 1;
+    if left.read_byte(index) != right.read_byte(index) do return false; fi
+    set index <- index + 1;
   done
   return true;
 }

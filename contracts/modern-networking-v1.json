@@ -3,7 +3,7 @@
   "status": "SOURCE_STAGED_PROTOCOL_ENGINES_NOT_IMPLEMENTED",
   "canonical_source": {
     "path": "stdlib/std/net/http_policy.atto",
-    "git_blob_sha": "68831fd1022f09ac5a4fd74b29fc34a6dcf9e13a",
+    "git_blob_sha": "b1cb2a25c6432517fed59ceb1701c0e6b3114944",
     "language": "AttoLang",
     "source_extension": ".atto",
     "scope": "PURE_POLICY_ONLY"

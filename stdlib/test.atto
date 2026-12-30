@@ -115,21 +115,21 @@ define module test as
     for const test_case of cases do
       let String full_name = suite_name + "/" + test_case.name;
       if !selected(full_name, only); do
-        filtered_count = filtered_count + 1;
+        set filtered_count <- filtered_count + 1;
         continue;
       fi
-      total = total + 1;
+      set total <- total + 1;
       if test_case.skipped; do
-        skipped_count = skipped_count + 1;
+        set skipped_count <- skipped_count + 1;
         continue;
       fi
       let TestOutcome outcome = test_case.body();
       if outcome.passed; do
-        passed_count = passed_count + 1;
+        set passed_count <- passed_count + 1;
       else
-        failed_count = failed_count + 1;
+        set failed_count <- failed_count + 1;
         if first_failure eq ""; do
-          first_failure = full_name + ": " + outcome.message;
+          set first_failure <- full_name + ": " + outcome.message;
         fi
         if fail_fast; do
           return new RunSummary(total, passed_count, failed_count, skipped_count, filtered_count, first_failure);
