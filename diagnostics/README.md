@@ -143,3 +143,20 @@ the full matrix. Use --selected-only for a local or per-profile check.
 Missing profiles remain not_run. Full compiler qualification for Java,
 native LLVM, .NET and Cranelift remains pending. Passing a lexical probe alone never
 certifies a complete compiler.
+
+### Semantic diagnostics on WebAssembly
+
+Run from this directory with trusted local builds and their actual Git revisions.
+
+```sh
+python3 semantic_gate.py "$INDEX" --rs "$ATTOC" "$RS_SHA" --llvm "$LLVM_V3" "$LLVM_SHA"
+```
+
+Use the Rust attoc CLI and the LLVM frontend diagnostics_v3 example. Each
+revision is caller-supplied. The check binds each report to its source and
+declared compiler identity, but cannot attest how the executable was built.
+Eight programs cover return types, unresolved names, immutable reassignment,
+class ownership transfer, warning order and accepted controls. Rust browser,
+LLVM browser and LLVM isolated must all pass. The combined atto-index audit
+must count 24 reports and 21 diagnostics. This checks class moves by binding.
+Explicit scalar take, native targets and other backends remain outside this suite.

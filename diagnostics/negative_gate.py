@@ -70,7 +70,7 @@ def verify(result, source, expected, code, profile):
     return 'checked', dict(source=source, expected=expected, report=report)
 
 
-def run_one(name, tool, sha, source, code):
+def run_one(name, tool, sha, source, code, verifier=verify):
     unit = 'main.atto'
     backend, compiler, version, target = PROFILES[name]
     raw = source.encode()
@@ -99,18 +99,20 @@ def run_one(name, tool, sha, source, code):
             (root/unit).unlink()
         if any(root.iterdir()):
             raise ValueError('artifact left in working directory')
-        return verify(result, source, expected, code, name)
+        return verifier(result, source, expected, code, name)
 
 
-def audit_batch(index, batch):
+def audit_batch(index, batch, diagnostic_count=None):
     audit = subprocess.run([index, 'diagnostics', 'audit'], text=True,
                            input='\n'.join(batch), capture_output=True, timeout=360)
     if audit.returncode:
         raise ValueError(audit.stderr[:200] or 'audit failed')
     receipt = json.loads(audit.stdout, object_pairs_hook=unique)
+    counts = dict(reports_checked=len(batch), diagnostics_checked=(
+        len(batch) if diagnostic_count is None else diagnostic_count))
     if not isinstance(receipt, dict) or any(
-            type(receipt.get(k)) is not int or receipt[k] != len(batch)
-            for k in ('reports_checked', 'diagnostics_checked')):
+            type(receipt.get(k)) is not int or receipt[k] != counts[k]
+            for k in counts):
         raise ValueError('audit count mismatch')
 
 
