@@ -11,16 +11,16 @@ define module compute_plan as
     let mut Array<int> plan = new Array<int>();
     while finished != all_bits; do
       let mut int ready = 0;
-      for (let int i = 0; i < rows.size; i = i + 1) {
+      for (let int i = 0; i < rows.size; set i <- i + 1) {
         let int bit = 1 <<< i;
         let int inputs = rows.get(i);
         if (finished & bit) == 0 && (finished & inputs) == inputs do
-          ready = ready | bit;
+          set ready <- ready | bit;
         fi
       }
       if ready == 0 do return Err("dependency cycle"); fi
       if (ready & dirty) != 0 do plan.add(ready & dirty); fi
-      finished = finished | ready;
+      set finished <- finished | ready;
     done
     return Ok(take! plan);
   }

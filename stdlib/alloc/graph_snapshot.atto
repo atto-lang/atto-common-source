@@ -6,7 +6,7 @@ define module graph_snapshot as
   pub fnc valid(borrow Array<int> rows): bool {
     let int n = rows.size;
     if n < 0 || n > 62 do return false; fi
-    for (let int i = 0; i < n; i = i + 1) {
+    for (let int i = 0; i < n; set i <- i + 1) {
       if !graph.valid_mask(n, rows.get(i)) do return false; fi
     }
     return true;
@@ -17,9 +17,9 @@ define module graph_snapshot as
     if !graph.valid_slot(rows.size, slot) do return Err("invalid slot"); fi
     if !graph.valid_mask(rows.size, inputs) do return Err("invalid inputs"); fi
     let mut Array<int> staged = new Array<int>();
-    for (let int i = 0; i < rows.size; i = i + 1) {
+    for (let int i = 0; i < rows.size; set i <- i + 1) {
       let mut int row = rows.get(i);
-      if i == slot do row = inputs; fi
+      if i == slot do set row <- inputs; fi
       staged.add(row);
     }
     return Ok(take! staged);

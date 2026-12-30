@@ -6,10 +6,10 @@ define module graph_walk as
   pub fnc affected(borrow Array<int> rows, int changed): int {
     if !graph_snapshot.valid(rows) || !graph.valid_mask(rows.size, changed) do return -1; fi
     let mut int dirty = changed;
-    for (let int pass = 0; pass < rows.size; pass = pass + 1) {
+    for (let int pass = 0; pass < rows.size; set pass <- pass + 1) {
       let int before = dirty;
-      for (let int i = 0; i < rows.size; i = i + 1) {
-        if (rows.get(i) & dirty) != 0 do dirty = dirty | (1 <<< i); fi
+      for (let int i = 0; i < rows.size; set i <- i + 1) {
+        if (rows.get(i) & dirty) != 0 do set dirty <- dirty | (1 <<< i); fi
       }
       if dirty == before do return dirty; fi
     }
