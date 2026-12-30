@@ -18,7 +18,7 @@ define module point_journal as
     let mut int i = 0;
     while i < self.entries.size do
       if self.entries.get(i) == key then return false; fi
-      i = i + 4;
+      set i <- i + 4;
     done
     self.entries.add(copy! key);
     self.entries.add(copy! revision);
@@ -33,7 +33,7 @@ define module point_journal as
       if self.entries.get(i) == key then
         return self.entries.get(i + 1) == current_revision;
       fi
-      i = i + 4;
+      set i <- i + 4;
     done
     return false;
   }

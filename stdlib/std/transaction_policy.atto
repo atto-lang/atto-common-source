@@ -13,4 +13,23 @@ define module transaction_policy as
     if aborted then return 2; fi
     return 0;
   }
+
+  // Validate balances before either checked arithmetic operation.
+  pub fnc may_transfer(int source, int destination, int amount): bool {
+    if source < 0 || destination < 0 || amount <= 0 then return false; fi
+    return source >= amount && destination <= 9223372036854775807 - amount;
+  }
+
+  // 0 pending, -1 malformed or mismatched, -2 durably cancelled,
+  // positive committed revision. Absence can race an in-flight commit.
+  pub fnc resolve_receipt(bool present, bool same_intent, bool committed,
+                          bool aborted, int revision): int {
+    if !present then
+      if committed || aborted || revision != 0 then return -1; fi
+      return 0;
+    fi
+    if !same_intent || revision <= 0 || committed == aborted then return -1; fi
+    if aborted then return -2; fi
+    return revision;
+  }
 end

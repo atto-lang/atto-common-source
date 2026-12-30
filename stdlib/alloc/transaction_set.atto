@@ -14,7 +14,7 @@ define module transaction_set as
     let mut int i = 0;
     while i < self.ids.size do
       if self.ids.get(i) == id then return false; fi
-      i = i + 1;
+      set i <- i + 1;
     done
     self.ids.add(copy! id);
     return true;
