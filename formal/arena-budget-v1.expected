@@ -1,0 +1,24 @@
+P01 process reservation bounded
+unsat
+P02 local reservation bounded
+unsat
+P03 denied reservation preserves both ledgers
+unsat
+P04 native allocation failure preserves both ledgers
+unsat
+P05 reservation preserves local subset of process
+unsat
+P06 quiescent refund cannot underflow
+unsat
+P07 nonquiescent retirement preserves charges
+unsat
+P08 successful reclaim is not repeatable
+unsat
+P09 refund preserves local subset of process
+unsat
+N01 missing rollback permits partial reservation
+sat
+N02 unchecked addition can wrap
+sat
+N03 premature refund changes live nonquiescent charge
+sat

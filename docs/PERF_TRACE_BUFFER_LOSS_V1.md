@@ -1,0 +1,5 @@
+# Alloc-tier trace buffer loss (candidate)
+
+The existing single-owner buffer saturates at signed-32-bit maximum even on 64-bit targets. Keep that historical limit; reaching it exactly is not overflow. The new accessor is sticky after an additional valid, enabled event cannot fit. Disabled and invalid events are not counted as capacity loss. This is not sampling coverage, lost host spans, or transport loss; keep these populations distinct.
+
+Source audit found this same ambiguity in the existing backend-local copies for LLVM, Rust, JS, Wasm, .NET, Forge and Cranelift. Do not silently rewrite vendor locks or assert these copies have been updated: pin this shared source revision through the normal vendor process after review. Java uses other runtime paths; inspect its actual vendored path independently. Run same-source compiled guest positive and negative fixtures and boundary-injection qualification before marking a backend passing. No backend compilation or execution is claimed by this source change.

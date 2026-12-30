@@ -51,9 +51,10 @@ class Arena {
         return (value + 7u) & ~7u;
     }
 public:
-    Arena(ActorId id, u32 persistent_bytes, u32 scratch_bytes)
+    Arena(ActorId id, u32 persistent_bytes, u32 scratch_bytes, u32 initial_scratch_epoch = 1)
         : owner_(id), memory_(checked_capacity(persistent_bytes, scratch_bytes), 0),
-          persistent_limit_(persistent_bytes), scratch_top_(persistent_bytes) {
+          persistent_limit_(persistent_bytes), scratch_top_(persistent_bytes), scratch_epoch_(initial_scratch_epoch) {
+        demand(initial_scratch_epoch != 0, "invalid scratch epoch");
         demand(memory_.size() <= std::numeric_limits<u32>::max(), "arena larger than Ref32");
         demand((persistent_bytes & 7u) == 0u, "persistent boundary unaligned");
     }
@@ -66,9 +67,11 @@ public:
         demand(top <= limit && padded <= limit - top, "heap quota");
         const u32 old = top;
         demand(next_allocation_id_ != std::numeric_limits<u32>::max(), "allocation ID exhausted");
-        const u32 id = next_allocation_id_++;
+        const u32 id = next_allocation_id_;
         Allocation h{owner_, region, old, bytes, scratch_epoch_, turn, id};
-        live_allocations_.emplace(id, h);
+        const auto inserted = live_allocations_.emplace(id, h);
+        demand(inserted.second, "duplicate allocation identity");
+        ++next_allocation_id_;
         top += padded;
         return h;
     }
@@ -101,18 +104,21 @@ public:
         demand(index < h.length, "index out of bounds");
         return memory_[h.offset + index];
     }
-    void borrow() { demand(!closed_, "closed borrow"); ++loans_; }
+    void borrow() {
+        demand(!closed_ && loans_ < std::numeric_limits<u32>::max(), "closed or exhausted borrow");
+        ++loans_;
+    }
     void release() { demand(loans_ > 0, "loan double release"); --loans_; }
     u32 loans() const { return loans_; }
     void retire_scratch() {
         demand(loans_ == 0 && !closed_, "outstanding scratch loan");
+        demand(scratch_epoch_ != std::numeric_limits<u32>::max(), "scratch epoch exhausted");
         std::fill(memory_.begin() + persistent_limit_, memory_.begin() + scratch_top_, 0);
         scratch_top_ = persistent_limit_;
         for (auto it = live_allocations_.begin(); it != live_allocations_.end();) {
             if (it->second.region == Region::Scratch) it = live_allocations_.erase(it);
             else ++it;
         }
-        demand(scratch_epoch_ != std::numeric_limits<u32>::max(), "scratch epoch exhausted");
         ++scratch_epoch_;
     }
     void close() {
@@ -139,16 +145,18 @@ public:
     FrameHandle push(u32 turn, u32 bytes) {
         demand(bytes > 0 && bytes <= max_bytes_ - active_bytes_, "logical stack byte quota");
         u32 slot = 0;
-        while (slot < frames_.size() && frames_[slot].live) ++slot;
+        while (slot < frames_.size() && (frames_[slot].live ||
+               frames_[slot].generation == std::numeric_limits<u32>::max())) ++slot;
         demand(slot < frames_.size(), "logical stack frame quota");
         auto& f = frames_[slot];
         demand(f.generation != std::numeric_limits<u32>::max(), "frame generation exhausted");
+        auto it = std::find_if(stacks_.begin(), stacks_.end(), [=](const auto& p) { return p.first == turn; });
+        // Publish metadata that may allocate before committing frame/charge state.
+        if (it == stacks_.end()) { stacks_.push_back({turn, {slot}}); }
+        else { it->second.push_back(slot); }
         ++f.generation;
         f.live = true; f.turn = turn; f.bytes = bytes;
         active_bytes_ += bytes;
-        auto it = std::find_if(stacks_.begin(), stacks_.end(), [=](const auto& p) { return p.first == turn; });
-        if (it == stacks_.end()) { stacks_.push_back({turn, {slot}}); }
-        else { it->second.push_back(slot); }
         return {owner_, slot, f.generation, turn};
     }
     void pop(FrameHandle h) {
@@ -176,6 +184,7 @@ class Actor {
     ActorId id_;
     bool serial_, closing_ = false, closed_ = false;
     std::set<u32> turns_;
+    u32 last_turn_ = 0; // Reference profile: monotonic nonzero invocation IDs.
     std::map<u32, u32> read_leases_;
     std::map<u32, u32> heap_loans_;
     std::optional<u32> writer_turn_;
@@ -183,23 +192,26 @@ class Actor {
     LogicalStack frames_;
 public:
     Actor(ActorId id, bool serial, u32 persistent = 64, u32 scratch = 64,
-          u32 frame_count = 4, u32 frame_bytes = 128)
-        : id_(id), serial_(serial), heap_(id, persistent, scratch),
+          u32 frame_count = 4, u32 frame_bytes = 128, u32 initial_scratch_epoch = 1)
+        : id_(id), serial_(serial), heap_(id, persistent, scratch, initial_scratch_epoch),
           frames_(id, frame_count, frame_bytes) {}
     ActorId id() const { return id_; }
     const std::set<u32>& active_turns() const { return turns_; }
     void begin_turn(u32 turn) {
-        demand(!closing_ && !closed_ && !turns_.contains(turn), "invalid turn admission");
+        demand(!closing_ && !closed_ && turn > last_turn_, "invalid or stale turn admission");
         demand(!serial_ || turns_.empty(), "serial actor concurrently entered");
         turns_.insert(turn);
+        last_turn_ = turn;
     }
     void end_turn(u32 turn) {
         demand(turns_.contains(turn), "unknown turn");
         demand(frames_.empty_turn(turn) && !read_leases_.contains(turn) &&
                !heap_loans_.contains(turn) && writer_turn_ != turn,
                "unbalanced turn cleanup");
+        // On last-turn epoch exhaustion keep the turn and backing intact.
+        // This reference reports failure; callers must quarantine the incarnation.
+        if (turns_.size() == 1) heap_.retire_scratch();
         turns_.erase(turn);
-        if (turns_.empty()) heap_.retire_scratch();
     }
     Allocation alloc(Region region, u32 size, u32 turn = 0) {
         demand(region == Region::Persistent || turns_.contains(turn), "no scratch turn");
@@ -222,7 +234,9 @@ public:
     u32 frame_bytes() const { return frames_.active_bytes(); }
     void critical_read(u32 turn) {
         demand(turns_.contains(turn) && !writer_turn_ && !closed_, "writer holds state");
-        ++read_leases_[turn];
+        auto& count = read_leases_[turn];
+        demand(count < std::numeric_limits<u32>::max(), "read lease count exhausted");
+        ++count;
     }
     void end_read(u32 turn) {
         auto it = read_leases_.find(turn);
@@ -243,7 +257,15 @@ public:
     }
     void borrow(u32 turn) {
         demand(turns_.contains(turn), "borrow outside turn");
-        heap_.borrow(); ++heap_loans_[turn];
+        auto [it, inserted] = heap_loans_.try_emplace(turn, 0);
+        try {
+            demand(it->second < std::numeric_limits<u32>::max(), "turn loan count exhausted");
+            heap_.borrow();
+        } catch (...) {
+            if (inserted) heap_loans_.erase(it);
+            throw;
+        }
+        ++it->second;
     }
     void release(u32 turn) {
         auto it = heap_loans_.find(turn);
@@ -464,5 +486,52 @@ int main() {
         expect_reject([&] { (void)actor.alloc(Region::Scratch, 1, 1); }, "scratch quota exceeded");
         actor.end_turn(1);
     });
-    std::cout << "15 source-free model tests passed; NO guest/AOT/parity certification.\n";
+    test("retired turn cannot reenter live scratch epoch", [&] {
+        Actor actor(a, false);
+        actor.begin_turn(1); actor.begin_turn(2);
+        auto old = actor.alloc(Region::Scratch, 8, 1);
+        actor.write(old, 1, 0, 91);
+        actor.end_turn(1);
+        expect_reject([&] { actor.begin_turn(1); }, "retired turn reentered");
+        expect_reject([&] { (void)actor.read(old, 1, 0); }, "retired scratch access");
+        actor.begin_turn(3);
+        expect_reject([&] { (void)actor.read(old, 3, 0); }, "new turn inherited scratch");
+        actor.end_turn(3); actor.end_turn(2);
+    });
+    test("turn identity exhaustion rejects without affecting live state", [&] {
+        Actor actor(a, false);
+        expect_reject([&] { actor.begin_turn(0); }, "zero turn admitted");
+        const auto maximum = std::numeric_limits<u32>::max();
+        actor.begin_turn(maximum);
+        auto frame = actor.push(maximum, 8);
+        expect_reject([&] { actor.begin_turn(1); }, "turn identity wrapped");
+        demand(actor.frame_bytes() == 8, "rejected admission changed frame budget");
+        actor.pop(frame); actor.end_turn(maximum);
+        expect_reject([&] { actor.begin_turn(maximum); }, "terminal identity reused");
+        actor.request_stop(); actor.finish_stop();
+    });
+    test("scratch epoch exhaustion preserves last live turn and payload", [&] {
+        Actor actor(a, false, 16, 16, 2, 16, std::numeric_limits<u32>::max());
+        auto persistent = actor.alloc(Region::Persistent, 8);
+        actor.write(persistent, 0, 0, 17);
+        actor.begin_turn(1);
+        auto scratch = actor.alloc(Region::Scratch, 8, 1);
+        actor.write(scratch, 1, 0, 99);
+        expect_reject([&] { actor.end_turn(1); }, "exhausted epoch advanced");
+        demand(actor.active_turns().contains(1), "rejected retirement removed live turn");
+        demand(actor.read(scratch, 1, 0) == 99, "rejected retirement scrubbed scratch");
+        demand(actor.read(persistent, 1, 0) == 17, "rejected retirement changed persistent bytes");
+        auto frame = actor.push(1, 8);
+        actor.pop(frame);
+        actor.request_stop();
+        expect_reject([&] { actor.finish_stop(); }, "nonquiescent incarnation freed");
+    });
+    test("failed serial admission does not consume next identity", [&] {
+        Actor actor(a, true);
+        actor.begin_turn(1);
+        expect_reject([&] { actor.begin_turn(2); }, "serial overlap");
+        actor.end_turn(1);
+        actor.begin_turn(2); actor.end_turn(2);
+    });
+    std::cout << "19 source-free model tests passed; NO guest/AOT/parity certification.\n";
 }
