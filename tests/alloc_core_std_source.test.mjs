@@ -10,6 +10,7 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('contracts/canonical-stdlib-v1.json'));
 const sourcePaths = [
   'stdlib/alloc/byte_region.atto',
+  'stdlib/core/borrow_ranges.atto',
   'stdlib/core/byte_bounds.atto',
   'stdlib/core/identity.atto',
   'stdlib/core/measure.atto',
@@ -37,7 +38,10 @@ test('layer DAG is core -> alloc -> std only; no ambient host capabilities', () 
   for (const path of sourcePaths) {
     const text = read(path);
     const layer = path.split('/')[1];
-    const imports = [...text.matchAll(/^import module [a-z_]+ from "(stdlib\/[^"]+)";$/gm)].map(m=>m[1]);
+    // Shared units import each other by compiler selector atto.<layer>/<unit>,
+    // bound to the unit name (rs rejects any other legacy module binding).
+    const imports = [...text.matchAll(/^import module ([a-z][a-z0-9_]*) from "atto\.(core|alloc|std)\/([a-z][a-z0-9_]*)";$/gm)]
+      .map(m=>{assert.equal(m[1], m[3], path + ' binding must match unit'); return `stdlib/${m[2]}/${m[3]}.atto`;});
     assert.equal((text.match(/^import module /gm) || []).length, imports.length, path);
     for (const dep of imports) {
       assert.ok(sourcePaths.includes(dep), path + ' missing import ' + dep);
@@ -50,11 +54,11 @@ test('layer DAG is core -> alloc -> std only; no ambient host capabilities', () 
   }
 });
 test('freestanding size helpers reject signed inputs and guard all doubling', () => {
-  assert.match(core, /if a < 0 \|\| b < 0 \|\| limit < 0 then return false; fi/g);
+  assert.match(core, /if a < 0 \|\| b < 0 \|\| limit < 0 do return false; fi/g);
   assert.match(core, /return b <= limit - a;/);
   assert.match(core, /while count <= remaining - count do/);
-  assert.match(core, /if chunk > budget - chunk then return false; fi/);
-  assert.match(core, /budget = budget - chunk;/);
+  assert.match(core, /if chunk > budget - chunk do return false; fi/);
+  assert.match(core, /set budget <- budget - chunk;/);
   assert.doesNotMatch(core, /return a <= limit \/ b;/);
   assert.doesNotMatch(core, /\b(?:new|alloc|await|spawn)\b/);
 });
@@ -68,7 +72,7 @@ test('alloc ByteRegion is sealed-backed, checks bounds and requires mutable rece
   assert.doesNotMatch(alloc, /\b(?:Pointer|malloc|free|Unsafe)\b/);
 });
 test('std byte equality builds on alloc without host I/O', () => {
-  assert.match(std, /import module alloc_bytes from "stdlib\/alloc\/byte_region.atto";/);
+  assert.match(std, /import module byte_region from "atto\.alloc\/byte_region";/);
   assert.match(std, /pub fnc bytes_equal/);
   assert.match(std, /left\.read_byte\(index\) != right\.read_byte\(index\)/);
 });
@@ -207,4 +211,39 @@ test('unit declaration admission fails closed on duplicate, unknown, nonpositive
     previous=name;
   }
   rejects(long,'E_UNIT_LIMIT');
+});
+
+// Narrow source-shape guard plus arithmetic reference; not an Atto parser or guest execution.
+function checkEncoding(source){
+  const must=(x,m)=>{if(!x)throw Error(m)};
+  // Exact, intentionally narrow extraction of the four encoding arms.
+  const start=source.indexOf("  fnc append_encoded_scalar_unchecked("),end=source.indexOf("  define pub class Utf8String",start);
+  must(start>=0&&end>start,"missing encoder");
+  const body=source.slice(start,end);
+  must(!/\bscalar\s+>>(?!>)/.test(body),"obsolete shift");
+  const rows=[...body.matchAll(/bytes\.add\(([^;\n]+)\);/g)].map(m=>m[1]);
+  const expected=['scalar','192 + (scalar >>> 6)','128 + (scalar & 63)','224 + (scalar >>> 12)','128 + ((scalar >>> 6) & 63)','128 + (scalar & 63)','240 + (scalar >>> 18)','128 + ((scalar >>> 12) & 63)','128 + ((scalar >>> 6) & 63)','128 + (scalar & 63)'];
+  must(rows.length===expected.length&&rows.every((x,i)=>x===expected[i]),"encoding expression drift");
+  must(body.includes("if !valid_scalar(scalar); do")&&body.includes("if scalar <= 127; do")&&body.includes("if scalar <= 2047; do")&&body.includes("if scalar <= 65535; do"),"encoding guard drift");
+  let count=0;
+  // Independent arithmetic reference: division and remainder, no bit shifts.
+  for(let s=0;s<=1114111;s++){
+    if(s>=55296&&s<=57343)continue;
+    const got=s<=127?[s]:s<=2047?[192+(s>>>6),128+(s&63)]:s<=65535?[224+(s>>>12),128+((s>>>6)&63),128+(s&63)]:[240+(s>>>18),128+((s>>>12)&63),128+((s>>>6)&63),128+(s&63)];
+    const q=k=>Math.floor(s/64**k), tail=k=>128+q(k)%64;
+    const want=s<128?[s]:s<2048?[192+q(1),tail(0)]:s<65536?[224+q(2),tail(1),tail(0)]:[240+q(3),tail(2),tail(1),tail(0)];
+    must(got.length===want.length&&got.every((v,i)=>v===want[i]),"scalar mismatch "+s);
+    count++;
+  }
+  must(count===1112064,"scalar census mismatch");
+  return count;
+}
+
+test('shared alloc/string uses canonical shifts and preserves scalar encoding arithmetic', () => {
+  const source = read('stdlib/alloc/string.atto');
+  assert.equal(checkEncoding(source), 1112064);
+  for (const mutant of [source.replace('scalar >>> 6','scalar >> 6'), source.replace('scalar >>> 12','scalar >>> 6'), source.replace('scalar & 63','scalar & 31'), source.replace('scalar <= 2047','scalar <= 2048')]) {
+    assert.notEqual(mutant, source);
+    assert.throws(() => checkEncoding(mutant), /shift|drift/);
+  }
 });

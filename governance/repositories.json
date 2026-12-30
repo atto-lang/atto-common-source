@@ -78,7 +78,7 @@
       "visibility": "private"
     },
     {
-      "name": "atto-source.wasm",
+      "name": "atto-runtime.wasm",
       "category": "Compilers, code generation and runtime",
       "summary": "Wasm backend, guest/host ABI, actor runtime contracts",
       "visibility": "private"

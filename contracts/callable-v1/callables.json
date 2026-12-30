@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "selectors": {
+    "ref": "reference",
+    "call": "terminal",
+    "do": "terminal",
+    "partial": "transform",
+    "curry": "transform",
+    "compose": "transform",
+    "and_then": "transform",
+    "arity": "metadata",
+    "signature": "metadata"
+  },
+  "Fnc": {
+    "and_then": ["A -> B", "B -> C", "A -> C"],
+    "apply": ["P -> R", "Product<P>", "R"],
+    "arity": ["P -> R", "int"],
+    "call": ["P -> R", "...P", "R"],
+    "compose": ["B -> C", "A -> B", "A -> C"],
+    "curry": ["P -> R", "Curried<P,R>"],
+    "partial": ["P -> R", "Slots<P,H>", "H -> R"]
+  }
+}

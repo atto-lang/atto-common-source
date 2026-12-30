@@ -1,10 +1,10 @@
 // Pure, overflow-safe bounds and unsigned range admission.
 // Used by alloc-owned ByteBuffer; does not allocate or perform I/O.
 pub fnc byte_range_valid(int length, int offset, int width) -> bool {
-  if length < 0 then return false; fi
-  if offset < 0 then return false; fi
-  if width < 0 then return false; fi
-  if width > length then return false; fi
+  if length < 0 do return false; fi
+  if offset < 0 do return false; fi
+  if width < 0 do return false; fi
+  if width > length do return false; fi
   // Subtract only after validating width, avoiding offset+width overflow.
   return offset <= length - width;
 }

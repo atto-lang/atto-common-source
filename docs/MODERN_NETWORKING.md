@@ -1,6 +1,6 @@
 # Modern HTTP and QUIC standard library — native Atto source contract
 
-**Status: first pure-policy source slice only.** The source in `stdlib/net/http_policy.atto` is AttoLang code. It is not a QUIC engine, an HTTP parser, an HTTP/3 client or server, or evidence of AOT execution. The five target repositories `atto-source.{llvm,java,net,rs,wasm}` now have the exact same `.atto` file on candidate branches. Git blob identity is verified independently; guest conformance remains unexecuted.
+**Status: first pure-policy source slice only.** The source in `stdlib/std/net/http_policy.atto` is AttoLang code. It is not a QUIC engine, an HTTP parser, an HTTP/3 client or server, or evidence of AOT execution. The five target repositories `atto-source.{llvm,java,net,rs,wasm}` now have the exact same `.atto` file on candidate branches. Git blob identity is verified independently; guest conformance remains unexecuted.
 
 ## Protocol goals
 
@@ -11,7 +11,7 @@
 
 ## Atto API, proposed (not implemented)
 
-Canonical source modules planned: `stdlib/net/http.atto`, `stdlib/net/http_client.atto`, `stdlib/net/http_server.atto`, `stdlib/net/quic.atto`, `stdlib/net/websocket.atto`, `stdlib/net/webtransport.atto`, plus the present `stdlib/net/http_policy.atto`.
+Canonical source modules planned: `stdlib/net/http.atto`, `stdlib/net/http_client.atto`, `stdlib/net/http_server.atto`, `stdlib/net/quic.atto`, `stdlib/net/websocket.atto`, `stdlib/net/webtransport.atto`, plus the present `stdlib/std/net/http_policy.atto`.
 
 Public Atto type family: `HttpVersion`, `HttpRequest`, `HttpResponse`, `HttpBodyStream`, `HttpClient`, `HttpServer`, `QuicEndpoint`, `QuicConnection`, `QuicStream`, `QuicDatagram`, `WebTransportSession`, and `NetworkError`. User-facing methods shall use snake_case and native receiver method declarations `mtd`, not host-language classes. The API should be actor-compatible and full-AOT resolvable.
 

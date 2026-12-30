@@ -1,0 +1,141 @@
+{
+  "title": "Atto Static Debug Metadata v1",
+  "description": "Compiler-emitted static ownership, copy-disposition, reclamation, and borrow-interval sidecar metadata (atto.debug.metadata.v1). Zero runtime heap overhead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source_sha256",
+    "compiler_backend",
+    "allocation_sites",
+    "borrow_intervals"
+  ],
+  "properties": {
+    "schema": {
+      "const": "atto.debug.metadata.v1"
+    },
+    "source_sha256": {
+      "type": "string",
+      "minLength": 1,
+      "description": "SHA-256 hex digest pinning the compiled source/manifest identity."
+    },
+    "compiler_backend": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical backend identifier (e.g. atto-source.llvm, atto-source.cranelift, atto-source.rust)."
+    },
+    "allocation_sites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StaticAllocationSite"
+      }
+    },
+    "borrow_intervals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/StaticBorrowInterval"
+      }
+    }
+  },
+  "$defs": {
+    "CopyDisposition": {
+      "type": "string",
+      "enum": [
+        "original_allocation",
+        "moved",
+        "explicit_copy",
+        "explicit_deep_copy",
+        "copy_elided_by_compiler"
+      ]
+    },
+    "ReclamationPlan": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["strategy", "drop_site_file", "drop_site_line"],
+          "properties": {
+            "strategy": { "const": "compiler_managed_drop" },
+            "drop_site_file": { "type": "string", "minLength": 1 },
+            "drop_site_line": { "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["strategy", "arena_id"],
+          "properties": {
+            "strategy": { "const": "arena_bulk_free" },
+            "arena_id": { "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["strategy"],
+          "properties": {
+            "strategy": { "const": "shared_ref_count_zero" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["strategy"],
+          "properties": {
+            "strategy": { "const": "managed_runtime_gc" }
+          }
+        }
+      ]
+    },
+    "StaticAllocationSite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "site_id",
+        "file",
+        "line",
+        "col",
+        "type_name",
+        "copy_disposition",
+        "reclamation"
+      ],
+      "properties": {
+        "site_id": { "type": "integer", "minimum": 0 },
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 0 },
+        "col": { "type": "integer", "minimum": 0 },
+        "type_name": { "type": "string", "minLength": 1 },
+        "copy_disposition": { "$ref": "#/$defs/CopyDisposition" },
+        "reclamation": { "$ref": "#/$defs/ReclamationPlan" }
+      }
+    },
+    "BorrowKind": {
+      "type": "string",
+      "enum": [
+        "shared_read",
+        "exclusive_write",
+        "shared_immutable_cross_actor"
+      ]
+    },
+    "StaticBorrowInterval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pc_start",
+        "pc_end",
+        "allocation_site_id",
+        "kind",
+        "reason"
+      ],
+      "properties": {
+        "pc_start": { "type": "integer", "minimum": 0 },
+        "pc_end": { "type": "integer", "minimum": 0 },
+        "allocation_site_id": { "type": "integer", "minimum": 0 },
+        "kind": { "$ref": "#/$defs/BorrowKind" },
+        "reason": { "type": "string", "minLength": 1 },
+        "site_file": { "type": "string" },
+        "site_line": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

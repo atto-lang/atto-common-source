@@ -48,6 +48,15 @@
       "note": "Same declaration; rejection occurs only when the requested live derivative path crosses Quantize8."
     },
     {
+      "id": "classifier-forward-gradient",
+      "fixture": "fixtures/accept_classifier.ores",
+      "domain": "ml/deep-learning",
+      "syntax_expect": "accept",
+      "typed_expect": "accept",
+      "gradient_requested": true,
+      "note": "The public Classifier snippet admits forward and a one-forward-one-backward gradient path; every layer on the path carries a VJP and the Dense dimensions are canonical static configuration."
+    },
+    {
       "id": "empty-body",
       "fixture": "fixtures/reject_empty.ores",
       "domain": "generic",

@@ -1,0 +1,253 @@
+{
+  "schema": "atto.receive-context-cleanup-mir.v1.proposed",
+  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "spec": "https://github.com/atto-lang/atto-spec/pull/512",
+  "backendProfiles": [
+    "rs",
+    "java",
+    "llvm",
+    "forge",
+    "wasm",
+    "cranelift",
+    "net",
+    "js"
+  ],
+  "context": {
+    "creation": [
+      "admitted_receive",
+      "independent_task",
+      "supervisor_control",
+      "independent_receiver_dispatch"
+    ],
+    "preservation": [
+      "nested_sync_call",
+      "suspend",
+      "resume",
+      "authorized_carrier_migration"
+    ],
+    "identity": [
+      "actor_incarnation",
+      "context_slot",
+      "context_generation",
+      "code_generation",
+      "authorized_domain"
+    ],
+    "ordinaryActors": "bounded_multiple_live_receives",
+    "serialActors": "one_live_data_receive_and_one_running_carrier"
+  },
+  "storage": {
+    "allowed": [
+      "elided",
+      "inline_frame",
+      "bounded_context_cleanup_substack"
+    ],
+    "forbidden": [
+      "heap_box",
+      "gc_closure",
+      "reference_counted_environment",
+      "implicit_heap_promotion"
+    ],
+    "profiles": [
+      "bounded_segmented",
+      "strict_pre_reserved"
+    ],
+    "strictProfile": "no backing allocation during registration, suspension, resume, handler dispatch or unwind"
+  },
+  "logicalOps": [
+    {
+      "op": "context.admit",
+      "requires": [
+        "mailbox_admission",
+        "stack_reservation",
+        "fresh_identity"
+      ],
+      "ensures": [
+        "disjoint_storage",
+        "charged_reservation"
+      ]
+    },
+    {
+      "op": "cleanup.reserve",
+      "requires": [
+        "checked_size_alignment",
+        "owned_frame",
+        "stack_budget"
+      ],
+      "ensures": [
+        "unpublished_destination"
+      ]
+    },
+    {
+      "op": "cleanup.init_capture",
+      "requires": [
+        "typed_capture_layout",
+        "ownership_check",
+        "unpublished_destination"
+      ],
+      "ensures": [
+        "initialized_field_recorded"
+      ]
+    },
+    {
+      "op": "cleanup.commit",
+      "requires": [
+        "all_captures_initialized"
+      ],
+      "ensures": [
+        "active_record",
+        "one_shot_handler"
+      ]
+    },
+    {
+      "op": "cleanup.rollback",
+      "requires": [
+        "unpublished_destination"
+      ],
+      "ensures": [
+        "destroy_initialized_fields_only",
+        "prior_registrations_unchanged"
+      ]
+    },
+    {
+      "op": "unwind.search",
+      "requires": [
+        "ordinary_throw"
+      ],
+      "ensures": [
+        "retain_needed_frames",
+        "no_recovery_invocation"
+      ]
+    },
+    {
+      "op": "unwind.select",
+      "requires": [
+        "complete_ordinary_search_or_bypassing_effect"
+      ],
+      "ensures": [
+        "selected_route",
+        "preserve_failure_identity"
+      ]
+    },
+    {
+      "op": "cleanup.invoke",
+      "requires": [
+        "eligible_record",
+        "owner_context",
+        "prior_scope_defers_and_guards_complete_for_recover",
+        "valid_captures"
+      ],
+      "ensures": [
+        "invocation_consumed"
+      ]
+    },
+    {
+      "op": "cleanup.destroy",
+      "requires": [
+        "record_invoked_or_proven_ineligible"
+      ],
+      "ensures": [
+        "captures_destroyed_once"
+      ]
+    },
+    {
+      "op": "frame.retire",
+      "requires": [
+        "cleanup_obligations_complete",
+        "no_live_borrows_or_pins",
+        "no_retained_recovery_target"
+      ],
+      "ensures": [
+        "stack_range_reusable"
+      ]
+    },
+    {
+      "op": "context.release",
+      "requires": [
+        "physical_quiescence",
+        "all_frames_retired"
+      ],
+      "ensures": [
+        "refund_once",
+        "scrub_before_reuse",
+        "generation_fence"
+      ]
+    }
+  ],
+  "captureFacts": [
+    "layout_id",
+    "size",
+    "alignment",
+    "capture_mode",
+    "owner_frame",
+    "borrow_region",
+    "live_across_suspend",
+    "retained_for_recovery",
+    "storage_class",
+    "effect_summary"
+  ],
+  "allocationEvidence": {
+    "mandatory": [
+      "actual_compiled_guest",
+      "allocator_negative_control",
+      "registration_and_unwind_allocation_counts",
+      "exact_head_tree_artifact_identity",
+      "nonzero_executed_steps"
+    ],
+    "separate": [
+      "guest_heap_allocations",
+      "stack_segment_acquisitions",
+      "host_managed_allocations",
+      "host_gc_events",
+      "retained_unwind_high_water"
+    ],
+    "sourceFree": "SOURCE_FREE_MODEL_ONLY",
+    "zeroSteps": "NOT_EXECUTED"
+  },
+  "conformanceCases": [
+    {
+      "id": "CL01",
+      "positive": "two concurrent receives retain distinct capture values through suspension and unwind",
+      "negative": "foreign frame or wake ticket"
+    },
+    {
+      "id": "CL02",
+      "positive": "serial suspended receive keeps DATA permit",
+      "negative": "second DATA receive admitted early"
+    },
+    {
+      "id": "CL03",
+      "positive": "outer catch wins over callee recover; skipped environment destroyed",
+      "negative": "eager recover invocation"
+    },
+    {
+      "id": "CL04",
+      "positive": "unhandled throw / raise runs eligible typed recovery after defers",
+      "negative": "recover of panic/cancel/stack exhaustion"
+    },
+    {
+      "id": "CL05",
+      "positive": "factory captures evaluate once and publish only after success",
+      "negative": "escaping captures, partial publication"
+    },
+    {
+      "id": "CL06",
+      "positive": "strict reservation permits registration with ordinary allocator disabled",
+      "negative": "deliberate heap allocation detected by instrumentation"
+    },
+    {
+      "id": "CL07",
+      "positive": "retained frame and generation-safe physical release",
+      "negative": "refund on suspension or stale release"
+    },
+    {
+      "id": "CL08",
+      "positive": "immutable normal-return result and typed failure-only recovery",
+      "negative": "recover rewrites pending success"
+    }
+  ],
+  "limitations": [
+    "Operation names are logical not a frozen physical ABI.",
+    "No changes to source syntax, lexical cleanup scopes or existing failure precedence.",
+    "Byte-level layouts, backend implementation, proof and compiled guest receipts remain pending."
+  ]
+}

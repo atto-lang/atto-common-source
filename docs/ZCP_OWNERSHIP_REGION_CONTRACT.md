@@ -1,0 +1,10 @@
+# Ownership region contract (DRAFT, NOT_EXECUTED)
+Candidate semantic vocabulary, not a new serialized MIR format or ratified syntax. Reconcile with existing HIR/MIR before integration. No interpreter or tracing GC.
+## Representations
+Buffer<T> owns storage; BufferView<T> is a read loan; MutableBufferView<T> is an exclusive write loan; SharedBuffer<T> is immutable shared storage; PinnedBuffer<T> promises address stability; MappedBuffer<T> and DeviceBuffer<T> carry backend capabilities; BufferChain<T> is a logical sequence of regions. Names are provisional.
+## Operations
+alloc.region establishes allocation identity and generation. region.split consumes an exclusive parent and produces disjoint children; region.join consumes compatible siblings with no outstanding descendants. loan.shared/loan.exclusive establish access; loan.end retires access only after outstanding operations complete. ownership.move invalidates source; ownership.share freezes writes; ownership.clone creates independent storage. region.pin prevents relocation. async.retain binds unique operation token to loan; async.cancel does not retire it; async.retire requires trusted completion. region.reclaim requires no live loans or operations; region.recycle advances generation without wrapping.
+## Verification
+Checked half-open intervals, allocation identity, nonoverlap of conflicting loans, path-sensitive ownership, no escape, completion fencing, and no token reuse within generation. Unknown bounds require checked admission. CFG joins must conservatively preserve obligations; cleanup and unwind edges are included. TenantVM isolation is independent of actor heap ownership; sharing is conditional on boundary policy. Backends preserve semantics under AOT optimization.
+## Reconciliation
+Related current common-source #484 (imports), #81 (leases), legacy common-source #28 (experimental HIR/MIR), #170 (unsafe boundary), #247 (GPU ABI). This document does not adopt legacy interpreter or supersede those PRs. Full overlap audit and integration remain outstanding. See atto-spec #962, atto-platform-conformance #2406, atto-formal-verification #149.

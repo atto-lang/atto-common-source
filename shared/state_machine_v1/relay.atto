@@ -1,0 +1,27 @@
+define distinct ReasonCode = int;
+define enum PaymentError as
+    Declined(ReasonCode code, int requested);
+end
+define state_machine Order as
+    initial state Pending { int amount; ReasonCode reason; }
+    terminal state Paid { ReasonCode reason; int receipt; }
+    terminal state Cancelled { int denied; ReasonCode cause; }
+    transition pay: Pending -> Paid where receipt neq 0 fails PaymentError.Declined(reason, amount);
+    transition cancel: Pending -> Cancelled;
+end
+fnc relay(take! value:TransitionResult<Order<Paid>, Order<Pending>, PaymentError>)
+    :TransitionResult<Order<Paid>, Order<Pending>, PaymentError> {
+    return take! value;
+}
+fnc main(amount:int, receipt:int, reason:ReasonCode):int {
+    const pending = Order.Pending(amount, reason);
+    const TransitionResult<Order<Paid>, Order<Pending>, PaymentError> attempt = Order.pay(take! pending, receipt);
+    const forwarded = relay(take! attempt);
+    return match take! forwarded over
+        on Success(paid) -> { paid.receipt; }
+        on Failure(original, failure) -> {
+            const cancelled = Order.cancel(take! original, failure.requested, failure.code);
+            cancelled.denied;
+        }
+    end;
+}

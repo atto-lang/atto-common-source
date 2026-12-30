@@ -1,0 +1,43 @@
+; Candidate translation only: trust/ownership are assumptions, not authentication.
+; Profile 0 Java, 1 LLVM closed Option, 2 Forge closed Option; others denied.
+; Kind 0 OptionUnwrapError, 1 ResultUnwrapError; effect 1 ordinary throw.
+; Code 0 is denial, never a portable error. No wire publication is authorized.
+(set-logic QF_BV)
+(declare-const profile (_ BitVec 3))
+(declare-const kind (_ BitVec 3))
+(declare-const localCode (_ BitVec 32))
+(declare-const effect (_ BitVec 2))
+(declare-const trusted Bool)
+(declare-const present Bool)
+(declare-const owned Bool)
+(declare-const payload (_ BitVec 64))
+(define-fun optionRow () Bool (and (bvule profile #b010) (= kind #b000) (= localCode #x00010003)))
+(define-fun resultRow () Bool (and (= profile #b000) (= kind #b001) (= localCode #x00010004)))
+(define-fun code () (_ BitVec 32)
+ (ite (and trusted (= effect #b01))
+  (ite (and optionRow (not present)) #x00030001
+   (ite (and resultRow present owned) #x00030002 #x00000000)) #x00000000))
+(define-fun transferred () (_ BitVec 64) (ite (= code #x00030002) payload #x0000000000000000))
+(define-fun expectedOption () Bool
+ (and trusted (= effect #b01) (not present) (= kind #b000) (= localCode #x00010003)
+  (or (= profile #b000) (= profile #b001) (= profile #b010))))
+(define-fun expectedResult () Bool
+ (and trusted (= effect #b01) present owned (= profile #b000) (= kind #b001) (= localCode #x00010004)))
+(echo "P01 Option admission iff independent row")
+(push)(assert (distinct (= code #x00030001) expectedOption))(check-sat)(pop)
+(echo "P02 Result admission iff independent row")
+(push)(assert (distinct (= code #x00030002) expectedResult))(check-sat)(pop)
+(echo "P03 only admitted rows translate")
+(push)(assert (distinct (= code #x00000000) (not (or expectedOption expectedResult))))(check-sat)(pop)
+(echo "P04 payload identity retained; Option has no payload")
+(push)(assert (or (and expectedResult (distinct transferred payload)) (and (not expectedResult) (distinct transferred #x0000000000000000))))(check-sat)(pop)
+(echo "P05 candidate outputs exclude numeric and absence ranges")
+(push)(assert (distinct code #x00000000))(assert (or (bvult code #x00030000) (bvugt code #x0003ffff)))(check-sat)(pop)
+(echo "N01 omitting trust admits unauthorized Option")
+(push)(assert (and (not trusted) (= effect #b01) optionRow (not present) (= code #x00000000)))(check-sat)(pop)
+(echo "N02 code-only classification confuses numeric or unknown kind")
+(push)(assert (and trusted (= effect #b01) (= profile #b000) (distinct kind #b000) (= localCode #x00010003) (not present) (= code #x00000000)))(check-sat)(pop)
+(echo "N03 ignoring ownership admits unowned Result payload")
+(push)(assert (and trusted (= effect #b01) resultRow present (not owned) (= code #x00000000)))(check-sat)(pop)
+(echo "N04 discarding payload changes a valid nonzero Result")
+(push)(assert expectedResult)(assert (distinct transferred #x0000000000000000))(check-sat)(pop)

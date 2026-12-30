@@ -16,13 +16,13 @@ PINNED_GIT_BLOBS = {
     "library/ores.core/collections.atto": "c5d6659dda078736cb170d5c1d59fc04e700d023",
     "library/ores.core/future.atto": "9ad46f0b0fe026d25826c4ae1eec23eb15af33d8",
     "library/ores.core/protocols.atto": "7aee9ad151e784c8852aff277b6337df230a1498",
-    "library/ores.std/actor_persistence.atto": "fec71c8ae3e9c0e8828b712a1a9d78a26948e0ea",
-    "library/ores.std/assert.atto": "dd5e64e09e9a4b2606e4a685a60ad0bc00f45aea",
+    "library/ores.std/actor_persistence.atto": "1d83a4be09c62d79689f103df1eff14ac1fae6ff",
+    "library/ores.std/assert.atto": "e5a2f7a1c1ef664fcc793bc4380db795e68b8e32",
     "library/ores.std/compute.atto": "b8e11db5f8701fbceb1e2afd39cad06662d0e8be",
     "library/ores.std/core.atto": "d2cd9b8e0cd3e3bb3ee6a5f9cebf9ab3312c44f4",
-    "library/ores.std/db_pool.atto": "95396a3cee45a18d7d2707224ef2f23957ba8e46",
+    "library/ores.std/db_pool.atto": "9312f366f92091c6079cbbb513c8c2ec4e889b98",
     "library/ores.std/http_wire.atto": "21169e5c262cd79997637c97d448e05a835e2e44",
-    "library/ores.std/trace.atto": "f4ff35b10683880e42e3151b34fc140d52704dba",
+    "library/ores.std/trace.atto": "7a094e83a701375893d40f9f7782e379e502a1c5",
 }
 MODULE = re.compile(r"[a-z][a-z0-9_]*\Z", re.ASCII)
 MAX_SOURCE_BYTES = 1024 * 1024

@@ -1,0 +1,23 @@
+define distinct ReasonCode = int;
+define enum PaymentError as
+    Declined(ReasonCode code);
+    InvalidReceipt(int value);
+end
+define state_machine Order as
+    initial state Pending { ReasonCode reason; }
+    terminal state Paid { ReasonCode confirmation; int receipt; }
+    terminal state Cancelled { ReasonCode cause; }
+    transition pay: Pending -> Paid where receipt neq 0 fails PaymentError.Declined(reason);
+    transition cancel: Pending -> Cancelled;
+end
+fnc main(cart:ReasonCode, receipt:int, reason:ReasonCode):ReasonCode {
+    const pending = Order.Pending(reason);
+    const attempt = Order.pay(take! pending, cart, receipt);
+    return match take! attempt over
+        on Success(paid) -> { paid.confirmation; }
+        on Failure(original, failure) -> {
+            const cancelled = Order.cancel(take! original, failure.code);
+            cancelled.cause;
+        }
+    end;
+}

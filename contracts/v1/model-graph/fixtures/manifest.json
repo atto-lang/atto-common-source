@@ -33,6 +33,16 @@
       ]
     },
     {
+      "file": "accept_classifier.ores",
+      "expect": "ACCEPT",
+      "domain": "ml/deep-learning",
+      "requires": [
+        "canonical-static-config",
+        "pure-graph",
+        "vjp-gradient-path"
+      ]
+    },
+    {
       "file": "reject_nonconstant_static_arg.ores",
       "expect": "MODEL_NONCONSTANT_CONFIG",
       "domain": "generic",

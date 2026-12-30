@@ -1,0 +1,10 @@
+[package]
+name = "atto-typed-ai-schema-ir"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Shared typed AI schema IR: build-time descriptors, canonical digest, version identity"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"

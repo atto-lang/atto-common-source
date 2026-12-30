@@ -1,0 +1,120 @@
+; Source-derived i64 core/cmp model; not compiled guest proof.
+; Git blob 1df9160a35cc54053f50d4deb9a24e8ae269729c
+(set-option :timeout 5000)
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int)
+(declare-const d Int)
+(define-fun i64 ((x Int)) Bool (and (<= (- 9223372036854775808) x) (<= x 9223372036854775807)))
+(assert (and (i64 a) (i64 b) (i64 c) (i64 d)))
+(define-fun cmp ((x Int) (y Int)) Int (ite (< x y) (- 1) (ite (> x y) 1 0)))
+(define-fun between ((x Int) (l Int) (h Int)) Bool (and (>= x l) (<= x h)))
+(define-fun min2 ((x Int) (y Int)) Int (ite (< y x) y x))
+(define-fun max2 ((x Int) (y Int)) Int (ite (> y x) y x))
+(define-fun min3 ((x Int) (y Int) (z Int)) Int (min2 (min2 x y) z))
+(define-fun max3 ((x Int) (y Int) (z Int)) Int (max2 (max2 x y) z))
+; compare_range
+(push 1)
+(assert (or (< (cmp a b) (- 1)) (> (cmp a b) 1)))
+(check-sat)
+(pop 1)
+; compare_equal_iff
+(push 1)
+(assert (not (= (= (cmp a b) 0) (= a b))))
+(check-sat)
+(pop 1)
+; compare_less_iff
+(push 1)
+(assert (not (= (= (cmp a b) (- 1)) (< a b))))
+(check-sat)
+(pop 1)
+; compare_greater_iff
+(push 1)
+(assert (not (= (= (cmp a b) 1) (> a b))))
+(check-sat)
+(pop 1)
+; compare_antisymmetric
+(push 1)
+(assert (not (= (cmp a b) (- (cmp b a)))))
+(check-sat)
+(pop 1)
+; compare_transitive
+(push 1)
+(assert (and (< (cmp a b) 0) (< (cmp b c) 0) (>= (cmp a c) 0)))
+(check-sat)
+(pop 1)
+; between_reversed_empty
+(push 1)
+(assert (and (> b c) (between a b c)))
+(check-sat)
+(pop 1)
+; between_inclusive
+(push 1)
+(assert (and (<= b c) (or (not (between b b c)) (not (between c b c)))))
+(check-sat)
+(pop 1)
+; between_monotonic
+(push 1)
+(assert (and (between a b c) (<= d b) (not (between a d c))))
+(check-sat)
+(pop 1)
+; min_member
+(push 1)
+(assert (not (or (= (min3 a b c) a) (= (min3 a b c) b) (= (min3 a b c) c))))
+(check-sat)
+(pop 1)
+; max_member
+(push 1)
+(assert (not (or (= (max3 a b c) a) (= (max3 a b c) b) (= (max3 a b c) c))))
+(check-sat)
+(pop 1)
+; min_lower_bound
+(push 1)
+(assert (or (> (min3 a b c) a) (> (min3 a b c) b) (> (min3 a b c) c)))
+(check-sat)
+(pop 1)
+; max_upper_bound
+(push 1)
+(assert (or (< (max3 a b c) a) (< (max3 a b c) b) (< (max3 a b c) c)))
+(check-sat)
+(pop 1)
+; min_permutation
+(push 1)
+(assert (or (not (= (min3 a b c) (min3 b a c))) (not (= (min3 a b c) (min3 a c b)))))
+(check-sat)
+(pop 1)
+; max_permutation
+(push 1)
+(assert (or (not (= (max3 a b c) (max3 b a c))) (not (= (max3 a b c) (max3 a c b)))))
+(check-sat)
+(pop 1)
+; bounds_preserve_i64
+(push 1)
+(assert (or (not (i64 (min3 a b c))) (not (i64 (max3 a b c))) (not (i64 (cmp a b)))))
+(check-sat)
+(pop 1)
+; min_max_interval
+(push 1)
+(assert (or (not (between a (min3 a b c) (max3 a b c))) (not (between b (min3 a b c) (max3 a b c))) (not (between c (min3 a b c) (max3 a b c)))))
+(check-sat)
+(pop 1)
+; subtract_compare_overflows
+(push 1)
+(assert (not (i64 (- a b))))
+(check-sat)
+(pop 1)
+; exclusive_between_wrong
+(push 1)
+(assert (and (= a b) (= b c) (between a b c) (not (and (> a b) (< a c)))))
+(check-sat)
+(pop 1)
+; min_ignores_third
+(push 1)
+(assert (not (= (min2 a b) (min3 a b c))))
+(check-sat)
+(pop 1)
+; max_ignores_third
+(push 1)
+(assert (not (= (max2 a b) (max3 a b c))))
+(check-sat)
+(pop 1)

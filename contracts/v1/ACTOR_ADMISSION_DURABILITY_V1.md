@@ -1,0 +1,17 @@
+# Actor admission and durability metadata (TARGET)
+
+AI-assisted by OpenAI ChatGPT. Companion to CRITICAL_SUSPENDS_ACTOR_TURN_V1.md and atto-spec chapter 22 / PR #1124. This extends the existing contract; no new syntax or ABI layout is ratified.
+
+Typed HIR/MIR must preserve declaration execution mode (concurrent or serial DATA receive), invocation kind (DATA or independent method), explicit callable effects, bounded admission policy and actor incarnation. A serial DATA reservation spans suspension; independent methods remain subject to existing critical-loan checks. No physical guard spans suspension. Concurrent mode allows multiple independent frames; single-thread guest profiles need not physically overlap. Do not erase mode or effects during optimization or AOT lowering.
+
+Runtime tickets must bind actor identity, incarnation and unique invocation identity. Retirement is authenticated and idempotent; stale completion cannot retire another invocation. Checkpoint only at proven safe boundaries unless continuation serialization is independently qualified. Restore and migrate preserve mode, fence old authority and reject unknown metadata; fork creates independent identity. Never serialize native pointers or live loans.
+
+Evidence targets AED-01 through AED-09 (atto-platform-conformance #2425). All NOT_EXECUTED. No guest interpreter fallback. Existing critical contract remains authoritative for guards and effects; no parallel competing scheduler is proposed.
+
+## Ticket and wait authority refinement
+
+A logical DATA invocation lease and a physical dispatch lease need not share the same representation. A serial DATA lease remains live until its terminal retirement, even when a physical dispatch lease is returned at suspension. Relate the logical identity to the existing actor-dispatch ticket identity (actor, incarnation, slot, generation); do not replace that existing contract. An implementation that recycles slots must distinguish same-incarnation reuse and reject generation wrap or exhaustion before an identity can collide. An implementation may instead issue provably unique non-reused invocation IDs.
+
+Wake authority additionally identifies the specific pending suspension/wait of an invocation: a duplicate wake from a previous wait must not resume a later wait in that invocation. Cancellation may mark an invocation cancelling without surrendering its DATA admission credit until authorized cleanup/retirement; no duplicate terminal credit or cleanup. Concurrent actors use the same identity rules with their configured admission capacity, and independent receiver methods do not consume a serial DATA reservation. Physical guards and critical loans remain governed by the existing critical contract.
+
+Evidence: the finite model at [formal-verification #161](https://github.com/atto-lang/atto-formal-verification/pull/161) ran at `22da677033f17055bcf8cbf62234e4af171088c3` ([exact-head CI](https://github.com/atto-lang/atto-formal-verification/actions/runs/52194220970)): 441 states, 111132 transition checks, five negative controls. MODEL_ONLY; three issuance slots per incarnation, three incarnations, one modeled actor, capacities 1–3. It does not establish per-wait replay fencing, physical dispatch/loan correctness, failure recovery, actual guest execution, or complete compiler parity. Existing wake-incarnation and dispatch-ticket models remain complementary.
