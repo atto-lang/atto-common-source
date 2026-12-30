@@ -50,6 +50,24 @@
       "module": "actor_persistence",
       "path": "library/ores.std/actor_persistence.atto",
       "git_blob_sha": "fec71c8ae3e9c0e8828b712a1a9d78a26948e0ea"
+    },
+    {
+      "tier": "core",
+      "module": "collections",
+      "path": "library/ores.core/collections.atto",
+      "git_blob_sha": "c5d6659dda078736cb170d5c1d59fc04e700d023"
+    },
+    {
+      "tier": "core",
+      "module": "future",
+      "path": "library/ores.core/future.atto",
+      "git_blob_sha": "9ad46f0b0fe026d25826c4ae1eec23eb15af33d8"
+    },
+    {
+      "tier": "core",
+      "module": "protocols",
+      "path": "library/ores.core/protocols.atto",
+      "git_blob_sha": "7aee9ad151e784c8852aff277b6337df230a1498"
     }
   ]
 }

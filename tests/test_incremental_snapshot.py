@@ -11,7 +11,7 @@ from experiments.incremental_snapshot import (encode_snapshot, restore_snapshot,
 from test_incremental_query import demo
 
 KEY = b"k" * 32
-CTX = "reference-install-v3/owner/unit"
+CTX = "reference-install-v4/owner/unit"
 AUTH = dict(secret=KEY, context=CTX)
 
 
@@ -28,10 +28,9 @@ class SnapshotTests(unittest.TestCase):
             script = """
 import json, sys
 from experiments.incremental_snapshot import load_snapshot
-q=load_snapshot(sys.argv[1], secret=b'k'*32, context='reference-install-v3/owner/unit', current_inputs=json.loads(sys.argv[2]))
+q=load_snapshot(sys.argv[1], secret=b'k'*32, context='reference-install-v4/owner/unit', current_inputs=json.loads(sys.argv[2]))
 r=q.result('link','llvm')
-if q.validations or q.computations:
-    raise RuntimeError('restart unexpectedly recomputed')
+if q.validations or q.computations: raise RuntimeError('unexpected restart recomputation')
 print(r.fingerprint)
 """
             child = subprocess.run([sys.executable, "-c", script, str(path), json.dumps(facts)],
@@ -45,6 +44,36 @@ print(r.fingerprint)
             for target in ("llvm", "wasm"):
                 self.assertEqual(warm.result("link", target), cold.result("link", target))
             self.assertEqual(warm.computations[("typed", "g")], 0)
+
+    def test_current_default_and_retired_snapshot_namespace(self):
+        q = QueryEngine()
+        q.set_input("registry", [])
+        q.set_input("toolchain:llvm", "llvm@1")
+        current = q.result("link", "llvm")
+        facts = dict(q._inputs)
+        restored = restore_snapshot(encode_snapshot(q, **AUTH),
+                                    current_inputs=facts, **AUTH)
+        self.assertEqual(restored.result("link", "llvm"), current)
+        self.assertFalse(restored.validations)
+        for version in range(1, 5):
+            label = f"incremental-demo-v{version}"
+            legacy = QueryEngine(label)
+            for key, value in facts.items():
+                legacy.set_input(key, value)
+            legacy.result("link", "llvm")
+            snapshot = encode_snapshot(legacy, **AUTH)
+            with self.assertRaisesRegex(ValueError, "schema"):
+                restore_snapshot(snapshot, current_inputs=facts, **AUTH)
+            with self.assertRaisesRegex(ValueError, "retired"):
+                restore_snapshot(snapshot, current_inputs=facts,
+                                 schema_version=label, **AUTH)
+        custom = QueryEngine("installation-specific-v5")
+        for key, value in facts.items():
+            custom.set_input(key, value)
+        custom_link = custom.result("link", "llvm")
+        self.assertEqual(restore_snapshot(encode_snapshot(custom, **AUTH),
+            current_inputs=facts, schema_version=custom.schema_version,
+            **AUTH).result("link", "llvm"), custom_link)
 
     def test_negative_facts_and_deletions(self):
         q = demo()
@@ -143,7 +172,7 @@ def interrupted_sync(fd):
     if stage == 'after-dir-sync' and count == 2:
         os._exit(73)
 with patch('experiments.incremental_snapshot.os.fsync', side_effect=interrupted_sync):
-    save_snapshot(Path(sys.argv[1]), q, secret=b'k'*32, context='reference-install-v3/owner/unit')
+    save_snapshot(Path(sys.argv[1]), q, secret=b'k'*32, context=sys.argv[4])
 raise RuntimeError('interruption boundary was not reached')
 """
         for stage, expected, facts in (
@@ -161,7 +190,7 @@ raise RuntimeError('interruption boundary was not reached')
                 save_snapshot(target, old, **AUTH)
                 before = target.read_bytes()
                 child = subprocess.run([sys.executable, "-c", script, str(target),
-                                        json.dumps(new_facts), stage],
+                                        json.dumps(new_facts), stage, CTX],
                                        capture_output=True, text=True, timeout=30)
                 self.assertEqual(child.returncode, 73, child.stderr)
                 if stage in ("before-file-sync", "after-file-sync"):
@@ -176,17 +205,18 @@ raise RuntimeError('interruption boundary was not reached')
                 self.assertEqual(refreshed.result("link", "llvm"), new_result)
 
     def test_publication_and_restore_share_graph_depth_admission(self):
-        # Build a legitimate long inline chain bottom-up so the in-memory
-        # engine can reuse already-computed children without deep recursion.
+        # Admission already prevents depth 65, even with warm children.
+        # Inject a malformed in-memory graph to check the publication gate
+        # independently and preserve the previous file on rejection.
+        from experiments.incremental_query import QueryResult
         q = QueryEngine()
-        names = ["f" + str(i) for i in range(70)]
-        q.set_input("registry", names)
-        for i, name in enumerate(names):
-            for kind, value in (("signature", "fn() -> int"), ("effects", []),
-                                ("body", "return 1"), ("calls", []),
-                                ("inlines", [] if i == 0 else [names[i-1]])):
-                q.set_input(kind + ":" + name, value)
-            q.result("inline", name)
+        previous = None
+        for i in range(65):
+            key = ("inline", f"f{i}")
+            edges = () if previous is None else ((previous, q._cache[previous].fingerprint),)
+            q._cache[key] = QueryResult(i, q._digest(i), edges)
+            q._verified.add(key)
+            previous = key
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "graph"
             old = demo()
@@ -208,3 +238,36 @@ raise RuntimeError('interruption boundary was not reached')
         with patch("experiments.incremental_snapshot.LIMIT", len(data)-33):
             with self.assertRaisesRegex(ValueError, "snapshot byte limit"):
                 encode_snapshot(q, **AUTH)
+    def test_file_and_directory_sync_failure_publication_boundary(self):
+        import os
+        q = demo()
+        old_result = q.result("link", "llvm")
+        old_facts = dict(q._inputs)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "graph"
+            save_snapshot(path, q, **AUTH)
+            old = path.read_bytes()
+            q.set_input("body:f", "return 77")
+            new_result = q.result("link", "llvm")
+            self.assertNotEqual(old_result, new_result)
+            new = encode_snapshot(q, **AUTH)
+            sync = os.fsync
+            for fail_at in (1, 2):
+                path.write_bytes(old)
+                calls = []
+                def inject(fd):
+                    calls.append(fd)
+                    if len(calls) == fail_at:
+                        raise OSError("injected fsync failure")
+                    return sync(fd)
+                with patch("experiments.incremental_snapshot.os.fsync", side_effect=inject):
+                    with self.assertRaisesRegex(OSError, "injected fsync failure"):
+                        save_snapshot(path, q, **AUTH)
+                self.assertEqual(len(calls), fail_at)
+                self.assertEqual(path.read_bytes(), old if fail_at == 1 else new)
+                facts = old_facts if fail_at == 1 else dict(q._inputs)
+                expected = old_result if fail_at == 1 else new_result
+                restored = load_snapshot(path, current_inputs=facts, **AUTH)
+                self.assertEqual(restored.result("link", "llvm"), expected)
+                self.assertFalse(restored.validations)
+                self.assertEqual(list(Path(root).iterdir()), [path])

@@ -8,6 +8,6 @@ pub fnc bytes_equal(alloc_bytes.ByteRegion left, alloc_bytes.ByteRegion right) -
   while index < left.length() do
     if left.read_byte(index) != right.read_byte(index) then return false; fi
     index = index + 1;
-  end
+  done
   return true;
 }
