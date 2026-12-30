@@ -65,7 +65,7 @@ test('future distributed API reserves W3C identifiers and actor-local context', 
   assert.ok(c.context.wire.includes('tracestate'));
   assert.ok(c.context.attached_to.includes('continuation'));
   assert.ok(c.automatic_hooks.includes('TCP connect/read/write'));
-  assert.ok(c.automatic_hooks.includes('await suspend/resume'));
+  assert.ok(c.automatic_hooks.includes('await suspend/resume and task spawn'));
 });
 
 
@@ -235,7 +235,10 @@ test('bounded POST transport and native .atto OTLP JSON source are partial, with
   assert.match(java.otlp_json_encoder, /integer kind, quoted decimal int64 timestamps/);
   assert.match(java.otlp_json_encoder, /partialSuccess parser/);
   assert.match(java.actor_export_fixture, /one-shot application fixture/);
-  assert.match(java.exporter, /export recursion suppression/);
+  assert.match(java.exporter, /^PARTIAL_NATIVE_ATTO_TRANSPORT_ONLY: .*No .*export suppression, .*NOT_IMPLEMENTED\/NOT_EXECUTED\.$/);
+  assert.ok(contract.e2e_http_actor_client_otlp.blockers.some(
+    blocker => /no .*export recursion suppression/.test(blocker)
+  ));
   assert.match(contract.otlp_schema_reference, /^https:\/\/opentelemetry.io\/docs\/specs\/otlp\//);
   for (const field of [
     'java_post_transport_host_test',

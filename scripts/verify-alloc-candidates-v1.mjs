@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { gitBlobSha } from './verify-alloc-parity-v1.mjs';
+import { gitBlobSha, validateRegistry } from './verify-alloc-parity-v1.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
 const fail = (ok, why) => { if (!ok) throw new Error(why); };
@@ -16,9 +16,8 @@ export function checkCandidateMatrix(contract, matrix, contractBlob) {
     matrix.contract_id===contract.contract_id, 'contract/matrix schema mismatch');
   fail(SHA.test(contractBlob)&&matrix.contract_blob===contractBlob,
     'exact shared contract Git blob mismatch');
-  fail(Array.isArray(contract.candidate_backends)&&contract.candidate_backends.length===11 &&
-    Array.isArray(contract.cases)&&contract.cases.length===22,
-    'unexpected contract shape');
+  validateRegistry(contract);
+  fail(contract.cases.length===22, 'unexpected contract shape');
   fail(Array.isArray(matrix.backend_candidates)&&matrix.backend_candidates.length===11,
     'missing/extra backend inventory');
   const backends=new Map(contract.candidate_backends.map(x=>[x.id,x]));

@@ -18,7 +18,17 @@ test('11 backend candidate inventories retain every unverified semantic case',()
   const result=checkCandidateMatrix(contract,matrix,exact);
   assert.deepEqual(result,{status:'CANDIDATE_ONLY_NOT_EXECUTED',
     backends:11,authored:11,remaining:187});
-  assert.equal(matrix.contract_blob,'bbe1f27352c5a8b9b887f1c02ce1d1c212603745');
+  assert.equal(matrix.contract_blob,'1d5b127346d3fd0e8f4a05df94263c8fe28b8293');
+});
+test('matching stale repository names and a recomputed pin cannot authorize a renamed backend',()=>{
+  const stale = structuredClone(contract);
+  const row = stale.candidate_backends.find(b => b.id === 'wasm');
+  row.repository = 'atto-lang/atto-source.wasm';
+  row.candidate_pr = null;
+  const m = clone();
+  m.backend_candidates.find(b => b.backend === 'wasm').repository = row.repository;
+  m.contract_blob = gitBlobSha(Buffer.from(JSON.stringify(stale)));
+  assert.throws(() => checkCandidateMatrix(stale, m, m.contract_blob), /repository identity mismatch/);
 });
 test('cannot mark authored source or backend itself as executed',()=>{
   reject(m=>{m.backend_candidates[0].evidence_state='PASS'},/cannot certify/);

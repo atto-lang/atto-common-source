@@ -19,7 +19,8 @@ export function validateRegistry(registry){
   for(const b of registry.candidate_backends){
     assertOk(b&&KNOWN_BACKENDS.includes(b.id)&&!seen.has(b.id),"invalid or duplicate backend");
     seen.add(b.id);
-    assertOk(b.repository===`atto-lang/atto-source.${b.id}`,"repository identity mismatch");
+    const repository = b.id === "wasm" ? "atto-lang/atto-runtime.wasm" : `atto-lang/atto-source.${b.id}`;
+    assertOk(b.repository===repository,"repository identity mismatch");
     assertOk(["hosted","restricted"].includes(b.profile),"invalid profile");
     assertOk(b.evidence_state==="NOT_VERIFIED","registry must not claim unverified backend is certified");
     assertOk(b.candidate_pr===null||(typeof b.candidate_pr==="string"&&b.candidate_pr.startsWith(`https://github.com/${b.repository}/pull/`)),"invalid PR link");

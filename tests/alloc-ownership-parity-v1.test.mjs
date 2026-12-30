@@ -27,10 +27,23 @@ const reject=(mutate,message)=>{
   const rec=evidence();mutate(rec);assert.throws(()=>verifyEvidence(registry,rec,blob),message);
 };
 test('contract blob is stable and exactly 11 backends with 22 semantic cases',()=>{
-  assert.equal(blob,'bbe1f27352c5a8b9b887f1c02ce1d1c212603745');
+  assert.equal(blob,'1d5b127346d3fd0e8f4a05df94263c8fe28b8293');
   assert.equal(validateRegistry(registry).candidate_backends.length,11);
   assert.equal(registry.cases.length,22);
   assert.equal(new Set(registry.cases.map(x=>x.id)).size,registry.cases.length);
+});
+test('only the Wasm backend uses the runtime repository',()=>{
+  for (const backend of registry.candidate_backends) {
+    const changed = structuredClone(registry);
+    const row = changed.candidate_backends.find(b => b.id === backend.id);
+    row.repository = backend.id === 'wasm'
+      ? 'atto-lang/atto-source.wasm' : 'atto-lang/atto-runtime.' + backend.id;
+    row.candidate_pr = null;
+    assert.throws(() => validateRegistry(changed), /repository identity mismatch/);
+  }
+  const stale = evidence('wasm');
+  stale.repository = 'atto-lang/atto-source.wasm';
+  assert.throws(() => verifyEvidence(registry, stale, blob), /source repository mismatch/);
 });
 test('synthetic fixture proves offline validator behavior, NOT real CI execution',()=>{
   const a=verifyEvidence(registry,evidence(),blob);
