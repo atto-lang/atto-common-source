@@ -1,0 +1,5 @@
+# Canonical signed i64 XOR reference
+
+The 64-bit pattern operation `^^` is bitwise exclusive OR, not Boolean coercion, signed arithmetic overflow, or a 32-bit narrowed operation. The model proves seven universal bitvector identities and includes three SAT counterexamples for Boolean coercion, truncation to 32 bits, and regrouping XOR with OR. Precedence controls distinguish two different groupings; the model does not prove parser precedence or lowering.
+
+Run `z3 -smt2 model.smt2` and require exactly seven `unsat` followed by three `sat`. Local libz3 4.13.3.0 executed these exact bytes (Git blob `9cfcdc76a7ba9e186f53510e1860fbee37a4c4bc`). Source provenance: [Java #2292](https://github.com/atto-lang/atto-source.java/pull/2292), [merged Java #2353](https://github.com/atto-lang/atto-source.java/pull/2353). All backends can consume the same reference, but actual language syntax, numeric width, evaluation order, rejected operands, lowering and guest execution require separate positive and negative backend tests. No implementation parity is inferred from these SMT results.

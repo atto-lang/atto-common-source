@@ -27,8 +27,6 @@ class CanonicalLibraryIdentityTests(unittest.TestCase):
             target = self.root / row["path"]
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / row["path"], target)
-        shutil.copy2(ROOT / "library/ores.core/numeric.ores",
-                     self.root / "library/ores.core/numeric.ores")
 
     def check(self):
         return verify(self.root, pins=self.pins)
@@ -63,11 +61,22 @@ class CanonicalLibraryIdentityTests(unittest.TestCase):
 
     def test_legacy_numeric_drift_rejected(self):
         (self.root / "library/ores.core/numeric.ores").write_text("different\n")
-        self.assertTrue(any("differs" in issue for issue in self.check()))
+        self.assertTrue(any("unapproved legacy" in issue for issue in self.check()))
 
-    def test_missing_legacy_numeric_rejected(self):
-        (self.root / "library/ores.core/numeric.ores").unlink()
-        self.assertTrue(any("legacy numeric source missing" in issue for issue in self.check()))
+    def test_byte_identical_legacy_numeric_copy_rejected(self):
+        shutil.copy2(self.root / "library/ores.core/numeric.atto",
+                     self.root / "library/ores.core/numeric.ores")
+        self.assertTrue(any("unapproved legacy" in issue for issue in self.check()))
+
+    def test_missing_legacy_numeric_is_canonical_layout(self):
+        self.assertFalse((self.root / "library/ores.core/numeric.ores").exists())
+        self.assertEqual([], self.check())
+
+    def test_new_core_modules_have_independent_pins(self):
+        for name in ("collections", "future", "protocols"):
+            rel = f"library/ores.core/{name}.atto"
+            self.assertIn(rel, PINNED_GIT_BLOBS)
+            self.assertEqual(PINNED_GIT_BLOBS[rel], self.pins[rel])
 
     def test_java_guest_source_rejected(self):
         (self.root / "library/ores.std/Unexpected.java").write_text("class Unexpected {}\n")

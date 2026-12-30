@@ -1,0 +1,34 @@
+{"kind":"unit","schema":"atto-index-facts-v1","unit":"src/sign.atto","source_sha256":"2cd48875438c08712250109fd4a83bc1405efdb20f02973d845afbc38576df69","compiler":"atto-source.rs","compiler_version":"0.2.0","compiler_git_sha":null,"outcome":"accepted","diagnostic":null,"precision":"start-pos","lines":15}
+{"kind":"function","id":"sign/1","qname":"sign","arity":1,"owner":"top","ret":"int","suspends":false,"line":1,"col":5,"end_line":7,"coverage":"full","gaps":[],"rejected":null}
+{"kind":"binding","id":"sign/1#x@0","fn":"sign/1","name":"x","type":"int","mutable":false,"role":"param","param_index":0,"line":1,"col":5}
+{"kind":"guard","id":"sign/1/g0","fn":"sign/1","parent":null,"form":"if","arm":0,"line":2,"col":8,"text":"x < 0","reads":["sign/1#x@0"],"negates":[]}
+{"kind":"guard","id":"sign/1/g1","fn":"sign/1","parent":null,"form":"elif","arm":1,"line":4,"col":12,"text":"x == 0","reads":["sign/1#x@0"],"negates":["sign/1/g0"]}
+{"kind":"ref","binding":"sign/1#x@0","fn":"sign/1","access":"read","line":2,"col":6,"guard":null}
+{"kind":"ref","binding":"sign/1#x@0","fn":"sign/1","access":"read","line":4,"col":10,"guard":null}
+{"kind":"site","id":"sign/1/site/0","fn":"sign/1","line":2,"col":3,"guard":null}
+{"kind":"site","id":"sign/1/site/1","fn":"sign/1","line":3,"col":5,"guard":"sign/1/g0"}
+{"kind":"site","id":"sign/1/site/2","fn":"sign/1","line":5,"col":5,"guard":"sign/1/g1"}
+{"kind":"site","id":"sign/1/site/3","fn":"sign/1","line":7,"col":3,"guard":null}
+{"kind":"function","id":"main/0","qname":"main","arity":0,"owner":"top","ret":"int","suspends":false,"line":10,"col":5,"end_line":14,"coverage":"full","gaps":[],"rejected":null}
+{"kind":"binding","id":"main/0#a@0","fn":"main/0","name":"a","type":"int","mutable":false,"role":"local","param_index":null,"line":11,"col":3}
+{"kind":"binding","id":"main/0#b@0","fn":"main/0","name":"b","type":"int","mutable":false,"role":"local","param_index":null,"line":12,"col":3}
+{"kind":"binding","id":"main/0#c@0","fn":"main/0","name":"c","type":"int","mutable":false,"role":"local","param_index":null,"line":13,"col":3}
+{"kind":"ref","binding":"main/0#a@0","fn":"main/0","access":"write","line":11,"col":3,"guard":null}
+{"kind":"ref","binding":"main/0#b@0","fn":"main/0","access":"write","line":12,"col":3,"guard":null}
+{"kind":"ref","binding":"main/0#c@0","fn":"main/0","access":"write","line":13,"col":3,"guard":null}
+{"kind":"ref","binding":"main/0#a@0","fn":"main/0","access":"read","line":14,"col":10,"guard":null}
+{"kind":"ref","binding":"main/0#b@0","fn":"main/0","access":"read","line":14,"col":14,"guard":null}
+{"kind":"ref","binding":"main/0#c@0","fn":"main/0","access":"read","line":14,"col":18,"guard":null}
+{"kind":"call","fn":"main/0","callee":"sign/1","call_kind":"call","certainty":"EXACT","line":11,"col":11,"guard":null,"args":[{"reads":[],"direct":false}]}
+{"kind":"call","fn":"main/0","callee":"sign/1","call_kind":"call","certainty":"EXACT","line":12,"col":11,"guard":null,"args":[{"reads":[],"direct":false}]}
+{"kind":"call","fn":"main/0","callee":"sign/1","call_kind":"call","certainty":"EXACT","line":13,"col":11,"guard":null,"args":[{"reads":[],"direct":false}]}
+{"kind":"flow","fn":"main/0","dst":"main/0#a@0","src":"sign/1#return","rel":"RETURNED_FROM","line":11,"col":3,"guard":null}
+{"kind":"flow","fn":"main/0","dst":"main/0#b@0","src":"sign/1#return","rel":"RETURNED_FROM","line":12,"col":3,"guard":null}
+{"kind":"flow","fn":"main/0","dst":"main/0#c@0","src":"sign/1#return","rel":"RETURNED_FROM","line":13,"col":3,"guard":null}
+{"kind":"flow","fn":"main/0","dst":"main/0#return","src":"main/0#a@0","rel":"DERIVED_FROM","line":14,"col":3,"guard":null}
+{"kind":"flow","fn":"main/0","dst":"main/0#return","src":"main/0#b@0","rel":"DERIVED_FROM","line":14,"col":3,"guard":null}
+{"kind":"flow","fn":"main/0","dst":"main/0#return","src":"main/0#c@0","rel":"DERIVED_FROM","line":14,"col":3,"guard":null}
+{"kind":"site","id":"main/0/site/0","fn":"main/0","line":11,"col":3,"guard":null}
+{"kind":"site","id":"main/0/site/1","fn":"main/0","line":12,"col":3,"guard":null}
+{"kind":"site","id":"main/0/site/2","fn":"main/0","line":13,"col":3,"guard":null}
+{"kind":"site","id":"main/0/site/3","fn":"main/0","line":14,"col":3,"guard":null}

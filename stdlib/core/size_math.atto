@@ -9,8 +9,9 @@ pub fnc size_add_fits(int a, int b, int limit) -> bool {
 pub fnc size_mul_fits(int a, int b, int limit) -> bool {
   if a < 0 || b < 0 || limit < 0 then return false; fi
   if a == 0 || b == 0 then return true; fi
-  // Exact bounded doubling: no division (which may produce a float),
-  // shifts, or unchecked product. Every addition fits the current budget.
+  // Exact bounded doubling: no division by a variable divisor (several
+  // backends admit only literal divisors), no shifts and no unchecked
+  // product. Every addition fits the current budget.
   let mut int remaining = a;
   let mut int budget = limit;
   while remaining > 0 do
