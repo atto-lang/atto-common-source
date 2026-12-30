@@ -118,7 +118,8 @@ with AttoIndex diagnostics audit on actual reports.
 Supply a trusted tool path and its independent 40-character revision per
 profile. Use the v3 Node scripts for js and hdl, the scalar v3 executable
 for forge, attoc for rs, the frontend diagnostics_v3 example for llvm-browser
-and llvm-isolated, and a compiled LexerDiagnosticsV4 class directory for
+and llvm-isolated, the native Lexer probe executable for llvm-lexer,
+and a compiled LexerDiagnosticsV4 class directory for
 java-lexer. The runner does not authenticate the executable or revision.
 
 Default smoke mode checks ten lexical errors. Full mode varies leading

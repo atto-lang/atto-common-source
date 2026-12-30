@@ -16,6 +16,7 @@ PROFILES = {
     'llvm-browser': ('llvm', 'atto-source.llvm', '0.2.0', 'wasm32-browser'),
     'llvm-isolated': ('llvm', 'atto-source.llvm', '0.2.0', 'wasm32-isolated'),
     'forge': ('forge', 'forge-scalar', 'diagnostics-v3', 'scalar'),
+    'llvm-lexer': ('llvm', 'atto-source.llvm', 'lexer-v4', 'native'),
     'java-lexer': ('java', 'atto-source.java', 'lexer-v4', 'jvm'),
 }
 PENDING = ['java-compiler', 'llvm-native', 'net', 'cranelift']
@@ -39,7 +40,7 @@ def verify(result, source, expected, code, profile):
     if result.returncode != 1 or result.stderr or len(result.stdout) > 524288:
         raise ValueError('unexpected exit, stderr or oversized output')
     report = json.loads(result.stdout.decode(), object_pairs_hook=unique)
-    version = 4 if profile == 'java-lexer' else 3
+    version = 4 if profile in ('java-lexer', 'llvm-lexer') else 3
     if (not isinstance(report, dict) or report.get('schema') != f'atto-compiler-diagnostics-v{version}'
             or report.get('outcome') != 'rejected'
             or any(report.get(k) != v for k, v in expected.items())
@@ -59,6 +60,8 @@ def run_one(name, tool, sha, source, code):
         root = Path(tmp)
         if name in ('js', 'hdl'):
             cmd = ['node', tool, unit, sha]
+        elif name == 'llvm-lexer':
+            cmd = [tool, sha]
         elif name == 'java-lexer':
             cmd = ['java', '-cp', tool, 'LexerDiagnosticsV4', sha]
         elif name == 'rs':
