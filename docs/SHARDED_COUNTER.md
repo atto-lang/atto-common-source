@@ -38,3 +38,21 @@ The shared `core/counter_math` module implements width validation and signed wra
 * `retained_shards()` returns the high-water count. `load_shard(index)` atomically samples one retained cell and rejects out-of-range indices. A read can safely use the extent it observed at entry even across a resize.
 
 Run the programs under [fixtures/sharded-counter](../fixtures/sharded-counter) through the target's normal compiler and packaged module loader. Each program carries its expected output or rejection in the header. The pure arithmetic case only needs `core`. The hosted task case requires a scheduler and shared memory.
+
+## Scheduler and unsigned operations
+
+Use `automatic_int()` or `automatic_float()` to let the scheduler choose the write width. Each update may use the current carrier pool's width and slot. Workers outside a pool may share fallback cells. A successful explicit resize switches to a fixed width. Neither switching pools nor retiring workers clears a cell. This is a locality hint, with no thread affinity guarantee.
+
+For unsigned counts, use the integer handle with `add_u64(handle, high, low)`. The two arguments are unsigned 32-bit halves, high first. An out-of-range half returns false without an update. A valid pair encodes a single 64-bit delta and takes one atomic update, including when the low half carries. Read the signed bit pattern **once**, then decode both halves from that sample.
+
+```atto
+val count = sharded_counter.automatic_int();
+val accepted = sharded_counter.add_u64(count, 4294967295, 4294967295);
+val sample = sharded_counter.value_int(count);
+val high = counter_math.u64_high(sample);
+val low = counter_math.u64_low(sample);
+```
+
+The [unsigned fixture](../fixtures/sharded-counter/unsigned.atto) includes both imports and checks wraparound. The [resize fixture](../fixtures/sharded-counter/resize.atto) allows intermediate reads anywhere within the possible range of positive increments and requires the exact total after joining both writers.
+
+The [native host primitive](../native/include/atto/sharded_counter_v1.hpp) reserves a caller-selected maximum of 1 through 4096 padded cells at construction. Its initial width is one. The host must choose enough storage for the requested width, enforce capability and lifetime checks, and pass its worker slot on each add. This bounded storage needs no allocation or reclamation during updates or resizing. The portable read loop remains in Atto. Host tests cover atomic operations and resizing separately from guest compiler integration.
