@@ -58,6 +58,23 @@ test('core cannot import alloc or std; alloc cannot import std (including transi
     denied('E_LIBRARY_LAYER',()=>check(m,s));
   }
 });
+test('built-in selectors normalize to the same audited library identities',()=>{
+  const m=manifest(),s=sources();
+  add(m,s,al,'alloc',[id],'import module identity from "atto.core/identity";',['allocator']);
+  assert.equal(check(m,s).libraryCount,2);
+  s.files[id]='import module pool from "atto.alloc/pool";';
+  m.sources[0].imports=[al];
+  denied('E_LIBRARY_LAYER',()=>check(m,s));
+  s.files[al]+='\nimport module identity from "stdlib/core/identity.atto";';
+  denied('E_LIBRARY_IMPORT',()=>inspectAtto(s.files[al],'alloc'));
+});
+test('hosted output requires the declared stdio capability',()=>{
+  const m=manifest(),s=sources();
+  add(m,s,st,'std',[],'pub fnc write() { stdio.stdout.write("x"); }');
+  denied('E_LIBRARY_CAPABILITY',()=>check(m,s));
+  m.sources.at(-1).capabilities=['os.stdio'];
+  assert.equal(check(m,s).libraryCount,2);
+});
 test('forbidden hosted APIs, external hooks, implicit allocation, unsupported imports reject',()=>{
   for(const [layer,src,bad] of [
     ['core','stdio.out << 1;','E_LIBRARY_HOST'],
@@ -191,5 +208,86 @@ test('non-declared prototype layer names and hidden/accessor manifest metadata r
   ]){
     const m=manifest(),s=sources();mutate(m);
     denied('E_LIBRARY_MANIFEST',()=>check(m,s));
+  }
+});
+
+
+test('import admission requires actual keyword and punctuation tokens and literal paths',()=>{
+  for(const bad of [
+    'import "stdlib/core/identity.atto" ";"',
+    'import module identity "from" "stdlib/core/identity.atto";',
+    'import "stdlib/core/identi\\ty.atto";'
+  ]) denied('E_LIBRARY_IMPORT',()=>inspectAtto(bad,'core'));
+  assert.deepEqual(inspectAtto('import module identity from "stdlib/core/identity.atto";','core'),[id]);
+});
+
+test('inventory rejects hidden, symbol and accessor source entries without invoking getters',()=>{
+  for(const mutate of [
+    s=>Object.defineProperty(s.files,al,{value:'ignored'}),
+    s=>Object.defineProperty(s.files,Symbol('hidden'),{value:'ignored'}),
+    s=>Object.defineProperty(s.files,id,{enumerable:true,get(){throw Error('getter invoked');}})
+  ]) {const m=manifest(),s=sources();mutate(s);denied('E_LIBRARY_INVENTORY',()=>check(m,s));}
+  const m=manifest(),s=sources();
+  Object.defineProperty(m.sources,'0',{enumerable:true,get(){throw Error('getter invoked');}});
+  denied('E_LIBRARY_MANIFEST',()=>check(m,s));
+});
+
+
+test('line comments end at supported CR/LF and Unicode line boundaries',()=>{
+  for(const sep of ['\r','\n','\r\n','\u0085','\u2028','\u2029']){
+    assert.deepEqual(inspectAtto('// stdio.out is inert'+sep+
+      'pub fnc f() -> int { return 1; }','core'),[]);
+    denied('E_LIBRARY_HOST',()=>inspectAtto('// note'+sep+'stdio.out << 1;','core'));
+    denied('E_LIBRARY_RUNTIME',()=>inspectAtto('// note'+sep+'await job;','alloc'));
+    assert.deepEqual(inspectAtto('// note'+sep+
+      'import "stdlib/core/identity.atto";','core'),[id]);
+  }
+  assert.deepEqual(inspectAtto('// final comment without newline: stdio.out','core'),[]);
+});
+
+test('manifest arrays reject hidden indices and custom iterators before invoking them',()=>{
+  for(const mutate of [
+    m=>Object.defineProperty(m.sources,'0',{enumerable:false}),
+    m=>Object.setPrototypeOf(m.sources,{[Symbol.iterator](){throw Error('iterator invoked');}}),
+    m=>Object.defineProperty(m.sources[0].capabilities,'0',{enumerable:false}),
+    m=>Object.setPrototypeOf(m.sources[0].imports,{[Symbol.iterator](){throw Error('iterator invoked');}}),
+    m=>Object.defineProperty(m.sources[0].capabilities,'0',{get(){throw Error('getter invoked');}}),
+    m=>m.sources[0].capabilities.push('pure'),
+    m=>m.sources.extra=1
+  ]) {const m=manifest();mutate(m);denied('E_LIBRARY_MANIFEST',()=>check(m,sources()));}
+});
+test('returned profile metadata is immutable across admissions',()=>{
+  const first=check(manifest(),sources());
+  assert.throws(()=>first.profiles.core.push('std'),TypeError);
+  assert.deepEqual(check(manifest(),sources()).profiles.core,['core']);
+});
+
+test('legacy published std paths are exact hosted aliases, never core or alloc',()=>{
+  for(const path of ["stdlib/test.atto"]){
+    const m=manifest(),s=sources();
+    add(m,s,path,'std',[],'pub fnc fixture() -> int { return 1; }');
+    assert.equal(check(m,s).libraryCount,2);
+    for(const layer of ['core','alloc']){
+      m.sources[1].layer=layer;
+      denied('E_LIBRARY_MANIFEST',()=>check(m,s));
+    }
+    m.sources[1].layer='std';
+    m.sources[0].imports=[path];
+    s.files[id]='import "'+path+'";';
+    denied('E_LIBRARY_LAYER',()=>check(m,s));
+    m.sources[0].imports=[];s.files[id]='';
+    add(m,s,al,'alloc',[path],'import "'+path+'";',['allocator']);
+    denied('E_LIBRARY_LAYER',()=>check(m,s));
+  }
+});
+test('legacy path exceptions do not classify unknown directories or filenames',()=>{
+  for(const path of ['stdlib/net/unknown.atto','stdlib/net/sub/http_policy.atto',
+      // moved to stdlib/std/net/; the old paths are no longer canonical
+      'stdlib/net/http3_frames.atto','stdlib/net/http_policy.atto','stdlib/net/quic_varint.atto',
+      'stdlib/other/test.atto','stdlib/test2.atto','stdlib/net//http_policy.atto',
+      'stdlib/NET/http_policy.atto','stdlib/net/../test.atto']){
+    const m=manifest(),s=sources();
+    add(m,s,path,'std',[],'');
+    denied('E_LIBRARY_INVENTORY',()=>check(m,s));
   }
 });

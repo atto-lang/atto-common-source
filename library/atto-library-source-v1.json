@@ -1,0 +1,73 @@
+{
+  "schema": "attolang.canonical-library-source.v1",
+  "status": "SOURCE_ONLY_NOT_COMPILED",
+  "canonical_language_extension": ".atto",
+  "modules": [
+    {
+      "tier": "core",
+      "module": "numeric",
+      "path": "library/ores.core/numeric.atto",
+      "git_blob_sha": "5ced991f1d49b3c2a60fdd72b9003c0a4d18cd72"
+    },
+    {
+      "tier": "std",
+      "module": "core",
+      "path": "library/ores.std/core.atto",
+      "git_blob_sha": "d2cd9b8e0cd3e3bb3ee6a5f9cebf9ab3312c44f4"
+    },
+    {
+      "tier": "std",
+      "module": "assert",
+      "path": "library/ores.std/assert.atto",
+      "git_blob_sha": "e5a2f7a1c1ef664fcc793bc4380db795e68b8e32"
+    },
+    {
+      "tier": "std",
+      "module": "compute",
+      "path": "library/ores.std/compute.atto",
+      "git_blob_sha": "b8e11db5f8701fbceb1e2afd39cad06662d0e8be"
+    },
+    {
+      "tier": "std",
+      "module": "trace",
+      "path": "library/ores.std/trace.atto",
+      "git_blob_sha": "7a094e83a701375893d40f9f7782e379e502a1c5"
+    },
+    {
+      "tier": "std",
+      "module": "db_pool",
+      "path": "library/ores.std/db_pool.atto",
+      "git_blob_sha": "9312f366f92091c6079cbbb513c8c2ec4e889b98"
+    },
+    {
+      "tier": "std",
+      "module": "http_wire",
+      "path": "library/ores.std/http_wire.atto",
+      "git_blob_sha": "21169e5c262cd79997637c97d448e05a835e2e44"
+    },
+    {
+      "tier": "std",
+      "module": "actor_persistence",
+      "path": "library/ores.std/actor_persistence.atto",
+      "git_blob_sha": "1d83a4be09c62d79689f103df1eff14ac1fae6ff"
+    },
+    {
+      "tier": "core",
+      "module": "collections",
+      "path": "library/ores.core/collections.atto",
+      "git_blob_sha": "c5d6659dda078736cb170d5c1d59fc04e700d023"
+    },
+    {
+      "tier": "core",
+      "module": "future",
+      "path": "library/ores.core/future.atto",
+      "git_blob_sha": "9ad46f0b0fe026d25826c4ae1eec23eb15af33d8"
+    },
+    {
+      "tier": "core",
+      "module": "protocols",
+      "path": "library/ores.core/protocols.atto",
+      "git_blob_sha": "7aee9ad151e784c8852aff277b6337df230a1498"
+    }
+  ]
+}

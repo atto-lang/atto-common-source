@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {genericCacheKey} from '../src/carbon-generic-cache-reference.mjs';
+const base={schema:'1',compiler:'c1',target:'t1',configuration:'cfg',definition:'def',constraints:'bounds',ownership:'own',effects:'pure',dependencies:[['b','2'],['a','1']]};
+test('dependency order is canonical',()=>assert.equal(genericCacheKey(base),genericCacheKey({...base,dependencies:[...base.dependencies].reverse()})));
+for(const field of Object.keys(base).filter(k=>k!=='dependencies')) test('invalidate '+field,()=>assert.notEqual(genericCacheKey(base),genericCacheKey({...base,[field]:'changed'})));
+test('dependency change invalidates',()=>assert.notEqual(genericCacheKey(base),genericCacheKey({...base,dependencies:[['a','changed']]})));
+test('missing identity rejected',()=>{const {effects,...rest}=base;assert.throws(()=>genericCacheKey(rest));});
+test('duplicate dependency rejected',()=>assert.throws(()=>genericCacheKey({...base,dependencies:[['a','1'],['a','2']]})));
+test('unknown field rejected',()=>assert.throws(()=>genericCacheKey({...base,extra:'x'})));

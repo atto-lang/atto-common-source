@@ -5,10 +5,15 @@ import { pathToFileURL } from 'node:url';
 
 const ORDER = Object.freeze({core:0, alloc:1, std:2});
 const PROFILES = Object.freeze({
-  core: ['core'],
-  alloc: ['core','alloc'],
-  std: ['core','alloc','std']
+  core: Object.freeze(['core']),
+  alloc: Object.freeze(['core','alloc']),
+  std: Object.freeze(['core','alloc','std'])
 });
+const caps={
+  core:['pure','target.atomic','target.mmio'],
+  alloc:['pure','allocator','target.atomic','target.mmio'],
+  std:['pure','allocator','os.fs','os.net','os.process','os.clock','os.stdio','host.scheduler','host.ffi']
+};
 const SCHEMA='atto.library.layers.v1';
 const FAIL = (code, detail) => { throw new TypeError(code + ': ' + detail); };
 const exact=(o,keys,where)=>{
@@ -22,15 +27,27 @@ const exact=(o,keys,where)=>{
   }))
     FAIL('E_LIBRARY_MANIFEST',where+' has missing/extra/accessor fields');
 };
-const canonical=p=>typeof p==='string' && /^stdlib\/(core|alloc|std)\/[A-Za-z0-9_/-]+\.atto$/.test(p)
- && !p.split('/').includes('..') && !p.includes('//');
+// Preserve the one published legacy module path without making arbitrary stdlib
+// directories canonical. This exact path belongs to hosted std, not core.
+const LEGACY_STD = Object.freeze(["stdlib/test.atto"]);
+const layerOf=p=>{
+  if(typeof p!=='string')return null;
+  if(LEGACY_STD.includes(p))return 'std';
+  if(/^stdlib\/(core|alloc|std)\/[A-Za-z0-9_/-]+\.atto$/.test(p)
+     && !p.split('/').includes('..') && !p.includes('//'))return p.split('/')[1];
+  return null;
+};
+const canonical=p=>layerOf(p)!==null;
 const uniqueArray=(v,where)=>{
-  if (!Array.isArray(v)||Reflect.ownKeys(v).length!==v.length+1 ||
-      Array.from({length:v.length},(_,i)=>{
-        const d=Object.getOwnPropertyDescriptor(v,String(i));
-        return d&&Object.hasOwn(d,'value');
-      }).some(valid=>!valid) || new Set(v).size!==v.length)
-    FAIL('E_LIBRARY_MANIFEST',where+' is not dense, ordinary and unique');
+  const reject=()=>FAIL('E_LIBRARY_MANIFEST',where+' is not dense, ordinary and unique');
+  if (!Array.isArray(v)||Object.getPrototypeOf(v)!==Array.prototype ||
+      Reflect.ownKeys(v).length!==v.length+1) reject();
+  const seen=new Set();
+  for(let i=0;i<v.length;i++){
+    const d=Object.getOwnPropertyDescriptor(v,String(i));
+    if(!d?.enumerable || !Object.hasOwn(d,'value') || seen.has(d.value)) reject();
+    seen.add(d.value);
+  }
 };
 // Simple lexical scanner, protecting comments/strings from host-name false positives.
 // Unknown/unclosed source forms are rejected rather than guessed safe.
@@ -41,8 +58,15 @@ export function lexAtto(source){
   const out=[];let i=0;
   while(i<source.length){
     const ch=source[i],nx=source[i+1];
-    if(/\s/.test(ch)){i++;continue;}
-    if(ch==='/' && nx==='/'){i=source.indexOf('\n',i+2);if(i<0)break;continue;}
+    if(/[\s\u0085]/.test(ch)){i++;continue;}
+    if(ch==='/' && nx==='/'){
+      // Match the line separators admitted by the JS worker lexer. Other
+      // backends may reject some Unicode controls outright; this is only
+      // a conservative structural guard, not source-language admission.
+      i+=2;
+      while(i<source.length && !/[\r\n\u0085\u2028\u2029]/.test(source[i]))i++;
+      continue;
+    }
     if(ch==='/' && nx==='*'){
       i+=2;let depth=1;
       while(i<source.length && depth){
@@ -56,14 +80,14 @@ export function lexAtto(source){
       continue;
     }
     if(ch==='"'||ch==="'"){
-      const quote=ch;let value='',closed=false;i++;
+      const quote=ch;let value='',closed=false,escaped=false;i++;
       while(i<source.length){
-        if(source[i]==='\\'){if(i+1>=source.length)break;value+=source[i+1];i+=2;continue;}
+        if(source[i]==='\\'){escaped=true;if(i+1>=source.length)break;value+=source[i+1];i+=2;continue;}
         if(source[i]===quote){i++;closed=true;break;}
         value+=source[i++];
       }
       if(!closed) FAIL('E_LIBRARY_SOURCE','unclosed string literal');
-      out.push({kind:'string',value});continue;
+      out.push({kind:'string',value,escaped});continue;
     }
     if(/[A-Za-z_]/.test(ch)){
       const start=i++;while(i<source.length&&/[A-Za-z0-9_]/.test(source[i]))i++;
@@ -85,13 +109,16 @@ export function inspectAtto(source,layer){
     const w=at(t,i),next=at(t,i+1),isWord=t[i].kind==='word';
     if(w==='import'&&isWord){
       let p;
-      if(next==='module' && t[i+2]?.kind==='word'&&at(t,i+3)==='from'
-          &&t[i+4]?.kind==='string'){
+      if(next==='module' && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
+          at(t,i+3)==='from' && t[i+3]?.kind==='word' && t[i+4]?.kind==='string'){
         p=t[i+4].value;i+=4;
       }else if(t[i+1]?.kind==='string'){p=t[i+1].value;i++;}
       else FAIL('E_LIBRARY_IMPORT','unrecognized import syntax');
-      if(!canonical(p))FAIL('E_LIBRARY_IMPORT','import must use canonical stdlib path: '+p);
-      if(at(t,i+1)!==';')FAIL('E_LIBRARY_IMPORT','import must end with semicolon');
+      if(t[i].escaped)FAIL('E_LIBRARY_IMPORT','escaped library import: '+p);
+      const builtin=/^atto\.(core|alloc|std)\/([a-z][a-z0-9_]{0,63})$/.exec(p);
+      if(builtin) p=`stdlib/${builtin[1]}/${builtin[2]}.atto`;
+      if(!canonical(p))FAIL('E_LIBRARY_IMPORT','import must use a canonical library selector or stdlib path: '+p);
+      if(at(t,i+1)!==';' || t[i+1]?.kind!=='punct')FAIL('E_LIBRARY_IMPORT','import must end with semicolon');
       imports.push(p);i++;continue;
     }
     if(isWord && ['extern','foreign','syscall','dlopen','ffi'].includes(w))
@@ -106,8 +133,8 @@ export function inspectAtto(source,layer){
     // Portable core/alloc may not depend on the actor scheduler or suspend.
     // Hosted std can use async adapters, but the actor platform is separate.
     if(isWord &&
-       ((layer!=='std' && ['spawn','await','select','suspend','actor','supervisor','mailbox','Channel','ActorGroup'].includes(w)) ||
-        (layer==='std' && ['actor','supervisor','ActorGroup'].includes(w))))
+       (['spawn','actor','supervisor','mailbox','ActorGroup'].includes(w) ||
+        (layer!=='std' && ['await','select','suspend','Channel'].includes(w))))
       FAIL('E_LIBRARY_RUNTIME','actor/scheduler construct in '+layer+': '+w);
     if(layer==='core' && isWord){
       if(w==='new')FAIL('E_LIBRARY_ALLOCATION','new in core');
@@ -128,14 +155,15 @@ export function validateLibraryLayers(manifest,sources){
   if(manifest.proof.compiledGuestCases!==0||manifest.proof.freestandingImageLinked!==false
      ||manifest.proof.backendParityVerified!==false)
     FAIL('E_LIBRARY_EVIDENCE','structural-only manifest cannot claim guest proof');
-  if(!Array.isArray(manifest.sources)||manifest.sources.length===0)
+  uniqueArray(manifest.sources,'source inventory');
+  if(manifest.sources.length===0)
     FAIL('E_LIBRARY_MANIFEST','empty inventory');
   exact(sources,['files'],'source set');
   exactSourceFiles(sources.files);
   const byPath=new Map;
   for(const e of manifest.sources){
     exact(e,['path','layer','imports','capabilities','execution'],'source');
-    if(!canonical(e.path)||e.path.split('/')[1]!==e.layer)
+    if(!canonical(e.path)||layerOf(e.path)!==e.layer)
       FAIL('E_LIBRARY_MANIFEST','invalid source path/layer');
     if(byPath.has(e.path))FAIL('E_LIBRARY_MANIFEST','duplicate source path');
     if(e.execution!=='NOT_EXECUTED')FAIL('E_LIBRARY_EVIDENCE','backend execution unverified');
@@ -143,8 +171,6 @@ export function validateLibraryLayers(manifest,sources){
     uniqueArray(e.capabilities,e.path+' capabilities');
     if(e.imports.some(p=>!canonical(p)))
       FAIL('E_LIBRARY_MANIFEST','noncanonical imports');
-    const caps={core:['pure','target.atomic','target.mmio'],alloc:['pure','allocator','target.atomic','target.mmio'],
-      std:['pure','allocator','os.fs','os.net','os.process','os.clock','os.stdio','host.scheduler','host.ffi']};
     if(e.capabilities.some(c=>!caps[e.layer].includes(c)))
       FAIL('E_LIBRARY_CAPABILITY','forbidden capability for '+e.path);
     byPath.set(e.path,e);
@@ -156,9 +182,13 @@ export function validateLibraryLayers(manifest,sources){
     const imports=inspectAtto(sources.files[p],e.layer);
     // new-class construction is an allocator effect even inside hosted std;
     // a module with this effect cannot declare itself as pure-only.
-    if(lexAtto(sources.files[p]).some(token=>token.kind==='word'&&token.value==='new')
+    const tokens=lexAtto(sources.files[p]);
+    if(tokens.some(token=>token.kind==='word'&&token.value==='new')
        && !e.capabilities.includes('allocator'))
       FAIL('E_LIBRARY_CAPABILITY','allocation effect missing in '+p);
+    if(tokens.some((token,i)=>token.kind==='word' && token.value==='stdio' && tokens[i+1]?.value==='.')
+       && !e.capabilities.includes('os.stdio'))
+      FAIL('E_LIBRARY_CAPABILITY','stdio capability missing in '+p);
     if(JSON.stringify(imports.slice().sort())!==JSON.stringify(e.imports.slice().sort()))
       FAIL('E_LIBRARY_IMPORT','declared/actual imports differ for '+p);
     for(const dep of imports){
@@ -186,8 +216,10 @@ export function validateLibraryLayers(manifest,sources){
 function exactSourceFiles(files){
   if(!files||typeof files!=='object'||Array.isArray(files)||Object.getPrototypeOf(files)!==Object.prototype)
     FAIL('E_LIBRARY_INVENTORY','source set must be a plain object');
-  for(const [p,s] of Object.entries(files)){
-    if(!canonical(p)||typeof s!=='string')FAIL('E_LIBRARY_INVENTORY','unknown source path/content');
+  for(const p of Reflect.ownKeys(files)){
+    const d=Object.getOwnPropertyDescriptor(files,p);
+    if(!canonical(p)||!d?.enumerable||!Object.hasOwn(d,'value')||typeof d.value!=='string')
+      FAIL('E_LIBRARY_INVENTORY','unknown, hidden or accessor source path/content');
   }
 }
 export function readLibraryTree(root){
@@ -220,4 +252,65 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
     const result=validateLibraryLayers(manifest,readLibraryTree(root));
     console.log(JSON.stringify(result,null,2));
   }catch(e){console.error(String(e));process.exitCode=1;}
+}
+
+// Compiler-side planning only. The compiler supplies the trusted target
+// profile and grants, never an import request from guest source. Resolve
+// the complete graph before pruning, regardless of reachability at runtime.
+export function planLibraryImports(manifest,sources,profile,roots,grants=[]) {
+  if(typeof profile!=='string'||!Object.hasOwn(PROFILES,profile))
+    FAIL('E_LIBRARY_LAYER','unknown profile');
+  uniqueArray(roots,'roots');
+  uniqueArray(grants,'target grants');
+  const permitted=new Set(PROFILES[profile].flatMap(layer=>caps[layer]));
+  const available=new Set(grants);
+  for(const grant of available) {
+    if(grant==='pure'||!permitted.has(grant))
+      FAIL('E_LIBRARY_CAPABILITY','invalid target grant for '+profile);
+  }
+  validateLibraryLayers(manifest,sources);
+  const index=new Map(manifest.sources.map(unit=>[unit.path,unit]));
+  const ordered=[],seen=new Set(),required=new Set();
+  function visit(path) {
+    if(seen.has(path))return;
+    const unit=index.get(path);
+    if(!unit)FAIL('E_LIBRARY_IMPORT','unknown library unit');
+    if(!PROFILES[profile].includes(unit.layer))
+      FAIL('E_LIBRARY_LAYER',profile+' cannot import '+path);
+    seen.add(path);
+    for(const dep of unit.imports)visit(dep);
+    if(unit.layer==='alloc')required.add('allocator');
+    for(const cap of unit.capabilities)if(cap!=='pure')required.add(cap);
+    ordered.push(path);
+  }
+  for(const root of roots)visit(root);
+  for(const cap of required)if(!available.has(cap))
+    FAIL('E_LIBRARY_CAPABILITY','missing '+cap+' for '+profile);
+  return {profile,ordered,required:[...required].sort(),execution:'NOT_EXECUTED'};
+}
+
+// Call after atto-stdlib check-profile. The build owns both JSON inputs
+// and the target grants. Never take a selection or lock from a guest.
+export function planCompilerImports(manifest,sources,profile,roots,grants,backend,selection,lock) {
+  if(typeof backend!=='string'||!backend||selection?.backend!==backend||
+     selection.schema!=='atto.stdlib.profile-selection.v1'||selection.execution!=='NOT_EXECUTED'||
+     lock?.version!==1||!Array.isArray(lock.units)||!lock.units.length)
+    FAIL('E_LIBRARY_PROFILE','unknown profile or missing adoption lock');
+  for(const key of ['commit','tree']){
+    const pin=lock.upstream?.[key];
+    if(typeof pin!=='string'||!/^[0-9a-f]{40}$/.test(pin)||selection.upstream?.[key]!==pin)
+      FAIL('E_LIBRARY_PROFILE','selection and lock revisions differ');
+  }
+  uniqueArray(selection.sources,'eligible units');
+  const eligible=new Set(selection.sources);
+  const adopted=new Set();
+  for(const unit of lock.units){
+    if(!canonical(unit?.source)||!eligible.has(unit.source)||adopted.has(unit.source))
+      FAIL('E_LIBRARY_PROFILE','ineligible or duplicate adoption');
+    adopted.add(unit.source);
+  }
+  const plan=planLibraryImports(manifest,sources,profile,roots,grants);
+  for(const path of plan.ordered)if(!adopted.has(path))
+    FAIL('E_LIBRARY_PROFILE','unadopted dependency '+path);
+  return {...plan,backend};
 }
