@@ -11,7 +11,7 @@ define class ByteBuffer as
   private let mut byte_region.ByteRegion storage = byte_region.ByteRegion.empty();
 
   constructor(int count) throws Error {
-    if count < 0 then
+    if count < 0 do
       throw BufferAllocationError("negative buffer length");
     fi
     // The primitive must reserve quota, zero all exposed bytes, and publish
@@ -28,25 +28,25 @@ define class ByteBuffer as
   }
 
   private require_range(int offset, int width): void throws Error {
-    if byte_bounds.byte_range_valid(self.storage.length(), offset, width) == false then
+    if byte_bounds.byte_range_valid(self.storage.length(), offset, width) == false do
       throw BufferBoundsError("byte range out of bounds");
     fi
   }
 
   private require_u8(int value): void throws Error {
-    if byte_bounds.byte_u8_valid(value) == false then
+    if byte_bounds.byte_u8_valid(value) == false do
       throw BufferValueError("unsigned byte value out of range");
     fi
   }
 
   private require_u16(int value): void throws Error {
-    if byte_bounds.byte_u16_valid(value) == false then
+    if byte_bounds.byte_u16_valid(value) == false do
       throw BufferValueError("unsigned 16-bit value out of range");
     fi
   }
 
   private require_u32(int value): void throws Error {
-    if byte_bounds.byte_u32_valid(value) == false then
+    if byte_bounds.byte_u32_valid(value) == false do
       throw BufferValueError("unsigned 32-bit value out of range");
     fi
   }

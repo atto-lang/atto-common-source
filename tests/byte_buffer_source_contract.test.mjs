@@ -50,7 +50,7 @@ test('public ByteBuffer source has all u8/u16/u32 endian reads/writes and explic
 });
 
 test('bounds and lane helpers are pinned, pure and overflow-safe in source', () => {
-  assert.match(bounds, /if width > length then return false; fi/);
+  assert.match(bounds, /if width > length do return false; fi/);
   assert.match(bounds, /return offset <= length - width;/);
   assert.match(bounds, /value >= 0 && value <= 4294967295/);
   assert.match(endian, /pub fnc u32_pack_le/);

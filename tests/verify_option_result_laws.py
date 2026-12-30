@@ -10,7 +10,7 @@ def blob(b):
     return hashlib.sha1(b"blob " + str(len(b)).encode() + b"\0" + b).hexdigest()
 for path, expected in [
     ("formal/option-result-laws-v1.smt2", "72cfdf7049e2b644be8ee5f8a2588d4d1ea2bc3f"),
-    ("stdlib/core/option.atto", "34fad60e763c6d2c5087c5ccc727842265700c75"),
+    ("stdlib/core/option.atto", "85d6accf4d9d153d2e546fc45902725460bc7165"),
     ("stdlib/core/result.atto", "1fa012df055d3184dfeaf897986617baa56eaed6"),
 ]:
     if blob((root / path).read_bytes()) != expected:

@@ -6,8 +6,8 @@ import {createHash} from "node:crypto";
 const manifest=JSON.parse(readFileSync(new URL("../contracts/hosted-io-pure-policy-v1.json",import.meta.url)));
 const sources=manifest.sources;
 const EXPECTED=new Map([
- ["stdlib/std/http_response_policy.atto","22757dafe89bc9601d04c8726a09ddf676206c7e"],
- ["stdlib/std/fs_text_policy.atto","0cd53216e91ef8de1a764ba5b80ce85c5796c1f2"]
+ ["stdlib/std/http_response_policy.atto","ac931ab1f249619ead9e0ac946c665aacbd9c869"],
+ ["stdlib/std/fs_text_policy.atto","4e8d6bd08c7cb9978b2cc09c9c6d3e8ba141ecbd"]
 ]);
 const TARGETS=["java","llvm","net","forge","cranelift","wasm","rs","js","atto","hdl","realtime"];
 const blobSha=bytes=>createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");

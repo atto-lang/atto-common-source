@@ -13,8 +13,8 @@ pub fnc random_u32_bound_valid(int bound) -> bool {
 // Invalid input or a rejected draw yields false; callers must distinguish
 // validation errors from retry before acquiring additional randomness.
 pub fnc random_u32_word_accepted(int word, int bound) -> bool {
-  if random_u32_word_valid(word) eq false then return false; fi
-  if random_u32_bound_valid(bound) eq false then return false; fi
+  if random_u32_word_valid(word) eq false do return false; fi
+  if random_u32_bound_valid(bound) eq false do return false; fi
   val int cutoff = (4294967296 / bound) * bound;
   return word < cutoff;
 }
@@ -22,6 +22,6 @@ pub fnc random_u32_word_accepted(int word, int bound) -> bool {
 // Only an accepted word may produce a value. None is not a fallback draw.
 // The caller must handle invalid bounds and use a finite retry budget.
 pub fnc random_u32_map_word(int word, int bound) -> Option<int> {
-  if random_u32_word_accepted(word, bound) eq false then return None; fi
+  if random_u32_word_accepted(word, bound) eq false do return None; fi
   return Some(word - (word / bound) * bound);
 }
