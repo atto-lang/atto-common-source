@@ -79,6 +79,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/reactive.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/core/reactive.atto"
+      ],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/secure.atto",
       "layer": "alloc",
       "imports": [],
@@ -287,6 +298,15 @@
     },
     {
       "path": "stdlib/core/error.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/reactive.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
@@ -801,6 +821,15 @@
     },
     {
       "path": "stdlib/std/quic.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/reactive.atto",
       "layer": "std",
       "imports": [],
       "capabilities": [
