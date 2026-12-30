@@ -58,3 +58,42 @@ The [unsigned fixture](../fixtures/sharded-counter/unsigned.atto) includes both 
 The [native host primitive](../native/include/atto/sharded_counter_v1.hpp) starts with one inline padded cell. Growth allocates stable segments of 1, 2, 4, … cells up to a caller-selected limit of 4096. Physical storage rounds up to the next power of two, capped at the limit. Reads visit only the exact high-water width. Failed growth leaves the previous layout intact. Shrink and regrowth within existing storage allocate nothing.
 
 Only resizers take a mutex. Adds and shard loads acquire the published layout and access a single atomic cell. Hosts supply worker slots, enforce capability checks and keep storage alive until all users join. The portable read loop remains in Atto. Host tests cover atomic operations and resizing separately from guest compiler integration.
+
+## Forge and Cranelift guest execution
+
+The [shared frontend](../shared/counter_v1/mod.rs) resolves the exact module
+selectors `atto.core/counter_math` and `atto.std/sharded_counter`, including
+local aliases. Both backends embed the pinned Atto sources at build time.
+They parse and type-check the actual library functions, including the
+reduction loops, before generating guest code. A guest cannot supply library
+bytes, a file path or a raw counter constructor. The same [CLI suite](../shared/counter_v1/cli_tests.rs)
+checks both consumers using the fixtures above and generated programs.
+
+Use `check`, `ir` or `run` with a single `.atto` file. Forge interprets the
+checked register program with native C++ cells. Cranelift emits individual
+native JIT functions for main, the Atto functions and each task body.
+`check` and `ir` do not execute the guest. As with other scalar CLI programs,
+a core-only integer main prints its return value followed by a newline.
+A hosted void main writes exactly its stdout bytes after successful completion.
+
+This profile supports a single public main, up to 32 immutable counter
+bindings and 32 structured CPU tasks. Each task must capture one immutable
+counter and be awaited exactly once. Guest loops use the zero-based counted
+form with a literal bound up to 10 million, without nesting. The profile
+limits source to 256 KiB of ASCII, 16,384 tokens and output to 1 MiB. It
+does not provide arbitrary module loading, object emission or tenant execution.
+
+`ATTO_COUNTER_WORKERS` selects 1 through 32 worker slots at startup. The
+default uses available parallelism capped at 32. Workers are reused in
+submission order and the root has a separate slot. Explicit counter resize
+works while writers run. These two consumers keep the worker count fixed
+during each run. The [runtime](../shared/counter_v1/runtime.rs) joins all
+workers on success and on error, before the guest code can be released.
+
+To check either installed CLI against this checkout, run the following
+with its absolute path in `COUNTER_COMPILER`.
+
+```sh
+rustc --edition=2024 --test shared/counter_v1/cli_tests.rs -o /tmp/counter-cli-tests
+COUNTER_COMPILER="$COUNTER_COMPILER" /tmp/counter-cli-tests
+```
