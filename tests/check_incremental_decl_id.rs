@@ -23,7 +23,7 @@ fn main(){
         let actual=bytes.iter().map(|x|format!("{x:02x}")).collect::<String>();
         assert_eq!(actual,f[7]); assert!(seen.insert(actual));
     }
-    assert_eq!(seen.len(),9408);
+    assert_eq!(seen.len(),13440);
     let base=||DeclId{package:"workspace:shop",scope_kind:"namespace",scope:"a.b",enclosing:&[],kind:"function",name:"send",overload:&[]};
     for id in [DeclId{scope_kind:"unknown",..base()},DeclId{scope:"a..b",..base()},
         DeclId{scope:"a\n",..base()},DeclId{package:"",..base()},DeclId{name:"x\0y",..base()},

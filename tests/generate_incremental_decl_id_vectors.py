@@ -15,7 +15,7 @@ def main():
         ("workspace:shop", "p_"+"a"*64, "p_"+"b"*64), scopes,
         ((), ("a",), ("a","bc"), ("ab","c")),
         ("function","method","constructor","type","field","actor","constant"),
-        ("f","ab","a:b","é","e\u0301","日本語","𐐀"),
+        ("f","ab","a:b","é","e\u0301","日本語","𐐀","\ufefff","f\u2028","f\u2029"),
         ((),("int",),("x","yz"),("xy","z"))):
         d = DeclId(p, sk, s, e, k, n, o)
         print("\t".join((text(p), sk, text(s), seq(e), k, text(n), seq(o),

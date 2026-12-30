@@ -86,7 +86,7 @@ class DeclIdTests(unittest.TestCase):
         packages = ("workspace:shop","p_"+"a"*64,"p_"+"b"*64)
         paths = ((),("a",),("a","bc"),("ab","c"))
         kinds = ("function","method","constructor","type","field","actor","constant")
-        names = ("f","ab","a:b","é","e\u0301")
+        names = ("f","ab","a:b","é","e\u0301","日本語","𐐀","\ufefff","f\u2028","f\u2029")
         overloads = ((),("int",),("x","yz"),("xy","z"))
         seen = set()
         for pkg,(scope_kind,scope),enclosing,kind,name,overload in itertools.product(
@@ -96,4 +96,4 @@ class DeclIdTests(unittest.TestCase):
             self.assertEqual(decode(encoded),ident)
             self.assertNotIn(encoded,seen)
             seen.add(encoded)
-        self.assertEqual(len(seen),6720)
+        self.assertEqual(len(seen),13440)

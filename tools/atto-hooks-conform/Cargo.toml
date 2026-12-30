@@ -1,0 +1,13 @@
+[package]
+name = "atto-hooks-conform"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Checks a compiler's tool-hook outputs against atto.tool-hooks.v1 (docs/TOOL_HOOKS_V1.md)"
+publish = false
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.10"
+
+[workspace]

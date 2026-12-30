@@ -1,0 +1,14 @@
+[package]
+name = "atto-stdlib"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pins shared AttoLang core/alloc/std sources into compiler checkouts and measures the shared-source ratio (docs/SHARED_STDLIB.md)"
+publish = false
+
+[dependencies]
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+
+[workspace]

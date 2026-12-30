@@ -37,7 +37,7 @@ public final class IncrementalDeclIdParity {
                 count++;
             }
         }
-        check(count == 9408);
+        check(count == 13440);
         var empty = List.<String>of();
         String p = "workspace:shop", k = "function", n = "send", sk = "namespace", s = "a.b";
         deny(()->encode(p,"unknown",s,empty,k,n,empty));

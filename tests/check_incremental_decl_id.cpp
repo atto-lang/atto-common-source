@@ -33,7 +33,7 @@ int main(int argc,char**argv){
   auto p=decode(f[0]),s=decode(f[2]),n=decode(f[5]);auto e=seq(f[3]),o=seq(f[6]);
   auto actual=hex(canonical({p,f[1],s,views(e),f[4],n,views(o)}));check(actual==f[7]&&seen.insert(actual).second);
  }
- check(seen.size()==9408);
+ check(seen.size()==13440);
  DeclId base{"workspace:shop","namespace","a.b",{},"function","send",{}};
  auto d=base;d.scope_kind="unknown";deny(d);
  d=base;d.scope="a..b";deny(d);
