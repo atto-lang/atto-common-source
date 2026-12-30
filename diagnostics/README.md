@@ -58,3 +58,24 @@ atto-compiler-diagnostics-v3 retains v2 fields and validation and allows
 at least one error or internal_error is present. Each code must match
 its severity. No automated edits are authorized by hints. This profile is
 opt-in for AttoIndex history only.
+
+## JS and HDL source parity
+
+Run with trusted local checkouts of atto-source.js and atto-source.hdl
+and a built atto-index with this catalog. Use the tested revisions below.
+
+```sh
+node diagnostics/compiler-parity.mjs ../atto-source.js ../atto-source.hdl ../atto-index.rs/target/debug/atto-index \
+  95e011835cbe8d7d121f0ad750926cc7ca070805 87e5ebbaa46f18e04ff5bb2dd292aa74401b913b
+```
+
+Ten inputs per compiler exercise accepted controls, removed rt fail and
+missing whitespace. Compare structured error codes, never message text.
+The adapter supplies v3 envelopes and forwards caller-declared commit IDs.
+It does not verify checkout provenance. Positions remain unknown since HDL
+reports an offset and JS lacks a structured span here. These checks establish
+frontend outcomes and catalog resolution only. They do not execute guests.
+
+The two compiler files embed a subset of diagnostics.mjs for standalone
+use. Select the E_REMOVED_RT_FAIL and E_BANG_KEYWORD_WHITESPACE lines and
+remove the export prefix when refreshing.

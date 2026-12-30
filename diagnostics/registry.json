@@ -858,6 +858,18 @@
       "title": "An internal compiler invariant failed",
       "kind": "Frontend",
       "families": []
+    },
+    {
+      "code": "E_BANG_KEYWORD_WHITESPACE",
+      "title": "Keep the bang attached to the keyword and separate the operand with ASCII whitespace",
+      "kind": "Frontend",
+      "families": []
+    },
+    {
+      "code": "E_REMOVED_RT_FAIL",
+      "title": "Removed rt fail operation. Use throw! or raise! with a typed Error according to the intended handler",
+      "kind": "Frontend",
+      "families": []
     }
   ]
 }

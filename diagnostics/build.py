@@ -72,6 +72,7 @@ def emit(bank, out):
         'diagnostics.hpp': ('#pragma once\nnamespace atto::diagnostics {','inline constexpr char @[] = "@";','}'),
         'DiagnosticCodes.java': ('public enum DiagnosticCodes {','    @,','}'),
         'DiagnosticCodes.cs': ('public static class DiagnosticCodes {','    public const string @ = "@";','}'),
+        'diagnostics.mjs': ('','export const @ = "@";',''),
         'diagnostics.ts': ('','export const @ = "@" as const;','')}
     for file,(start,line,end) in forms.items():
         (out/file).write_text('\n'.join([start,*[line.replace('@',c) for c in sorted(bank['definitions'])],end]).strip()+'\n')
