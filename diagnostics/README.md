@@ -158,5 +158,8 @@ declared compiler identity, but cannot attest how the executable was built.
 Eight programs cover return types, unresolved names, immutable reassignment,
 class ownership transfer, warning order and accepted controls. Rust browser,
 LLVM browser and LLVM isolated must all pass. The combined atto-index audit
-must count 24 reports and 21 diagnostics. This checks class moves by binding.
+must count 24 reports and 22 diagnostics. The valid class transfer is accepted on both
+browser profiles. Isolated core forbids heap allocation and must report
+`E_ISOLATED_CORE_PROFILE` there, while a moved read still fails earlier with
+`E_MOVED`. This checks class moves by binding.
 Explicit scalar take, native targets and other backends remain outside this suite.

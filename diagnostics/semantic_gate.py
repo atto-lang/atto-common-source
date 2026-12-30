@@ -14,7 +14,7 @@ def event(code, col, line=1, expected=None, actual=None, rule=None):
                 expected=expected, actual=actual, rule=rule)
 
 
-def cases():
+def cases(profile='rs'):
     main = 'pub fnc main(): int { %s }'
     transfer = 'define class P as\n    pub int x: 20\nend\n' + (
         main % 'val a = new P(); val b = a; return %s;')
@@ -26,7 +26,9 @@ def cases():
     yield 'warning', main % 'val mut int x = 1; return x;', [warning]
     yield 'mixed', main % 'val mut int x = 1; return true;', [
         warning, event('E_TYPE', 49, expected='int', actual='bool')]
-    yield 'new-owner', transfer % 'b.x', []
+    # Valid ownership still requires heap allocation, forbidden on isolated core.
+    profile_errors = [event('E_ISOLATED_CORE_PROFILE', 1)] if profile == 'llvm-isolated' else []
+    yield 'new-owner', transfer % 'b.x', profile_errors
     yield 'moved', transfer % 'a.x + b.x', [
         event('E_MOVED', 58, line=4, rule='strict_ownership')]
 
@@ -62,7 +64,7 @@ def main():
                                  ('llvm-isolated', args.llvm)]:
         if not re.fullmatch('[0-9a-f]{40}', sha) or sha == '0'*40:
             parser.error('invalid revision')
-        for key, source, events in cases():
+        for key, source, events in cases(profile):
             try:
                 request = run_one(profile, str(Path(tool).resolve()), sha, source, events, verify)
             except ValueError as exc:
