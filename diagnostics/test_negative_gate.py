@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from negative_gate import cases, verify, run_one
+from negative_gate import cases, verify, run_one, audit_batch
 
 
 class NegativeTests(unittest.TestCase):
@@ -53,6 +53,17 @@ class NegativeTests(unittest.TestCase):
             item['primary_span']['start_byte'] -= 1
             with self.assertRaises(ValueError):
                 call()
+
+    def test_audit_receipt(self):
+        with patch('negative_gate.subprocess.run') as run:
+            for output in ['{}', '[]', '{"reports_checked":1,"diagnostics_checked":true}',
+                           '{"reports_checked":1,"diagnostics_checked":0}', 'invalid']:
+                run.return_value = subprocess.CompletedProcess([], 0, output, '')
+                with self.assertRaises(ValueError):
+                    audit_batch('index', ['report'])
+            run.return_value = subprocess.CompletedProcess([], 0,
+                '{"reports_checked":1,"diagnostics_checked":1}', '')
+            audit_batch('index', ['report'])
 
     def test_rejection_artifact(self):
         def compiler(*args, cwd, **kwargs):

@@ -102,6 +102,18 @@ def run_one(name, tool, sha, source, code):
         return verify(result, source, expected, code, name)
 
 
+def audit_batch(index, batch):
+    audit = subprocess.run([index, 'diagnostics', 'audit'], text=True,
+                           input='\n'.join(batch), capture_output=True, timeout=360)
+    if audit.returncode:
+        raise ValueError(audit.stderr[:200] or 'audit failed')
+    receipt = json.loads(audit.stdout, object_pairs_hook=unique)
+    if not isinstance(receipt, dict) or any(
+            type(receipt.get(k)) is not int or receipt[k] != len(batch)
+            for k in ('reports_checked', 'diagnostics_checked')):
+        raise ValueError('audit count mismatch')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('index', type=Path)
@@ -127,12 +139,11 @@ def main():
             except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError) as exc:
                 row['failures'].append([key, str(exc)[:200]])
         if batch:
-            audit = subprocess.run([args.index,'diagnostics','audit'], text=True,
-                input='\n'.join(batch), capture_output=True, timeout=120)
-            if audit.returncode == 0 and json.loads(audit.stdout)['reports_checked'] == len(batch):
+            try:
+                audit_batch(args.index, batch)
                 row['checked'] = len(batch)
-            else:
-                row['failures'].append(['audit',audit.stderr[:200]])
+            except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                row['failures'].append(['audit', str(exc)[:200]])
         if not row['failures']:
             row['status'] = 'unsupported' if row['unsupported'] else 'passed'
     complete = args.full and all(row['status']=='passed' for row in rows.values())
