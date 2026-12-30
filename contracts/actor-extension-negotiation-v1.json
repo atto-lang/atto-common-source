@@ -1,0 +1,94 @@
+{
+  "schema": "atto.actor.extension-negotiation.v1",
+  "profile": "synchronous",
+  "specification": "atto-lang/atto-spec/language/actor-extension-negotiation-v1.md",
+  "required": [
+    "core"
+  ],
+  "unknown_required": "reject",
+  "unknown_optional": "ignore",
+  "version_rule": "equal-major-and-host-minor-at-least-requested",
+  "extensions": [
+    {
+      "name": "core",
+      "bit": 0,
+      "major": 1,
+      "minor": 0,
+      "requires": []
+    },
+    {
+      "name": "message",
+      "bit": 1,
+      "major": 1,
+      "minor": 0,
+      "requires": []
+    },
+    {
+      "name": "state",
+      "bit": 2,
+      "major": 1,
+      "minor": 0,
+      "requires": []
+    },
+    {
+      "name": "polyglot",
+      "bit": 3,
+      "major": 1,
+      "minor": 0,
+      "requires": []
+    },
+    {
+      "name": "hotload",
+      "bit": 4,
+      "major": 1,
+      "minor": 0,
+      "requires": [
+        "message",
+        "state",
+        "supervision"
+      ]
+    },
+    {
+      "name": "migration",
+      "bit": 5,
+      "major": 1,
+      "minor": 0,
+      "requires": [
+        "hotload"
+      ]
+    },
+    {
+      "name": "durable",
+      "bit": 6,
+      "major": 1,
+      "minor": 0,
+      "requires": [
+        "message",
+        "state"
+      ]
+    },
+    {
+      "name": "proxy",
+      "bit": 7,
+      "major": 1,
+      "minor": 0,
+      "requires": [
+        "message"
+      ]
+    },
+    {
+      "name": "supervision",
+      "bit": 8,
+      "major": 1,
+      "minor": 0,
+      "requires": []
+    },
+    {
+      "name": "capability",
+      "bit": 9,
+      "major": 1,
+      "minor": 0,
+      "requires": []
+    }
+  ]
+}

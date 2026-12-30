@@ -1,0 +1,214 @@
+{
+  "schema": "atto.anonymous-actor-contract/1",
+  "status": "DRAFT_NOT_EXECUTED",
+  "authority": "https://github.com/atto-lang/atto-spec/pull/1133",
+  "authorityHead": "815097962ebd54a2c78e909bdd5d0b2ed20ca675",
+  "scope": "target obligations; not executable fixtures",
+  "backendStatus": {
+    "rust": "NOT_EXECUTED",
+    "java-graal": "NOT_EXECUTED",
+    "llvm": "NOT_EXECUTED",
+    "net": "NOT_EXECUTED",
+    "cranelift": "NOT_EXECUTED",
+    "js": "NOT_EXECUTED",
+    "forge": "NOT_EXECUTED",
+    "wasmtime": "NOT_EXECUTED"
+  },
+  "lowering": {
+    "node": "AnonymousActorSpawn",
+    "fields": [
+      "sourceSpan",
+      "lexicalDefinitionId",
+      "orderedModifiers",
+      "protocol",
+      "explicitEffects",
+      "orderedCaptures",
+      "actorBody"
+    ],
+    "captureOperations": [
+      "take!",
+      "copy!!",
+      "copy!"
+    ],
+    "stages": [
+      "resolve",
+      "typecheck",
+      "capture-analysis",
+      "ownership-MIR",
+      "verify",
+      "AOT-descriptor",
+      "normal-spawn"
+    ],
+    "unsupported": "reject before executable IR"
+  },
+  "cases": [
+    {
+      "id": "AA01",
+      "stage": "parser",
+      "expected": "accept",
+      "obligation": "Anonymous actor operand; named actor remains accepted",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA02",
+      "stage": "parser",
+      "expected": "reject",
+      "obligation": "Conflicting or out-of-order modifiers",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA03",
+      "stage": "type",
+      "expected": "reject",
+      "obligation": "Mail payload outside declared receives protocol",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA04",
+      "stage": "effect",
+      "expected": "reject",
+      "obligation": "Missing required spawn effect or failure handling",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA05",
+      "stage": "type",
+      "expected": "reject",
+      "obligation": "Direct call to private receive ingress",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA06",
+      "stage": "ownership",
+      "expected": "reject",
+      "obligation": "Use source after take! capture",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA07",
+      "stage": "runtime",
+      "expected": "accept",
+      "obligation": "copy!! capture independent of source mutation",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA08",
+      "stage": "ownership",
+      "expected": "reject",
+      "obligation": "Escaping parent borrow or implicit mutable capture",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA09",
+      "stage": "ownership",
+      "expected": "reject",
+      "obligation": "Arbitrary closure or foreign pointer capture",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA10",
+      "stage": "ownership",
+      "expected": "reject",
+      "obligation": "Critical loan escapes or spans forbidden suspension",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA11",
+      "stage": "runtime",
+      "expected": "accept",
+      "obligation": "Two instances share compiled definition but not private state",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA12",
+      "stage": "runtime",
+      "expected": "accept",
+      "obligation": "Serial one-live-DATA and concurrent state arbitration",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA13",
+      "stage": "runtime",
+      "expected": "accept",
+      "obligation": "Cancel at each spawn phase; exactly-once settlement",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA14",
+      "stage": "runtime",
+      "expected": "accept",
+      "obligation": "Quota and initialization failure settle staged ownership",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA15",
+      "stage": "runtime",
+      "expected": "reject",
+      "obligation": "Stale incarnation after supervisor restart",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA16",
+      "stage": "runtime",
+      "expected": "reject",
+      "obligation": "Tenant trust floor escalation",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA17",
+      "stage": "artifact",
+      "expected": "accept",
+      "obligation": "Sealed AOT dispatch without interpreter fallback",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA18",
+      "stage": "runtime",
+      "expected": "accept",
+      "obligation": "Equivalent single and multithread guest outcomes",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA19",
+      "stage": "artifact",
+      "expected": "accept",
+      "obligation": "Body-only and interface-changing cache invalidation",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA20",
+      "stage": "runtime",
+      "expected": "accept",
+      "obligation": "Allocator stress without guest tracing GC",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA21",
+      "stage": "runtime",
+      "expected": "reject",
+      "obligation": "Durable restore with incompatible identity or schema",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA22",
+      "stage": "type",
+      "expected": "reject",
+      "obligation": "Affine restart/fork without reconstruction contract",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA23",
+      "stage": "runtime",
+      "expected": "reject",
+      "obligation": "Unauthenticated upgrade or stale frame",
+      "status": "NOT_EXECUTED"
+    },
+    {
+      "id": "AA24",
+      "stage": "parser",
+      "expected": "accept",
+      "obligation": "Format parse equivalence and idempotence",
+      "status": "NOT_EXECUTED"
+    }
+  ]
+}

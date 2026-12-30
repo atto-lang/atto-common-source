@@ -1,0 +1,68 @@
+; Bounded graph lemma (four ambient names), not a compiler refinement proof.
+(set-logic QF_BV)
+(define-sort B () (_ BitVec 4))
+(define-fun zero () B #x0)
+(define-fun hit ((a B) (b B)) Bool (distinct (bvand a b) zero))
+(define-fun step ((a B) (b B) (c B) (d B) (s B)) B
+  (bvor s (ite (hit a s) #x1 zero) (ite (hit b s) #x2 zero)
+          (ite (hit c s) #x4 zero) (ite (hit d s) #x8 zero)))
+(define-fun cone ((a B) (b B) (c B) (d B) (s B)) B
+  (let ((x (step a b c d s)))
+    (let ((y (step a b c d x)))
+      (step a b c d (step a b c d y)))))
+(declare-const p B)
+(declare-const q B)
+(declare-const e B)
+(declare-const a B)
+(declare-const b B)
+(declare-const c B)
+(declare-const d B)
+(declare-const A B)
+(declare-const B1 B)
+(declare-const C B)
+(declare-const D B)
+(define-fun valid-row ((row B) (present B) (id B)) Bool
+  (and (= (bvand row (bvnot present)) zero)
+       (or (hit present id) (= row zero))))
+(assert (and (valid-row a p #x1) (valid-row b p #x2)
+             (valid-row c p #x4) (valid-row d p #x8)
+             (valid-row A q #x1) (valid-row B1 q #x2)
+             (valid-row C q #x4) (valid-row D q #x8)))
+(define-fun u () B (bvnot e))
+(define-fun declared-membership () Bool (= (bvand (bvxor p q) u) zero))
+(define-fun same-row ((r B) (s B) (id B)) Bool
+  (or (hit e id) (= (bvand r u) (bvand s u))))
+(define-fun declared-edges () Bool
+  (and (same-row a A #x1) (same-row b B1 #x2)
+       (same-row c C #x4) (same-row d D #x8)))
+(define-fun old () B (cone a b c d (bvand p e)))
+(define-fun new () B (cone A B1 C D (bvand q e)))
+(define-fun both () B (bvor old new))
+(define-fun union-cone () B
+  (cone (bvor a A) (bvor b B1) (bvor c C) (bvor d D) (bvand (bvor p q) e)))
+(define-fun clean () B (bvand p q (bvnot both)))
+; No spurious union-only path under declared edits.
+(push)
+(assert declared-membership)(assert declared-edges)
+(assert (distinct both union-cone))(check-sat)(pop)
+; Every surviving clean query sees the same reachable vertex inventory.
+(declare-const t B)
+(declare-const v B)
+(assert (or (= t #x1) (= t #x2) (= t #x4) (= t #x8)))
+(assert (or (= v #x1) (= v #x2) (= v #x4) (= v #x8)))
+(push)
+(assert declared-membership)(assert declared-edges)
+(assert (hit clean t))
+(assert (distinct (hit t (cone a b c d (bvand p v)))
+                  (hit t (cone A B1 C D (bvand q v)))))
+(check-sat)(pop)
+; Monotonicity needs no declared-edit assumptions.
+(push)(assert (distinct (bvand both (bvnot union-cone)) zero))(check-sat)(pop)
+; Negative controls: remove one declaration hypothesis at a time.
+(push)(assert declared-membership)(assert (not declared-edges))
+(assert (distinct both union-cone))(check-sat)(pop)
+(push)(assert declared-edges)(assert (not declared-membership))
+(assert (hit (bvxor p q) (bvnot both)))(check-sat)(pop)
+; Nonvacuity: legal membership change with nonempty affected and clean sets.
+(push)(assert declared-membership)(assert declared-edges)(assert (distinct p q))
+(assert (distinct both zero))(assert (distinct clean zero))(check-sat)(pop)

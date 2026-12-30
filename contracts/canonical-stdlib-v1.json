@@ -1,0 +1,98 @@
+{
+  "schema": "atto.stdlib.canonical.v1",
+  "status": "CANDIDATE_NOT_COMPILED",
+  "sourcePolicy": "CANONICAL_ATTO_BYTES_ONLY",
+  "sources": [
+    {
+      "path": "stdlib/alloc/byte_region.atto",
+      "sha256": "e52c3df8bcc9163ccab3516a747ec9017e38fcee57dbe52e4a800f9331898539",
+      "bytes": 1864
+    },
+    {
+      "path": "stdlib/core/borrow_ranges.atto",
+      "sha256": "e17b4a90df161ff581789be1517464ac0b4be09fd018638a63f54ae7b52fcca6",
+      "bytes": 2299
+    },
+    {
+      "path": "stdlib/core/byte_bounds.atto",
+      "sha256": "a6bfcafbba814ff6d28a84147f5300b18d3d47b04f93bc95501829a0d5368a8f",
+      "bytes": 718
+    },
+    {
+      "path": "stdlib/core/identity.atto",
+      "sha256": "bed9da0b8cc8c9bee0e6e7fe302df1a1b2734699fd220f59af8a52ac67c18688",
+      "bytes": 55
+    },
+    {
+      "path": "stdlib/core/measure.atto",
+      "sha256": "a411966eb3188104cd13cc2201b4d1d0de1e12404378aba313b396ae726a3376",
+      "bytes": 3072
+    },
+    {
+      "path": "stdlib/core/size_math.atto",
+      "sha256": "d180c7c46fa169a2954f49654730fcbfb62044a594e543e4ec33052391e606e5",
+      "bytes": 1349
+    },
+    {
+      "path": "stdlib/core/u32_endian.atto",
+      "sha256": "68c318400ae3d94689ae81d0fd6bf0e29f54990def2ddd859732a2fd9825090c",
+      "bytes": 944
+    },
+    {
+      "path": "stdlib/std/buffer.atto",
+      "sha256": "0295dd69953268f345debd21c2dee94108365fac083b11d44fba01f1901f43a5",
+      "bytes": 4854
+    },
+    {
+      "path": "stdlib/std/byte_ops.atto",
+      "sha256": "7d829169f4d5a3657ef854518a83460c9fd6ecdbbd5a3ea8a91142dc8fa82088",
+      "bytes": 543
+    }
+  ],
+  "targets": [
+    {
+      "backend": "atto",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "cranelift",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "forge",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "hdl",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "java",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "js",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "llvm",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "net",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "realtime",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "rs",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "wasm",
+      "execution": "NOT_EXECUTED"
+    }
+  ]
+}

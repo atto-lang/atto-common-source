@@ -1,0 +1,24 @@
+define state_machine Order as
+    initial state Pending { int cart; }
+    terminal state Paid { int receipt; }
+    terminal state Cancelled { int reason; }
+    terminal state Deferred { int cart; }
+    transition pay: Pending -> Paid;
+    transition cancel: Pending -> Cancelled;
+    transition defer_order: Pending -> Deferred;
+end
+fnc main(receipt:int, decision:int, reason:int):int {
+    const pending = Order.Pending(decision);
+    return if decision eq 0 then
+        const done = Order.pay(take! pending, receipt);
+        done.receipt;
+    else
+        if receipt eq 0 then
+            const done = Order.defer_order(take! pending);
+            done.cart;
+        else
+            const done = Order.cancel(take! pending, reason);
+            done.reason;
+        fi
+    fi
+}
