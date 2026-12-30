@@ -230,7 +230,7 @@
     },
     {
       "backend": "wasm",
-      "repository": "atto-lang/atto-source.wasm",
+      "repository": "atto-lang/atto-runtime.wasm",
       "profile": "hosted",
       "source_head": null,
       "evidence_state": "NOT_VERIFIED",

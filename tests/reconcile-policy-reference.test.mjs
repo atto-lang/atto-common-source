@@ -42,6 +42,6 @@ function verify(){
 }
 const source=readFileSync(new URL('../stdlib/std/reconcile_policy.atto',import.meta.url)),fixture=readFileSync(new URL('../fixtures/reconcile-policy-v1/smoke.atto',import.meta.url));
 const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-assert.equal(blob(source),'6305ffb1b34305878b7b6380b996978ed0a4ddfe');assert.equal(blob(fixture),'bc4eee426239a579468023066c6d5cf3690f577a');
+assert.equal(blob(source),'8d8eadcc8585aa7f19d0e17a7ac679c3e167bafc');assert.equal(blob(fixture),'d0a397e4421183ff08c49885218d4687843f3dba');
 assert.deepEqual(fixture.subarray(0,source.length),source);
 console.log(JSON.stringify(verify()));

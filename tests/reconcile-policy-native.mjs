@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 const [mode,compiler,kind='planner',...extra]=process.argv.slice(2);
 assert.ok(['llvm','cranelift'].includes(mode)&&compiler&&!extra.length&&['planner','retry'].includes(kind));
 const retry=kind==='retry';
-const expected=retry?'284e2c7bddd2a86822e9a2ae368104d7461f1736':'bc4eee426239a579468023066c6d5cf3690f577a';
+const expected=retry?'b1cc1490675f3bc2d05da4342a997cec774a013b':'d0a397e4421183ff08c49885218d4687843f3dba';
 const raw=readFileSync(new URL(retry?'../fixtures/reconcile-retry-v1/smoke.atto':'../fixtures/reconcile-policy-v1/smoke.atto',import.meta.url));
 const digest=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex'),expected);

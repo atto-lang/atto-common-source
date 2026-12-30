@@ -166,7 +166,7 @@ jobs:
           set -euo pipefail
           test "$(git -C compiler-java rev-parse HEAD)" = 86b5a2da6d18f22d2a6c4812678b4dd1a3636d57
           git -C compiler-java log -1 --format='SOURCE_HEAD_TREE %H %T'
-          test "$(git hash-object fixtures/reconcile-policy-v1/smoke.atto)" = bc4eee426239a579468023066c6d5cf3690f577a
+          test "$(git hash-object fixtures/reconcile-policy-v1/smoke.atto)" = d0a397e4421183ff08c49885218d4687843f3dba
           test ! -e compiler-java/src/test/java/dev/oreslang/ReconcilePolicySharedGuestTest.java
           test ! -e compiler-java/fixtures/reconcile-policy-v1
           mkdir -p compiler-java/fixtures/reconcile-policy-v1
@@ -178,8 +178,8 @@ jobs:
           java -version
           cd compiler-java
           mvn -B -ntp -Dtest=ReconcilePolicySharedGuestTest -DfailIfNoTests=true test | tee "$RUNNER_TEMP/reconcile-java.log"
-          grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=bc4eee426239a579468023066c6d5cf3690f577a' "$RUNNER_TEMP/reconcile-java.log"
-          grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=284e2c7bddd2a86822e9a2ae368104d7461f1736' "$RUNNER_TEMP/reconcile-java.log"
+          grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=d0a397e4421183ff08c49885218d4687843f3dba' "$RUNNER_TEMP/reconcile-java.log"
+          grep -Fx 'RECONCILE_JAVA_GUEST_PASS result=42 negative=type profile=serverJit fixture=b1cc1490675f3bc2d05da4342a997cec774a013b' "$RUNNER_TEMP/reconcile-java.log"
   net-native-aot:
     runs-on: ubuntu-24.04
     timeout-minutes: 35

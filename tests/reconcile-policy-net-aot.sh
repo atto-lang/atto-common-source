@@ -3,8 +3,8 @@
 set -euo pipefail
 source_file="$(realpath "$1")"
 case "${2:-planner}" in
-  planner) expected=bc4eee426239a579468023066c6d5cf3690f577a; dest=artifacts/reconcile-policy; mutation='s/reconcile_action(2, 1, 0, 0, 2)/reconcile_action(true, 1, 0, 0, 2)/' ;;
-  retry) expected=284e2c7bddd2a86822e9a2ae368104d7461f1736; dest=artifacts/reconcile-retry; mutation='s/reconcile_retry_decision(1, 2, 0, 0, 0)/reconcile_retry_decision(true, 2, 0, 0, 0)/' ;;
+  planner) expected=d0a397e4421183ff08c49885218d4687843f3dba; dest=artifacts/reconcile-policy; mutation='s/reconcile_action(2, 1, 0, 0, 2)/reconcile_action(true, 1, 0, 0, 2)/' ;;
+  retry) expected=b1cc1490675f3bc2d05da4342a997cec774a013b; dest=artifacts/reconcile-retry; mutation='s/reconcile_retry_decision(1, 2, 0, 0, 0)/reconcile_retry_decision(true, 2, 0, 0, 0)/' ;;
   *) exit 2 ;;
 esac
 test "$(git hash-object --no-filters "$source_file")" = "$expected"

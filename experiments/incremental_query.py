@@ -17,6 +17,9 @@ import math
 from typing import Any
 
 
+DEFAULT_SCHEMA_VERSION = "incremental-demo-v5"
+
+
 class QueryCycleError(RuntimeError):
     """An invalid cycle was detected in the declared computation graph."""
 
@@ -43,7 +46,8 @@ class QueryEngine:
     canonical JSON values. Do not use this as a trust boundary.
     """
 
-    def __init__(self, schema_version: str = "incremental-demo-v4") -> None:
+    # v5 binds link artifacts to a direct target toolchain contract.
+    def __init__(self, schema_version: str = DEFAULT_SCHEMA_VERSION) -> None:
         if not isinstance(schema_version, str) or not schema_version:
             raise ValueError("A nonempty semantic schema version is required")
         self._schema_version = schema_version
@@ -438,11 +442,16 @@ class QueryEngine:
             symbols = self.use("input", "registry")
             if not isinstance(symbols, list):
                 raise ValueError("Registry must be a list")
+            # Empty links have no object dependency to carry the target contract.
+            # Record it directly, and fail closed even when no objects exist.
+            toolchain = self.use("input", "toolchain:" + identity)
+            if isinstance(toolchain, _MissingInput):
+                raise ValueError("Missing toolchain contract for " + identity)
             artifacts = [
                 (name, self.use_fingerprint("object", identity + "\0" + name))
                 for name in sorted(symbols)
             ]
-            return {"target": identity, "artifacts": artifacts}
+            return {"target": identity, "toolchain": toolchain, "artifacts": artifacts}
         raise ValueError("Unknown query type: " + kind)
 
 

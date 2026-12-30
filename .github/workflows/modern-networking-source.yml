@@ -2,7 +2,7 @@ name: Modern networking native Atto source audit (not guest execution)
 on:
   pull_request:
     paths:
-      - 'stdlib/net/**'
+      - 'stdlib/std/net/**'
       - 'contracts/modern-networking-v1.json'
       - 'docs/MODERN_NETWORKING.md'
       - 'tests/test_modern_networking_contract.py'

@@ -16,10 +16,10 @@ import static org.junit.jupiter.api.Assertions.*;
 final class ReconcilePolicySharedGuestTest {
     @TempDir Path temp;
     @Test void exactSharedGuest() throws Exception {
-        verify("reconcile-policy-v1", "bc4eee426239a579468023066c6d5cf3690f577a", "reconcile_action(2, 1, 0, 0, 2)", "reconcile_action(true, 1, 0, 0, 2)");
+        verify("reconcile-policy-v1", "d0a397e4421183ff08c49885218d4687843f3dba", "reconcile_action(2, 1, 0, 0, 2)", "reconcile_action(true, 1, 0, 0, 2)");
     }
     @Test void exactRetryGuest() throws Exception {
-        verify("reconcile-retry-v1", "284e2c7bddd2a86822e9a2ae368104d7461f1736", "reconcile_retry_decision(1, 2, 0, 0, 0)", "reconcile_retry_decision(true, 2, 0, 0, 0)");
+        verify("reconcile-retry-v1", "b1cc1490675f3bc2d05da4342a997cec774a013b", "reconcile_retry_decision(1, 2, 0, 0, 0)", "reconcile_retry_decision(true, 2, 0, 0, 0)");
     }
     private void verify(String kind, String hash, String before, String after) throws Exception {
         byte[] raw = Files.readAllBytes(Path.of("fixtures", kind, "smoke.atto"));

@@ -81,7 +81,7 @@
       "atto-source.java": "NOT_EXECUTED",
       "atto-source.llvm": "NOT_EXECUTED",
       "atto-source.net": "NOT_EXECUTED",
-      "atto-source.wasm": "NOT_EXECUTED",
+      "atto-runtime.wasm": "NOT_EXECUTED",
       "atto-source.forge": "NOT_EXECUTED",
       "atto-source.cranelift": "NOT_EXECUTED",
       "atto-source.rs": "NOT_EXECUTED",
