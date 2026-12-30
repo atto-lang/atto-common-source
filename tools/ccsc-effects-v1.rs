@@ -210,3 +210,53 @@ mod transit_tests {
         assert_eq!(transition(Transit::Prepared,Event::Accept),None);
     }
 }
+
+// Host reference: one ledger per unique transfer identity. The registry,
+// authenticated principals, durable recovery and real allocator are external.
+use std::sync::Mutex;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Settlement { Accepted, Returned, Reclaimed }
+struct MailboxLedger {
+    id: u64,
+    destination: Domain,
+    outcome: Mutex<Option<Settlement>>,
+}
+impl MailboxLedger {
+    fn settle(&self, id: u64, destination: &Domain, outcome: Settlement) -> bool {
+        if id != self.id || destination != &self.destination { return false; }
+        let Ok(mut slot) = self.outcome.lock() else { return false; };
+        if slot.is_some() { return false; }
+        *slot = Some(outcome);
+        true
+    }
+}
+#[cfg(test)]
+mod atomic_tests {
+    use super::*;
+    fn ledger() -> MailboxLedger {
+        MailboxLedger { id:7, destination:Domain::TenantActor{vm:1,actor:2,incarnation:3},
+            outcome:Mutex::new(None) }
+    }
+    #[test] fn stale_incarnation_rejected() {
+        let l=ledger();
+        assert!(!l.settle(7,&Domain::TenantActor{vm:1,actor:2,incarnation:2},Settlement::Accepted));
+        assert!(l.settle(7,&l.destination,Settlement::Accepted));
+    }
+    #[test] fn wrong_transfer_id_rejected() {
+        let l=ledger();
+        assert!(!l.settle(8,&l.destination,Settlement::Returned));
+        assert!(l.settle(7,&l.destination,Settlement::Returned));
+    }
+    #[test] fn concurrent_accept_cancel_return_one_winner() {
+        let l=ledger();
+        std::thread::scope(|s| {
+            let a=s.spawn(|| l.settle(7,&l.destination,Settlement::Accepted));
+            let b=s.spawn(|| l.settle(7,&l.destination,Settlement::Reclaimed));
+            let c=s.spawn(|| l.settle(7,&l.destination,Settlement::Returned));
+            let wins=[a.join().unwrap(),b.join().unwrap(),c.join().unwrap()]
+                .into_iter().filter(|x| *x).count();
+            assert_eq!(wins,1);
+        });
+        assert!(l.outcome.lock().unwrap().is_some());
+    }
+}
