@@ -120,7 +120,17 @@ profile. Use the v3 Node scripts for js and hdl, the scalar v3 executable
 for forge, attoc for rs, the frontend diagnostics_v3 example for llvm-browser
 and llvm-isolated, the native Lexer probe executable for llvm-lexer,
 and a compiled LexerDiagnosticsV4 class directory for
-java-lexer. The runner does not authenticate the executable or revision.
+java-lexer. For net-lexer use the LexicalProbe executable produced by
+atto-source.net/tools/diagnostics-v4/build.py OUTPUT with .NET 10. For
+cranelift-frontend use the diagnostics_v4 example built with cargo build
+--example diagnostics_v4 in atto-source.cranelift. The runner does not authenticate the executable or revision.
+
+V4 reports must match the expected category, phase and exact UTF-8 byte
+span. The removed operation is highlighted as a pair by the .NET and
+native LLVM lexers, at the fail identifier by Java and at the rt keyword
+by Cranelift. These differences are checked explicitly. Each bang range
+includes the adjacent exclamation mark. A source scan with no supported
+rejection exits 2 and does not establish successful compilation.
 
 Default smoke mode checks ten lexical errors. Full mode varies leading
 and trailing trivia to generate 1,000 distinct source strings across two
@@ -130,6 +140,6 @@ directory or exercise guest execution. Run only trusted reporters.
 
 The default exit is nonzero until all profiles are implemented and pass
 the full matrix. Use --selected-only for a local or per-profile check.
-Missing profiles remain not_run. Java compiler, native LLVM, .NET and
-Cranelift qualification are pending. Passing a lexical probe alone never
+Missing profiles remain not_run. Full compiler qualification for Java,
+native LLVM, .NET and Cranelift remains pending. Passing a lexical probe alone never
 certifies a complete compiler.

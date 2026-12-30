@@ -34,6 +34,26 @@ class NegativeTests(unittest.TestCase):
         unsupported = subprocess.CompletedProcess([], 2, b'', b'')
         self.assertEqual(verify(unsupported, 'x', expected, 'E_TYPE', 'rs')[0], 'unsupported')
 
+    def test_v4_byte_ranges(self):
+        prefix = 'fnc main() : int { /* 😀 */ '
+        source = prefix + 'rt /* gap */ fail; return 1; }'
+        start = len(prefix.encode())
+        code = 'E_REMOVED_RT_FAIL'
+        for profile, lo, hi in [('cranelift-frontend', 0, 2), ('net-lexer', 0, 17),
+                                ('llvm-lexer', 0, 17), ('java-lexer', 13, 17)]:
+            item = dict(code=code, severity='error', phase='lex', category='syntax',
+                        related=[], primary_span=dict(start_byte=start+lo, end_byte=start+hi))
+            report = dict(schema='atto-compiler-diagnostics-v4', outcome='rejected', diagnostics=[item])
+
+            def call():
+                p = subprocess.CompletedProcess([], 1, json.dumps(report).encode(), b'')
+                return verify(p, source, {}, code, profile)[0]
+
+            self.assertEqual(call(), 'checked')
+            item['primary_span']['start_byte'] -= 1
+            with self.assertRaises(ValueError):
+                call()
+
     def test_rejection_artifact(self):
         def compiler(*args, cwd, **kwargs):
             Path(cwd, 'guest.wasm').write_bytes(b'x')
