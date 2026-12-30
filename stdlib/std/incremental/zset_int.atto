@@ -4,7 +4,7 @@
 // signed i64 keys, nonzero signed i64 weights; both inputs are consolidated.
 // Read-only input loans; no publication or mutation; independent owned output.
 // The logical key cap is not a byte quota or allocator admission proof.
-import module weights from "stdlib/std/zset_weights.atto";
+import module zset_weights from "atto.std/zset_weights";
 
 define module zset_int as
   pub fnc apply_batch(borrow Array<int> base, borrow Array<int> delta,
@@ -67,7 +67,7 @@ define module zset_int as
               j = j + 2;
             else
               key = base.get(i);
-              match weights.checked_add(base.get(i + 1), delta.get(j + 1)) over
+              match zset_weights.checked_add(base.get(i + 1), delta.get(j + 1)) over
                 on None -> { return Err("zset weight overflow"); }
                 on Some(sum) -> { value = sum; }
               end
