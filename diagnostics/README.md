@@ -94,3 +94,16 @@ hashes, declared identities, outcomes and code-specific positions with
 CRLF and a supplementary Unicode character. It then checks catalog audit,
 import and per-backend history, including an unregistered-code mutation.
 Run on reviewed clean trees. A revision string alone does not attest a build.
+
+## Check literal coverage
+
+    python3 diagnostics/test_literals.py
+    python3 diagnostics/check_literals.py ../atto-source.js ../atto-source.hdl ../atto-source.net ../atto-source.forge ../atto-source.cranelift
+
+Run this command in a checkout containing the listed peer repositories.
+Each compiler maintains diagnostics/sources.json as an array of relative
+source paths alongside its extensions.json. Add new emitting files there.
+The check reports the first file and line of each missing literal. It scans
+whole words including comments and test fixtures in those files. Dynamic
+codes and files outside the inventory need separate review. Pair this check
+with AttoIndex diagnostics audit on actual reports.
