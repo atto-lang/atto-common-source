@@ -1,0 +1,45 @@
+name: Relational reversible journal host reference
+on:
+  pull_request:
+    paths:
+      - 'formal/relational-journal-v1/**'
+      - '.github/workflows/relational-journal-v1.yml'
+permissions:
+  contents: read
+jobs:
+  host-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [clang++, g++]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clang g++ libsqlite3-dev
+      - name: Execute exact native reference and independent SQLite oracle
+        env:
+          CXX: ${{ matrix.cxx }}
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse HEAD 'HEAD^{tree}'
+          cd formal/relational-journal-v1
+          test "$(git hash-object --no-filters 'fixed_index.hpp')" = '99fe6283e6c7cfbffd4570091ad1908c3e974d04'
+          test "$(git hash-object --no-filters 'verify_journal.cpp')" = '5566e2130138efe2563b3e109292e3ad2760452a'
+          test "$(git hash-object --no-filters 'verify_sqlite.cpp')" = '0be6ea33e311f7c526cbb0d01da160423886c157'
+          test "$(git hash-object --no-filters 'stack.cpp')" = '13e053f97ea3e0d27fcf1228573b7ee2f0f5401a'
+          flags=(-std=c++20 -O2 -Wall -Wextra -Werror)
+          if [[ "$CXX" == clang++ ]]; then flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer); fi
+          "$CXX" "${flags[@]}" verify_journal.cpp -o "$RUNNER_TEMP/journal"
+          "$RUNNER_TEMP/journal"
+          "$CXX" "${flags[@]}" verify_sqlite.cpp -lsqlite3 -o "$RUNNER_TEMP/sqlite"
+          "$RUNNER_TEMP/sqlite"
+          "$CXX" -std=c++20 -O2 -Wall -Wextra -Werror -ffreestanding -fno-exceptions -fno-rtti -fstack-usage -c stack.cpp -o "$RUNNER_TEMP/stack.o"
+          cat "$RUNNER_TEMP/stack.su"
+          nm -u "$RUNNER_TEMP/stack.o"
+          echo HOST_REFERENCE_ONLY

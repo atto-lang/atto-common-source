@@ -99,6 +99,18 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/selection_mask.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/alloc/byte_region.atto",
+        "stdlib/core/query_bounds.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/stats.atto",
       "layer": "alloc",
       "imports": [],
@@ -334,6 +346,51 @@
     },
     {
       "path": "stdlib/core/error.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/query_bounds.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/query_index.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/query_key.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/query_range.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/query_truth.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
@@ -915,6 +972,18 @@
       "imports": [],
       "capabilities": [
         "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/query_selection.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/alloc/selection_mask.atto",
+        "stdlib/core/query_bounds.atto"
+      ],
+      "capabilities": [
+        "pure"
       ],
       "execution": "NOT_EXECUTED"
     },

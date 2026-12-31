@@ -1,0 +1,44 @@
+name: Relational cooperative cancellation host reference
+on:
+  pull_request:
+    paths:
+      - 'formal/relational-cancel-v1/**'
+      - '.github/workflows/relational-cancel-v1.yml'
+permissions:
+  contents: read
+jobs:
+  host-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [clang++, g++]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clang g++ libsqlite3-dev
+      - name: Execute cancellation and journal regression suites
+        env:
+          CXX: ${{ matrix.cxx }}
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse HEAD 'HEAD^{tree}'
+          cd formal/relational-cancel-v1
+          test "$(git hash-object --no-filters 'fixed_index.hpp')" = '503f6f368ad3b93d4a4adaf6bfc81895f3ed2ef8'
+          test "$(git hash-object --no-filters 'verify_cancel.cpp')" = 'e630d8fd419e3fe24aa0bc09a577a1edda44c59c'
+          test "$(git hash-object --no-filters 'verify_journal.cpp')" = '5566e2130138efe2563b3e109292e3ad2760452a'
+          test "$(git hash-object --no-filters 'verify_sqlite.cpp')" = '0be6ea33e311f7c526cbb0d01da160423886c157'
+          flags=(-std=c++20 -O2 -Wall -Wextra -Werror -pthread)
+          if [[ "$CXX" == clang++ ]]; then flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer); fi
+          for name in cancel journal sqlite; do
+            libs=()
+            if [[ "$name" == sqlite ]]; then libs+=(-lsqlite3); fi
+            "$CXX" "${flags[@]}" "verify_$name.cpp" "${libs[@]}" -o "$RUNNER_TEMP/rel-$name"
+            "$RUNNER_TEMP/rel-$name"
+          done
+          echo HOST_REFERENCE_ONLY
