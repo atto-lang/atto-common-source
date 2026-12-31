@@ -260,3 +260,57 @@ mod atomic_tests {
         assert!(l.outcome.lock().unwrap().is_some());
     }
 }
+
+// In-memory registry; IDs must be allocated uniquely by a trusted authority.
+// Terminal entries remain as tombstones; durable retention is not modeled.
+use std::collections::BTreeMap;
+use std::sync::Arc;
+#[derive(Default)]
+struct TransferRegistry {
+    entries: Mutex<BTreeMap<u64, Arc<MailboxLedger>>>,
+}
+impl TransferRegistry {
+    fn register_committed(&self, id: u64, destination: Domain) -> Option<Arc<MailboxLedger>> {
+        use std::collections::btree_map::Entry;
+        let mut entries = self.entries.lock().ok()?;
+        match entries.entry(id) {
+            Entry::Occupied(_) => None,
+            Entry::Vacant(v) => {
+                let ledger = Arc::new(MailboxLedger {id,destination,outcome:Mutex::new(None)});
+                v.insert(Arc::clone(&ledger));
+                Some(ledger)
+            }
+        }
+    }
+    fn lookup(&self,id:u64) -> Option<Arc<MailboxLedger>> {
+        self.entries.lock().ok()?.get(&id).cloned()
+    }
+}
+#[cfg(test)]
+mod registry_tests {
+    use super::*;
+    #[test] fn duplicate_registration_rejects_even_after_settlement() {
+        let r=TransferRegistry::default();
+        let l=r.register_committed(1,Domain::Actor(2)).unwrap();
+        assert!(r.register_committed(1,Domain::Actor(3)).is_none());
+        assert!(l.settle(1,&Domain::Actor(2),Settlement::Reclaimed));
+        assert!(r.register_committed(1,Domain::Actor(2)).is_none());
+        assert!(Arc::ptr_eq(&l,&r.lookup(1).unwrap()));
+    }
+    #[test] fn concurrent_registration_has_one_winner() {
+        let r=TransferRegistry::default();
+        std::thread::scope(|s| {
+            let a=s.spawn(||r.register_committed(1,Domain::Actor(2)).is_some());
+            let b=s.spawn(||r.register_committed(1,Domain::Actor(2)).is_some());
+            assert_ne!(a.join().unwrap(),b.join().unwrap());
+        });
+    }
+    #[test] fn lookup_shares_settlement_state() {
+        let r=TransferRegistry::default();
+        let a=r.register_committed(1,Domain::Actor(2)).unwrap();
+        let b=r.lookup(1).unwrap();
+        assert!(a.settle(1,&Domain::Actor(2),Settlement::Accepted));
+        assert!(!b.settle(1,&Domain::Actor(2),Settlement::Reclaimed));
+        assert!(r.lookup(2).is_none());
+    }
+}
