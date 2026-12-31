@@ -211,106 +211,294 @@ mod transit_tests {
     }
 }
 
-// Host reference: one ledger per unique transfer identity. The registry,
-// authenticated principals, durable recovery and real allocator are external.
-use std::sync::Mutex;
+// Host-only reference: transfer identities and admission facts come from a
+// trusted coordinator. This does not authorize guest access or implement a
+// production allocator, transport, process recovery, or actor retirement.
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Settlement { Accepted, Returned, Reclaimed }
-struct MailboxLedger {
+
+// Provenance is independent of logical ownership. Moving a resource does
+// not silently change the allocator that is responsible for its storage.
+#[derive(Debug, PartialEq, Eq)]
+struct AllocatorProvenance {
+    domain: Domain,
+    allocator_id: u64,
+    generation: u64,
+}
+
+#[derive(Debug)]
+struct OwnedResource<T> {
+    provenance: AllocatorProvenance,
+    value: T,
+}
+
+// No Clone implementation: there is one owned payload. A terminal entry
+// retains only the disposition, never a second copy of the payload.
+enum MailboxState<T> {
+    InFlight(OwnedResource<T>),
+    Terminal(Settlement),
+}
+
+struct Delivery<T> {
+    owner: Domain,
+    resource: OwnedResource<T>,
+}
+
+enum SettlementResult<T> {
+    Accepted(Delivery<T>),
+    Returned(Delivery<T>),
+    Reclaimed,
+}
+
+struct MailboxLedger<T> {
     id: u64,
+    source: Domain,
     destination: Domain,
-    outcome: Mutex<Option<Settlement>>,
+    state: Mutex<MailboxState<T>>,
 }
-impl MailboxLedger {
-    fn settle(&self, id: u64, destination: &Domain, outcome: Settlement) -> bool {
-        if id != self.id || destination != &self.destination { return false; }
-        let Ok(mut slot) = self.outcome.lock() else { return false; };
-        if slot.is_some() { return false; }
-        *slot = Some(outcome);
-        true
+
+impl<T> MailboxLedger<T> {
+    fn new(id: u64, source: Domain, destination: Domain, resource: OwnedResource<T>) -> Self {
+        Self { id, source, destination, state: Mutex::new(MailboxState::InFlight(resource)) }
     }
-}
-#[cfg(test)]
-mod atomic_tests {
-    use super::*;
-    fn ledger() -> MailboxLedger {
-        MailboxLedger { id:7, destination:Domain::TenantActor{vm:1,actor:2,incarnation:3},
-            outcome:Mutex::new(None) }
+
+    // The trusted coordinator must have authorized the disposition and
+    // checked that the selected recipient remains live. Equality here is
+    // identity fencing, not authentication or a liveness check.
+    fn settle(&self, id: u64, destination: &Domain, outcome: Settlement)
+        -> Option<SettlementResult<T>>
+    {
+        if id != self.id || destination != &self.destination { return None; }
+        let resource = {
+            let mut state = self.state.lock().ok()?;
+            if !matches!(&*state, MailboxState::InFlight(_)) { return None; }
+            match std::mem::replace(&mut *state, MailboxState::Terminal(outcome)) {
+                MailboxState::InFlight(resource) => resource,
+                MailboxState::Terminal(_) => unreachable!("checked under the same lock"),
+            }
+        };
+        // Ownership is already settled before running any user destructor.
+        // Reclaimed in the ledger means reclamation authority was claimed;
+        // a normal return additionally means this host Drop completed.
+        // A panicking destructor must not make the payload available again.
+        Some(match outcome {
+            Settlement::Accepted => SettlementResult::Accepted(Delivery {
+                owner: self.destination.clone(), resource,
+            }),
+            Settlement::Returned => SettlementResult::Returned(Delivery {
+                owner: self.source.clone(), resource,
+            }),
+            Settlement::Reclaimed => {
+                drop(resource);
+                SettlementResult::Reclaimed
+            }
+        })
     }
-    #[test] fn stale_incarnation_rejected() {
-        let l=ledger();
-        assert!(!l.settle(7,&Domain::TenantActor{vm:1,actor:2,incarnation:2},Settlement::Accepted));
-        assert!(l.settle(7,&l.destination,Settlement::Accepted));
-    }
-    #[test] fn wrong_transfer_id_rejected() {
-        let l=ledger();
-        assert!(!l.settle(8,&l.destination,Settlement::Returned));
-        assert!(l.settle(7,&l.destination,Settlement::Returned));
-    }
-    #[test] fn concurrent_accept_cancel_return_one_winner() {
-        let l=ledger();
-        std::thread::scope(|s| {
-            let a=s.spawn(|| l.settle(7,&l.destination,Settlement::Accepted));
-            let b=s.spawn(|| l.settle(7,&l.destination,Settlement::Reclaimed));
-            let c=s.spawn(|| l.settle(7,&l.destination,Settlement::Returned));
-            let wins=[a.join().unwrap(),b.join().unwrap(),c.join().unwrap()]
-                .into_iter().filter(|x| *x).count();
-            assert_eq!(wins,1);
-        });
-        assert!(l.outcome.lock().unwrap().is_some());
+
+    fn outcome(&self) -> Option<Settlement> {
+        match &*self.state.lock().ok()? {
+            MailboxState::Terminal(outcome) => Some(*outcome),
+            MailboxState::InFlight(_) => None,
+        }
     }
 }
 
 // In-memory registry; IDs must be allocated uniquely by a trusted authority.
-// Terminal entries remain as tombstones; durable retention is not modeled.
-use std::collections::BTreeMap;
-use std::sync::Arc;
-#[derive(Default)]
-struct TransferRegistry {
-    entries: Mutex<BTreeMap<u64, Arc<MailboxLedger>>>,
+// Tombstones remain until registry teardown. No durability or compaction.
+struct TransferRegistry<T> {
+    entries: Mutex<BTreeMap<u64, Arc<MailboxLedger<T>>>>,
 }
-impl TransferRegistry {
-    fn register_committed(&self, id: u64, destination: Domain) -> Option<Arc<MailboxLedger>> {
+
+impl<T> Default for TransferRegistry<T> {
+    fn default() -> Self { Self { entries: Mutex::new(BTreeMap::new()) } }
+}
+
+impl<T> TransferRegistry<T> {
+    // Rejecting registration preserves ownership with the caller, including
+    // after a duplicate or a poisoned registry lock. Admission must precede
+    // this modeled commit; register_committed does not verify MIR facts.
+    fn register_committed(&self, id: u64, source: Domain, destination: Domain,
+                          resource: OwnedResource<T>)
+        -> Result<Arc<MailboxLedger<T>>, OwnedResource<T>>
+    {
         use std::collections::btree_map::Entry;
-        let mut entries = self.entries.lock().ok()?;
+        let Ok(mut entries) = self.entries.lock() else { return Err(resource); };
         match entries.entry(id) {
-            Entry::Occupied(_) => None,
+            Entry::Occupied(_) => Err(resource),
             Entry::Vacant(v) => {
-                let ledger = Arc::new(MailboxLedger {id,destination,outcome:Mutex::new(None)});
+                let ledger = Arc::new(MailboxLedger::new(id, source, destination, resource));
                 v.insert(Arc::clone(&ledger));
-                Some(ledger)
+                Ok(ledger)
             }
         }
     }
-    fn lookup(&self,id:u64) -> Option<Arc<MailboxLedger>> {
+    fn lookup(&self, id: u64) -> Option<Arc<MailboxLedger<T>>> {
         self.entries.lock().ok()?.get(&id).cloned()
     }
 }
+
+#[cfg(test)]
+mod atomic_tests {
+    use super::*;
+    fn resource<T>(value: T) -> OwnedResource<T> {
+        OwnedResource { provenance: AllocatorProvenance {
+            domain: Domain::Actor(1), allocator_id: 9, generation: 4,
+        }, value }
+    }
+    fn guest() -> Domain { Domain::TenantActor {vm:1, actor:2, incarnation:3} }
+    fn ledger() -> MailboxLedger<()> {
+        MailboxLedger::new(7, Domain::Actor(1), guest(), resource(()))
+    }
+    #[test] fn stale_incarnation_rejected() {
+        let l=ledger();
+        assert!(l.settle(7,&Domain::TenantActor{vm:1,actor:2,incarnation:2},Settlement::Accepted).is_none());
+        assert!(l.settle(7,&l.destination,Settlement::Accepted).is_some());
+    }
+    #[test] fn wrong_transfer_id_rejected() {
+        let l=ledger();
+        assert!(l.settle(8,&l.destination,Settlement::Returned).is_none());
+        assert!(l.settle(7,&l.destination,Settlement::Returned).is_some());
+    }
+    #[test] fn concurrent_accept_cancel_return_one_winner() {
+        let l=ledger();
+        std::thread::scope(|s| {
+            let a=s.spawn(|| l.settle(7,&l.destination,Settlement::Accepted).is_some());
+            let b=s.spawn(|| l.settle(7,&l.destination,Settlement::Reclaimed).is_some());
+            let c=s.spawn(|| l.settle(7,&l.destination,Settlement::Returned).is_some());
+            let wins=[a.join().unwrap(),b.join().unwrap(),c.join().unwrap()]
+                .into_iter().filter(|x| *x).count();
+            assert_eq!(wins,1);
+        });
+        assert!(l.outcome().is_some());
+    }
+}
+
 #[cfg(test)]
 mod registry_tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    fn resource<T>(value: T) -> OwnedResource<T> {
+        OwnedResource { provenance: AllocatorProvenance {
+            domain: Domain::Actor(1), allocator_id: 9, generation: 4,
+        }, value }
+    }
+    fn guest() -> Domain { Domain::TenantActor {vm:1, actor:2, incarnation:3} }
+    fn register<T: std::fmt::Debug>(r: &TransferRegistry<T>, value: T) -> Arc<MailboxLedger<T>> {
+        r.register_committed(1, Domain::Actor(1), guest(), resource(value)).unwrap()
+    }
     #[test] fn duplicate_registration_rejects_even_after_settlement() {
         let r=TransferRegistry::default();
-        let l=r.register_committed(1,Domain::Actor(2)).unwrap();
-        assert!(r.register_committed(1,Domain::Actor(3)).is_none());
-        assert!(l.settle(1,&Domain::Actor(2),Settlement::Reclaimed));
-        assert!(r.register_committed(1,Domain::Actor(2)).is_none());
+        let l=register(&r, ());
+        assert!(r.register_committed(1,Domain::Actor(1),Domain::Actor(3),resource(())).is_err());
+        assert!(l.settle(1,&guest(),Settlement::Reclaimed).is_some());
+        assert!(r.register_committed(1,Domain::Actor(1),guest(),resource(())).is_err());
         assert!(Arc::ptr_eq(&l,&r.lookup(1).unwrap()));
     }
     #[test] fn concurrent_registration_has_one_winner() {
         let r=TransferRegistry::default();
         std::thread::scope(|s| {
-            let a=s.spawn(||r.register_committed(1,Domain::Actor(2)).is_some());
-            let b=s.spawn(||r.register_committed(1,Domain::Actor(2)).is_some());
+            let a=s.spawn(||r.register_committed(1,Domain::Actor(1),guest(),resource(())).is_ok());
+            let b=s.spawn(||r.register_committed(1,Domain::Actor(1),guest(),resource(())).is_ok());
             assert_ne!(a.join().unwrap(),b.join().unwrap());
         });
     }
     #[test] fn lookup_shares_settlement_state() {
         let r=TransferRegistry::default();
-        let a=r.register_committed(1,Domain::Actor(2)).unwrap();
+        let a=register(&r, ());
         let b=r.lookup(1).unwrap();
-        assert!(a.settle(1,&Domain::Actor(2),Settlement::Accepted));
-        assert!(!b.settle(1,&Domain::Actor(2),Settlement::Reclaimed));
+        assert!(a.settle(1,&guest(),Settlement::Accepted).is_some());
+        assert!(b.settle(1,&guest(),Settlement::Reclaimed).is_none());
         assert!(r.lookup(2).is_none());
+    }
+
+    #[derive(Debug)]
+    struct DropSpy(Arc<AtomicUsize>);
+    impl Drop for DropSpy {
+        fn drop(&mut self) { self.0.fetch_add(1, Ordering::SeqCst); }
+    }
+
+    #[test] fn acceptance_moves_payload_and_preserves_allocator_provenance() {
+        let count=Arc::new(AtomicUsize::new(0));
+        let r=TransferRegistry::default();
+        let l=register(&r, DropSpy(count.clone()));
+        let Some(SettlementResult::Accepted(d))=l.settle(1,&guest(),Settlement::Accepted)
+            else { panic!("accept must deliver") };
+        assert_eq!(d.owner,guest());
+        assert_eq!(d.resource.provenance,resource(()).provenance);
+        assert_eq!(count.load(Ordering::SeqCst),0);
+        assert!(l.settle(1,&guest(),Settlement::Reclaimed).is_none());
+        drop(r);
+        drop(l);
+        assert_eq!(count.load(Ordering::SeqCst),0);
+        drop(d);
+        assert_eq!(count.load(Ordering::SeqCst),1);
+    }
+    #[test] fn return_delivers_to_original_sender_not_mailbox_destination() {
+        let r=TransferRegistry::default();
+        let l=register(&r, vec![10,20,30]);
+        let Some(SettlementResult::Returned(d))=l.settle(1,&guest(),Settlement::Returned)
+            else { panic!("return must deliver") };
+        assert_eq!(d.owner,Domain::Actor(1));
+        assert_eq!(d.resource.value,vec![10,20,30]);
+        assert_eq!(d.resource.provenance,resource(()).provenance);
+        assert_eq!(l.outcome(),Some(Settlement::Returned));
+    }
+    #[test] fn duplicate_commit_returns_rejected_resource_without_dropping_it() {
+        let count=Arc::new(AtomicUsize::new(0));
+        let r=TransferRegistry::default();
+        let l=register(&r, DropSpy(count.clone()));
+        let rejected=match r.register_committed(1,Domain::Actor(1),guest(),resource(DropSpy(count.clone()))) {
+            Err(resource) => resource,
+            Ok(_) => panic!("duplicate commit"),
+        };
+        assert_eq!(count.load(Ordering::SeqCst),0);
+        assert_eq!(rejected.provenance,resource(()).provenance);
+        drop(rejected);
+        assert_eq!(count.load(Ordering::SeqCst),1);
+        assert!(matches!(l.settle(1,&guest(),Settlement::Reclaimed),Some(SettlementResult::Reclaimed)));
+        assert_eq!(count.load(Ordering::SeqCst),2);
+        assert!(l.settle(1,&guest(),Settlement::Reclaimed).is_none());
+        drop(r);
+        drop(l);
+        assert_eq!(count.load(Ordering::SeqCst),2);
+    }
+    #[test] fn settlement_race_destroys_payload_once() {
+        let count=Arc::new(AtomicUsize::new(0));
+        let r=TransferRegistry::default();
+        let l=register(&r, DropSpy(count.clone()));
+        std::thread::scope(|s| {
+            let a=s.spawn(||l.settle(1,&guest(),Settlement::Accepted));
+            let b=s.spawn(||l.settle(1,&guest(),Settlement::Returned));
+            let c=s.spawn(||l.settle(1,&guest(),Settlement::Reclaimed));
+            let results=[a.join().unwrap(),b.join().unwrap(),c.join().unwrap()];
+            assert_eq!(results.iter().filter(|x| x.is_some()).count(),1);
+            drop(results);
+        });
+        assert_eq!(count.load(Ordering::SeqCst),1);
+        assert!(l.settle(1,&guest(),Settlement::Reclaimed).is_none());
+        drop(r);
+        drop(l);
+        assert_eq!(count.load(Ordering::SeqCst),1);
+    }
+    #[test] fn destructor_panic_does_not_reopen_settlement_or_poison_ledger() {
+        #[derive(Debug)]
+        struct PanicDrop(Arc<AtomicUsize>);
+        impl Drop for PanicDrop {
+            fn drop(&mut self) {
+                self.0.fetch_add(1,Ordering::SeqCst);
+                panic!("simulated destructor failure");
+            }
+        }
+        let count=Arc::new(AtomicUsize::new(0));
+        let r=TransferRegistry::default();
+        let l=register(&r,PanicDrop(count.clone()));
+        let failed=std::panic::catch_unwind(||l.settle(1,&guest(),Settlement::Reclaimed));
+        assert!(failed.is_err());
+        assert_eq!(l.outcome(),Some(Settlement::Reclaimed));
+        assert!(l.settle(1,&guest(),Settlement::Accepted).is_none());
+        assert_eq!(count.load(Ordering::SeqCst),1);
     }
 }
