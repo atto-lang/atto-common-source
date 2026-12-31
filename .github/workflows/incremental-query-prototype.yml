@@ -8,6 +8,7 @@ on:
       - "tests/test_incremental*.py"
       - "tests/test_incremental_snapshot_budget.py"
       - "verification/formal/incremental-snapshot-byte-budget.smt2"
+      - "verification/formal/incremental-evidence-publication.smt2"
       - "verification/formal/incremental-retained-generation.smt2"
       - "verification/formal/migration-dependency-publication.smt2"
       - "tests/migration_*_model.mjs"
@@ -19,6 +20,7 @@ on:
       - "tests/test_incremental*.py"
       - "tests/test_incremental_snapshot_budget.py"
       - "verification/formal/incremental-snapshot-byte-budget.smt2"
+      - "verification/formal/incremental-evidence-publication.smt2"
       - "verification/formal/incremental-retained-generation.smt2"
       - "verification/formal/migration-dependency-publication.smt2"
       - "tests/migration_*_model.mjs"
@@ -85,3 +87,9 @@ jobs:
           printf '%s\n' "$actual"
           test "$actual" = "$(printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat')"
           test -z "$(git status --porcelain)"
+      - name: Verify bounded evidence publication model
+        run: |
+          set -euo pipefail
+          actual="$(z3 -T:30 verification/formal/incremental-evidence-publication.smt2)"
+          printf '%s\n' "$actual"
+          test "$actual" = "$(printf 'unsat\nunsat\nunsat\nunsat\nsat')"
