@@ -72,7 +72,9 @@ class Parser {
       this.need('module');
       const name = this.word(), local = this.opt('as') ? this.word() : name;
       this.need('from');
-      unit.imports.push({local, from: this.t[this.i++].v});
+      let from = this.t[this.i++].v;
+      while (this.opt('.')) from += '.' + this.word();
+      unit.imports.push({local, from});
       this.need(';');
     }
     let wrapped = false;

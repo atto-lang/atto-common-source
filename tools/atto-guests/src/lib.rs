@@ -147,14 +147,23 @@ pub fn guests(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
     Ok(found)
 }
 
-fn import_target(line: &str) -> Option<&str> {
+/// The source that an import line names, as written, and the unit that it means.
+/// `std.time`, `"std.time"` and the older `"atto.std/time"` are `std/time`.
+fn import_target(line: &str) -> Option<(&str, String)> {
     let line = line.trim_start();
     let rest = line
         .strip_prefix("pub ")
         .unwrap_or(line)
         .strip_prefix("import ")?;
-    let quoted = rest.split('"').nth(1)?;
-    quoted.strip_prefix("atto.")
+    let (_, written) = rest.split_once(" from ")?;
+    let written = written.split_once(';')?.0.trim();
+    let name = written.trim_matches('"');
+    if let Some(unit) = name.strip_prefix("atto.") {
+        return (name != written).then(|| (written, unit.to_string()));
+    }
+    let (layer, _) = name.split_once('.')?;
+    let library = matches!(layer, "core" | "alloc" | "std" | "actor") && !name.contains('/');
+    library.then(|| (written, name.replace('.', "/")))
 }
 
 fn staged_name(unit: &str) -> String {
@@ -177,7 +186,7 @@ fn declares_module(source: &str) -> bool {
 /// std/policy must not sit next to the `io` of core that it imports.
 const IMPORTS: &str = "units";
 
-/// Rewrites `"atto.<unit>"` imports to staged files. `folder` leads from the
+/// Rewrites imports of library units to staged files. `folder` leads from the
 /// importing file to the imported ones.
 ///
 /// `import module` may only name a module that the file declares (atto-spec
@@ -189,16 +198,16 @@ fn localize(root: &Path, source: &str, folder: &str) -> Result<(String, Vec<Stri
     let mut out = String::with_capacity(source.len());
     for line in source.split_inclusive('\n') {
         match import_target(line) {
-            Some(unit) => {
+            Some((written, unit)) => {
                 let mut local = line.replace(
-                    &format!("\"atto.{unit}\""),
-                    &format!("\"./{folder}{}\"", staged_name(unit)),
+                    &format!(" from {written}"),
+                    &format!(" from \"./{folder}{}\"", staged_name(&unit)),
                 );
-                if !declares_module(&read(&unit_path(root, unit))?) {
+                if !declares_module(&read(&unit_path(root, &unit))?) {
                     local = local.replacen("import module ", "import namespace ", 1);
                 }
                 out.push_str(&local);
-                imports.push(unit.to_string());
+                imports.push(unit);
             }
             None => out.push_str(line),
         }
@@ -234,7 +243,8 @@ fn import_lines(unit: &str, source: &str, guest: &str) -> String {
             _ => continue,
         };
         if (public || kind == "module") && used.contains(name) && seen.insert(name) {
-            out.push_str(&format!("import {kind} {name} from \"atto.{unit}\";\n"));
+            let library = unit.replace('/', ".");
+            out.push_str(&format!("import {kind} {name} from {library};\n"));
         }
     }
     out
@@ -273,7 +283,7 @@ pub struct Program {
 pub enum Library {
     /// The unit's text is part of the program; the units it imports are files.
     Staged,
-    /// The program imports the unit from the compiler: `from "atto.alloc/map"`.
+    /// The program imports the unit from the compiler: `from alloc.map`.
     BuiltIn,
 }
 

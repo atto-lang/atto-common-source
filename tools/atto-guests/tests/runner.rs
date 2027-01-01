@@ -176,11 +176,11 @@ fn imports_are_staged_and_counted_in_the_digest() {
     let tree = Tree::new(&[
         (
             "stdlib/std/top.atto",
-            "import module mid from \"atto.alloc/mid\";\nimport module shown from \"atto.core/shown\";\nbody\n",
+            "import module mid from alloc.mid;\nimport module shown from \"atto.core/shown\";\nbody\n",
         ),
         (
             "stdlib/alloc/mid.atto",
-            "import module low from \"atto.core/a/low\";\ndefine module mid as\nend\n",
+            "import module low from \"core.a.low\";\ndefine module mid as\nend\n",
         ),
         ("stdlib/core/shown.atto", "define pub module shown as\nend\n"),
         // No declared module, so this one can only be imported as a namespace.
@@ -300,7 +300,7 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
         ("stdlib/core/low.atto", "define module low as\nend\n"),
         (
             "stdlib/alloc/top.atto",
-            "import module low from \"atto.core/low\";\ndefine pub module top as\n  pub fnc inner(): int { return 1; }\nend\n",
+            "import module low from core.low;\ndefine pub module top as\n  pub fnc inner(): int { return 1; }\nend\n",
         ),
         (
             "stdlib/std/plain.atto",
@@ -317,10 +317,10 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
     };
     assert_eq!(
         main("alloc/top", "top"),
-        "import module low from \"atto.core/low\";\nimport module top from \"atto.alloc/top\";\n\ntop.inner low.x\n"
+        "import module low from core.low;\nimport module top from alloc.top;\n\ntop.inner low.x\n"
     );
     assert_eq!(
         main("std/plain", "plain"),
-        "import fnc used from \"atto.std/plain\";\nimport class Box from \"atto.std/plain\";\n\nused(1) hidden() Box\n"
+        "import fnc used from std.plain;\nimport class Box from std.plain;\n\nused(1) hidden() Box\n"
     );
 }

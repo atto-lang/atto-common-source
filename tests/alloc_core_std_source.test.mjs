@@ -39,9 +39,9 @@ test('layer DAG is core -> alloc -> std only; no ambient host capabilities', () 
   for (const path of sourcePaths) {
     const text = read(path);
     const layer = path.split('/')[1];
-    // Shared units import each other by compiler selector atto.<layer>/<unit>,
+    // Shared units import each other by library name <layer>.<unit>,
     // bound to the unit name (rs rejects any other legacy module binding).
-    const imports = [...text.matchAll(/^import module ([a-z][a-z0-9_]*) from "atto\.(core|alloc|std)\/([a-z][a-z0-9_]*)";$/gm)]
+    const imports = [...text.matchAll(/^import module ([a-z][a-z0-9_]*) from (core|alloc|std)\.([a-z][a-z0-9_]*);$/gm)]
       .map(m=>{assert.equal(m[1], m[3], path + ' binding must match unit'); return `stdlib/${m[2]}/${m[3]}.atto`;});
     assert.equal((text.match(/^import module /gm) || []).length, imports.length, path);
     for (const dep of imports) {
@@ -71,7 +71,7 @@ test('alloc ByteRegion keeps its bytes in ordinary Atto storage and refuses bad 
   assert.doesNotMatch(alloc, /\b(?:OwnedBytes|Pointer|malloc|free|Unsafe)\b/);
 });
 test('std byte equality compares any two byte sources without host I/O', () => {
-  assert.match(std, /import module io from "atto\.core\/io";/);
+  assert.match(std, /import module io from core\.io;/);
   assert.match(std, /pub fnc bytes_equal\(io\.ByteSource left, io\.ByteSource right\)/);
   assert.match(std, /left\.byte_at\(i\) != right\.byte_at\(i\)/);
 });
