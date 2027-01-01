@@ -8,7 +8,7 @@
         {
           "id": "start",
           "kind": "launch",
-          "api": "doMore",
+          "api": "do_more",
           "timing": "mixed",
           "lane": "unknown",
           "publishes": [
