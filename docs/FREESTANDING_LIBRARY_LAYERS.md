@@ -56,7 +56,7 @@ The narrow structural scanner now handles balanced nested `/* ... */` comments u
 
 ## Existing published paths and complete inventory (candidate)
 
-The library inventory now registers all 15 existing checked-in `.atto` paths, including the three existing `stdlib/net/` modules and `stdlib/test.atto` as hosted std. These four paths are exact compatibility entries, not a new library layer or a general directory alias. Unknown paths remain rejected, and core/alloc cannot import these std entries. The test module declares allocator use; the three network policy/codec modules and two std policy modules declare pure source-level candidates. The derived linear measure declaration fragment is classified in core; structural admission does not establish independent compilation or resolution of its preceding declarations.
+Every unit is in a layer folder: `stdlib/core`, `stdlib/alloc`, `stdlib/std` or `stdlib/actor`. The former exceptions are gone: the network modules moved to `stdlib/std/net/`, and `stdlib/std/test.atto` replaced `stdlib/test.atto`. Unknown paths remain rejected, and core/alloc cannot import std units. The derived linear measure declaration fragment is classified in core; structural admission does not establish independent compilation or resolution of its preceding declarations.
 
 No source files are moved, no networking, host authority, allocator, or actor rules are changed, and no compilation or guest execution is certified. Every entry remains NOT_EXECUTED. The previous 8-entry inventory was stale relative to the current tree.
 

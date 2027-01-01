@@ -32,12 +32,8 @@ const exact=(o,keys,where)=>{
   }))
     FAIL('E_LIBRARY_MANIFEST',where+' has missing/extra/accessor fields');
 };
-// Preserve the one published legacy module path without making arbitrary stdlib
-// directories canonical. This exact path belongs to hosted std, not core.
-const LEGACY_STD = Object.freeze(["stdlib/test.atto"]);
 const layerOf=p=>{
   if(typeof p!=='string')return null;
-  if(LEGACY_STD.includes(p))return 'std';
   if(/^stdlib\/(core|alloc|std|actor)\/[A-Za-z0-9_/-]+\.atto$/.test(p)
      && !p.split('/').includes('..') && !p.includes('//'))return p.split('/')[1];
   return null;

@@ -176,4 +176,3 @@ stdlib/std/thread.atto	std	-	general
 stdlib/std/time.atto	std	classes,mutable_receivers,int64_exact	general
 stdlib/std/timer.atto	std	classes,module_imports,collections_closures	general
 stdlib/std/zorde.atto	std	classes,mutable_receivers,collections_closures	general
-stdlib/test.atto	std	classes,collections_closures	general

@@ -70,7 +70,7 @@ A test failure is a value/event. Nonzero process exit is an **outer runner polic
 
 ### 6. Keep migration honest
 
-The original Oreslang `TestBody = () => TestOutcome`, `TestCase`, `TestSuite`, `TestOptions` and `RunSummary` stay the compatibility target. The current `stdlib/test.atto` is an **unverified source candidate** preserving the basic case/summary shape; it does not yet compile in every backend, does not implement `using`, and cannot enforce pure/effectful separation. The JS reference oracle is an independent host-only behavioral model, not the source of truth for compiler behavior.
+The original Oreslang `TestBody = () => TestOutcome`, `TestCase`, `TestSuite`, `TestOptions` and `RunSummary` stay the compatibility target. The current [`std/test`](TESTING.md) unit keeps the receipt format but runs each case when it is declared, because some compilers cannot store a function in a list yet. It does not implement `using`, and cannot enforce pure/effectful separation. The JS reference oracle is an independent host-only behavioral model, not the source of truth for compiler behavior.
 
 ## Additional conformance gates before graduation
 
