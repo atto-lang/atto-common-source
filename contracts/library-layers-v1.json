@@ -1313,6 +1313,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/decimal.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/alloc/bigint.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/deque.atto",
       "layer": "alloc",
       "imports": [
