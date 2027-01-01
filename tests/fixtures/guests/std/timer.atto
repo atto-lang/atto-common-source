@@ -96,7 +96,7 @@ pub susp fnc main(): int {
   // A merge wakes up for a timer and for a channel, whichever comes first.
   val Channel<int> typed = Channel.new<int>(4);
   val live = stream.merge<int>([
-    stream.map<int, int>(timer.every(span(400)), |int n| -> 100 + n),
+    stream.map<int, int>(timer.every(span(3000)), |int n| -> 100 + n),
     timer.debounce<int>(stream.from_ch<int>(typed), span(60))
   ]);
   writech typed, 1;
