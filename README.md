@@ -68,3 +68,8 @@ The [v1 failure taxonomy](contracts/v1/actor-fatal-fault-classes-v1.json) distin
 ## Freestanding library reference guard
 
 The [core / alloc / std audit](docs/FREESTANDING_LIBRARY_LAYERS.md) and [versioned layer manifest](contracts/library-layers-v1.json) enforce a conservative, host-only structural dependency boundary over `stdlib/`. Run `node --test tests/library-layers.test.mjs && node src/library-layers.mjs .`. A compiler's adoption lock identifies the shared production sources it consumes. Executed guest evidence belongs to the compiler and target profile that produced it.
+
+## Tilde aggregates and matching proposals
+
+- [Tilde Map/Record literals and explicit structural matching v1](contracts/v1/ATTO_TILDE_AGGREGATE_LITERALS_AND_STRUCTURAL_MATCH_V1.md) — draft syntax proposal, 47 accept/reject fixture targets and source-only manifest checker; no compiler or guest evidence.
+- [Typed empty tilde aggregates v3](contracts/v3/ATTO_TILDE_TYPED_EMPTY_AGGREGATES_V3.md) — explicit `~map()`, `~record()`, `~tuple()` and type-directed `~<T>()` draft admission contract, without guest parity claims.
