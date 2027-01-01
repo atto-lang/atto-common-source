@@ -10,7 +10,7 @@
 // backend's native deployment API): 0 OK, 4 BUSY, 7 INVALID_ARGUMENT.
 // Counters are bounded and fail closed instead of wrapping.
 
-define class CodeImageLedger as
+pub define class CodeImageLedger as
   private let mut int image_id = 0;
   private let mut int leases = 0;
   private let mut int references = 0;

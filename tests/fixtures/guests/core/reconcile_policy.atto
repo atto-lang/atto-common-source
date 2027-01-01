@@ -1,0 +1,47 @@
+// Guest for stdlib/core/reconcile_policy.atto. main(): 42 is success, any other
+// value names the failing check.
+
+fnc expected(int desired, int ready, int starting, int stopping, int capacity): int {
+  if desired < 0 || ready < 0 || starting < 0 || stopping < 0 do return -2; fi
+  if desired > capacity || ready + starting + stopping > capacity do return -2; fi
+  val int missing = desired - ready - starting;
+  if missing < 0 do return -1; fi
+  if missing > 0 && ready + starting + stopping < capacity do return 1; fi
+  if missing == 0 && starting + stopping == 0 do return 0; fi
+  return 2;
+}
+
+fnc small_counts(): bool {
+  for (let int capacity = -1; capacity <= 3; set capacity <- capacity + 1) do
+    for (let int desired = -1; desired <= 4; set desired <- desired + 1) do
+      for (let int ready = -1; ready <= 4; set ready <- ready + 1) do
+        for (let int starting = -1; starting <= 4; set starting <- starting + 1) do
+          for (let int stopping = -1; stopping <= 4; set stopping <- stopping + 1) do
+            val int answer = reconcile_policy.next_action(desired, ready, starting, stopping, capacity);
+            if answer != expected(desired, ready, starting, stopping, capacity) do return false; fi
+          done
+        done
+      done
+    done
+  done
+  return true;
+}
+
+pub fnc main(): int {
+  if !small_counts() do return 2; fi
+  val int top = 9223372036854775807;
+  if reconcile_policy.next_action(top, top, 0, 0, top) != 0 do return 3; fi
+  if reconcile_policy.next_action(top, top, top, 0, top) != -2 do return 4; fi
+  if reconcile_policy.next_action(top, 1, 1, top, top) != -2 do return 5; fi
+
+  if reconcile_policy.after_attempt(1, 3, 0, 4, 4) != 0 do return 6; fi
+  if reconcile_policy.after_attempt(1, 1, 0, 0, 0) != 0 || reconcile_policy.after_attempt(1, 1, 1, 0, 0) != -1 do return 14; fi
+  if reconcile_policy.after_attempt(1, 3, 0, 4, 5) != 1 || reconcile_policy.after_attempt(3, 3, 1, 4, 5) != 1 do return 7; fi
+  if reconcile_policy.after_attempt(2, 3, 1, 4, 4) != 2 || reconcile_policy.after_attempt(3, 3, 1, 4, 4) != -1 do return 8; fi
+  if reconcile_policy.after_attempt(3, 3, 2, 4, 4) != 3 || reconcile_policy.after_attempt(1, 3, 2, 4, 5) != 3 do return 9; fi
+  if reconcile_policy.after_attempt(0, 3, 0, 4, 4) != -2 || reconcile_policy.after_attempt(4, 3, 0, 4, 4) != -2 do return 10; fi
+  if reconcile_policy.after_attempt(1, 0, 0, 4, 4) != -2 || reconcile_policy.after_attempt(1, 3, 0, 5, 4) != -2 do return 11; fi
+  if reconcile_policy.after_attempt(1, 3, 3, 4, 4) != -2 || reconcile_policy.after_attempt(1, 3, -1, 4, 4) != -2 do return 12; fi
+  if reconcile_policy.after_attempt(1, 3, 0, -1, 4) != -2 do return 13; fi
+  return 42;
+}

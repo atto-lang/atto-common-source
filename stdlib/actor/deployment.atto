@@ -24,7 +24,7 @@
 // traffic once members migrated, returns 9 (atto-spec #662 s5, #680).
 import module deploy_route from "atto.core/deploy_route";
 
-define class CohortRouting as
+pub define class CohortRouting as
   private let mut int stable_image = 0;
   private let mut int candidate_image = 0;   // 0 = no candidate
   private let mut int candidate_bps = 0;

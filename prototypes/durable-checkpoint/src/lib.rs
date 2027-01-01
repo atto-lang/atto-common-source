@@ -61,6 +61,12 @@ pub mod s3;
 
 pub mod remote_manifest;
 
+pub mod fs_bucket;
+
+pub mod reclamation;
+
+pub mod bucket;
+
 #[cfg(feature = "s3-sdk")]
 pub mod s3_sdk;
 

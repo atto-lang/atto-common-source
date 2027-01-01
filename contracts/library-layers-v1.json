@@ -210,6 +210,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/contracts.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/text_fmt.atto",
       "layer": "alloc",
       "imports": [],
@@ -1592,6 +1601,53 @@
       "path": "stdlib/std/log_buffer.atto",
       "layer": "std",
       "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/dag.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/coordination.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/transaction_policy.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/reconcile_policy.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/dag_plan.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/core/dag.atto"
+      ],
       "capabilities": [
         "allocator"
       ],

@@ -1,0 +1,81 @@
+// Guest for stdlib/alloc/dag_plan.atto. main(): 42 is success, any other value
+// names the failing check.
+
+fnc graph(int a, int b, int c, int d): Array<int> {
+  let mut Array<int> rows = new Array<int>();
+  rows.add(a);
+  rows.add(b);
+  rows.add(c);
+  rows.add(d);
+  return rows;
+}
+
+// -1 for an error, otherwise the groups as one number, four bits for each.
+fnc packed(Result<Array<int>, String> plan): int {
+  match plan over
+    on Ok(groups) -> {
+      let int all = 0;
+      for (let int i = 0; i < groups.size; set i <- i + 1) do
+        set all <- (all <<< 4) | groups.get(i);
+      done
+      return all;
+    }
+    on Err(_) -> { return -1; }
+  end
+}
+
+// Checks one plan of a graph whose slots read only lower slots.
+fnc ordered(Array<int> rows, int changed): bool {
+  match dag_plan.waves(rows, changed) over
+    on Ok(groups) -> {
+      let int done_slots = 0;
+      let int expected = changed;
+      for (let int i = 0; i < 4; set i <- i + 1) do
+        if (rows.get(i) & expected) != 0 do set expected <- expected | (1 <<< i); fi
+      done
+      for (let int g = 0; g < groups.size; set g <- g + 1) do
+        val int group = groups.get(g);
+        if group == 0 || (group & done_slots) != 0 do return false; fi
+        for (let int i = 0; i < 4; set i <- i + 1) do
+          val int waiting = rows.get(i) & expected & ~done_slots;
+          if (group & (1 <<< i)) != 0 && waiting != 0 do return false; fi
+        done
+        set done_slots <- done_slots | group;
+      done
+      return done_slots == expected;
+    }
+    on Err(_) -> { return false; }
+  end
+}
+
+fnc every_ordered_graph(): bool {
+  for (let int code = 0; code < 64; set code <- code + 1) do
+    val Array<int> rows = graph(0, code & 1, (code >>> 1) & 3, (code >>> 3) & 7);
+    for (let int changed = 0; changed < 16; set changed <- changed + 1) do
+      if !ordered(rows, changed) do return false; fi
+    done
+  done
+  return true;
+}
+
+pub fnc main(): int {
+  // 0 feeds 1 and 2, which feed 3.
+  val Array<int> diamond = graph(0, 1, 1, 6);
+  if packed(dag_plan.waves(diamond, 15)) != 360 do return 2; fi
+  if packed(dag_plan.waves(diamond, 2)) != 40 do return 3; fi
+  if packed(dag_plan.waves(diamond, 0)) != 0 do return 4; fi
+  if packed(dag_plan.waves(diamond, 16)) != -1 do return 5; fi
+  if packed(dag_plan.waves(graph(8, 1, 1, 6), 0)) != -1 do return 6; fi
+  if packed(dag_plan.waves(graph(1, 0, 0, 0), 1)) != -1 do return 7; fi
+  if packed(dag_plan.waves(new Array<int>(), 0)) != 0 do return 8; fi
+  if !every_ordered_graph() do return 9; fi
+
+  if packed(dag_plan.replace_inputs(diamond, 3, 1)) != 273 do return 10; fi
+  if diamond.get(3) != 6 do return 11; fi
+  if packed(dag_plan.replace_inputs(diamond, 0, 0)) != 278 do return 16; fi
+  if packed(dag_plan.replace_inputs(diamond, 4, 1)) != -1 do return 12; fi
+  if packed(dag_plan.replace_inputs(diamond, -1, 1)) != -1 do return 13; fi
+  if packed(dag_plan.replace_inputs(diamond, 0, 16)) != -1 do return 14; fi
+  if packed(dag_plan.replace_inputs(graph(16, 0, 0, 0), 1, 0)) != -1 do return 15; fi
+  return 42;
+}

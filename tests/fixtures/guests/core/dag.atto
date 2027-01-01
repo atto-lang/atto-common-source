@@ -1,0 +1,81 @@
+// Guest for stdlib/core/dag.atto. main(): 42 is success, any other value names the
+// failing check. Every graph of three slots is compared with a second calculation.
+
+fnc some(Option<int> found, int expected): bool {
+  match found over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc absent(Option<int> found): bool {
+  match found over
+    on Some(_) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+// Follows the reads of one slot backwards for at most four steps.
+fnc reaches(int a, int b, int c, int slot, int changed): bool {
+  let int seen = 1 <<< slot;
+  for (let int step = 0; step < 4; set step <- step + 1) do
+    val int from_a = (seen & 1) != 0 ? a : 0;
+    val int from_b = (seen & 2) != 0 ? b : 0;
+    val int from_c = (seen & 4) != 0 ? c : 0;
+    set seen <- seen | from_a | from_b | from_c;
+  done
+  return (seen & changed) != 0;
+}
+
+fnc graph(int a, int b, int c): Array<int> {
+  let mut Array<int> rows = new Array<int>();
+  rows.add(a);
+  rows.add(b);
+  rows.add(c);
+  return rows;
+}
+
+fnc three_slots(): bool {
+  for (let int code = 0; code < 512; set code <- code + 1) do
+    val int a = code & 7;
+    val int b = (code >>> 3) & 7;
+    val int c = (code >>> 6) & 7;
+    val Array<int> rows = graph(a, b, c);
+    for (let int changed = 0; changed < 8; set changed <- changed + 1) do
+      let int expected = 0;
+      for (let int slot = 0; slot < 3; set slot <- slot + 1) do
+        if reaches(a, b, c, slot, changed) do set expected <- expected | (1 <<< slot); fi
+      done
+      if !some(dag.affected(rows, changed), expected) do return false; fi
+    done
+  done
+  return true;
+}
+
+pub fnc main(): int {
+  if !dag.valid_mask(0, 0) || dag.valid_mask(0, 1) do return 2; fi
+  if !dag.valid_mask(3, 7) || dag.valid_mask(3, 8) || dag.valid_mask(3, -1) do return 3; fi
+  if !dag.valid_mask(62, 4611686018427387903) || dag.valid_mask(62, 4611686018427387904) do return 4; fi
+  if dag.valid_mask(63, 0) || dag.valid_mask(-1, 0) do return 5; fi
+  if !dag.valid(new Array<int>()) || !dag.valid(graph(0, 1, 7)) do return 6; fi
+  if dag.valid(graph(0, 1, 8)) || dag.valid(graph(-1, 0, 0)) do return 7; fi
+  if !three_slots() do return 8; fi
+
+  val Array<int> rows = graph(0, 1, 2);
+  if !absent(dag.affected(rows, 8)) || !absent(dag.affected(rows, -1)) do return 9; fi
+  if !absent(dag.affected(graph(0, 8, 0), 1)) do return 10; fi
+  if !some(dag.changed_rows(rows, graph(0, 1, 2)), 0) do return 11; fi
+  if !some(dag.changed_rows(rows, graph(0, 0, 3)), 6) do return 12; fi
+  if !absent(dag.changed_rows(rows, new Array<int>())) do return 13; fi
+  if !absent(dag.changed_rows(rows, graph(0, 1, 8))) || !absent(dag.changed_rows(graph(9, 1, 2), rows)) do return 14; fi
+
+  // The longest chain, written last to first so that each pass finds one slot.
+  let mut Array<int> chain = new Array<int>();
+  for (let int i = 0; i < 61; set i <- i + 1) do chain.add(1 <<< (i + 1)); done
+  chain.add(0);
+  if !some(dag.affected(chain, 2305843009213693952), 4611686018427387903) do return 15; fi
+  if !some(dag.affected(chain, 1), 1) do return 16; fi
+  chain.add(0);
+  if dag.valid(chain) do return 17; fi
+  return 42;
+}

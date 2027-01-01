@@ -1,6 +1,9 @@
 #![cfg(feature = "s3-sdk")]
 //! Live integration test: explicit opt-in, disposable loopback MinIO only.
 use atto_durable_checkpoint_poc::{
+    bucket::{
+        BucketCheckpointer, CheckpointPolicy, CommitParams, ExpectedHead, RestoreGuard,
+    },
     digest, remote::{RemoteChunks, RemoteError, Request},
     remote_manifest::{publish, ManifestTransport},
     s3::{ConditionalTransport, Create, S3Chunks},
@@ -57,4 +60,37 @@ async fn minio_signed_conditional_roundtrip() {
         .body(ByteStream::from_static(b"corrupt")).send().await.unwrap();
     assert_eq!(adapter.get(&id, 1024, request(&c)).await, Err(RemoteError::Integrity));
     assert_eq!(adapter.put(bytes, request(&c)).await, Err(RemoteError::Integrity));
+
+    // End-to-end `define durable actor` BucketCheckpointer roundtrip & fenced migration on MinIO.
+    let cp = BucketCheckpointer::new(
+        SdkTransport::new(client.clone(), bucket),
+        CheckpointPolicy { chunk_bytes: 8, max_state_bytes: 1024, chunk_put_attempts: 2 },
+    ).unwrap();
+    let actor = [42u8; 16];
+    let schema = [7u8; 32];
+    let code = [8u8; 32];
+    let r1 = cp.commit(CommitParams {
+        tenant: "tenant-ci",
+        actor,
+        epoch: 1,
+        expected: ExpectedHead::Absent,
+        operation_id: [1u8; 32],
+        schema,
+        code,
+        mailbox_cursor: 3,
+        dedupe_outbox: b"outbox-ci",
+        state: b"durable-bucket-actor-state",
+    }, &request(&c)).await.unwrap();
+    let guard = RestoreGuard {
+        expected_schema: schema,
+        expected_code: Some(code),
+        min_epoch: 1,
+        allow_inactive_seed: false,
+    };
+    let migrated = cp.activate_and_restore(
+        "tenant-ci", actor, 2, [2u8; 32], guard, |_| Ok(()), &request(&c),
+    ).await.unwrap().unwrap();
+    assert_eq!(migrated.state, b"durable-bucket-actor-state");
+    assert_eq!(migrated.manifest.epoch, 2);
+    assert_ne!(migrated.version, r1.version);
 }
