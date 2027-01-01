@@ -96,7 +96,7 @@ susp fnc stage_checks(): int {
   if (readch sent) != 1 || (readch sent) != 2 || (readch sent) != 3; do return 34; fi
   await sleep(60);
   eager.cancel();
-  val stopped = await eager.get_done();
+  val stopped = await Future.settle(eager);
   offered.close();
   val Option<int> fourth = try readch sent;
   if fourth.is_some(); do return 48; fi

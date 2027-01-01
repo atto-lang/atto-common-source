@@ -1,9 +1,8 @@
-# compiler revision: 5544e4b3576b63b0e2b4c7a5a28691c5527b2be6
-# std/observable, std/stream, std/timer: f4409ba381df60e051e00070ad7ffcccda4f1112
+# compiler revision: 46352716c8528ad7791c6bd867ae48301e71eb88
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
-actor/code_lease	pass		4c67ff64352fca9f	f8e0b4407e80f659
-actor/deployment	pass		3598391a2cc0ca6b	46170696d6c3bc32
+actor/code_lease	pass		a7ed3a19f552dd4a	f8e0b4407e80f659
+actor/deployment	pass		ea68de459726f0cd	46170696d6c3bc32
 actor/perf_ids	pass		1a13765868717adb	3da112ebf461b275
 actor/policy	pass		df47d0510ee38fbb	4167889977167d47
 alloc/allocator	pass		cc7a940f95141c18	89844d10e59462e9
@@ -15,6 +14,9 @@ alloc/box	pass		a6445627d6e5deb4	5f999c6c88a2717c
 alloc/byte_array	pass		046ce166ee93059f	1b34f323f0622c0e
 alloc/byte_region	pass		d9413f16d05b4a50	985d4672e1b3b6b2
 alloc/callable	pass		19b1816d97b431ce	b448f6eeb1cb9c92
+alloc/contracts	pass		ca1959dab7ef95d5	9cda7811180c1759
+alloc/dag_plan	pass		93c96d27a15bd280	f772d2b8948d8c0b
+alloc/db_pool	pass		a69135dc0104e211	9a14c0a5439246cf
 alloc/dense_index	pass		2d0aa78fa96add50	f34fad4ef1c5f039
 alloc/deque	pass		0b710449d0caafaa	bc807940dbbfce69
 alloc/drop	pass		aca493b502a1b26f	a64b85317a31575e
@@ -65,10 +67,12 @@ core/cell	pass		42c745afadfbb421	ef6a72fa9fad5e82
 core/cmp	pass		24dce953bddd050e	b42c98f9f4f43b9b
 core/collection	pass		7be0efa07782ae6d	e3ae8dd1ee3be525
 core/convert	pass		0a23defd51f6478f	8c472e7267ba99f2
+core/coordination	pass		f3b8f6aec9f5dece	c9fd1591d61b0230
 core/counter_math	pass		d8de09f20c87134f	3331edde838ae9fb
+core/dag	pass		4ab63cfceb7d90ed	715759569dd6ef46
 core/deploy_receipt	pass		83306aea7aad14a6	5d629677dcc48ee7
 core/deploy_route	pass		f700a86491a369c9	2702e8438590480e
-core/deploy_upgrade	pass		d6ed1978ee3604bd	56eadd8976615018
+core/deploy_upgrade	pass		c2c5f25172ec0516	2d8821aa9bc599b4
 core/error	pass		79d758025e034387	528040a70a246ad5
 core/fmt	pass		125d2189af289d92	864eb6715b07acf7
 core/fp64_storage	pass		36ed62f0d3ba7c5e	56dd80a0eac0b0bc
@@ -87,6 +91,7 @@ core/iter	pass		d8cb2cf2e4fc19d8	7c1af4f13c9c7e20
 core/math	pass		89d4f17b54183cf5	00a2dcdecd6de2cc
 core/measure	rejected	oresnet: NET_NOMINAL_SYNTAX: 0/main.atto: expected 'class', found 'dimension' at offset 158	103739578d68604d	cf965f373d98de2f
 core/mem	pass		65580307d7e0e423	d11a9fd611d6246f
+core/net/pool_expiry_policy	pass		86bfee3666dfc822	14d3ebf8e0b19953
 core/net/tcp_policy	pass		359eca9cc99f616f	7551c5f6584dd371
 core/net/udp	pass		f0f8494967855c0c	ef177701de51e539
 core/num	pass		0a1bbbeb98b7e2cb	63c89852758b68c4
@@ -103,7 +108,9 @@ core/ptr	pass		a644acad62cf9a10	a761b337b67b8497
 core/quic	pass		8ef4c72a2e383ffa	5621841fc2f74713
 core/random_philox	pass		1bfdae62200b5f69	756cf2446a3ea8e9
 core/random_range	pass		253a206f96518260	aed4905b9478732d
+core/range	pass		5702d4bf8b9bf0f3	c99e0f0ca932a74a
 core/reactive	pass		f278b0ef9be02432	464455a02874c953
+core/reconcile_policy	pass		6077c9f8b99fa58b	da3a1ead43a88ee0
 core/result	pass		a894f48d410a674d	ee288e09a658f1dc
 core/shard_route	pass		a9b2f0023af3bb2a	5dae66b686639e82
 core/size_math	pass		080d21b799b90282	c304b45a6764f211
@@ -123,6 +130,7 @@ core/time_index_storage_sizing	pass		14675535462c649a	9b6b890434bbed0b
 core/time_index_strided_storage	pass		fb8ef580d70cdccb	7c4d20c54a74c3d1
 core/time_index_tree_coordinates	pass		4778a28a461cc33e	212c35d00d7a708b
 core/timeseries_bounds	pass		0279264e17a9cc97	2917358150751905
+core/transaction_policy	pass		afdf7be135145ccd	c41db612692902d2
 core/types	pass		d45fedd72a03b741	c6c185e45e4a2205
 core/u32_endian	pass		2e3760e579c55422	d73548e115b37576
 core/unicode	pass		201ce4f9059cd9a3	86729d15f34958c2
@@ -141,13 +149,14 @@ std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
 std/fs_text_policy	pass		d9cc2fd27eca7485	eae4691675719223
-std/future	rejected	oresnet: NET_NOMINAL_DUPLICATE: 0/main.atto#future: generic declaration u0_map_limit at offset 6783	e104a7da8c4d53a4	9e31a2fda9b5602e
+std/future	pass		5ee13c348866f913	f38375c4bf4e9a90
 std/http_response_policy	pass		3f33c2314c9d4ac1	4acb727291d1b849
 std/http_wire	pass		31c6d7945d57103b	0e14565bcbb54ca1
 std/io	pass		85cd97dfdf59342e	691325aec1b6b1df
 std/json	pass		23f7372e8f0ccb51	9dc69c0d945ea1ad
 std/json_text_object	pass		e1356007c2d42ad5	4de16112da33aad7
 std/log	pass		38cdcd6d69432c19	873564817a4d5b17
+std/log_buffer	pass		2c0c69d77ee2d6fc	7d71cb4c6266105c
 std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
