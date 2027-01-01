@@ -1,5 +1,6 @@
 # compiler revision: 428a8f01fe8e2b82440fafdf1a25e634cdeb9240
 # std/observable, std/stream, std/timer: b414c765aea9c3e1903e78569add25377d603d64
+# std/future: e3c90d802c00c0c71b3f72a67a6d0425f225b4f3
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/code_lease	pass		4c67ff64352fca9f	f8e0b4407e80f659
@@ -141,7 +142,7 @@ std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
 std/fs_text_policy	pass		d9cc2fd27eca7485	eae4691675719223
-std/future	pass		e104a7da8c4d53a4	9e31a2fda9b5602e
+std/future	pass		5ee13c348866f913	f38375c4bf4e9a90
 std/http_response_policy	pass		3f33c2314c9d4ac1	4acb727291d1b849
 std/http_wire	pass		31c6d7945d57103b	0e14565bcbb54ca1
 std/io	pass		85cd97dfdf59342e	691325aec1b6b1df
