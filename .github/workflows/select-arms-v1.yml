@@ -13,7 +13,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   corpus:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -22,11 +21,15 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Check the recorded corpus and every port against it
+        env:
+          # The daily run tries new programs each time, and ten times as many.
+          SEED: ${{ github.event_name == 'schedule' && github.run_number || 1 }}
+          COUNT: ${{ github.event_name == 'schedule' && 50000 || 5000 }}
         run: |
           set -euo pipefail
           cd shared/select_arms_v1
           node corpus.mjs
-          node check-ports.mjs
+          node check-ports.mjs "$SEED" "$COUNT"
   copies:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -39,6 +39,9 @@ those copies on each compiler's main branch with the files here. CI runs it dail
 and fails if one differs or is missing. On a pull request it only warns, because a
 change here always reaches the compilers later.
 
+CI also runs `check-ports.mjs` daily on 50,000 programs with a new seed. The seed
+is on the first line of the output; pass it back to repeat a failure.
+
 `check-live.mjs` is the independent check. It runs random programs on
 atto-source.js's `--live-select-v1` runtime, which registers real waits and
 commits at the write, and compares the answers.
