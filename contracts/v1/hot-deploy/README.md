@@ -268,7 +268,10 @@ What it stops, and what it does not:
   `ATTO_COMMON_SOURCE` points at this repository, next to the native
   same-process deploy end-to-end test.
 - Host: `tests/deploy-image-signature.test.mjs` checks the signature vectors with
-  Node and with its own curve arithmetic. No runtime checks signatures yet.
+  Node and with its own curve arithmetic.
+- Runtimes: atto-source.llvm (#2908, also used by atto-source.cranelift),
+  atto-source.net (#1481) and atto-source.java (#4321) check the same signature
+  vectors, and their deploy tests cover refusals and restarts with other keys.
 - Host: `tests/deploy-upgrade.test.mjs` compares the field rules with a model of
   whole schemas, and the wait and send rules with a simulation of whole upgrades.
 - Compiled guest, LLVM: atto-source.llvm
