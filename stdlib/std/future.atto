@@ -207,8 +207,7 @@ define module future as
     try { return Some(readch ch); }
     catch (e) {
       if ch.is_closed(); do return None; fi
-      val Error failure = e;
-      throw failure;
+      throw! e;
     }
   }
 
