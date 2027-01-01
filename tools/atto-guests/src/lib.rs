@@ -237,6 +237,17 @@ fn import_lines(unit: &str, source: &str, guest: &str) -> String {
             | ["define", "pub", "module", name, ..]
             | ["pub", "define", "module", name, ..] => ("module", *name),
             ["pub", "fnc", name, ..] | ["pub", "susp", "fnc", name, ..] => ("fnc", *name),
+            // `pub extension mtd (int self) is_even(): bool` has the name after the receiver.
+            ["pub", "extension", "mtd", ..] => {
+                let after = line
+                    .split_once(')')
+                    .map_or("", |(_, rest)| rest)
+                    .trim_start();
+                (
+                    "extension",
+                    after.split(|c: char| !is_name(c)).next().unwrap_or(""),
+                )
+            }
             ["define", "pub", kind, name, ..] | ["pub", "define", kind, name, ..] => (*kind, *name),
             ["pub", kind @ ("class" | "struct" | "enum" | "interface" | "type"), name, ..] => {
                 (*kind, *name)
