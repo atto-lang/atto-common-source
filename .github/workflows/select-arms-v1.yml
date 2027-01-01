@@ -2,6 +2,8 @@ name: Select arms v1
 on:
   pull_request:
     paths: ['shared/select_arms_v1/**', '.github/workflows/select-arms-v1.yml']
+  schedule:
+    - cron: '43 10 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   corpus:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -24,3 +27,25 @@ jobs:
           cd shared/select_arms_v1
           node corpus.mjs
           node check-ports.mjs
+  copies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Compare the copies on every compiler's main branch with these files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -uo pipefail
+          code=0
+          node shared/select_arms_v1/check-copies.mjs || code=$?
+          # A pull request that changes a port is always ahead of the compilers.
+          # Say so, and leave the failure to the daily run if they stay behind.
+          if [ "$code" = 3 ] && [ "$EVENT" = pull_request ]; then
+            echo '::warning::Some compilers need new copies after this change. Run sync.mjs in them.'
+            exit 0
+          fi
+          exit "$code"
