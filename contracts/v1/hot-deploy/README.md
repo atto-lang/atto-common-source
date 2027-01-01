@@ -213,11 +213,14 @@ the signature that atto-spec `architecture/actor-deployment-api-v1.md` asks for.
   key is `04`, x and y (130 digits), a signature is r and s (128 digits).
 - **Trusted keys:** the host gives the process a file with one key per line,
   `p256 KEY NAME`. The name is for people. Empty lines and lines that start with
-  `#` are ignored. Any other line, a point that is not on the curve, or a file
-  without a key stops the start of the program. It must not run without the check.
+  `#` are ignored. Any other line, a point that is not on the curve, a file
+  without a key, or one that its group or others can write stops the start of the
+  program. A process takes at least 16 keys. It must not run without the check.
 - **The rule:** with trusted keys, `stage` needs a signature by one of them.
   Otherwise the answer is 1 `INVALID_ARTIFACT`, before any code of the image is
   loaded. Without trusted keys the process checks only the digest, as before.
+- **Only `stage` needs a key:** whoever may connect can still move traffic,
+  promote, abort and roll back what was staged.
 - **Never ignored:** a process without trusted keys, or one that cannot check
   signatures for this cohort, refuses a request that carries one (7
   `INVALID_ARGUMENT`). Otherwise an operator could believe that it was checked.
