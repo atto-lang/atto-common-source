@@ -1,0 +1,200 @@
+// Shared AttoLang std source: stdlib/std/test.atto (atto-common-source).
+// Compilers pin and vendor it via vendor/atto-stdlib/lock.json; see docs/SHARED_STDLIB.md.
+// std/test: test suites for Atto programs, written in Atto. See docs/TESTING.md.
+//
+//   import module test from "atto.std/test";
+//
+//   fnc adds(): void {
+//     test.equal_int(4, 2 + 2);
+//     return;
+//   }
+//
+//   pub fnc main(): int {
+//     let mut test.Suite suite = test.suite("arithmetic");
+//     suite.run("adds", adds);
+//     return suite.finish();
+//   }
+//
+// A failed check throws, which ends its case. The suite catches it, as it does
+// any other error of the program, and goes on with the next case.
+import module text_fmt from "atto.alloc/text_fmt";
+
+define module test as
+  // ---- Checks. The expected value comes first. ----
+
+  pub fnc fail(String why): void {
+    throw! new Error(why);
+  }
+
+  pub fnc is_true(bool actual, String what): void {
+    if !actual; do fail("expected true: " + what); fi
+    return;
+  }
+
+  pub fnc is_false(bool actual, String what): void {
+    if actual; do fail("expected false: " + what); fi
+    return;
+  }
+
+  pub fnc equal_int(int expected, int actual): void {
+    if expected != actual; do
+      fail("expected " + text_fmt.format_int(expected) + ", got " + text_fmt.format_int(actual));
+    fi
+    return;
+  }
+
+  pub fnc equal_bool(bool expected, bool actual): void {
+    if expected != actual; do
+      fail("expected " + text_fmt.format_bool(expected) + ", got " + text_fmt.format_bool(actual));
+    fi
+    return;
+  }
+
+  pub fnc equal_string(String expected, String actual): void {
+    if expected neq actual; do
+      fail("expected \"" + expected + "\", got \"" + actual + "\"");
+    fi
+    return;
+  }
+
+  pub fnc equal_ints(Array<int> expected, Array<int> actual): void {
+    val int shared = if expected.size < actual.size then expected.size else actual.size fi;
+    for (let int i = 0; i < shared; set i <- i + 1) do
+      if expected.get(i) != actual.get(i); do
+        fail("at index " + text_fmt.format_int(i) + ": expected " + text_fmt.format_int(expected.get(i)) +
+             ", got " + text_fmt.format_int(actual.get(i)));
+      fi
+    done
+    if expected.size != actual.size; do
+      fail("expected " + text_fmt.format_int(expected.size) + " items, got " + text_fmt.format_int(actual.size));
+    fi
+    return;
+  }
+
+  // The body must throw an error with exactly this message.
+  pub fnc throws(String message, (fnc() => void) body): void {
+    match attempt(body) over
+      on Some(actual) -> { equal_string(message, actual); }
+      on None -> { fail("expected an error: " + message); }
+    end
+    return;
+  }
+
+  // Runs the body. The result is the message of the error it threw, if any.
+  fnc attempt((fnc() => void) body): Option<String> {
+    try { body(); } catch (e) { return Some(e.message); }
+    return None;
+  }
+
+  // ---- Suites. Each case prints one line, and finish() prints the summary. ----
+
+  // Keeps a name or a reason one field of one line: \ | and line ends become \\ \p \n \r.
+  fnc one_field(String text): String {
+    val points = text.codepoints();
+    let mut Array<int> out = new Array<int>();
+    for (let int i = 0; i < points.size; set i <- i + 1) do
+      val int point = points.get(i);
+      val int letter = if point == 92 then 92 elif point == 124 then 112 elif point == 10 then 110 elif point == 13 then 114 else 0 fi;
+      if letter != 0; do
+        out.add(92);
+        out.add(letter);
+      else
+        out.add(point);
+      fi
+    done
+    match String.from_codepoints(borrow! out) over
+      on Ok(made) -> { return made; }
+      on Err(problem) -> { return "?"; }
+    end
+  }
+
+  define pub class Suite as
+    let String name;
+    let bool prints;
+    let mut Array<String> titles = new Array<String>();
+    let mut String records = "";
+    let mut int passes = 0;
+    let mut int failures = 0;
+    let mut int skips = 0;
+
+    pub constructor(String name, bool prints) {
+      self.name = one_field(name);
+      self.prints = prints;
+    }
+
+    pub passed(): int { return self.passes; }
+    pub failed(): int { return self.failures; }
+    pub skipped(): int { return self.skips; }
+    // The lines so far, each with a line end.
+    pub report(): String { return self.records; }
+
+    // Runs one case now. It passes when the body returns without an error.
+    pub run(mut self)(String title, (fnc() => void) body): void {
+      if !self.admit(title); do return; fi
+      match attempt(body) over
+        on Some(why) -> { self.reject(title, why); }
+        on None -> {
+          self.passes = self.passes + 1;
+          self.record("PASS", title, "");
+        }
+      end
+      return;
+    }
+
+    // Lists a case without running it. The reason goes into the report.
+    pub skip(mut self)(String title, String reason): void {
+      if !self.admit(title); do return; fi
+      self.skips = self.skips + 1;
+      self.record("SKIP", title, reason);
+      return;
+    }
+
+    // Prints the summary. 0 means that a case ran and none failed; return it from main.
+    // A program that stops before this line has no summary, and counts as failed.
+    pub finish(mut self)(): int {
+      val int total = self.passes + self.failures + self.skips;
+      val String counts = "ORES_TEST|SUMMARY|total=" + text_fmt.format_int(total) +
+        "|passed=" + text_fmt.format_int(self.passes) + "|failed=" + text_fmt.format_int(self.failures) +
+        "|skipped=" + text_fmt.format_int(self.skips) + "|filtered=0";
+      self.write(counts);
+      return if self.failures == 0 && self.passes > 0 then 0 else 1 fi;
+    }
+
+    // Two cases with one title would hide each other in a report.
+    admit(mut self)(String title): bool {
+      for (let int i = 0; i < self.titles.size; set i <- i + 1) do
+        if self.titles.get(i) eq title; do
+          val String renamed = title + " (again, as case " + text_fmt.format_int(self.titles.size + 1) + ")";
+          self.titles.add(copy! renamed);
+          self.reject(renamed, "two cases have this title");
+          return false;
+        fi
+      done
+      self.titles.add(title);
+      return true;
+    }
+
+    reject(mut self)(String title, String why): void {
+      self.failures = self.failures + 1;
+      self.record("FAIL", title, why);
+      return;
+    }
+
+    record(mut self)(String kind, String title, String why): void {
+      val String line = "ORES_TEST|" + kind + "|" + self.name + "/" + one_field(title) + "|" + one_field(why);
+      self.write(line);
+      return;
+    }
+
+    write(mut self)(String line): void {
+      self.records = self.records + line + "\n";
+      if self.prints; do stdio.println(line); fi
+      return;
+    }
+  end
+
+  pub fnc suite(String name): Suite { return new Suite(name, true); }
+
+  // Keeps its lines for report() and prints nothing, for a test of other tests.
+  pub fnc quiet_suite(String name): Suite { return new Suite(name, false); }
+end

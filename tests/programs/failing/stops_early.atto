@@ -1,0 +1,8 @@
+// must fail: no summary: the suite did not finish
+import module test from "atto.std/test";
+
+pub fnc main(): int {
+  let mut test.Suite suite = test.suite("stops early");
+  suite.run("holds", || -> { test.equal_int(4, 2 + 2); return; });
+  return 0;
+}

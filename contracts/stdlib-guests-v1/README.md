@@ -68,3 +68,8 @@ does.
 
 These files are records, not proof for other compiler versions. The compiler commit is on the first
 line of each file.
+
+## Test programs
+
+Guests check one unit each. Whole programs, with a suite of named cases, are in `tests/programs`, and their
+recorded results are in `programs/<backend>.tsv`. See [Testing Atto programs](../../docs/TESTING.md).

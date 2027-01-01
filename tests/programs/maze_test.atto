@@ -1,0 +1,65 @@
+// A program built from library units: the shortest way through a maze, with a queue and a bit set.
+import module test from "atto.std/test";
+import module deque from "atto.alloc/deque";
+import module bitset from "atto.alloc/bitset";
+
+fnc taken(Option<int> made): int {
+  match made over
+    on Some(value) -> { return value; }
+    on None -> { throw! new Error("the queue is empty"); }
+  end
+}
+
+// Steps from the first to the last square of a maze `width` squares wide, or -1. # is a wall.
+fnc steps(String maze, int width): int {
+  val points = maze.codepoints();
+  val int size = points.size;
+  if width < 1 || size == 0 || Integer.rem(size, width) != 0; do throw! new Error("not a rectangle"); fi
+  let mut bitset.BitSet seen = bitset.new_bitset(size);
+  let mut deque.Deque queue = deque.new_deque(size * 2);
+  let bool added = queue.push_back(0) && queue.push_back(0);
+  val first = seen.try_set(0, true);
+  while !queue.is_empty() do
+    val int at = taken(queue.pop_front());
+    val int walked = taken(queue.pop_front());
+    if at == size - 1; do return walked; fi
+    val int column = Integer.rem(at, width);
+    val Array<int> next = [
+      if column > 0 then at - 1 else -1 fi,
+      if column < width - 1 then at + 1 else -1 fi,
+      at - width,
+      at + width
+    ];
+    for (const square of next) do
+      if square >= 0 && square < size; do
+        if points.get(square) != 35 && !seen.get(square).unwrap(); do
+          val marked = seen.try_set(square, true);
+          set added <- queue.push_back(square) && queue.push_back(walked + 1);
+          if !added; do throw! new Error("the queue is full"); fi
+        fi
+      fi
+    done
+  done
+  return -1;
+}
+
+pub fnc main(): int {
+  let mut test.Suite suite = test.suite("maze");
+  suite.run("open room", || -> { test.equal_int(4, steps(".........", 3)); return; });
+  suite.run("around a wall", || -> {
+    test.equal_int(10, steps(".#..." + ".#.#." + "...#.", 5));
+    return;
+  });
+  suite.run("no way through", || -> { test.equal_int(-1, steps("..#." + "..#." + "..#.", 4)); return; });
+  suite.run("one square", || -> { test.equal_int(0, steps(".", 1)); return; });
+  suite.run("the end of a row does not touch the next row", || -> {
+    test.equal_int(-1, steps("...." + "###." + "..##" + "#...", 4));
+    return;
+  });
+  suite.run("bad mazes are refused", || -> {
+    test.throws("not a rectangle", || -> { val int ignored = steps(".....", 2); return; });
+    test.throws("not a rectangle", || -> { val int ignored = steps("", 2); return; });
+    return;
+  });
+  return suite.finish();
+}

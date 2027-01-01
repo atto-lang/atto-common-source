@@ -1598,6 +1598,18 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/test.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/alloc/text_fmt.atto"
+      ],
+      "capabilities": [
+        "allocator",
+        "os.stdio"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/log_buffer.atto",
       "layer": "std",
       "imports": [],

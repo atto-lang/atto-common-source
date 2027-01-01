@@ -29,6 +29,7 @@ on:
       - 'contracts/stdlib-guests-v1/**'
       - 'contracts/borrow-admission-v1/**'
       - 'tests/fixtures/guests/**'
+      - 'tests/programs/**'
       - '.github/workflows/shared-stdlib-admission.yml'
   push:
     branches: [main]
@@ -109,7 +110,7 @@ jobs:
           cargo clippy --locked --manifest-path "$T" --all-targets -- -D warnings
           cargo test --locked --manifest-path "$T"
           # Raise the minimum when guests are added; it must not go down.
-          cargo run --locked --manifest-path "$T" -- coverage --min 169
+          cargo run --locked --manifest-path "$T" -- coverage --min 176
       - name: Shared C++20 allocator host test (NOT Atto guest)
         run: |
           cmake -S native -B /tmp/atto-common-native -DATTO_COMMON_SANITIZERS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo

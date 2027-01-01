@@ -1,7 +1,7 @@
 use atto_guests::*;
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -10,6 +10,10 @@ const USAGE: &str = "usage:
                   [--root DIR] [--unit LAYER/NAME]... [--jobs N] [--timeout SECONDS]
                   [--library staged|built-in]         built-in: import the units that come with
                                                       the compiler, as a user's program does
+  atto-guests programs --backend NAME --compiler 'CMD' [--runner 'CMD'] [--revision SHA --out FILE]
+                  [--root DIR] [--program NAME]... [--jobs N] [--timeout SECONDS]
+                  [--library staged|built-in]         the programs in tests/programs; fails
+                                                      unless every one passes
   atto-guests gate --baseline FILE --results FILE     fail if a unit that passed no longer passes
   atto-guests coverage [--root DIR] [--min N]         units with and without a guest
   atto-guests table [--root DIR]                      Markdown table of the recorded results";
@@ -28,7 +32,7 @@ impl Options {
             let name = flag.strip_prefix("--").filter(|n| allowed.contains(n));
             let name = name.ok_or_else(|| format!("unexpected argument {flag:?}\n{USAGE}"))?;
             let value = rest.next().ok_or_else(|| format!("{flag} needs a value"))?;
-            if name == "unit" {
+            if name == "unit" || name == "program" {
                 options.units.push(value.clone());
             } else if options.values.insert(name.into(), value.clone()).is_some() {
                 return Err(format!("{flag} was given twice"));
@@ -66,12 +70,22 @@ fn words(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_string).collect()
 }
 
-fn run(args: &[String]) -> Result<(), String> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Guests,
+    Programs,
+}
+
+fn run(args: &[String], kind: Kind) -> Result<(), String> {
+    let (one, many) = match kind {
+        Kind::Guests => ("unit", "guests"),
+        Kind::Programs => ("program", "programs"),
+    };
     let options = Options::parse(
         args,
         &[
-            "backend", "compiler", "runner", "revision", "out", "root", "unit", "jobs", "timeout",
-            "library",
+            "backend", "compiler", "runner", "revision", "out", "root", "jobs", "timeout",
+            "library", one,
         ],
     )?;
     let root = options.root();
@@ -90,21 +104,36 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("built-in") => Library::BuiltIn,
         Some(other) => return Err(format!("--library {other}: use staged or built-in")),
     };
-    let (revision, out) = (options.get("revision")?, options.get("out")?);
-    let mut guests = guests(&root)?;
-    for unit in &options.units {
-        if !guests.contains_key(unit) {
-            return Err(format!("{unit} has no guest"));
+    // A guest run is made to be recorded. A test run may just be looked at.
+    let record = if kind == Kind::Guests || options.values.contains_key("out") {
+        Some((options.get("revision")?, options.get("out")?))
+    } else {
+        None
+    };
+    let mut items = match kind {
+        Kind::Guests => guests(&root)?,
+        Kind::Programs => programs(&root)?,
+    };
+    for wanted in &options.units {
+        if !items.contains_key(wanted) {
+            return Err(match kind {
+                Kind::Guests => format!("{wanted} has no guest"),
+                Kind::Programs => format!("there is no program {wanted}"),
+            });
         }
     }
     if !options.units.is_empty() {
-        guests.retain(|unit, _| options.units.contains(unit));
+        items.retain(|item, _| options.units.contains(item));
     }
-    if guests.is_empty() {
-        return Err("no guests to run".into());
+    if items.is_empty() {
+        return Err(format!("no {many} to run"));
     }
     let work = std::env::temp_dir().join(format!("atto-guests-{}", std::process::id()));
     fs::create_dir(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+    // Some compilers refuse a path with a link in it, and on macOS the temporary folder has one.
+    let work = work
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", work.display()))?;
     let job = Job {
         root: &root,
         backend,
@@ -114,15 +143,24 @@ fn run(args: &[String]) -> Result<(), String> {
         work: &work,
         library,
     };
-    let rows = job.run_all(&guests, options.number("jobs", 4)? as usize);
+    let jobs = options.number("jobs", 4)? as usize;
+    let rows = match kind {
+        Kind::Guests => job.run_all(&items, jobs),
+        Kind::Programs => job.run_programs(&items, jobs),
+    };
     let _ = fs::remove_dir_all(&work);
     let rows = rows?;
-    fs::write(out, render(&rows, revision)).map_err(|e| format!("{out}: {e}"))?;
+    if let Some((revision, out)) = record {
+        fs::write(out, render(&rows, revision)).map_err(|e| format!("{out}: {e}"))?;
+    }
     for row in rows.iter().filter(|row| row.status != Status::Pass) {
         println!("{:<9} {}  {}", row.status.name(), row.unit, row.detail);
     }
     let passed = rows.iter().filter(|row| row.status == Status::Pass).count();
-    println!("{name}: {passed} of {} guests pass", rows.len());
+    println!("{name}: {passed} of {} {many} pass", rows.len());
+    if kind == Kind::Programs && passed != rows.len() {
+        return Err(format!("{} programs did not pass", rows.len() - passed));
+    }
     Ok(())
 }
 
@@ -157,10 +195,16 @@ fn coverage(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn table(args: &[String]) -> Result<(), String> {
-    let options = Options::parse(args, &["root"])?;
-    let root = options.root();
-    let dir = root.join("contracts/stdlib-guests-v1/results");
+type Stale = fn(&Path, &BTreeMap<String, Row>) -> Result<Vec<String>, String>;
+
+fn print_table(
+    root: &Path,
+    folder: &str,
+    title: &str,
+    items: &BTreeMap<String, PathBuf>,
+    stale: Stale,
+) -> Result<(), String> {
+    let dir = root.join(folder);
     let mut results = BTreeMap::new();
     for entry in fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
         let path = entry.map_err(|e| e.to_string())?.path();
@@ -171,36 +215,45 @@ fn table(args: &[String]) -> Result<(), String> {
                 .to_string_lossy()
                 .into_owned();
             let rows = parse_results(&read(&path.display().to_string())?)?;
-            let old = stale(&root, &rows)?;
+            let old = stale(root, &rows)?;
             results.insert(name, (rows, old));
         }
     }
     let names: Vec<_> = results.keys().cloned().collect();
     println!(
-        "| Unit | {} |\n| --- |{}",
+        "| {title} | {} |\n| --- |{}",
         names.join(" | "),
         " --- |".repeat(names.len())
     );
-    for unit in guests(&root)?.keys() {
+    for item in items.keys() {
         let cells: Vec<_> = results
             .values()
-            .map(|(rows, old)| match rows.get(unit) {
+            .map(|(rows, old)| match rows.get(item) {
                 None => "not run".to_string(),
-                Some(_) if old.iter().any(|o| o.starts_with(&format!("{unit}:"))) => {
+                Some(_) if old.iter().any(|o| o.starts_with(&format!("{item}:"))) => {
                     "out of date".into()
                 }
                 Some(row) => row.status.name().to_string(),
             })
             .collect();
-        println!("| `{unit}` | {} |", cells.join(" | "));
+        println!("| `{item}` | {} |", cells.join(" | "));
     }
     Ok(())
+}
+
+fn table(args: &[String]) -> Result<(), String> {
+    let root = Options::parse(args, &["root"])?.root();
+    print_table(&root, RESULTS, "Unit", &guests(&root)?, stale)?;
+    println!();
+    let items = programs(&root)?;
+    print_table(&root, PROGRAM_RESULTS, "Program", &items, stale_programs)
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some("run") => run(&args[1..]),
+        Some("run") => run(&args[1..], Kind::Guests),
+        Some("programs") => run(&args[1..], Kind::Programs),
         Some("gate") => gate(&args[1..]),
         Some("coverage") => coverage(&args[1..]),
         Some("table") => table(&args[1..]),

@@ -1,0 +1,57 @@
+// Guest for stdlib/std/test.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+// The unit is used by every program in tests/programs; harness_test.atto there checks it in full.
+
+fnc holds(): void { test.equal_int(4, 2 + 2); return; }
+fnc wrong(): void { test.equal_int(5, 2 + 2); return; }
+
+// Why the checks fail, one line each.
+fnc refusals(): String {
+  let mut test.Suite suite = test.quiet_suite("r");
+  suite.run("a", || -> { test.fail("why"); return; });
+  suite.run("b", || -> { test.is_true(false, "open"); return; });
+  suite.run("c", || -> { test.is_false(true, "open"); return; });
+  suite.run("d", || -> { test.equal_bool(true, false); return; });
+  suite.run("e", || -> { test.equal_string("a", "A"); return; });
+  suite.run("f", || -> { test.equal_ints([1, 2], [1, 3]); return; });
+  suite.run("g", || -> { test.throws("boom", holds); return; });
+  return suite.report();
+}
+
+fnc all_hold(): void {
+  test.is_true(true, "open");
+  test.is_false(false, "open");
+  test.equal_bool(true, true);
+  test.equal_string("a", "a");
+  test.equal_ints([1, 2], [1, 2]);
+  test.throws("expected 5, got 4", wrong);
+  return;
+}
+
+pub fnc main(): int {
+  let mut test.Suite good = test.quiet_suite("good");
+  good.run("holds", holds);
+  if good.passed() != 1 || good.failed() != 0 || good.finish() != 0; do return 2; fi
+  let mut test.Suite bad = test.quiet_suite("bad");
+  bad.run("wrong", wrong);
+  bad.run("holds", holds);
+  if bad.passed() != 1 || bad.failed() != 1 || bad.finish() == 0; do return 3; fi
+  let mut test.Suite none = test.quiet_suite("none");
+  none.skip("later", "not ready");
+  if none.skipped() != 1 || none.finish() == 0; do return 4; fi
+  if none.report() neq "ORES_TEST|SKIP|none/later|not ready\nORES_TEST|SUMMARY|total=1|passed=0|failed=0|skipped=1|filtered=0\n"; do return 5; fi
+  if refusals() neq "ORES_TEST|FAIL|r/a|why\n" +
+      "ORES_TEST|FAIL|r/b|expected true: open\n" +
+      "ORES_TEST|FAIL|r/c|expected false: open\n" +
+      "ORES_TEST|FAIL|r/d|expected true, got false\n" +
+      "ORES_TEST|FAIL|r/e|expected \"a\", got \"A\"\n" +
+      "ORES_TEST|FAIL|r/f|at index 1: expected 2, got 3\n" +
+      "ORES_TEST|FAIL|r/g|expected an error: boom\n"; do return 6; fi
+  let mut test.Suite checks = test.quiet_suite("checks");
+  checks.run("all hold", all_hold);
+  if checks.failed() != 0; do return 7; fi
+  let mut test.Suite loud = test.suite("printed");
+  loud.run("holds", holds);
+  if loud.finish() != 0; do return 8; fi
+  return 42;
+}

@@ -1,0 +1,48 @@
+// Tasks, channels and futures. A suite body cannot wait, so main waits first and the
+// cases check what came back. An error that main does not catch ends the program
+// before the summary, which the runner reports as a failure.
+import module test from "atto.std/test";
+import module future from "atto.std/future";
+
+fnc later(int ms, int value): Future<int> { return task { await sleep(ms); return value; }; }
+
+fnc broken(int ms): Future<int> { return task { await sleep(ms); throw! new Error("boom"); }; }
+
+// One task writes 1 to `count`, another adds them up.
+susp fnc pipeline(int count): int {
+  val Channel<int> numbers = Channel.new<int>(2);
+  val Future<int> writer = task {
+    for (let int i = 1; i <= count; set i <- i + 1) do writech numbers, i; done
+    numbers.close();
+    return count;
+  };
+  let int sum = 0;
+  let int seen = 0;
+  while seen < count do
+    set sum <- sum + readch numbers;
+    set seen <- seen + 1;
+  done
+  val int written = await writer;
+  return sum;
+}
+
+fnc outcome(Result<int, Error> made): String {
+  match made over
+    on Ok(value) -> { return "ok"; }
+    on Err(problem) -> { return problem.message; }
+  end
+}
+
+pub susp fnc main(): int {
+  val int sum = await pipeline(200);
+  val first = await future.any<int>([broken(1), later(5, 7), later(60000, 8)]);
+  val failed = await Future.settle(broken(1));
+  val String why = outcome(failed);
+
+  let mut test.Suite suite = test.suite("concurrency");
+  suite.run("a slow reader gets every value", || -> { test.equal_int(20100, sum); return; });
+  suite.run("the first success wins", || -> { test.equal_int(7, first); return; });
+  val bool reported = why eq "boom";
+  suite.run("a failed task reports its error", || -> { test.is_true(reported, "the error is boom"); return; });
+  return suite.finish();
+}

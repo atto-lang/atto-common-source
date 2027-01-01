@@ -1,0 +1,12 @@
+// must fail: 2 of 4 cases failed; one case fails/wrong: expected 5, got 4; one case fails/throws: boom
+// The last case still runs.
+import module test from "atto.std/test";
+
+pub fnc main(): int {
+  let mut test.Suite suite = test.suite("one case fails");
+  suite.run("holds", || -> { test.equal_int(4, 2 + 2); return; });
+  suite.run("wrong", || -> { test.equal_int(5, 2 + 2); return; });
+  suite.run("throws", || -> { throw! new Error("boom"); });
+  suite.run("still runs", || -> { test.is_true(true, "true"); return; });
+  return suite.finish();
+}

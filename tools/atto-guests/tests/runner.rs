@@ -53,6 +53,23 @@ exit "$(sed -n 's/^EXIT //p' "$src")"
 "#;
 
 fn run(tree: &Tree, witness_is_exit: bool, limit: Duration) -> BTreeMap<String, Row> {
+    with_job(tree, witness_is_exit, limit, |job| {
+        job.run_all(&guests(&tree.0).unwrap(), 3).unwrap()
+    })
+}
+
+fn run_programs(tree: &Tree, witness_is_exit: bool) -> BTreeMap<String, Row> {
+    with_job(tree, witness_is_exit, LONG, |job| {
+        job.run_programs(&programs(&tree.0).unwrap(), 3).unwrap()
+    })
+}
+
+fn with_job(
+    tree: &Tree,
+    witness_is_exit: bool,
+    limit: Duration,
+    start: impl Fn(&Job) -> Vec<Row>,
+) -> BTreeMap<String, Row> {
     tree.write("fake.sh", FAKE);
     let backend = Backend {
         compile: "{compiler} check {src}".into(),
@@ -73,8 +90,8 @@ fn run(tree: &Tree, witness_is_exit: bool, limit: Duration) -> BTreeMap<String, 
         work: &work,
         library: Library::Staged,
     };
-    let rows = job.run_all(&guests(&tree.0).unwrap(), 3).unwrap();
-    rows.into_iter()
+    start(&job)
+        .into_iter()
         .map(|row| (row.unit.clone(), row))
         .collect()
 }
@@ -279,7 +296,7 @@ fn committed_guests_and_results_match_this_repository() {
     let known = backends(&fs::read_to_string(root.join(BACKENDS)).unwrap()).unwrap();
     let guests = guests(&root).unwrap();
     assert!(!guests.is_empty());
-    for entry in fs::read_dir(root.join("contracts/stdlib-guests-v1/results")).unwrap() {
+    for entry in fs::read_dir(root.join(RESULTS)).unwrap() {
         let path = entry.unwrap().path();
         assert_eq!(path.extension().unwrap(), "tsv", "{}", path.display());
         let name = path.file_stem().unwrap().to_str().unwrap().to_string();
@@ -323,4 +340,181 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
         main("std/plain", "plain"),
         "import fnc used from \"atto.std/plain\";\nimport class Box from \"atto.std/plain\";\n\nused(1) hidden() Box\n"
     );
+}
+
+/// A receipt with the given cases and a summary that agrees with them.
+fn receipt(cases: &[&str]) -> String {
+    let count = |kind: &str| cases.iter().filter(|c| c.starts_with(kind)).count();
+    let (passed, failed, skipped) = (count("PASS|"), count("FAIL|"), count("SKIP|"));
+    let mut out = String::from("other output\n");
+    for case in cases {
+        out.push_str(&format!("ORES_TEST|{case}\n"));
+    }
+    out + &format!(
+        "ORES_TEST|SUMMARY|total={}|passed={passed}|failed={failed}|skipped={skipped}|filtered=0\n",
+        cases.len()
+    )
+}
+
+#[test]
+fn a_receipt_counts_only_when_it_is_whole_and_true() {
+    let good = receipt(&["PASS|s/a|", "SKIP|s/b|later"]);
+    assert_eq!(check_receipt(&good, Some(0)), Ok(()));
+    let why = |text: &str, returned| check_receipt(text, returned).unwrap_err();
+
+    assert_eq!(why("", Some(0)), "no summary: the suite did not finish");
+    let cut = good.split("ORES_TEST|SUMMARY").next().unwrap();
+    assert_eq!(why(cut, Some(0)), "no summary: the suite did not finish");
+    assert_eq!(why(&receipt(&[]), Some(0)), "no case ran");
+    assert_eq!(why(&receipt(&["SKIP|s/a|x"]), Some(1)), "no case ran");
+    assert_eq!(
+        why(&good, Some(1)),
+        "every case passed, but main returned 1"
+    );
+    assert_eq!(
+        why(&good, None),
+        "every case passed, but the program crashed"
+    );
+
+    let bad = receipt(&["PASS|s/a|", "FAIL|s/b|expected 1, got 2"]);
+    assert_eq!(
+        why(&bad, Some(1)),
+        "1 of 2 cases failed; s/b: expected 1, got 2"
+    );
+    assert_eq!(
+        why(&bad, Some(0)),
+        "1 of 2 cases failed, but main returned 0; s/b: expected 1, got 2"
+    );
+
+    let twice = receipt(&["PASS|s/a|", "PASS|s/a|"]);
+    assert!(why(&twice, Some(0)).contains("listed twice"));
+    assert!(why(&format!("{good}ORES_TEST|PASS|s/c|\n"), Some(0)).contains("after the summary"));
+    assert!(why(&format!("{good}{good}"), Some(0)).contains("after the summary"));
+    assert!(why(&good.replace("passed=1", "passed=2"), Some(0)).contains("summary says"));
+    assert!(why(&good.replace("SKIP|", "MAYBE|"), Some(0)).contains("unknown line"));
+}
+
+const HOLDS: &str = "PRINT ORES_TEST|PASS|s/a|\n\
+    PRINT ORES_TEST|SUMMARY|total=1|passed=1|failed=0|skipped=0|filtered=0\n";
+const FAILS: &str = "PRINT ORES_TEST|FAIL|s/a|no\n\
+    PRINT ORES_TEST|SUMMARY|total=1|passed=0|failed=1|skipped=0|filtered=0\n";
+
+#[test]
+fn programs_pass_by_their_receipt_and_failing_ones_by_their_reason() {
+    let file = |text: &str, rest: &str| format!("{text}{rest}");
+    let tree = Tree::new(&[
+        ("tests/programs/good_test.atto", &file(HOLDS, "EXIT 0\n")),
+        ("tests/programs/bad_test.atto", &file(FAILS, "EXIT 1\n")),
+        ("tests/programs/silent_test.atto", "EXIT 0\n"),
+        ("tests/programs/refused_test.atto", "REJECT\n"),
+        (
+            "tests/programs/failing/right.atto",
+            &file(
+                "// must fail: 1 of 1 cases failed; s/a: no\n",
+                &file(FAILS, "EXIT 1\n"),
+            ),
+        ),
+        (
+            "tests/programs/failing/other_reason.atto",
+            &file("// must fail: no case ran\n", &file(FAILS, "EXIT 1\n")),
+        ),
+        (
+            "tests/programs/failing/passes.atto",
+            &file("// must fail: no case ran\n", &file(HOLDS, "EXIT 0\n")),
+        ),
+        // Not compiling is not the failure that was asked for.
+        (
+            "tests/programs/failing/refused.atto",
+            "// must fail: no case ran\nREJECT\n",
+        ),
+    ]);
+    let rows = run_programs(&tree, true);
+    let got = |name: &str| (rows[name].status, rows[name].detail.as_str());
+    assert_eq!(got("good_test"), (Status::Pass, ""));
+    assert_eq!(
+        got("bad_test"),
+        (Status::Fail, "1 of 1 cases failed; s/a: no")
+    );
+    assert_eq!(got("silent_test").0, Status::Fail);
+    assert!(got("silent_test").1.starts_with("no summary"));
+    assert_eq!(got("refused_test").0, Status::Rejected);
+    assert_eq!(got("failing/right"), (Status::Pass, ""));
+    assert_eq!(
+        got("failing/other_reason"),
+        (Status::Fail, "1 of 1 cases failed; s/a: no")
+    );
+    assert_eq!(
+        got("failing/passes"),
+        (Status::Fail, "it passed, but must fail")
+    );
+    assert_eq!(got("failing/refused").0, Status::Rejected);
+}
+
+#[test]
+fn the_printed_value_of_main_is_read_after_the_receipt() {
+    let tree = Tree::new(&[
+        (
+            "tests/programs/good_test.atto",
+            &format!("{HOLDS}PRINT 0\nEXIT 0\n"),
+        ),
+        (
+            "tests/programs/crash_test.atto",
+            &format!("{HOLDS}EXIT 1\n"),
+        ),
+    ]);
+    let rows = run_programs(&tree, false);
+    assert_eq!(rows["good_test"].status, Status::Pass);
+    assert_eq!(
+        rows["crash_test"].detail,
+        "every case passed, but the program crashed"
+    );
+}
+
+#[test]
+fn a_misnamed_or_unmarked_program_is_an_error() {
+    let misnamed = Tree::new(&[("tests/programs/bank.atto", "EXIT 0\n")]);
+    let why = programs(&misnamed.0).unwrap_err();
+    assert!(why.ends_with("name it bank_test.atto"), "{why}");
+    for (path, text) in [
+        ("tests/programs/failing/unmarked.atto", HOLDS),
+        ("tests/programs/marked_test.atto", "// must fail: x\n"),
+    ] {
+        let tree = Tree::new(&[(path, text)]);
+        let why = with_error(&tree);
+        assert!(why.contains("need a"), "{why}");
+    }
+}
+
+fn with_error(tree: &Tree) -> String {
+    let failed = std::cell::RefCell::new(String::new());
+    with_job(tree, true, LONG, |job| {
+        let result = job.run_programs(&programs(&tree.0).unwrap(), 1);
+        failed.replace(result.unwrap_err());
+        Vec::new()
+    });
+    failed.into_inner()
+}
+
+#[test]
+fn committed_programs_and_results_match_this_repository() {
+    let root = repository();
+    let known = backends(&fs::read_to_string(root.join(BACKENDS)).unwrap()).unwrap();
+    let programs = programs(&root).unwrap();
+    for name in ["harness_test", "failing/stops_early"] {
+        assert!(programs.contains_key(name), "{name} is missing");
+    }
+    for (name, path) in &programs {
+        compose_program(&root, path, Library::Staged).unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
+    for entry in fs::read_dir(root.join(PROGRAM_RESULTS)).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_stem().unwrap().to_str().unwrap().to_string();
+        assert!(known.contains_key(&name), "{name}: no such backend");
+        for program in parse_results(&fs::read_to_string(&path).unwrap())
+            .unwrap()
+            .keys()
+        {
+            assert!(programs.contains_key(program), "{name}: no {program}");
+        }
+    }
 }

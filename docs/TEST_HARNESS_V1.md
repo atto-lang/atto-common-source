@@ -1,5 +1,7 @@
 # Atto `std.test`: functional, resource-scoped test harness (v1 proposal)
 
+**To write tests now, see [Testing Atto programs](TESTING.md).** The `std/test` unit described there is compiled and run on real compilers. This page is the wider proposal: fixtures, properties and actor cases are not written yet.
+
 **Status:** RFC + executable **host-only reference oracle**, not a compiled Atto standard-library implementation. Do not label Java/LLVM/.NET/Wasm/Forge guest parity as passed on the basis of the reference tests.
 
 ## Motivation and prior art
