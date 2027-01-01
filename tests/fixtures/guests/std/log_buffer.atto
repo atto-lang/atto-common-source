@@ -7,6 +7,7 @@ fnc record(int severity, String message): log_buffer.LogEntry {
 
 // The buffer holds two records and lets level 30 (INFO) and above through.
 pub fnc main(): int {
+  if !log_buffer.valid_entry(record(60, "x")) || log_buffer.valid_entry(record(61, "x")) do return 25; fi
   let mut log_buffer.Buffer log = log_buffer.buffer(2, 30);
   if log.has_next() || log.ack_one() || !log.is_drained() do return 2; fi
   if log.offer(record(20, "debug")) != 0 do return 3; fi

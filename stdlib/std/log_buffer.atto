@@ -12,13 +12,14 @@ define module log_buffer as
 
   // One log record with at most two named fields. An empty key means "no field".
   // timestamp_ns is supplied by the caller (Unix time in nanoseconds, 0 if unknown):
-  // this module never reads a clock.
+  // this module never reads a clock. source_id says who logged, for example the
+  // number of an actor.
   pub define class LogEntry as
     pub val int severity;
     pub val String target;
     pub val String message;
     pub val int timestamp_ns;
-    pub val int actor_id;
+    pub val int source_id;
     pub val int trace_id;
     pub val int span_id;
     pub val String field1_key;
@@ -27,14 +28,14 @@ define module log_buffer as
     pub val String field2_value;
 
     pub constructor(int severity, String target, String message,
-                    int timestamp_ns, int actor_id, int trace_id, int span_id,
+                    int timestamp_ns, int source_id, int trace_id, int span_id,
                     String field1_key, String field1_value,
                     String field2_key, String field2_value) {
       self.severity = severity;
       self.target = target;
       self.message = message;
       self.timestamp_ns = timestamp_ns;
-      self.actor_id = actor_id;
+      self.source_id = source_id;
       self.trace_id = trace_id;
       self.span_id = span_id;
       self.field1_key = field1_key;
@@ -45,16 +46,16 @@ define module log_buffer as
   end
 
   pub fnc entry(int severity, String target, String message,
-                int timestamp_ns, int actor_id, int trace_id, int span_id) -> LogEntry {
-    return new LogEntry(severity, target, message, timestamp_ns, actor_id,
+                int timestamp_ns, int source_id, int trace_id, int span_id) -> LogEntry {
+    return new LogEntry(severity, target, message, timestamp_ns, source_id,
                         trace_id, span_id, "", "", "", "");
   }
 
   pub fnc entry_with_fields(int severity, String target, String message,
-                            int timestamp_ns, int actor_id, int trace_id, int span_id,
+                            int timestamp_ns, int source_id, int trace_id, int span_id,
                             String field1_key, String field1_value,
                             String field2_key, String field2_value) -> LogEntry {
-    return new LogEntry(severity, target, message, timestamp_ns, actor_id,
+    return new LogEntry(severity, target, message, timestamp_ns, source_id,
                         trace_id, span_id, field1_key, field1_value,
                         field2_key, field2_value);
   }
@@ -63,7 +64,7 @@ define module log_buffer as
   // and removes secrets.
   pub fnc valid_entry(LogEntry record) -> bool {
     if !valid_severity(record.severity) do return false; fi
-    if record.timestamp_ns < 0 || record.actor_id < 0 do return false; fi
+    if record.timestamp_ns < 0 || record.source_id < 0 do return false; fi
     if record.trace_id < 0 || record.span_id < 0 do return false; fi
     if record.field1_key == "" && record.field1_value != "" do return false; fi
     if record.field2_key == "" && record.field2_value != "" do return false; fi
@@ -135,7 +136,7 @@ define module log_buffer as
       fi
       val LogEntry oldest = self.records.get(self.head);
       return new LogEntry(oldest.severity, oldest.target, oldest.message,
-                          oldest.timestamp_ns, oldest.actor_id, oldest.trace_id,
+                          oldest.timestamp_ns, oldest.source_id, oldest.trace_id,
                           oldest.span_id, oldest.field1_key, oldest.field1_value,
                           oldest.field2_key, oldest.field2_value);
     }

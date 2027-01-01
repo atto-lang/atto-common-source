@@ -27,6 +27,11 @@ cargo run --manifest-path tools/atto-guests/Cargo.toml -- run --backend rs \
   --revision <compiler commit> --out /tmp/rs.tsv
 ```
 
+By default the unit's text becomes part of the program, so the results say what the compiler can
+compile. With `--library built-in` the program instead imports the unit from the compiler
+(`import module map from "atto.alloc/map";`), as a user's program does. Use it to check that a unit
+can also be imported. The recorded results are made without this option.
+
 `backends.tsv` says how each compiler builds and runs a program. For Java the compiler is
 `java -cp <classes and jars> dev.oreslang.launcher.OresMain`. For LLVM it is
 `env ORESLANG_LLVMC=<oreslang-llvmc> ORES_NO_GC_IR_AUDIT=<audit tool> bash <atto-source.llvm>/scripts/compile-aot.sh`.

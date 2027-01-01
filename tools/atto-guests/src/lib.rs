@@ -206,6 +206,40 @@ fn localize(root: &Path, source: &str, folder: &str) -> Result<(String, Vec<Stri
     Ok((out, imports))
 }
 
+/// The import lines that give a guest the names it would have inside `unit`: the
+/// unit's modules, or its public functions and types when it has no module, and
+/// whatever the unit itself imports.
+fn import_lines(unit: &str, source: &str, guest: &str) -> String {
+    let mut out = String::new();
+    for line in source.lines().filter(|line| import_target(line).is_some()) {
+        out.push_str(line.trim_start().trim_start_matches("pub "));
+        out.push('\n');
+    }
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let used: BTreeSet<&str> = guest.split(|c| !is_name(c)).collect();
+    let mut seen = BTreeSet::new();
+    for line in source.lines() {
+        // Only declarations at the top level start at the left margin.
+        let words: Vec<&str> = line.split(|c: char| !is_name(c)).collect();
+        let public = words.contains(&"pub");
+        let (kind, name) = match words.as_slice() {
+            ["define", "module", name, ..]
+            | ["define", "pub", "module", name, ..]
+            | ["pub", "define", "module", name, ..] => ("module", *name),
+            ["pub", "fnc", name, ..] | ["pub", "susp", "fnc", name, ..] => ("fnc", *name),
+            ["define", "pub", kind, name, ..] | ["pub", "define", kind, name, ..] => (*kind, *name),
+            ["pub", kind @ ("class" | "struct" | "enum" | "interface" | "type"), name, ..] => {
+                (*kind, *name)
+            }
+            _ => continue,
+        };
+        if (public || kind == "module") && used.contains(name) && seen.insert(name) {
+            out.push_str(&format!("import {kind} {name} from \"atto.{unit}\";\n"));
+        }
+    }
+    out
+}
+
 fn digest(parts: &[&[u8]]) -> String {
     let mut hash = Sha256::new();
     for part in parts {
@@ -234,8 +268,17 @@ pub struct Program {
     pub guest: String,
 }
 
+/// Where a guest program gets its unit from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Library {
+    /// The unit's text is part of the program; the units it imports are files.
+    Staged,
+    /// The program imports the unit from the compiler: `from "atto.alloc/map"`.
+    BuiltIn,
+}
+
 /// Builds the program for one unit: its source, its guest, and its imports.
-pub fn compose(root: &Path, unit: &str, guest: &Path) -> Result<Program, String> {
+pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
     let source = read(&unit_path(root, unit))?;
     let guest = read(guest)?;
     let (main, first) = localize(root, &source, &format!("{IMPORTS}/"))?;
@@ -254,6 +297,14 @@ pub fn compose(root: &Path, unit: &str, guest: &Path) -> Result<Program, String>
     }
     let mut parts = vec![source.as_bytes()];
     parts.extend(originals.values().map(|text| text.as_bytes()));
+    if library == Library::BuiltIn {
+        return Ok(Program {
+            source: digest(&parts),
+            guest: digest(&[guest.as_bytes()]),
+            main: format!("{}\n{guest}", import_lines(unit, &source, &guest)),
+            imports: BTreeMap::new(),
+        });
+    }
     Ok(Program {
         source: digest(&parts),
         guest: digest(&[guest.as_bytes()]),
@@ -403,11 +454,12 @@ pub struct Job<'a> {
     pub runner: &'a [String],
     pub limit: Duration,
     pub work: &'a Path,
+    pub library: Library,
 }
 
 impl Job<'_> {
     pub fn run_one(&self, unit: &str, guest: &Path) -> Result<Row, String> {
-        let program = compose(self.root, unit, guest)?;
+        let program = compose(self.root, unit, guest, self.library)?;
         let dir = self.work.join(unit.replace('/', "__"));
         let units = dir.join(IMPORTS);
         fs::create_dir_all(&units).map_err(|e| format!("{}: {e}", units.display()))?;
@@ -562,7 +614,7 @@ pub fn stale(root: &Path, rows: &BTreeMap<String, Row>) -> Result<Vec<String>, S
             out.push(format!("{}: unit or guest no longer exists", row.unit));
             continue;
         };
-        let now = compose(root, &row.unit, guest)?;
+        let now = compose(root, &row.unit, guest, Library::Staged)?;
         if now.source != row.source || now.guest != row.guest {
             out.push(format!("{}: changed since it was last run", row.unit));
         }

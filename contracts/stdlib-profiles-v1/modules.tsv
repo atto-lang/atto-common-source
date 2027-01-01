@@ -14,6 +14,7 @@ stdlib/alloc/byte_array.atto	alloc	classes,mutable_receivers,module_imports,coll
 stdlib/alloc/byte_region.atto	alloc	classes,mutable_receivers,module_imports	general
 stdlib/alloc/callable.atto	alloc	collections_closures,function_values	general
 stdlib/alloc/contracts.atto	alloc	-	general
+stdlib/alloc/dag_plan.atto	alloc	collections_closures,module_imports	general
 stdlib/alloc/db_pool.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/dense_index.atto	alloc	-	general
 stdlib/alloc/deque.atto	alloc	classes,mutable_receivers,module_imports,collections_closures	general
@@ -65,7 +66,9 @@ stdlib/core/cell.atto	core	-	general
 stdlib/core/cmp.atto	core	-	general
 stdlib/core/collection.atto	core	mutable_receivers,module_imports	general
 stdlib/core/convert.atto	core	int64_exact	general
+stdlib/core/coordination.atto	core	int64_exact	general
 stdlib/core/counter_math.atto	core	int64_exact	general
+stdlib/core/dag.atto	core	-	general
 stdlib/core/deploy_receipt.atto	core	int64_exact	hot_deployment
 stdlib/core/deploy_route.atto	core	int64_exact	hot_deployment
 stdlib/core/deploy_upgrade.atto	core	-	hot_deployment
@@ -107,6 +110,7 @@ stdlib/core/random_philox.atto	core	-	general
 stdlib/core/random_range.atto	core	-	general
 stdlib/core/range.atto	core	int64_exact	general
 stdlib/core/reactive.atto	core	-	general
+stdlib/core/reconcile_policy.atto	core	int64_exact	general
 stdlib/core/result.atto	core	-	general
 stdlib/core/shard_route.atto	core	int64_exact	actors,distributed
 stdlib/core/size_math.atto	core	-	general
@@ -126,6 +130,7 @@ stdlib/core/time_index_storage_sizing.atto	core	int64_exact	time_series
 stdlib/core/time_index_strided_storage.atto	core	int64_exact	time_series
 stdlib/core/time_index_tree_coordinates.atto	core	int64_exact	time_series
 stdlib/core/timeseries_bounds.atto	core	int64_exact	time_series
+stdlib/core/transaction_policy.atto	core	int64_exact	general
 stdlib/core/types.atto	core	int64_exact	general
 stdlib/core/u32_endian.atto	core	-	general
 stdlib/core/unicode.atto	core	-	general
