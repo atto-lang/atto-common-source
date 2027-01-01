@@ -1,0 +1,261 @@
+// The shared corpus. Expected values are written by hand from the contract in
+// atto-spec language/select-arms-portable-v1.md, not recorded from a compiler.
+import assert from 'node:assert/strict';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+const channels = `  val Channel<int> a = Channel.new<int>(4);
+  val Channel<int> b = Channel.new<int>(4);
+  val Channel<bool> ok = Channel.new<bool>(2);
+`;
+const main = (body, head = channels) => `pub susp fnc main(): int {\n${head}${body}}\n`;
+const pick = (writes, arms, rest = '  return r;\n') =>
+  main(`${writes}  const int r = await select<int> {\n${arms}  };\n${rest}`);
+const nine = Array.from({length: 9}, (_, i) => i);
+const value = {}, reject = {}, fault = {};
+
+// Arm introducers. case, when, upon and ready mean the same thing.
+for (const word of ['case', 'when', 'upon', 'ready', 'once'])
+  value[`introducer-${word}`] = [42, pick('  writech a, 42;\n', `    ${word} a >> val n -> n;\n`)];
+value['introducers-are-contextual'] = [42, main(`  writech ready, 42;
+  const int upon = await select<int> { ready ready >> val once -> once; };
+  return upon;
+`, '  val Channel<int> ready = Channel.new<int>(1);\n')];
+value['over-end'] = [42, main(`  writech a, 42;
+  const int r = await select<int> over
+    case a >> val n -> n,
+    when b >> val m -> m
+  end;
+  return r;
+`)];
+value['first-ready-in-source-order'] = [1, pick('  writech b, 2;\n  writech a, 1;\n',
+  '    when a >> val n -> n;\n    when b >> val n -> n;\n')];
+value['binding-forms'] = [42, main(`  a << 10; a << 11; b << 12;
+  ok << true;
+  const int w = await select { case a >> val int n -> n };
+  const int x = await select { case a >> let n: i64 -> n };
+  const int y = await select { when readch b: int n -> n };
+  const int z = await select { upon ok >> _ -> 9 };
+  return w + x + y + z;
+`)];
+value['caret-block'] = [42, pick('  writech a, 41;\n', '    case a >> val n -> { ^ n + 1; }\n    case b >> val n -> { return n; }\n')];
+value['default-on-miss'] = [42, pick('', '    case a >> val n -> n;\n    default: -> 42;\n')];
+value['default-loses-to-ready'] = [42, pick('  writech a, 42;\n', '    case a >> val n -> n;\n    default -> 0;\n')];
+value['select-bool'] = [42, main(`  writech a, 5;
+  const Future<bool> f = select<bool> { case a >> val n -> n > 4; };
+  const bool big = await f;
+  return if big then 42 else 0 fi;
+`)];
+
+// A pending select commits at the write that satisfies it, not at the await.
+value['commits-at-write'] = [2, main(`  const Future<int> f = select<int> { case a >> val n -> n; case b >> val n -> n; };
+  writech b, 2;
+  writech a, 1;
+  const int r = await f;
+  return r;
+`)];
+value['oldest-wait-first'] = [12, main(`  const Future<int> f = select<int> { case a >> val n -> n; };
+  const Future<int> g = select<int> { case a >> val n -> n; };
+  writech a, 1;
+  writech a, 2;
+  const int second = await g;
+  const int first = await f;
+  return first * 10 + second;
+`)];
+value['pending-frees-capacity'] = [6, main(`  const Future<int> f = select<int> { case one >> val n -> n; };
+  writech one, 1;
+  writech one, 5;
+  const int r = await f;
+  const int q = await select<int> { case one >> val n -> n; };
+  return r + q;
+`, '  val Channel<int> one = Channel.new<int>(1);\n')];
+value['group-does-not-hold-partial-input'] = [12, main(`  const Future<int> f = select<int> { when<all>(a >> val x, b >> val y) -> x + y; };
+  writech a, 5;
+  const int g = await select<int> { case a >> val x -> x; };
+  writech a, 6;
+  writech b, 1;
+  const int r = await f;
+  return r + g;
+`)];
+value['await-discards-value'] = [7, main(`  writech a, 1;
+  writech a, 7;
+  await select<int> { case a >> val n -> n; };
+  return await select<int> { case a >> val n -> n; };
+`)];
+
+// Combinations.
+value['all-takes-every-input'] = [42, pick('  writech ok, true;\n  writech a, 41;\n',
+  '    when<all>(a >> val n, ok >> val yes) -> { if yes then ^ n + 1; fi ^ n - 1; };\n')];
+value['all-false-payload'] = [42, pick('  writech ok, false;\n  writech a, 43;\n',
+  '    upon<all>(ok >> val yes, a >> val n) -> if yes then n + 1 else n - 1 fi;\n')];
+value['all-falls-through-when-incomplete'] = [7, pick('  writech a, 1;\n  writech ok, true;\n',
+  '    when<all>(a >> val x, b >> val y) -> x + y;\n    case ok >> _ -> 7;\n')];
+value['any-keeps-loser'] = [42, pick('  writech a, 2;\n  writech b, 40;\n',
+  '    when<any>(a >> val x, b >> val y) -> { if selected(x) then ^ x; fi ^ 1000; };\n',
+  '  const int q = await select<int> { case b >> val n -> n; };\n  return r + q;\n')];
+value['quorum-first-in-source-order'] = [42, pick('  writech b, 40;\n  writech ok, false;\n',
+  `    case<quorum=2>(a >> val x, ok >> val yes, b >> val y) -> {
+      if selected(x) then ^ 0; fi
+      if selected(yes) && !yes then
+        if selected(y) then ^ y + 2; fi
+        ^ 1;
+      fi
+      ^ 3;
+    };
+`)];
+value['quorum-full'] = [42, pick('  writech a, 40;\n  writech b, 2;\n',
+  '    ready<quorum=2>(a >> val x, b >> val y) -> x + y;\n')];
+value['selected-refines-else'] = [42, pick('  writech b, 42;\n',
+  '    when<any>(a >> val x, b >> val y) -> if !selected(y) then 0 else y fi;\n')];
+value['selected-refines-or'] = [42, pick('  writech b, 5;\n',
+  '    when<any>(a >> val x, b >> val y) -> if !selected(y) || y < 5 then 0 else y + 37 fi;\n')];
+
+// Policies. Each arm here activates once, so a valid bound is always met.
+value['policies'] = [42, main(`  a << 1; a << 2; a << 3; a << 4; a << 32;
+  const int v = await select<int> { once<count=2> a >> val n -> n; };
+  const int w = await select<int> { ready<rl=100, per=1s, burst=20> a >> val n -> n; };
+  const int x = await select<int> { case<limit=1, cooldown=250ms> a >> val n -> n; };
+  const int y = await select<int> { upon<rl=1> a >> val n -> n; };
+  const int z = await select<int> { when<any, limit=3>(a >> val n, b >> _) -> if selected(n) then n else 0 fi; };
+  return v + w + x + y + z;
+`, `  val Channel<int> a = Channel.new<int>(8);\n  val Channel<int> b = Channel.new<int>(1);\n`)];
+
+// Expressions keep checked int arithmetic and left-to-right laziness.
+value['lazy-and'] = [42, pick('  writech a, 9223372036854775807;\n',
+  '    case a >> val n -> if n < 0 && n + 1 > 0 then 0 else 42 fi;\n')];
+value['lazy-or'] = [42, pick('  writech a, 9223372036854775807;\n',
+  '    case a >> val n -> if n > 0 || n + 1 > 0 then 42 else 0 fi;\n')];
+value['word-operators'] = [42, pick('  writech a, 5;\n',
+  '    case a >> val n -> if n > 1 and n < 9 and (n == 0 or n == 5) then 42 else 0 fi;\n')];
+value['lazy-if'] = [42, pick('  writech a, 9223372036854775807;\n',
+  '    case a >> val n -> { if n == 9223372036854775807 then ^ 42; else ^ n + 1; fi };\n')];
+value['comparisons'] = [63, pick('  writech a, 3;\n',
+  `    case a >> val n ->
+      (if n == 3 then 1 else 0 fi) + (if n != 4 then 2 else 0 fi) + (if n < 4 then 4 else 0 fi)
+      + (if n <= 3 then 8 else 0 fi) + (if n > 2 then 16 else 0 fi) + (if n >= 3 then 32 else 0 fi);
+`)];
+value['bool-values'] = [42, main(`  const bool t = !false;
+  writech ok, t == true && !(t != true);
+  const bool r = await select { case ok >> val v -> if v then v || false else v fi };
+  return if r then 42 else 0 fi;
+`)];
+value['int-limits'] = [42, pick('  writech a, -9_223_372_036_854_775_808;\n', '    case a >> val n -> n + 9223372036854775807 + 43;\n')];
+value['precedence'] = [42, pick('  writech a, 4;\n', '    case a >> val n -> 2 + n * -(-10);\n')];
+fault['overflow-add'] = pick('  writech a, 9223372036854775807;\n', '    case a >> val n -> n + 1;\n');
+fault['overflow-negate'] = pick('  writech a, -9223372036854775808;\n', '    case a >> val n -> -n;\n');
+fault['overflow-multiply'] = pick('  writech a, 4611686018427387904;\n', '    case a >> val n -> n * 2;\n');
+fault['overflow-in-discarded-value'] = main(`  writech a, 9223372036854775807;
+  await select<int> { case a >> val n -> n + 1; };
+  return 0;
+`);
+fault['overflow-in-write'] = main(`  const int big = 9223372036854775807;
+  writech a, big + 1;
+  writech b, 1;
+  return await select<int> { case b >> val n -> n; };
+`);
+
+const arm = (text, writes = '  writech a, 1;\n') => pick(writes, `    ${text}\n`);
+Object.assign(reject, {
+  'spaced-receive': ['SYNTAX', arm('case a > > val n -> n;')],
+  'fat-arrow': ['SYNTAX', arm('case a >> val n => n;')],
+  'double-arrow': ['SYNTAX', arm('case a >> val n -> -> n;')],
+  'const-receive': ['SYNTAX', arm('case a >> const n -> n;')],
+  'unknown-introducer': ['SYNTAX', arm('whenever a >> val n -> n;')],
+  'block-without-return': ['SYNTAX', arm('case a >> val n -> { n; };')],
+  'block-missing-path': ['SYNTAX', arm('case a >> val n -> { if n > 1 then ^ n; fi };')],
+  'default-not-last': ['SYNTAX', arm('default: -> 1; case a >> val n -> n;')],
+  'two-defaults': ['SYNTAX', arm('default: -> 1; default: -> 2;')],
+  'no-arms': ['SYNTAX', arm('')],
+  'missing-separator': ['SYNTAX', arm('case a >> val n -> n case b >> val n -> n;')],
+  'chained-comparison': ['SYNTAX', arm('case a >> val n -> if 0 < n < 2 then 1 else 0 fi;')],
+  'retired-nb': ['SYNTAX', main('  const int r = nb select<int> { case a >> val n -> n; };\n  return r;\n')],
+  'truncated': ['SYNTAX', main('').slice(0, -2) + '  const int r = await select<int> { case a\n'],
+  'no-select': ['SYNTAX', main('  return 1;\n')],
+  'type-binding': ['TYPE', arm('case a >> val bool n -> 1;')],
+  'type-int-as-bool': ['TYPE', arm('case a >> val n -> if n then 1 else 0 fi;')],
+  'type-bool-add': ['TYPE', arm('case ok >> val n -> n + 1;')],
+  'type-bool-order': ['TYPE', arm('case ok >> val n -> if n < true then 1 else 0 fi;')],
+  'type-arm-result': ['TYPE', arm('case a >> val n -> n > 0;')],
+  'type-arm-mismatch-inferred': ['TYPE', main('  writech a, 1;\n  const int r = await select { case a >> val n -> n; case ok >> val v -> v; };\n  return r;\n')],
+  'type-write': ['TYPE', main('  writech ok, 1;\n  return await select<int> { case a >> val n -> n; };\n')],
+  'type-channel-constructor': ['TYPE', main('  val Channel<int> c = Channel.new<bool>(1);\n  return 1;\n')],
+  'type-literal-range': ['TYPE', arm('case a >> val n -> 9223372036854775808;')],
+  'type-future-as-int': ['TYPE', main('  writech a, 1;\n  const int r = select<int> { case a >> val n -> n; };\n  return r;\n')],
+  'scope-binding-escapes': ['SCOPE', pick('  writech a, 1;\n', '    case a >> val n -> n;\n', '  return n;\n')],
+  'scope-other-arm': ['SCOPE', arm('case a >> val n -> n; case b >> val m -> n;')],
+  'scope-shadow': ['SCOPE', arm('case a >> val b -> b;')],
+  'scope-duplicate-binding': ['SCOPE', arm('when<all>(a >> val n, b >> val n) -> n;')],
+  'scope-await-twice': ['SCOPE', main('  writech a, 1;\n  const Future<int> f = select<int> { case a >> val n -> n; };\n  const int x = await f;\n  const int y = await f;\n  return x + y;\n')],
+  'group-repeats-channel': ['GROUP', arm('when<all>(a >> val n, a >> val m) -> n + m;')],
+  'group-of-one': ['GROUP', arm('when<all>(a >> val n) -> n;')],
+  'group-quorum-too-large': ['GROUP', arm('when<quorum=3>(a >> val n, b >> val m) -> 1;')],
+  'group-without-mode': ['GROUP', arm('when (a >> val n, b >> val m) -> 1;')],
+  'policy-empty': ['POLICY', arm('case<> a >> val n -> n;')],
+  'policy-duplicate': ['POLICY', arm('ready<limit=1, limit=2> a >> val n -> n;')],
+  'policy-two-modes': ['POLICY', arm('when<all, any>(a >> val n, b >> val m) -> 1;')],
+  'policy-unknown': ['POLICY', arm('ready<retry=1> a >> val n -> n;')],
+  'policy-zero-count': ['POLICY', arm('once<count=0> a >> val n -> n;')],
+  'policy-zero-quorum': ['POLICY', arm('when<quorum=0>(a >> val n, b >> val m) -> 1;')],
+  'policy-limit-on-once': ['POLICY', arm('once<limit=1> a >> val n -> n;')],
+  'policy-count-on-case': ['POLICY', arm('case<count=1> a >> val n -> n;')],
+  'policy-per-without-rl': ['POLICY', arm('ready<per=1s> a >> val n -> n;')],
+  'policy-burst-over-rl': ['POLICY', arm('ready<rl=2, burst=3> a >> val n -> n;')],
+  'policy-duration-unit': ['POLICY', arm('ready<rl=2, per=1> a >> val n -> n;')],
+  'policy-duration-range': ['POLICY', arm('ready<rl=2, per=9999999h> a >> val n -> n;')],
+  'unproven-any': ['UNPROVEN', arm('when<any>(a >> val n, b >> val m) -> n;')],
+  'unproven-after-guard': ['UNPROVEN', arm('when<any>(a >> val n, b >> val m) -> { if selected(n) then ^ n; fi ^ n; };')],
+  'unproven-or': ['UNPROVEN', arm('when<any>(a >> val n, b >> val m) -> if selected(n) || n > 0 then 1 else 0 fi;')],
+  'unproven-other-input': ['UNPROVEN', arm('when<quorum=1>(a >> val n, b >> val m) -> if selected(n) then m else 0 fi;')],
+  'selected-on-all': ['UNPROVEN', arm('when<all>(a >> val n, b >> val m) -> if selected(n) then n else 0 fi;')],
+  'unused-future': ['UNUSED_FUTURE', main('  writech a, 1;\n  const Future<int> f = select<int> { case a >> val n -> n; };\n  return 1;\n')],
+  'bare-select': ['UNUSED_FUTURE', main('  writech a, 1;\n  select<int> { case a >> val n -> n; };\n  return 1;\n')],
+  'write-would-block': ['WOULD_BLOCK', main('  writech c, 1;\n  writech c, 2;\n  return await select<int> { case c >> val n -> n; };\n', '  val Channel<int> c = Channel.new<int>(1);\n')],
+  'never-ready': ['NEVER_READY', arm('case b >> val n -> n;')],
+  'never-ready-quorum': ['NEVER_READY', arm('when<quorum=2>(a >> val n, b >> val m) -> 1;')],
+  'unsupported-write-arm': ['UNSUPPORTED', arm('case a << 1 -> 1;')],
+  'unsupported-guard': ['UNSUPPORTED', arm('when<guard=true> a >> val n -> n;')],
+  'unsupported-counted': ['UNSUPPORTED', main('  return await select(2) { case a >> val n -> n; };\n')],
+  'unsupported-dynamic': ['UNSUPPORTED', main('  return await select live from plan;\n')],
+  'unsupported-try': ['UNSUPPORTED', main('  const int r = try select<int> { case a >> val n -> n; };\n  return r;\n')],
+  'unsupported-void': ['UNSUPPORTED', main('  await select<void> { case a >> _ -> 1; };\n  return 1;\n')],
+  'unsupported-unbuffered': ['UNSUPPORTED', main('  return 1;\n', '  val Channel<int> c = Channel.new<int>(0);\n')],
+  'limit-group': ['LIMIT', main(`  return await select<int> { when<any>(${Array.from({length: 17}, (_, i) => `c${i} >> _`).join(', ')}) -> 1; };\n`,
+    Array.from({length: 17}, (_, i) => `  val Channel<int> c${i} = Channel.new<int>(1);\n`).join(''))],
+  'limit-nesting': ['LIMIT', arm(`case a >> val n -> ${'('.repeat(80)}n${')'.repeat(80)};`)],
+  'limit-operators': ['LIMIT', arm(`case a >> val n -> n${' + 1'.repeat(257)};`)],
+  'limit-captures': ['LIMIT', main(nine.map(i => `  writech c${i}, 1;\n`).join('') +
+    `  return await select<int> { when<all>(${nine.map(i => `c${i} >> val v${i}`).join(', ')}) -> if v0 == 1 then ${nine.slice(1).map(i => `v${i}`).join(' + ')} else 0 fi; };\n`,
+    nine.map(i => `  val Channel<int> c${i} = Channel.new<int>(1);\n`).join(''))],
+  'limit-capacity': ['LIMIT', main('  return 1;\n', '  val Channel<int> c = Channel.new<int>(257);\n')],
+});
+
+const wide = Array.from({length: 16}, (_, i) => i);
+value['group-of-sixteen'] = [136, main(
+  wide.map(i => `  writech c${i}, ${i + 1};\n`).join('') +
+  `  return await select<int> { when<all>(${wide.map(i => `c${i} >> val v${i}`).join(', ')}) ->\n    (if v0 == 1 then v0 else 0 fi) + ${wide.slice(1).map(i => `v${i}`).join(' + ')}; };\n`,
+  wide.map(i => `  val Channel<int> c${i} = Channel.new<int>(1);\n`).join(''))];
+
+export const cases = {};
+for (const [name, [result, source]] of Object.entries(value)) cases[name] = {source, expect: {result}};
+for (const [name, source] of Object.entries(fault)) cases[name] = {source, expect: {fault: 'overflow'}};
+for (const [name, [kind, source]] of Object.entries(reject)) cases['reject-' + name] = {source, expect: {reject: kind}};
+
+// `node corpus.mjs` checks the JavaScript port against the hand-written
+// expectations and corpus.txt. `node corpus.mjs --update` rewrites corpus.txt.
+// A record is `=== NAME`, `--- EXPECTATION`, the source, `--- output`, the output.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const {lowerSelectArmsV1, SelectArmsError} = await import('./select-arms-v1.mjs');
+  const file = new URL('corpus.txt', import.meta.url);
+  let text = '';
+  for (const [name, {source, expect}] of Object.entries(cases)) {
+    let output, rejected = false;
+    try { output = lowerSelectArmsV1(source); }
+    catch (e) { if (!(e instanceof SelectArmsError)) throw e; output = e.message + '\n'; rejected = true; }
+    assert.equal(rejected, 'reject' in expect, `${name}: ${output}`);
+    if (rejected) assert(output.startsWith(`E_SELECT_ARMS_${expect.reject}: `), `${name}: ${output}`);
+    const [[kind, detail]] = Object.entries(expect);
+    text += `=== ${name}\n--- ${kind} ${detail}\n${source}--- output\n${output}`;
+  }
+  if (process.argv[2] === '--update') writeFileSync(file, text);
+  assert.equal(readFileSync(file, 'utf8'), text, 'corpus.txt is stale, run node corpus.mjs --update');
+  console.log(`select arms corpus: ${Object.keys(cases).length} cases match`);
+}
