@@ -1,0 +1,101 @@
+// Guest for stdlib/core/distributed/delivery.atto. main(): 42 is success, any other
+// value names the failing check.
+
+// One sender and one receiver. Every write either loses the message, loses the
+// answer or delivers both, as the base-3 digits of `plan` say. After the first
+// write, `event` 1 restarts the receiver, which forgets what it ran, and `event` 2
+// replaces it: it remembers, but refuses, and `event` 3 is the same except that it
+// returns the operation. With `event` 4 it never was the owner. Returns how often the operation ran, plus 10 if the sender
+// believes that it was processed, 20 if refused and 30 if it never ran.
+fnc deliver(int plan, int steps, int event): int {
+  let int rest = plan;
+  let int state = 0;
+  let int last = 0;
+  let int runs = 0;
+  let int writes = 0;
+  let bool same = true;
+  let bool owner = event != 4;
+  for (let int i = 0; i < steps; set i <- i + 1) do
+    if delivery.may_write(state, same, false) do
+      val int luck = Integer.mod(rest, 3);
+      set rest <- Integer.div_trunc(rest, 3);
+      set state <- 1;
+      set writes <- writes + 1;
+      if luck > 0 do
+        val int verdict = delivery.admit(owner, last, 1, true, true);
+        if verdict == 0 do
+          set runs <- runs + 1;
+          set last <- 1;
+        fi
+        if luck == 2 && verdict == 4 && event >= 3 do
+          set state <- delivery.after_return(state, writes);
+          set writes <- writes - 1;
+        fi
+        if luck == 2 && (verdict != 4 || event < 3) do
+          set state <- delivery.after_answer(state, verdict < 2 ? 2 : 3, writes);
+          // Unknown after an answer is final. Nobody writes it again.
+          if state == 4 do return runs; fi
+        fi
+      fi
+      set state <- delivery.after_loss(state);
+    fi
+    if event == 1 && i == 0 do
+      set same <- false;
+      set last <- 0;
+    fi
+    if event > 1 && i == 0 do set owner <- false; fi
+  done
+  return runs + (state == 2 ? 10 : 0) + (state == 3 ? 20 : 0) + (state == 0 ? 30 : 0);
+}
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  // A route never goes back, and one epoch has one owner.
+  if !delivery.route_accepts(0, 0, 1, 7) || !delivery.route_accepts(3, 7, 4, 1) do return 1; fi
+  if !delivery.route_accepts(3, 7, 3, 7) || delivery.route_accepts(3, 7, 3, 8) do return 2; fi
+  if delivery.route_accepts(3, 7, 2, 7) || delivery.route_accepts(0, 0, 0, 0) do return 3; fi
+  if delivery.route_accepts(3, 7, 4, 0) || delivery.route_accepts(0, 0, -1, 1) do return 4; fi
+  if !delivery.route_accepts(top - 1, 1, top, 1) do return 5; fi
+
+  // Only what was written becomes unknown.
+  for (let int state = 0; state < 5; set state <- state + 1) do
+    if delivery.after_loss(state) != (state == 1 ? 4 : state) do return 6; fi
+    for (let int answer = -1; answer < 6; set answer <- answer + 1) do
+      val int expected = state == 1 && (answer == 2 || answer == 3) ? answer : -1;
+      if delivery.after_answer(state, answer, 1) != expected do return 7; fi
+      if delivery.after_answer(state, answer, 2) != (expected == 3 ? 4 : expected) do return 22; fi
+      if delivery.after_answer(state, answer, 0) != -1 do return 23; fi
+    done
+    val bool written = state == 1 || state == 4;
+    if delivery.after_return(state, 1) != (written ? 0 : -1) do return 25; fi
+    if delivery.after_return(state, 2) != (written ? 4 : -1) || delivery.after_return(state, 0) != -1 do return 26; fi
+    val bool remembered = state == 0 || state == 4;
+    if delivery.may_write(state, true, false) != remembered do return 8; fi
+    if delivery.may_write(state, false, true) != remembered do return 9; fi
+    if delivery.may_write(state, false, false) != (state == 0) do return 10; fi
+  done
+
+  if delivery.admit(true, 0, 1, false, false) != 0 || delivery.admit(true, 4, 9, false, false) != 0 do return 11; fi
+  if delivery.admit(true, 4, 4, true, true) != 1 || delivery.admit(true, 4, 4, true, false) != 2 do return 12; fi
+  if delivery.admit(true, 4, 4, false, true) != 3 || delivery.admit(true, 4, 3, true, true) != 5 do return 13; fi
+  if delivery.admit(false, 0, 1, true, true) != 4 || delivery.admit(false, 4, 4, true, true) != 4 do return 14; fi
+  if delivery.admit(true, 0, 0, true, true) != 6 || delivery.admit(true, -1, 1, true, true) != 6 do return 15; fi
+  if delivery.admit(true, top - 1, top, false, false) != 0 do return 16; fi
+
+  if delivery.session(0, 1) != 1 || delivery.session(5, 5) != 0 || delivery.session(5, 6) != 1 do return 17; fi
+  if delivery.session(5, 4) != 2 || delivery.session(0, 0) != 2 do return 18; fi
+
+  // All 3^6 ways in which six tries can go wrong, in each of the five cases. It
+  // never runs twice. If the sender believes that it was processed, it ran once.
+  // If the sender believes that it was refused or never ran, it did not run.
+  for (let int event = 0; event < 5; set event <- event + 1) do
+    for (let int plan = 0; plan < 729; set plan <- plan + 1) do
+      val int seen = deliver(plan, 6, event);
+      if seen != 0 && seen != 1 && seen != 11 && seen != 20 && seen != 30 do return 30 + event; fi
+    done
+  done
+  // The checks above would also pass if nothing ever arrived.
+  if deliver(2, 6, 0) != 11 || deliver(7, 6, 0) != 11 || deliver(1, 6, 1) != 1 || deliver(7, 6, 2) != 1 do return 24; fi
+  if deliver(728, 6, 3) != 11 || deliver(6, 6, 3) != 0 || deliver(728, 6, 4) != 30 do return 27; fi
+  return 42;
+}
