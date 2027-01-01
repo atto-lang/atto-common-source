@@ -1655,6 +1655,15 @@
         "allocator"
       ],
       "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/distributed/delivery.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
     }
   ],
   "proof": {
