@@ -46,6 +46,15 @@ pub susp fnc main(): int {
   if kind(await a.next_signal()) != 1 || kind(await a.next_signal()) != 1 || await rest(take! b) != 12; do return 3; fi
   if kind(await a.next_signal()) != 2 || kind(await a.next_signal()) != 2; do return 4; fi
 
+  // A due time that comes first gives no signal, and the next value still arrives.
+  let mut observable.Subject<int> quiet = new observable.Subject<int>(same);
+  val q = await quiet.reliable(4).subscribe();
+  val none_yet = await q.next_signal_until(process.monotonic_ns() + 2000000);
+  if none_yet.is_some(); do return 30; fi
+  if await quiet.emit(7) != 0; do return 31; fi
+  val (again_ns, handed) = await q.next_signal_for(process.monotonic_ns() + 30000000000, None);
+  if kind(handed.unwrap()) != 1; do return 32; fi
+
   // latest keeps the newest values, lossy the oldest. emit() reports the drops.
   let mut observable.Subject<int> full = new observable.Subject<int>(same);
   val newest = await full.latest(2).subscribe();
