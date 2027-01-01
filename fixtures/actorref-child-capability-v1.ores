@@ -10,8 +10,9 @@ define actor Producer as
   val ActorRef<Consumer> child = spawn Consumer();
 
   receive(ActorMail<int> mail): void {
-    self.child.send(mail.value);
-    val forwarded = (await self.child.outputs.next()).value.unwrap();
+    val child = self.handle_state(critical-read |s| -> s.child);
+    child.send(mail.value);
+    val forwarded = (await child.outputs.next()).value.unwrap();
     self.send(forwarded.value);
     self.end();
     return;
