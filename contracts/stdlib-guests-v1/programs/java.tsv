@@ -1,8 +1,8 @@
-# compiler revision: 414d075340eacadd8e0ef010a6c349df494c3426
+# compiler revision: 9cdc806e959f8470fe124d04d63adf85a2512b69
 unit	status	detail	source	guest
 bank_test	pass		47d9e88a0769e200	692f635ef1074e27
 calculator_test	pass		47d9e88a0769e200	02669353918106c1
-concurrency_test	pass		d52bad60855e7437	e5968dfe95a94a47
+concurrency_test	pass		6e0938f15a265003	e5968dfe95a94a47
 failing/hides_a_failure	pass		47d9e88a0769e200	9698fd8e3b7f40a8
 failing/one_case_fails	pass		47d9e88a0769e200	46e69bfd559a60e3
 failing/stops_early	pass		47d9e88a0769e200	6e112ea38ac0406e
