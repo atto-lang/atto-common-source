@@ -71,6 +71,7 @@ fn run(tree: &Tree, witness_is_exit: bool, limit: Duration) -> BTreeMap<String, 
         runner: &[],
         limit,
         work: &work,
+        library: Library::Staged,
     };
     let rows = job.run_all(&guests(&tree.0).unwrap(), 3).unwrap();
     rows.into_iter()
@@ -186,7 +187,10 @@ fn imports_are_staged_and_counted_in_the_digest() {
         ("stdlib/core/a/low.atto", "low\n"),
         (&guest("top"), "guest \"atto.core/a/low\"\n"),
     ]);
-    let compose = || compose(&tree.0, "std/top", &tree.0.join(guest("top"))).unwrap();
+    let compose = || {
+        let path = tree.0.join(guest("top"));
+        compose(&tree.0, "std/top", &path, Library::Staged).unwrap()
+    };
     let before = compose();
     assert_eq!(
         before.main,
@@ -288,4 +292,35 @@ fn committed_guests_and_results_match_this_repository() {
             assert!(guests.contains_key(unit), "{name}: {unit} has no guest");
         }
     }
+}
+
+#[test]
+fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
+    let tree = Tree::new(&[
+        ("stdlib/core/low.atto", "define module low as\nend\n"),
+        (
+            "stdlib/alloc/top.atto",
+            "import module low from \"atto.core/low\";\ndefine pub module top as\n  pub fnc inner(): int { return 1; }\nend\n",
+        ),
+        (
+            "stdlib/std/plain.atto",
+            "pub fnc used(int a): int {\n  return a;\n}\npub fnc other(): int { return 1; }\nfnc hidden(): int { return 1; }\npub define class Box as\nend\n",
+        ),
+        (&guest("top"), "top.inner low.x\n"),
+        (&guest("plain"), "used(1) hidden() Box\n"),
+    ]);
+    let main = |unit: &str, name: &str| {
+        let path = tree.0.join(guest(name));
+        let program = compose(&tree.0, unit, &path, Library::BuiltIn).unwrap();
+        assert!(program.imports.is_empty());
+        program.main
+    };
+    assert_eq!(
+        main("alloc/top", "top"),
+        "import module low from \"atto.core/low\";\nimport module top from \"atto.alloc/top\";\n\ntop.inner low.x\n"
+    );
+    assert_eq!(
+        main("std/plain", "plain"),
+        "import fnc used from \"atto.std/plain\";\nimport class Box from \"atto.std/plain\";\n\nused(1) hidden() Box\n"
+    );
 }

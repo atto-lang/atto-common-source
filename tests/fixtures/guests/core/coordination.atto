@@ -1,0 +1,30 @@
+// Guest for stdlib/core/coordination.atto. main(): 42 is success, any other value
+// names the failing check.
+
+fnc next_is(int previous, int ceiling, int expected): bool {
+  match coordination.next_epoch(previous, ceiling) over
+    on Some(v) -> { return v == expected; }
+    on None -> { return expected < 0; }
+  end
+}
+
+pub fnc main(): int {
+  for (let int members = -1; members <= 9; set members <- members + 1) do
+    for (let int votes = -1; votes <= 10; set votes <- votes + 1) do
+      val bool expected = members > 0 && votes >= 1 && votes <= members && 2 * votes > members;
+      if coordination.majority(members, votes) != expected do return 2; fi
+    done
+  done
+  val int top = 9223372036854775807;
+  if !coordination.majority(top, top) || !coordination.majority(top, 4611686018427387904) do return 3; fi
+  if coordination.majority(top, 4611686018427387903) do return 4; fi
+
+  if !next_is(0, 5, 1) || !next_is(4, 5, 5) || !next_is(5, 5, -1) do return 5; fi
+  if !next_is(-1, 5, -1) || !next_is(0, 0, -1) do return 6; fi
+  if !next_is(top - 1, top, top) || !next_is(top, top, -1) do return 7; fi
+
+  if !coordination.matches_guard(3, 3, 0, 0) || !coordination.matches_guard(3, 3, 8, 8) do return 8; fi
+  if coordination.matches_guard(2, 3, 8, 8) || coordination.matches_guard(3, 3, 7, 8) do return 9; fi
+  if coordination.matches_guard(0, 0, 1, 1) || coordination.matches_guard(3, 3, -1, -1) do return 10; fi
+  return 42;
+}

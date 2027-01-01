@@ -8,6 +8,8 @@ use std::time::Duration;
 const USAGE: &str = "usage:
   atto-guests run --backend NAME --compiler 'CMD' [--runner 'CMD'] --revision SHA --out FILE
                   [--root DIR] [--unit LAYER/NAME]... [--jobs N] [--timeout SECONDS]
+                  [--library staged|built-in]         built-in: import the units that come with
+                                                      the compiler, as a user's program does
   atto-guests gate --baseline FILE --results FILE     fail if a unit that passed no longer passes
   atto-guests coverage [--root DIR] [--min N]         units with and without a guest
   atto-guests table [--root DIR]                      Markdown table of the recorded results";
@@ -69,6 +71,7 @@ fn run(args: &[String]) -> Result<(), String> {
         args,
         &[
             "backend", "compiler", "runner", "revision", "out", "root", "unit", "jobs", "timeout",
+            "library",
         ],
     )?;
     let root = options.root();
@@ -82,6 +85,11 @@ fn run(args: &[String]) -> Result<(), String> {
     if runner.is_empty() && format!("{} {}", backend.compile, backend.run).contains("{runner}") {
         return Err(format!("{name} needs --runner"));
     }
+    let library = match options.values.get("library").map(String::as_str) {
+        None | Some("staged") => Library::Staged,
+        Some("built-in") => Library::BuiltIn,
+        Some(other) => return Err(format!("--library {other}: use staged or built-in")),
+    };
     let (revision, out) = (options.get("revision")?, options.get("out")?);
     let mut guests = guests(&root)?;
     for unit in &options.units {
@@ -104,6 +112,7 @@ fn run(args: &[String]) -> Result<(), String> {
         runner: &runner,
         limit: Duration::from_secs(options.number("timeout", 60)?),
         work: &work,
+        library,
     };
     let rows = job.run_all(&guests, options.number("jobs", 4)? as usize);
     let _ = fs::remove_dir_all(&work);

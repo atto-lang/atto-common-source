@@ -40,6 +40,10 @@ pub fnc main(): int {
   let mut db_pool.SessionGate dirty = db_pool.session_gate(1);
   if !dirty.begin_transaction() || !dirty.end_transaction(false) || !dirty.is_quarantined() do return 28; fi
 
+  let mut db_pool.SessionGate lost = db_pool.session_gate(1);
+  lost.quarantine();
+  if !lost.is_quarantined() || lost.is_idle() || lost.begin_query() do return 29; fi
+
   let mut db_pool.RequestReceipt receipt = db_pool.request_receipt(3, 7, 64);
   if receipt.is_settled() || receipt.settle(2, 7) || receipt.settle(3, 8) do return 30; fi
   if !receipt.settle(3, 7) || receipt.settle(3, 7) || !receipt.is_settled() do return 31; fi

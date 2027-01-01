@@ -8,7 +8,7 @@ test('exact canonical source and deterministic generated guest',()=>{
   const guest=emitCanonical();
   assert.ok(guest.startsWith(source.toString('utf8')));
   assert.equal(guest,emit(source,vectors));
-  assert.equal(blob(Buffer.from(guest)),'5352cbbe580a95aa7573f4a60518c49603ee3270');
+  assert.equal(blob(Buffer.from(guest)),'cfdcfe4c184e91da5cf1cebf00788f7a11d55e1d');
 });
 test('all 42 vector operations are called once and checked in order',()=>{
   const guest=emitCanonical();

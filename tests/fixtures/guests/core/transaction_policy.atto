@@ -1,0 +1,31 @@
+// Guest for stdlib/core/transaction_policy.atto. main(): 42 is success, any other
+// value names the failing check.
+
+pub fnc main(): int {
+  // Allowed moves, one bit for each pair: before * 4 + after.
+  val int allowed = 1 | 2 | 8 | 32 | 64 | 128 | 1024 | 32768;
+  for (let int before = 0; before < 4; set before <- before + 1) do
+    for (let int after = 0; after < 4; set after <- after + 1) do
+      val bool expected = (allowed & (1 <<< (before * 4 + after))) != 0;
+      if transaction_policy.valid_transition(before, after) != expected do return 2; fi
+    done
+    if transaction_policy.valid_transition(before, 4) do return 3; fi
+    if transaction_policy.valid_transition(before, -1) do return 4; fi
+  done
+  if transaction_policy.valid_transition(4, 4) || transaction_policy.valid_transition(-1, -1) do return 5; fi
+
+  if !transaction_policy.may_commit(1, 1, false) || !transaction_policy.may_commit(64, 64, false) do return 6; fi
+  if transaction_policy.may_commit(3, 2, false) || transaction_policy.may_commit(3, 3, true) do return 7; fi
+  if transaction_policy.may_commit(0, 0, false) || transaction_policy.may_commit(65, 65, false) do return 8; fi
+
+  if transaction_policy.outcome(false, false) != 0 || transaction_policy.outcome(true, false) != 1 do return 9; fi
+  if transaction_policy.outcome(false, true) != 2 || transaction_policy.outcome(true, true) != -1 do return 10; fi
+
+  val int top = 9223372036854775807;
+  if !transaction_policy.may_transfer(5, 0, 5) || transaction_policy.may_transfer(5, 0, 6) do return 11; fi
+  if transaction_policy.may_transfer(5, 0, 0) || transaction_policy.may_transfer(5, 0, -1) do return 12; fi
+  if transaction_policy.may_transfer(-1, 0, 1) || transaction_policy.may_transfer(5, -1, 1) do return 13; fi
+  if !transaction_policy.may_transfer(1, top - 1, 1) || transaction_policy.may_transfer(1, top, 1) do return 14; fi
+  if !transaction_policy.may_transfer(top, 0, top) || transaction_policy.may_transfer(top, 1, top) do return 15; fi
+  return 42;
+}
