@@ -7,6 +7,7 @@ on:
       - 'tests/canary-control.test.mjs'
       - 'stdlib/core/deploy_receipt.atto'
       - 'tests/deploy-receipt.test.mjs'
+      - 'tests/deploy-image-signature.test.mjs'
       - 'stdlib/core/deploy_upgrade.atto'
       - 'tests/deploy-upgrade.test.mjs'
       - 'tests/fixtures/guests/deploy_upgrade.atto'
@@ -60,7 +61,7 @@ jobs:
       - name: Vectors, state machine and layer admission
         run: |
           set -euo pipefail
-          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/canary-control.test.mjs tests/deploy-receipt.test.mjs tests/deploy-upgrade.test.mjs tests/library-layers.test.mjs tests/code-lease-guest-source.test.mjs
+          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/canary-control.test.mjs tests/deploy-receipt.test.mjs tests/deploy-image-signature.test.mjs tests/deploy-upgrade.test.mjs tests/library-layers.test.mjs tests/code-lease-guest-source.test.mjs
           node src/library-layers.mjs .
       - name: Replay code-image lease inductive safety obligations (MODEL_ONLY)
         run: |

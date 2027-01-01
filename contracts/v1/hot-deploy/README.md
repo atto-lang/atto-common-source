@@ -191,6 +191,63 @@ A controller that loses the reply to a deployment request can send it again.
 - Checking the ID, running the operation and recording the receipt happen
   under one lock.
 
+## Signed images
+
+The SHA-256 of an image shows that a process loaded the intended bytes. A
+signature also shows that someone with a deploy key wanted them there. This is
+the signature that atto-spec `architecture/actor-deployment-api-v1.md` asks for.
+`image-signature-vectors-v1.txt` is normative for which signatures are valid.
+
+- **Signed text:** UTF-8, with a tab between name and value and a newline after
+  each of the three lines. The cohort is the name that the operator deploys to,
+  so a signature for one actor type does not fit another.
+
+  ```text
+  atto-actor-image/1
+  sha256	DIGEST
+  cohort	COHORT
+  ```
+
+- **Algorithm:** ECDSA on P-256 with SHA-256. Java, .NET and the usual key
+  services have it. Keys and signatures are written as lower-case hex: a public
+  key is `04`, x and y (130 digits), a signature is r and s (128 digits).
+- **Trusted keys:** the host gives the process a file with one key per line,
+  `p256 KEY NAME`. The name is for people. Empty lines and lines that start with
+  `#` are ignored. Any other line, a point that is not on the curve, or a file
+  without a key stops the start of the program. It must not run without the check.
+- **The rule:** with trusted keys, `stage` needs a signature by one of them.
+  Otherwise the answer is 1 `INVALID_ARTIFACT`, before any code of the image is
+  loaded. Without trusted keys the process checks only the digest, as before.
+- **Never ignored:** a process without trusted keys, or one that cannot check
+  signatures for this cohort, refuses a request that carries one (7
+  `INVALID_ARGUMENT`). Otherwise an operator could believe that it was checked.
+  The inventory says for each cohort how many keys apply (`trusted_keys`), so a controller knows
+  before it sends anything.
+- **Before the operation ID:** the signature is checked first. A refusal for it is
+  not recorded, and the ID can be used again. The signature is not part of the
+  request that a receipt compares, because it says who allowed the change and
+  not what the change is.
+- **Every way in:** the rule holds for each path by which an operator can load an
+  image. A path that cannot carry a signature is closed while keys are trusted.
+- **After a restart:** a store keeps the signature in the record of the promoted
+  image, as the line `signature<TAB>HEX` before `end`. With trusted keys the next
+  process checks it again, and runs its built-in version if it is missing or not
+  valid. So a key that is no longer trusted takes its versions with it. A record
+  of an image without a signature looks as before.
+- **Two keys during a change:** trust the old and the new key, sign with the new
+  one, then remove the old one at the next release.
+
+What it stops, and what it does not:
+
+- **An image that was replaced on its way**, together with its digest: in a build
+  system, a file store or a script. This is the main case.
+- **Someone who may connect but has no key.** This holds only if they can change
+  neither the file with the keys nor how the program is started, for example
+  because both belong to another user. Whoever can trace the process, or start
+  it in another way, does not need the endpoint.
+- **Not an old image.** One that was signed once stays valid while its key is
+  trusted, also if a later version fixed a fault in it. There is no date.
+
 ## Status codes (shared by every backend's native ABI)
 
 `0 OK, 1 INVALID_ARTIFACT, 2 INCOMPATIBLE, 3 STALE_EPOCH, 4 BUSY,
@@ -207,6 +264,8 @@ A controller that loses the reply to a deployment request can send it again.
   with the LLVM backend and runs it against these vectors when
   `ATTO_COMMON_SOURCE` points at this repository, next to the native
   same-process deploy end-to-end test.
+- Host: `tests/deploy-image-signature.test.mjs` checks the signature vectors with
+  Node and with its own curve arithmetic. No runtime checks signatures yet.
 - Host: `tests/deploy-upgrade.test.mjs` compares the field rules with a model of
   whole schemas, and the wait and send rules with a simulation of whole upgrades.
 - Compiled guest, LLVM: atto-source.llvm
