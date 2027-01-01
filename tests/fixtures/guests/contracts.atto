@@ -1,0 +1,29 @@
+// Guest for stdlib/alloc/contracts.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Returns 1 when the chosen check throws and 0 when it returns.
+fnc throws(int which, bool condition): int {
+  try {
+    if which == 1 do contracts.requires(condition, "requires"); fi
+    if which == 2 do contracts.ensures(condition, "ensures"); fi
+    if which == 3 do contracts.invariant(condition, "invariant"); fi
+    if which == 4 do contracts.unreachable("unreachable"); fi
+    return 0;
+  } catch (Error e) {
+    return 1;
+  }
+}
+
+pub fnc main(): int {
+  if !contracts.check(true) || contracts.check(false) do return 2; fi
+  if !contracts.check_message(true, "kept") || contracts.check_message(false, "kept") do return 3; fi
+  contracts.requires(true, "requires");
+  contracts.ensures(true, "ensures");
+  contracts.invariant(true, "invariant");
+  for (let int which = 1; which <= 3; set which <- which + 1) do
+    if throws(which, true) != 0 do return 4; fi
+    if throws(which, false) != 1 do return 5; fi
+  done
+  if throws(4, true) != 1 do return 6; fi
+  return 42;
+}
