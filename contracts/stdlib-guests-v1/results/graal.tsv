@@ -1,6 +1,5 @@
 # compiler revision: 398988ac3c8d9c53cf83e5cc70b3df1339df64ed
-# std/observable, std/stream, std/timer: e99dff13a2aefde77d036827bac71a632e788611
-# std/future: 478d62ba070e8f5f426ed1e8e7f2094088ba0c84
+# std/future, std/observable, std/stream, std/timer: 659141c201ffd6c2865a324602209cb680e5efa3
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/code_lease	pass		4c67ff64352fca9f	f8e0b4407e80f659
@@ -141,7 +140,7 @@ std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
 std/fs_text_policy	pass		d9cc2fd27eca7485	eae4691675719223
-std/future	pass		5ee13c348866f913	f38375c4bf4e9a90
+std/future	pass		25169a12d779a216	f38375c4bf4e9a90
 std/http_response_policy	pass		3f33c2314c9d4ac1	4acb727291d1b849
 std/http_wire	pass		31c6d7945d57103b	0e14565bcbb54ca1
 std/io	pass		85cd97dfdf59342e	691325aec1b6b1df
@@ -152,17 +151,17 @@ std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
-std/observable	pass		626b211715e17cd8	15b0f4186d96a7fe
+std/observable	pass		9055f945435157ba	15b0f4186d96a7fe
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
 std/policy/io	pass		c482d27492793b73	15a9ef1f3fbaa980
 std/reactive	pass		9f22e07d721b4b72	0a6fe048a12e599a
 std/reflect	pass		f5b19228d541547a	37c12b81bc5cba78
-std/stream	pass		c4b9bb4cd2849cfb	895fc21778d6df61
+std/stream	pass		8a972347bd6e1c44	e1c9de166671235e
 std/string_builder	pass		e3f38191f6fc9ac8	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
 std/time	pass		8720cf98a5d2d216	b60ce5253aa9ba99
-std/timer	pass		73f70aa57162a596	278c9046576ccc37
+std/timer	pass		a52dd10e7b7354d3	f1c79c1958f5e5d5
 std/zorde	pass		778ff48576cfd63c	02c6683437c43fd8

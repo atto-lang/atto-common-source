@@ -82,7 +82,7 @@ pub susp fnc main(): int {
   };
   if await timer.debounce<int>(stream.from_ch<int>(steady), span(1500)).fold<int>(0, digits) != 6; do return 10; fi
 
-  // A source failure fails that pull. The next one goes on with the source.
+  // A source failure fails the stream for good. The waiting item is dropped.
   val Channel<int> flaky = Channel.new<int>(4);
   writech flaky, 1;
   writech flaky, 2;
@@ -91,7 +91,10 @@ pub susp fnc main(): int {
   val risky = timer.debounce<int>(stream.map<int, int>(stream.from_ch<int>(flaky), refuse_two), span(300));
   let mut bool failed = false;
   try { val never = await risky.next(); } catch (e) { set failed <- true; }
-  if !failed || await risky.fold<int>(0, digits) != 3; do return 11; fi
+  if !failed || (readch flaky) != 3; do return 11; fi
+  let mut bool still_failed = false;
+  try { val never = await risky.next(); } catch (e) { set still_failed <- e.message == "two"; }
+  if !still_failed; do return 12; fi
 
   // A merge wakes up for a timer and for a channel, whichever comes first.
   val Channel<int> typed = Channel.new<int>(4);
