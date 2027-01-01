@@ -219,6 +219,9 @@ pub susp fnc main(): int {
   writech idle, 4;
   val from_idle = await both.next();
   if from_idle.item.unwrap_or(0) != 4; do return 24; fi
+  // What an operator calls: the same due time, and a bell if it has one.
+  val handed = await waits.next_for(process.monotonic_ns() + 2000000, None);
+  if !handed.late || handed.ended; do return 39; fi
 
   // merge goes on waiting for a silent side after the other one has ended.
   for (let int side = 0; side < 2; set side <- side + 1) {

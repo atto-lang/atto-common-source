@@ -790,7 +790,7 @@ fn declared_functions(source: &str) -> BTreeSet<String> {
         .filter_map(|line| line.trim_start().strip_prefix("pub "))
         .filter_map(|rest| match rest.trim_start_matches("extension ").strip_prefix("mtd (") {
             Some(method) => method.split_once(')').map(|(_, name)| name),
-            None => Some(rest.trim_start_matches("static ").trim_start_matches("fnc ")),
+            None => Some(rest.trim_start_matches("static ").trim_start_matches("susp ").trim_start_matches("fnc ")),
         })
         .filter_map(|rest| rest.split_once('(').map(|(name, _)| name))
         .map(|name| name.split('<').next().unwrap_or(name).trim().to_string())
@@ -876,8 +876,8 @@ fn declared_module_reads_the_name_in_the_source() {
 
 #[test]
 fn declared_functions_reads_only_public_functions() {
-    let found = declared_functions("  pub fnc a(): int {\nfnc b(): int {\npub fnc c(int x): int {");
-    assert_eq!(found.into_iter().collect::<Vec<_>>(), ["a", "c"]);
+    let found = declared_functions("  pub fnc a(): int {\nfnc b(): int {\npub fnc c(int x): int {\npub susp fnc d(): int {");
+    assert_eq!(found.into_iter().collect::<Vec<_>>(), ["a", "c", "d"]);
     let methods = declared_functions(concat!(
         "pub mtd (mut self: Vec<T>) push(take! T item) -> void {\n",
         "  pub static fnc open(int id): X {\n  pub append(mut self)(int v): bool {\n",

@@ -1,0 +1,34 @@
+// The runner grants no files, so every call is refused, and the errors say how.
+susp fnc refused_read(String path): int {
+  try {
+    val text = await fs.read_text(path);
+  } catch (fs.FsError e) {
+    if e.operation != "read_text" do return 2; fi
+    if e.path != path do return 3; fi
+    if e.kind == fs.FsErrorKind.permission_denied do return 0; fi
+    if e.kind == fs.FsErrorKind.invalid_path do return 1; fi
+    return 4;
+  }
+  return 5;
+}
+susp fnc refused_write(String path): int {
+  try {
+    await fs.write_text(path, "text");
+  } catch (fs.FsError e) {
+    if e.operation != "write_text" do return 2; fi
+    if e.path != path do return 3; fi
+    if e.kind == fs.FsErrorKind.permission_denied do return 0; fi
+    if e.kind == fs.FsErrorKind.invalid_path do return 1; fi
+    return 4;
+  }
+  return 5;
+}
+pub susp fnc main(): int {
+  val read = await refused_read("none.txt");
+  if read != 0 do return 10 + read; fi
+  val written = await refused_write("none.txt");
+  if written != 0 do return 20 + written; fi
+  val trapped = trap! await fs.read_text("none.txt");
+  if trapped.is_ok() do return 30; fi
+  return 42;
+}
