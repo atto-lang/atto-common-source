@@ -72,6 +72,7 @@ stdlib/core/dag.atto	core	-	general
 stdlib/core/deploy_receipt.atto	core	int64_exact	hot_deployment
 stdlib/core/deploy_route.atto	core	int64_exact	hot_deployment
 stdlib/core/deploy_upgrade.atto	core	-	hot_deployment
+stdlib/core/distributed/delivery.atto	core	int64_exact	distributed
 stdlib/core/error.atto	core	-	general
 stdlib/core/fmt.atto	core	-	general
 stdlib/core/fp64_storage.atto	core	int64_exact	scientific
