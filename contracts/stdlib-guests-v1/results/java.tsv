@@ -152,14 +152,14 @@ std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
-std/observable	pass		9055f945435157ba	15b0f4186d96a7fe
+std/observable	pass		9055f945435157ba	3e935fb1c1be3f80
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
 std/policy/io	pass		c482d27492793b73	15a9ef1f3fbaa980
 std/reactive	pass		9f22e07d721b4b72	0a6fe048a12e599a
 std/reflect	pass		f5b19228d541547a	37c12b81bc5cba78
-std/stream	pass		8a972347bd6e1c44	e1c9de166671235e
+std/stream	pass		8a972347bd6e1c44	a887ce6846d3747e
 std/string_builder	pass		e3f38191f6fc9ac8	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5

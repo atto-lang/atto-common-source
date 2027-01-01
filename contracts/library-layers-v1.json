@@ -901,6 +901,16 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/fs.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "os.fs"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/fs_text_policy.atto",
       "layer": "std",
       "imports": [],
