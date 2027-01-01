@@ -548,6 +548,7 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/deploy_receipt.atto",
         "stdlib/core/deploy_route.atto",
         "stdlib/core/deploy_upgrade.atto",
+        "stdlib/core/distributed/delivery.atto",
         "stdlib/core/fp64_storage.atto",
         "stdlib/core/incremental/count_delta.atto",
         "stdlib/core/incremental/preflight.atto",
