@@ -326,7 +326,7 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
     );
     assert_eq!(
         main("core/members", "members"),
-        "import extension is_even from \"atto.core/members\";\n\n4.is_even()\n"
+        "import extension is_even from core.members;\n\n4.is_even()\n"
     );
     assert_eq!(
         main("std/plain", "plain"),
