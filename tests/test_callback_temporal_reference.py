@@ -2,7 +2,7 @@ import unittest
 from scripts.callback_temporal_reference import InvalidFacts, analyze
 
 def example(timing="mixed", register_first=False):
-    launch = {"id": "launch", "kind": "launch", "api": "doMore", "timing": timing,
+    launch = {"id": "launch", "kind": "launch", "api": "do_more", "timing": timing,
               "publishes": [{"emitter": "randie", "event": "done"}], "next": []}
     sub = {"id": "sub", "kind": "subscribe", "emitter": "randie", "event": "done", "next": []}
     if register_first:

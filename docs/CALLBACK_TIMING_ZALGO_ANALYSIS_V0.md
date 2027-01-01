@@ -7,14 +7,14 @@ Status: **proposed semantic contract / experimental warnings**. Related shared p
 ```ores
 pub fnc foo(Callback cb): void {
     let randie = bar();
-    doMore(|| -> {
+    do_more(|| -> {
         randie.emit("done", true);
     });
     randie.on("done", cb);
 }
 ```
 
-If `doMore` invokes its callback inline, the event fires **before** subscription. If the callback is on a concurrent scheduler, it can race registration. An async callback is not by itself safe: only a proved **after-current-turn** callback with a listener registration guaranteed to complete within that same uninterrupted turn is safe with this ordering. A listener may also be registered asynchronously, so an `on` call is not automatically a proof of completion.
+If `do_more` invokes its callback inline, the event fires **before** subscription. If the callback is on a concurrent scheduler, it can race registration. An async callback is not by itself safe: only a proved **after-current-turn** callback with a listener registration guaranteed to complete within that same uninterrupted turn is safe with this ordering. A listener may also be registered asynchronously, so an `on` call is not automatically a proof of completion.
 
 ## Callback timing is a first-class effect
 
