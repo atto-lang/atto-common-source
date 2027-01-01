@@ -65,16 +65,23 @@ define module stream as
       self.failure = remember_failure();
     }
     pub susp fnc next(): Step<T> {
-      return await self.next_for(0, None);
+      return await self.read(0);
     }
     pub susp fnc next_until(int due_ns): Step<T> {
-      return await self.next_for(due_ns, None);
+      return await self.read(due_ns);
     }
-    // For operators: hand on what the reader asked for.
+    // For operators: hand on what the reader asked for. It throws if this stream
+    // has failed before, but does not record a new failure: the stream that the
+    // operator makes does that, and then asks no more. One record per read, not one
+    // per operator, keeps a chain of operators cheap.
     pub susp fnc next_for(int due_ns, Option<Channel<int>> bell): Step<T> {
       self.failure(None);
+      return await self.pull(due_ns, bell);
+    }
+    susp fnc read(int due_ns): Step<T> {
+      self.failure(None);
       // A pull that is cancelled does not get to `catch`, so the stream goes on.
-      try { return await self.pull(due_ns, bell); }
+      try { return await self.pull(due_ns, None); }
       catch (e) {
         self.failure(Some(e.message));
         throw! e;
@@ -87,7 +94,7 @@ define module stream as
       let mut Array<T> items = new Array<T>();
       let mut int left = max_items;
       while true {
-        val step = await self.next_for(0, None);
+        val step = await self.read(0);
         match step.item over
           on Some(v) -> {
             if left <= 0; do return Err(new Error("E_COLLECT_LIMIT: the stream has more items")); fi
@@ -102,7 +109,7 @@ define module stream as
     pub susp fnc fold<A>(rebind A initial, (fnc(A, T) => A) f): A {
       let mut A acc = take! initial;
       while true {
-        val step = await self.next_for(0, None);
+        val step = await self.read(0);
         match step.item over
           on Some(v) -> { set acc = f(acc, v); }
           on None -> { return acc; }

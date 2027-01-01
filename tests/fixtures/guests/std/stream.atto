@@ -157,6 +157,13 @@ pub susp fnc main(): int {
   if await failures_of(take! heads) != 1999; do return 53; fi
   if await failures_of(stream.merge<int>([stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two)])) != 1999; do return 54; fi
   if await failures_of(stream.take<int>(stream.filter<int>(stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two), |int n| -> true), 5)) != 1999; do return 55; fi
+  // An operator put on a stream that has failed already does not revive it.
+  val Channel<int> more = numbers(3);
+  val spent = stream.map<int, int>(stream.from_ch<int>(more), refuse_two);
+  val before_wrap = await spent.next();
+  val no_second = trap await spent.next();
+  if before_wrap.ended || no_second.is_ok(); do return 57; fi
+  if await failures_of(stream.filter<int>(take! spent, |int n| -> true)) != 999 || (readch more) != 3; do return 58; fi
 
   // A pull of take() that gives no item does not use up one of the count.
   val Channel<int> slow_start = Channel.new<int>(4);
