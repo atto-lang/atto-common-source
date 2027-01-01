@@ -13,6 +13,7 @@ stdlib/alloc/box.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/byte_array.atto	alloc	classes,mutable_receivers,module_imports,collections_closures	general
 stdlib/alloc/byte_region.atto	alloc	classes,mutable_receivers,module_imports	general
 stdlib/alloc/callable.atto	alloc	collections_closures,function_values	general
+stdlib/alloc/contracts.atto	alloc	-	general
 stdlib/alloc/dag_plan.atto	alloc	collections_closures,module_imports	general
 stdlib/alloc/db_pool.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/dense_index.atto	alloc	-	general
