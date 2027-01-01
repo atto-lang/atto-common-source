@@ -205,7 +205,7 @@ class StaticFactsTests(unittest.TestCase):
         f = facts()
         f["callback_orderings"] = [{
             "id": "example", "emitter": "randie", "event": "done",
-            "publisher": "doMore", "invocation_timing": "mixed",
+            "publisher": "do_more", "invocation_timing": "mixed",
             "order": "publish_first", "registration_continuation": "same_uninterrupted_turn", "registration_completion": "proved_sync_install",
         }]
         self.assertEqual(rules(f), ["ORES-CB-002"])
@@ -213,7 +213,7 @@ class StaticFactsTests(unittest.TestCase):
     def test_safe_registration_first_and_true_after_turn(self):
         f = facts()
         e = {"id": "example", "emitter": "randie", "event": "done",
-             "publisher": "doMore", "invocation_timing": "mixed",
+             "publisher": "do_more", "invocation_timing": "mixed",
              "order": "register_first", "registration_continuation": "same_uninterrupted_turn", "registration_completion": "proved_sync_install"}
         f["callback_orderings"] = [e]
         self.assertEqual(rules(f), [])
@@ -226,7 +226,7 @@ class StaticFactsTests(unittest.TestCase):
     def test_requested_registration_is_not_proven_installation(self):
         f = facts()
         e = {"id": "x", "emitter": "randie", "event": "done",
-             "publisher": "doMore", "invocation_timing": "mixed",
+             "publisher": "do_more", "invocation_timing": "mixed",
              "order": "register_first", "registration_continuation": "same_uninterrupted_turn",
              "registration_completion": "unproved"}
         f["callback_orderings"] = [e]

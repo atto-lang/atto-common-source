@@ -9,12 +9,12 @@ Consider:
 ```oreslang
 pub fnc foo(Callback cb): void {
     let randie = bar();
-    doMore(|| -> { randie.emit('done', true); });
+    do_more(|| -> { randie.emit('done', true); });
     randie.on('done', cb);
 }
 ```
 
-`doMore` may invoke its callback before it returns, on a later scheduler turn, or concurrently on another worker. A non-replaying `emit('done')` may therefore precede the `on('done')` subscription. A callback API with path-dependent synchronous/async invocation is **Zalgo**; publishing before establishing a required subscription is a distinct **temporal race**. An API that *always* invokes asynchronously can still race with a subscription established after launch.
+`do_more` may invoke its callback before it returns, on a later scheduler turn, or concurrently on another worker. A non-replaying `emit('done')` may therefore precede the `on('done')` subscription. A callback API with path-dependent synchronous/async invocation is **Zalgo**; publishing before establishing a required subscription is a distinct **temporal race**. An API that *always* invokes asynchronously can still race with a subscription established after launch.
 
 The smallest ordinary-emitter fix is **subscribe before triggering the producer**:
 
@@ -22,7 +22,7 @@ The smallest ordinary-emitter fix is **subscribe before triggering the producer*
 pub fnc foo(Callback cb): void {
     let randie = bar();
     randie.on('done', cb);
-    doMore(|| -> { randie.emit('done', true); });
+    do_more(|| -> { randie.emit('done', true); });
 }
 ```
 
@@ -70,7 +70,7 @@ Use severity `error` for proven ownership/critical-lock violations and hard stri
 
 ## Tests to require before source-level claims
 
-- Original emit-before-on example: `CB-001` when `doMore` is mixed and `CB-002` even when `doMore` is **always deferred on another worker**.
+- Original emit-before-on example: `CB-001` when `do_more` is mixed and `CB-002` even when `do_more` is **always deferred on another worker**.
 - Subscribing before launching producer: no `CB-002` when event identity and subscription lifetime match.
 - Branch with subscription only on one branch; callbacks before/after `await`; two event objects with same event key; unknown/dynamic event key; aliased emitters through AoS, SoA, AoSoA and ECS relocations.
 - Replayable Future/one-shot completion registered after fulfillment; atomic subscribe-and-start; delivery from an already-completed Future always resumes on correct actor lane, with no inline guest execution.

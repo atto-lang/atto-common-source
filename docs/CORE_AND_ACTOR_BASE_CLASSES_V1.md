@@ -71,7 +71,7 @@ runtime capabilities. These are **candidates**, not verified definitions.
 
 Sealed state belongs to any actor, not a new `StatefulActor` kind. Event sourcing
 is an optional storage capability, not a separate actor kind. `serial http
-actor` maps to `requestConcurrency=1` and `messageConcurrency=1` rather than
+actor` maps to `request_concurrency=1` and `message_concurrency=1` rather than
 introducing a new privileged `SerialHttpActor` base.
 
 ## Mailbox, CONTROL and sealed-state requirements
