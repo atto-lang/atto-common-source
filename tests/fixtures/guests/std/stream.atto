@@ -26,6 +26,29 @@ fnc refuse_two(int x): int {
   return x;
 }
 
+fnc left_of((int, int) pair): int {
+  val (l, r) = pair;
+  return l;
+}
+
+// Reads `s` until it has failed three times. Every digit is an item, 9 a failure
+// with the right message, 8 any other failure and 7 an end.
+susp fnc failures_of(rebind stream.Stream<int> s): int {
+  let mut int seen = 0;
+  let mut int failed = 0;
+  while failed < 3 {
+    try {
+      val step = await s.next();
+      if step.ended; do return digits(seen, 7); fi
+      set seen <- digits(seen, step.item.unwrap_or(8));
+    } catch (e) {
+      set failed <- failed + 1;
+      set seen <- digits(seen, if e.message == "two" then 9 else 8 fi);
+    }
+  }
+  return seen;
+}
+
 fnc two_merged(Channel<int> left, Channel<int> right): stream.Stream<int> {
   return stream.merge<int>([stream.from_ch<int>(left), stream.from_ch<int>(right)]);
 }
@@ -122,6 +145,34 @@ pub susp fnc main(): int {
   let mut bool failed = false;
   try { val never = await stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two).fold<int>(0, digits); } catch (e) { set failed <- true; }
   if !failed; do return 13; fi
+
+  // A stream that has failed stays failed, and reads nothing more.
+  val Channel<int> rest = numbers(4);
+  if await failures_of(stream.map<int, int>(stream.from_ch<int>(rest), refuse_two)) != 1999; do return 50; fi
+  if (readch rest) != 3; do return 51; fi
+  // So does every stream on top of it.
+  val firsts = stream.map<(int, int), int>(stream.zip<int, int>(stream.from_ch<int>(numbers(3)), stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two)), left_of);
+  if await failures_of(take! firsts) != 1999; do return 52; fi
+  val heads = stream.map<Array<int>, int>(stream.zip_all<int>([stream.from_ch<int>(numbers(3)), stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two)]), |Array<int> row| -> row[0]);
+  if await failures_of(take! heads) != 1999; do return 53; fi
+  if await failures_of(stream.merge<int>([stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two)])) != 1999; do return 54; fi
+  if await failures_of(stream.take<int>(stream.filter<int>(stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two), |int n| -> true), 5)) != 1999; do return 55; fi
+  // An operator put on a stream that has failed already does not revive it.
+  val Channel<int> more = numbers(3);
+  val spent = stream.map<int, int>(stream.from_ch<int>(more), refuse_two);
+  val before_wrap = await spent.next();
+  val no_second = trap await spent.next();
+  if before_wrap.ended || no_second.is_ok(); do return 57; fi
+  if await failures_of(stream.filter<int>(take! spent, |int n| -> true)) != 999 || (readch more) != 3; do return 58; fi
+
+  // A pull of take() that gives no item does not use up one of the count.
+  val Channel<int> slow_start = Channel.new<int>(4);
+  val two_of = stream.take<int>(stream.from_ch<int>(slow_start), 2);
+  val gave_up = await two_of.next_until(process.monotonic_ns() + 2000000);
+  writech slow_start, 1;
+  writech slow_start, 2;
+  writech slow_start, 3;
+  if !gave_up.late || await two_of.fold<int>(0, digits) != 12; do return 56; fi
 
   // Long streams do not run out of stack.
   val Channel<int> long = Channel.new<int>(8);
