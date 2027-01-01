@@ -111,6 +111,8 @@ admitted only if both versions can read it. `CLOSED` means that the candidate
 cannot read it; `FULL` means that only the candidate can, so the sender may try
 again. The host finds out which version can read a message. For an enum, a
 variant with the same name and payload is the same, wherever it stands.
+A request also promises the type of its answer: if only that type changed, the
+candidate cannot read the request.
 
 `upgrade_mail` is `upgrade_wait` for mail alone under roll back. Hosts that
 require the same DATA protocol have no old mail and refuse no send for this
@@ -276,8 +278,11 @@ What it stops, and what it does not:
   whole schemas, and the wait and send rules with a simulation of whole upgrades.
 - Compiled guest, LLVM: atto-source.llvm
   `scripts/test-atto-stdlib-deploy-upgrade-v1.sh` compiles `deploy_upgrade.atto`
-  and compares it with that backend's runtime for actors with int state. It
-  does not cover `upgrade_wait` and `upgrade_send` yet.
+  and compares it with that backend's runtime for actors with int state.
+- Running actors, LLVM: atto-source.llvm
+  `tests/general_actor_upgrade_rules_v1.mjs` compiles `upgrade_wait` and
+  `upgrade_send`, and compares them with what its live general actors do
+  while an upgrade waits.
 - No backend calls `deploy_upgrade.atto` at run time. Each still has its own
   copy of these rules.
 - `alloc` / `std` modules are structurally admitted only (NOT_EXECUTED);

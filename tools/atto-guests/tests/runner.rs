@@ -306,6 +306,11 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
             "stdlib/std/plain.atto",
             "pub fnc used(int a): int {\n  return a;\n}\npub fnc other(): int { return 1; }\nfnc hidden(): int { return 1; }\npub define class Box as\nend\n",
         ),
+        (
+            "stdlib/core/members.atto",
+            "pub extension mtd (int self) is_even(): bool {\n  return true;\n}\npub extension mtd (int self) is_odd(): bool {\n  return true;\n}\n",
+        ),
+        (&guest("members"), "4.is_even()\n"),
         (&guest("top"), "top.inner low.x\n"),
         (&guest("plain"), "used(1) hidden() Box\n"),
     ]);
@@ -318,6 +323,10 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
     assert_eq!(
         main("alloc/top", "top"),
         "import module low from core.low;\nimport module top from alloc.top;\n\ntop.inner low.x\n"
+    );
+    assert_eq!(
+        main("core/members", "members"),
+        "import extension is_even from \"atto.core/members\";\n\n4.is_even()\n"
     );
     assert_eq!(
         main("std/plain", "plain"),
