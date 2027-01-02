@@ -1,0 +1,64 @@
+// expect-exit: 0
+// expect-stdout-json: "7|18|42|8|0|1.75"
+import module sharded_counter as c from "atto.std/sharded_counter";
+import module counter_math as math from "atto.core/counter_math";
+
+pub async fnc main(): void {
+  val count = c.new_int(1);
+  count.add(7);
+  if math.valid_parallelism(0) || c.resize_int(count, 0) do stdio.stdout.write("zero"); fi
+  if count.retained_shards() != 1 do stdio.stdout.write("changed"); fi
+  stdio.stdout.write(c.value_int(count));
+
+  if !c.resize_int(count, 8) do stdio.stdout.write("grow"); fi
+  val Future<void> first = cpu task {
+    count.add(11);
+    return;
+  };
+  await first;
+  if !c.resize_int(count, 1) do stdio.stdout.write("shrink"); fi
+  stdio.stdout.write("|");
+  stdio.stdout.write(c.value_int(count));
+
+  // Reuse a subset of the retained cells, then return to the original width.
+  if !c.resize_int(count, 3) do stdio.stdout.write("regrow"); fi
+  val Future<void> second = cpu task {
+    count.add(13);
+    return;
+  };
+  count.add(11);
+  await second;
+  if math.valid_parallelism(4097) || c.resize_int(count, 4097) do stdio.stdout.write("large"); fi
+  if !c.resize_int(count, 8) do stdio.stdout.write("restore"); fi
+  stdio.stdout.write("|");
+  stdio.stdout.write(c.value_int(count));
+  stdio.stdout.write("|");
+  stdio.stdout.write(count.retained_shards());
+
+  val bytes = c.new_u64(1);
+  bytes.add(18446744073709551615u64);
+  c.resize_u64(bytes, 8);
+  val Future<void> carry = cpu task {
+    bytes.add(1u64);
+    return;
+  };
+  await carry;
+  c.resize_u64(bytes, 1);
+  c.resize_u64(bytes, 3);
+  stdio.stdout.write("|");
+  stdio.stdout.write(c.value_u64(bytes));
+
+  val weight = c.new_float(1);
+  weight.add(1.5);
+  c.resize_float(weight, 8);
+  val Future<void> fraction = cpu task {
+    weight.add(0.25);
+    return;
+  };
+  await fraction;
+  c.resize_float(weight, 1);
+  c.resize_float(weight, 3);
+  stdio.stdout.write("|");
+  stdio.stdout.write(c.value_float(weight));
+  return;
+}

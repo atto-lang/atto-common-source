@@ -1127,6 +1127,18 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/sharded_counter.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/core/counter_math.atto"
+      ],
+      "capabilities": [
+        "allocator",
+        "host.scheduler"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/future.atto",
       "layer": "std",
       "imports": [],
