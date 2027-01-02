@@ -1,0 +1,51 @@
+// Guest for stdlib/actor/request.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+define class Square implements UnaryRequest<int> as
+  pub val int n;
+end
+
+define actor Squarer receives Square sends int as
+  susp receive(ActorMail<Square> mail): void {
+    val int n = mail.value.n;
+    if n == 2; do throw! new Error("two is bad"); fi
+    if n != 4; do mail.respond_with(n * n).unwrap(); fi
+  }
+end
+
+fnc reason_of(rebind Result<int, RequestError> outcome): string {
+  match take! outcome over
+    on Ok(value) -> { return "answered"; }
+    on Err(why) -> { return why.message; }
+  end
+}
+
+fnc code_of(rebind Result<int, RequestError> outcome): int {
+  match take! outcome over
+    on Ok(value) -> { return 0; }
+    on Err(why) -> { return why.code; }
+  end
+}
+
+susp fnc thrown_by(ActorRef<Squarer> squarer, int n): string {
+  try {
+    val int square = request.answer<int>(await squarer.ask(new Square(n)));
+    return "no error";
+  } catch (e) { return e.message; }
+}
+
+pub susp fnc main(): int {
+  val squarer = spawn Squarer();
+  if request.answer<int>(await squarer.ask(new Square(7))) != 49; do return 1; fi
+
+  // The same failure twice: once as a value, once thrown by answer.
+  if await thrown_by(squarer, 2) != reason_of(await squarer.ask(new Square(2))); do return 2; fi
+  if await thrown_by(squarer, 4) != reason_of(await squarer.ask(new Square(4))); do return 3; fi
+  if await thrown_by(squarer, 4) == await thrown_by(squarer, 2); do return 4; fi
+  if code_of(await squarer.ask(new Square(4))) != 3; do return 5; fi
+  if request.answer<int>(await squarer.ask(new Square(3))) != 9; do return 6; fi
+  stop! squarer;
+  await squarer.get_done();
+  if code_of(await squarer.ask(new Square(1))) != 1; do return 7; fi
+  return 42;
+}

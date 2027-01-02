@@ -5,6 +5,7 @@ stdlib/actor/code_lease.atto	actor	classes,mutable_receivers,hot_code_loading	ho
 stdlib/actor/deployment.atto	actor	classes,mutable_receivers,module_imports,hot_code_loading,actor_runtime	actors,hot_deployment
 stdlib/actor/perf_ids.atto	actor	-	actors
 stdlib/actor/policy.atto	actor	-	actors
+stdlib/actor/request.atto	actor	collections_closures,module_imports,actor_runtime	actors
 stdlib/alloc/allocator.atto	alloc	classes,mutable_receivers,collections_closures	general
 stdlib/alloc/arc.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/arena.atto	alloc	module_imports	general

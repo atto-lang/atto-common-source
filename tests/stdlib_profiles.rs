@@ -543,6 +543,7 @@ fn mini_excludes_specialized_domains() {
         "stdlib/actor/deployment.atto",
         "stdlib/actor/perf_ids.atto",
         "stdlib/actor/policy.atto",
+        "stdlib/actor/request.atto",
         "stdlib/alloc/incremental/zset_int.atto",
         "stdlib/alloc/string_methods.atto",
         "stdlib/core/canary_control.atto",
@@ -803,6 +804,7 @@ fn declared_functions(source: &str) -> BTreeSet<String> {
             !hidden
         })
         .filter_map(|line| line.trim_start().strip_prefix("pub "))
+        .filter(|rest| !rest.starts_with("val ") && !rest.starts_with("let "))
         .filter_map(|rest| match rest.trim_start_matches("extension ").strip_prefix("mtd (") {
             Some(method) => method.split_once(')').map(|(_, name)| name),
             None => Some(rest.trim_start_matches("static ").trim_start_matches("susp ").trim_start_matches("fnc ")),
@@ -822,13 +824,22 @@ fn declared_module(source: &str) -> Option<&str> {
     })
 }
 
-/// A guest calls every public function of its unit, so a new export cannot
+/// Whole programs, for what does not fit into the one guest of a unit.
+fn library_programs(root: &Path) -> String {
+    let folder = root.join("tests/fixtures/library-programs");
+    let mut files = BTreeSet::new();
+    stdlib_files(&folder, &folder, &mut files);
+    files.iter().map(|file| fs::read_to_string(folder.join(file)).expect("library program")).collect()
+}
+
+/// A guest or a library program calls every public function of a unit, so a new export cannot
 /// ship without an executable check. This test never runs the guest.
 #[test]
 fn guest_fixtures_call_every_public_function() {
     let root = Path::new(".");
     let mut seen = BTreeSet::new();
     let mut uncalled = Vec::new();
+    let programs = library_programs(root);
     let layers = ["core", "alloc", "std", "actor"];
     let guests = root.join("tests/fixtures/guests");
     let mut files = BTreeSet::new();
@@ -866,7 +877,9 @@ fn guest_fixtures_call_every_public_function() {
             // Through a module, a value or a class.
             let called = guest.contains(&format!(".{name}("))
                 || guest.contains(&format!(".{name}<"))
-                || (module.is_none() && guest.contains(&format!("{name}(")));
+                || (module.is_none() && guest.contains(&format!("{name}(")))
+                || module.is_some_and(|module| programs.contains(&format!("{module}.{name}("))
+                    || programs.contains(&format!("{module}.{name}<")));
             if !called {
                 uncalled.push(format!("{unit}.{name}"));
             }
