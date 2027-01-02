@@ -1,13 +1,13 @@
 # How to run one guest program per compiler. {compiler} and {runner} come from the command line.
 # witness: "exit" = main's value is the process exit status; "stdout" = it is the last line printed.
-# "either" = the exit status unless that is 0, and then the last line printed. A program of cranelift that
+# "either" = the exit status unless that is 0, and then the last line printed. A program of cranelift or llvm-nominal that
 # waits or asks the host exits with the value, and any other one prints it.
 backend	compile	run	witness
 java	{compiler} --check {src}	{compiler} {src}	exit
 rs	{compiler} {src} -o {out}	{runner} {out}	stdout
 llvm	{compiler} {src} {out}	{out}	exit
 rs-nominal	{compiler} {src} -o {out}	{runner} {out}	stdout
-llvm-nominal	{compiler} {src} {out}	{out}	stdout
+llvm-nominal	{compiler} {src} {out}	{out}	either
 cranelift	{compiler} {src} {out}	{out}	either
 net	{compiler} {src} {out}	{out}	exit
 graal	{compiler} --check {src}	{compiler} {src}	exit
