@@ -13,7 +13,8 @@ use std::path::PathBuf;
 const TABLE: &str = "contracts/virtual-members-v1/members.tsv";
 const HEADER: &str = "owner\tmember\tsignature\tkind\tbody\tnote";
 // Every public function in these units is the body of a listed member.
-const BODY_UNITS: [&str; 3] = [
+const BODY_UNITS: [&str; 4] = [
+    "stdlib/alloc/array_with.atto",
     "stdlib/alloc/callable.atto",
     "stdlib/alloc/option_with.atto",
     "stdlib/alloc/result_with.atto",

@@ -1561,6 +1561,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/array_with.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/option_with.atto",
       "layer": "alloc",
       "imports": [],

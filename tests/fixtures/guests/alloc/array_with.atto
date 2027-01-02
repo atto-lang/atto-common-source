@@ -1,0 +1,37 @@
+// Guest for stdlib/alloc/array_with.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+fnc twice(int n): int { return n * 2; }
+fnc is_big(int n): bool { return n > 2; }
+fnc never(int n): bool { return false; }
+fnc name_of(int n): String { return n == 1 ? "one" : "many"; }
+fnc size_of(String text): int { return text.length; }
+// The digits of the elements in order show the order of the calls.
+fnc append(int before, int n): int { return before * 10 + n; }
+fnc join(String before, int n): String { return before + "," + name_of(n); }
+
+pub fnc main(): int {
+  val Array<int> numbers = [1, 2, 3, 4];
+  val Array<int> none = new Array<int>();
+
+  val Array<int> doubled = array_with.map<int, int>(numbers, twice);
+  if doubled.size != 4 do return 2; fi
+  if doubled[0] != 2 || doubled[3] != 8 do return 3; fi
+  val Array<String> names = array_with.map<int, String>(numbers, name_of);
+  if names[0] != "one" || names[3] != "many" do return 4; fi
+  val Array<int> sizes = array_with.map<String, int>(names, size_of);
+  if sizes[0] != 3 || sizes[1] != 4 do return 5; fi
+  if array_with.map<int, int>(none, twice).size != 0 do return 6; fi
+
+  val Array<int> big = array_with.filter<int>(numbers, is_big);
+  if big.size != 2 do return 7; fi
+  if big[0] != 3 || big[1] != 4 do return 8; fi
+  if array_with.filter<int>(numbers, never).size != 0 do return 9; fi
+  if array_with.filter<int>(none, is_big).size != 0 do return 10; fi
+
+  if array_with.reduce<int, int>(numbers, 0, append) != 1234 do return 11; fi
+  if array_with.reduce<int, int>(none, 7, append) != 7 do return 12; fi
+  if array_with.reduce<int, String>(numbers, "", join) != ",one,many,many,many" do return 13; fi
+  // The array is only borrowed.
+  if numbers.size != 4 || numbers[3] != 4 do return 14; fi
+  return 42;
+}
