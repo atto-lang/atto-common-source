@@ -34,3 +34,18 @@ The primitive probes check unqualified declarations only. They give
 no evidence of numeric width, overflow behavior or ABI compatibility.
 A rejected mixed tuple index requires the constant-index control to pass.
 A generic rejection cannot prove a borrowing rule.
+
+## Integer width comparison
+
+Generate a separate directory with `python3 -B matrix.py "$widths" --widths`.
+Run the same five adapters above with that directory as their output, then
+run `python3 -B matrix.py "$widths" --widths --report`. Keep this directory
+separate from the collection fixtures.
+
+The 162 guests cover 18 unqualified spellings. They check both endpoints,
+the two adjacent invalid literals, a mutable sum, a function using the
+short and long names together, overflow, underflow and an intermediate
+overflow whose final mathematical result would fit. A negative result
+requires both endpoint controls and the mutable sum to succeed for that
+spelling. Generic traps, unrelated exceptions and rejected type names
+remain unverified. Exit status 42 is the success sentinel for positives.

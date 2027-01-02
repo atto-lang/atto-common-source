@@ -4,13 +4,36 @@ import hashlib
 import json
 from pathlib import Path
 from cases import cases
+from widths import width_cases
 
 BACKENDS = ("java", "net", "rs", "llvm", "cranelift")
 
 
-def classify(case, value, diagnostic):
+def classify(case, value, diagnostic, backend=None):
     if isinstance(case.expected, int):
         return "executed" if value == str(case.expected) else "failed"
+    signed64 = case.name.startswith(("width-int-", "width-int64-", "width-i64-"))
+    if case.expected == "range":
+        if signed64 and value == "reject" and (
+            (backend == "net" and diagnostic.startswith("Invalid i64 at offset ")) or
+            (backend == "java" and "integer literal overflows signed 64-bit:" in diagnostic)
+        ):
+            return "rejected"
+        if value == "reject" and any(code in diagnostic for code in (
+            "E_I32_RANGE:", "E_INTEGER_RANGE:", "E_LITERAL_RANGE:"
+        )):
+            return "rejected"
+        return "unverified" if value == "reject" else "failed"
+    if case.expected == "overflow":
+        # The browser compiler exports PANIC_OVERFLOW = 1 in src/wasm.rs.
+        if value == "error" and (
+            (backend == "rs" and diagnostic == "1") or
+            (backend == "java" and signed64 and diagnostic.endswith("GuestOrdinaryThrow: ORES_I64_OVERFLOW")) or
+            (backend == "net" and diagnostic == "OverflowException")
+        ):
+            return "checked"
+        # Native adapters report an undifferentiated trap as "bounds".
+        return "failed" if value.lstrip("-").isdigit() else "unverified"
     if case.expected == "bounds":
         if value == "bounds":
             return "checked"
@@ -39,9 +62,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--widths", action="store_true", help="use the separate integer width corpus")
     args = parser.parse_args()
     root = args.directory
-    programs = list(cases())
+    programs = list(width_cases() if args.widths else cases())
     if len({c.name for c in programs}) != len(programs):
         raise ValueError("duplicate case id")
     if len({c.source for c in programs}) != len(programs):
@@ -78,11 +102,16 @@ def main():
             row = results[case.name]["runs"].get(backend)
             if not row:
                 raise ValueError(f"missing {backend} result for {case.name}")
-            status = classify(case, row["actual"], row["diagnostic"])
+            status = classify(case, row["actual"], row["diagnostic"], backend)
             if case.name in ("resize-live", "immutable") and results["stored"]["runs"][backend]["actual"] != "25":
                 status = "unverified"
             if case.name == "tuple-mixed-dynamic" and results["tuple-mixed"]["runs"][backend]["actual"] != "42":
                 status = "unverified"
+            if args.widths and case.expected in ("range", "overflow") and status != "failed":
+                prefix = case.name.rsplit("-", 1)[0]
+                for control in ("min", "max", "sum"):
+                    if results[prefix + "-" + control]["runs"][backend]["actual"] != "42":
+                        status = "unverified"
             row["status"] = status
             counts[status] = counts.get(status, 0) + 1
             failed |= status in ("unverified", "failed")

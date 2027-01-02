@@ -1,6 +1,7 @@
 """Host controls for the report. These tests do not execute guest code."""
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -8,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from cases import cases
+from widths import width_cases
 from matrix import BACKENDS, classify, main
 
 
@@ -40,6 +42,39 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(classify(self.programs["resize-live"], "reject", "syntax error"), "unverified")
         self.assertEqual(classify(self.programs["bounds-empty"], "error", "compiler exception"), "failed")
         self.assertEqual(classify(self.programs["bounds-empty"], "reject", "unsupported"), "failed")
+
+    def test_width_controls(self):
+        self.root = self.root / "widths"
+        self.assertEqual(self.invoke("--widths"), 0)
+        programs = {case.name: case for case in width_cases()}
+        self.assertEqual(len(programs), 162)
+        self.assertIn("18446744073709551615", programs["width-uint-max"].source)
+        self.assertIn("-2147483649", programs["width-int32-below"].source)
+        rows = {key: "42" for key in programs}
+        rows["width-i32-max"] = "reject"
+        for name in ("int32", "i32"):
+            rows[f"width-{name}-overflow"] = "error\tOverflowException"
+            rows[f"width-{name}-above"] = "reject\tE_I32_RANGE: outside"
+        for backend in BACKENDS:
+            (self.root / (backend + ".revision")).write_text("test\n")
+            (self.root / (backend + ".tsv")).write_text(
+                "".join(f"{key}\t{value}\n" for key, value in rows.items()))
+        self.assertEqual(self.invoke("--widths", "--report"), 1)
+        results = json.loads((self.root / "report.json").read_text())["cases"]
+        for suffix, status in (("overflow", "checked"), ("above", "rejected")):
+            self.assertEqual(results["width-int32-" + suffix]["runs"]["net"]["status"], status)
+            self.assertEqual(results["width-i32-" + suffix]["runs"]["net"]["status"], "unverified")
+
+    def test_width_failures_require_specific_diagnostics(self):
+        programs = {case.name: case for case in width_cases()}
+        overflow = programs["width-int32-overflow"]
+        for result in ("bounds", "reject", "error"):
+            self.assertEqual(classify(overflow, result, "unknown"), "unverified")
+        self.assertEqual(classify(overflow, "1", ""), "failed")
+        self.assertEqual(classify(overflow, "error", "1", "rs"), "checked")
+        self.assertEqual(classify(overflow, "error", "1", "llvm"), "unverified")
+        self.assertEqual(classify(overflow, "error", "GuestOrdinaryThrow: ORES_I64_OVERFLOW", "java"), "unverified")
+        self.assertEqual(classify(programs["width-int32-above"], "reject", "unsupported"), "unverified")
 
     def test_missing_duplicate_and_unsupported(self):
         rows = [name + "\treject\tE_UNSUPPORTED\n" for name in self.programs]
