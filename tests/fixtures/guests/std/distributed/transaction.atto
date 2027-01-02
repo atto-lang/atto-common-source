@@ -1,0 +1,23 @@
+// Guest for stdlib/std/distributed/transaction.atto. main(): 42 is success, any other number
+// says which check failed. The runner has no actors, so every command gets the same answer.
+fnc unavailable(transaction.CommitResult result): bool {
+  return match result over
+    on Unavailable { reason } -> reason.length > 0,
+    on Committed -> false,
+    on Refused { refusals } -> refusals.size < 0,
+    on Conflict -> false,
+    on Fault { reason } -> false,
+    on OutcomeUnknown -> false
+  end;
+}
+pub susp fnc main(): int {
+  if transaction.item("") != "0:" do return 1; fi
+  if transaction.item("a:b") != "3:a:b" do return 2; fi
+  // Code points, not bytes.
+  if transaction.item("Zoë") != "3:Zoë" do return 3; fi
+  const sent = await transaction.submit("op-1", new transaction.ActorCommand("x"));
+  if !unavailable(sent) do return 4; fi
+  const committed = await transaction.commit("op-2", [new transaction.ActorCommand("x")]);
+  if !unavailable(committed) do return 5; fi
+  return 42;
+}
