@@ -8,7 +8,7 @@
 //   * a module's layer disagrees with contracts/library-layers-v1.json;
 //   * a lexically detectable feature is used but not declared (or declared
 //     but not used), so the tags cannot silently drift from the sources;
-//   * a backend set differs from the 14 atto-source.* compilers;
+//   * a backend set differs from the 15 reviewed compiler profiles;
 //   * an actor-free backend (mini) would ship an actor or hot-load module;
 //   * an actor-only feature is required outside the actor layer;
 //   * a shipped module imports a module the same backend does not ship;
@@ -20,8 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BACKENDS: [&str; 14] = [
-    "atto", "cranelift", "forge", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
+const BACKENDS: [&str; 15] = [
+    "atto", "c", "cranelift", "forge", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
     "rust", "wasm", "wasmtime",
 ];
 const FEATURES: [&str; 12] = [
@@ -305,7 +305,7 @@ fn ships(backend: &str, b: &Backend, m: &Module) -> bool {
     admits_layer(b, &m.layer)
         && (b.concurrency == "actors" || !ACTOR_DOMAINS.iter().any(|d| m.domains.contains(*d)))
         && m.requires.is_disjoint(&b.excludes)
-        && (backend != "mini" || (m.domains.len() == 1 && m.domains.contains("general")))
+        && (!matches!(backend, "mini" | "c") || (m.domains.len() == 1 && m.domains.contains("general")))
 }
 
 struct Contract {
@@ -498,7 +498,7 @@ fn backends_without_actors_ship_no_actor_domain() {
 }
 
 #[test]
-fn backends_are_exactly_the_compiler_repositories() {
+fn backends_match_reviewed_profile_inventory() {
     let c = load();
     let got: Vec<&str> = c.backends.keys().map(String::as_str).collect();
     assert_eq!(got, BACKENDS.to_vec());
@@ -663,6 +663,26 @@ fn mini_domain_exclusion_exhaustive() {
                 assert_eq!(ships("mini", b, &m), layer != "actor" && mask == 1 && features == 0);
             }
         }
+    }
+}
+
+#[test]
+fn c_profile_admits_qualified_policy_units_and_excludes_specialized_domains() {
+    let c = load();
+    assert_eq!(c.backends["c"].concurrency, "none");
+    let selected = ship_set(&c, "c");
+    for path in [
+        "stdlib/core/borrow_ranges.atto", "stdlib/core/byte_bounds.atto",
+        "stdlib/core/byte_budget.atto", "stdlib/core/size_math.atto", "stdlib/core/unicode.atto",
+        "stdlib/alloc/bounds.atto", "stdlib/alloc/dense_index.atto", "stdlib/alloc/layout_policy.atto",
+        "stdlib/alloc/policy/arena_lifecycle.atto", "stdlib/std/fs_api_policy.atto",
+        "stdlib/std/fs_io_policy.atto", "stdlib/std/fs_text_policy.atto", "stdlib/std/http_response_policy.atto",
+    ] {
+        assert!(selected.contains(path), "C excludes qualified {path}");
+    }
+    for path in selected {
+        assert_eq!(c.modules[&path].domains, BTreeSet::from(["general".to_string()]));
+        assert_ne!(c.modules[&path].layer, "actor");
     }
 }
 

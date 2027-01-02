@@ -1,21 +1,25 @@
 # Shared stdlib backend profiles v1
 
-Which shared `stdlib/` modules each `atto-source.*` compiler must ship.
+Which shared `stdlib/` modules the declared compiler profiles select. Additional compiler repositories need their own reviewed profile before inclusion.
 Not every compiler ships the same standard library. `atto-source.mini` is
 actor-free (tasks + `await` only, no hot code loading), and
-`atto-source.hdl` is pure freestanding core.
+`atto-source.hdl` is pure freestanding core. The C backend's initial
+shared-library distribution is a hosted policy-only profile with scalar C ABI
+units. The selection excludes the actor layer. Hosted wrappers can be
+source candidates, with provider admission governed by compiler execution
+and permission gates. Standalone C guest actor support is qualified separately.
 
 - `modules.tsv`: one row per `stdlib/**/*.atto` file, with its layer and
   the language features it requires, and explicit feature domains.
-- `backends.tsv`: one row per compiler, with its library mode (from
+- `backends.tsv`: one row per declared compiler profile, with its library mode (from
   atto-target-profiles `freestanding-target-modes-v1`), its concurrency
   model, and the features it declares unsupported.
 
 A backend ships a module when the module's layer is in the backend's
 library mode and none of the module's required features is excluded. The
 `actor` layer is the exception to the library-mode rule: it ships exactly to
-backends whose concurrency is `actors` (and that have a heap), so `mini` and
-`hdl` never receive `stdlib/actor/`.
+backends whose concurrency is `actors` (and that have a heap), so `mini`,
+`hdl` and `c` never receive `stdlib/actor/`.
 `tests/stdlib_profiles.rs` derives these ship sets and fails closed on:
 
 - a stdlib file missing from, or extra in, `modules.tsv`;
@@ -24,7 +28,7 @@ backends whose concurrency is `actors` (and that have a heap), so `mini` and
   covers classes, `mtd (mut self ...)` receivers, `extension mtd`, `throws`, imports,
   quantity declarations, refinement aliases, function parameters, and integer literals above
   2^53 (`int64_exact`, which matters for double-backed JS numbers);
-- a backend list that is not exactly the 14 compiler repositories;
+- a backend list that differs from the 15 reviewed profiles;
 - a backend without actors that does not exclude `actor_runtime` and
   `hot_code_loading`;
 - a module outside `stdlib/actor/` that requires `actor_runtime` or
@@ -59,8 +63,10 @@ Mini's profile never admits actor, distributed, scientific, scientific time-seri
 advanced-compute or hot-deployment domains. General-purpose numeric helpers,
 allocator accounting and ordinary networking are not those domains. Split mixed
 modules upstream instead of shadowing them locally. Newly catalogued modules
-must receive explicit reviewed domain classification. Existing full hosted
-profiles retain their prior module selection.
+must receive explicit reviewed domain classification. The C shared-library
+profile also selects solely general-domain units, excluding unsupported
+language features. Its shipping intent is broader than the initial thirteen
+execution-qualified policy sources. Existing full hosted profiles retain their prior module selection.
 
 This is a structural ship-set contract, not an implemented Mini import registry
 or guest permission gate. A build may omit unused effectful providers only

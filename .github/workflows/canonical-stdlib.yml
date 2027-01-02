@@ -101,6 +101,7 @@ jobs:
           cargo fmt --manifest-path "$T" --check
           cargo run --locked --manifest-path "$T" -- profile --backend mini --upstream . --revision HEAD > "$RUNNER_TEMP/mini-profile.json"
           cargo run --locked --manifest-path "$T" -- profile --backend llvm --upstream . --revision HEAD > "$RUNNER_TEMP/llvm-profile.json"
+          cargo run --locked --manifest-path "$T" -- profile --backend c --upstream . --revision HEAD > "$RUNNER_TEMP/c-profile.json"
       - name: Guest runner and guest coverage (host-only, runs no compiler)
         run: |
           set -euo pipefail
