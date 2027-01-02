@@ -333,3 +333,19 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
         "import fnc used from std.plain;\nimport class Box from std.plain;\n\nused(1) hidden() Box\n"
     );
 }
+
+#[test]
+fn a_unit_that_calls_the_host_always_comes_from_the_compiler() {
+    let unit = "define pub module std_env as\n  pub fnc has(String name): bool { return env.has(name); }\nend\n";
+    let tree = Tree::new(&[
+        ("stdlib/std/env.atto", unit),
+        ("stdlib/std/other.atto", unit),
+        (&guest("env"), "std_env.has(name)\n"),
+    ]);
+    let path = tree.0.join(guest("env"));
+    let main = |unit: &str, library| compose(&tree.0, unit, &path, library).unwrap().main;
+    let imported = "import module std_env from std.env;\n\nstd_env.has(name)\n";
+    assert_eq!(main("std/env", Library::Staged), imported);
+    assert_eq!(main("std/env", Library::BuiltIn), imported);
+    assert!(main("std/other", Library::Staged).starts_with("define pub module std_env as\n"));
+}

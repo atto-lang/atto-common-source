@@ -298,6 +298,10 @@ pub enum Library {
     BuiltIn,
 }
 
+/// Units that call operations of the host. A compiler allows those calls only in its own
+/// copy of the file, so a program always imports these units from the compiler.
+const HOST_UNITS: [&str; 2] = ["std/env", "std/fs"];
+
 /// Builds the program for one unit: its source, its guest, and its imports.
 pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
     let source = read(&unit_path(root, unit))?;
@@ -318,7 +322,7 @@ pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Resul
     }
     let mut parts = vec![source.as_bytes()];
     parts.extend(originals.values().map(|text| text.as_bytes()));
-    if library == Library::BuiltIn {
+    if library == Library::BuiltIn || HOST_UNITS.contains(&unit) {
         return Ok(Program {
             source: digest(&parts),
             guest: digest(&[guest.as_bytes()]),
