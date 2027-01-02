@@ -1,0 +1,61 @@
+// Guest for stdlib/alloc/data_pool.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc refuses_partition(String tenant, int lane): bool {
+  try {
+    return data_pool.partition("pgwire", "east", "svc", tenant, "tls-1", "db:default", lane).lane < 1;
+  } catch (e) {
+    return true;
+  }
+}
+
+pub fnc refuses_retry(int attempts, int base, int top): bool {
+  try {
+    return data_pool.retry_policy(attempts, base, top).max_attempts < 1;
+  } catch (e) {
+    return true;
+  }
+}
+
+pub fnc main(): int {
+  val data_pool.DriverCapabilities full = data_pool.driver_capabilities(true, true, true, false, false, true);
+  if !full.can_serve(1, true) || !full.can_serve(1, false) do return 2; fi
+  if full.can_serve(2, true) || !full.can_serve(2, false) do return 3; fi
+  if full.can_serve(3, false) || full.can_serve(4, false) do return 4; fi
+  if !full.can_serve(5, false) || full.can_serve(5, true) do return 5; fi
+  if full.can_serve(0, false) || full.can_serve(6, false) do return 6; fi
+  if !full.can_share_connection(1) || full.can_share_connection(2) do return 7; fi
+  if !full.topology_routing do return 8; fi
+  val data_pool.DriverCapabilities plain = data_pool.driver_capabilities(false, false, false, true, true, false);
+  if plain.can_serve(1, true) || !plain.can_serve(1, false) || plain.can_serve(2, false) do return 9; fi
+  if !plain.can_serve(3, false) || !plain.can_serve(4, false) || plain.can_share_connection(1) do return 10; fi
+
+  val data_pool.PoolPartition one = data_pool.partition("pgwire", "east", "svc", "tenant-1", "tls-1", "db:default", 1);
+  val data_pool.PoolPartition same = data_pool.partition("pgwire", "east", "svc", "tenant-1", "tls-1", "db:default", 1);
+  val data_pool.PoolPartition tenant = data_pool.partition("pgwire", "east", "svc", "tenant-2", "tls-1", "db:default", 1);
+  val data_pool.PoolPartition lane = data_pool.partition("pgwire", "east", "svc", "tenant-1", "tls-1", "db:default", 2);
+  if !one.same_as(same) || !same.same_as(one) do return 20; fi
+  if one.same_as(tenant) || one.same_as(lane) do return 21; fi
+  if one.customer_scope_id != "tenant-1" || lane.lane != 2 do return 22; fi
+  if !refuses_partition("", 1) || !refuses_partition("t", 0) || !refuses_partition("t", 6) do return 23; fi
+  if refuses_partition("t", 1) || refuses_partition("t", 5) do return 24; fi
+
+  val data_pool.RetryPolicy retry = data_pool.retry_policy(4, 5, 20);
+  if !retry.may_retry(1, true, true) || !retry.may_retry(3, true, true) do return 30; fi
+  if retry.may_retry(1, false, true) || retry.may_retry(1, true, false) do return 31; fi
+  if retry.may_retry(4, true, true) || retry.may_retry(0, true, true) do return 32; fi
+  if retry.backoff_ms(1) != 5 || retry.backoff_ms(2) != 10 || retry.backoff_ms(3) != 20 do return 33; fi
+  if retry.backoff_ms(4) != -1 || retry.backoff_ms(0) != -1 do return 34; fi
+  val data_pool.RetryPolicy long = data_pool.retry_policy(16, 60000, 120000);
+  if long.backoff_ms(1) != 60000 || long.backoff_ms(2) != 120000 || long.backoff_ms(15) != 120000 do return 35; fi
+  val data_pool.RetryPolicy odd = data_pool.retry_policy(5, 3, 10);
+  if odd.backoff_ms(2) != 6 || odd.backoff_ms(3) != 10 do return 36; fi
+  if !refuses_retry(0, 5, 20) || !refuses_retry(17, 5, 20) || !refuses_retry(4, 0, 20) do return 37; fi
+  if !refuses_retry(4, 21, 20) || !refuses_retry(4, 5, 120001) || refuses_retry(1, 1, 1) do return 38; fi
+
+  if data_pool.part_for(7, 3) != 1 || data_pool.part_for(0, 512) != 0 do return 40; fi
+  if data_pool.part_for(-1, 3) != -1 || data_pool.part_for(1, 0) != -1 do return 41; fi
+  if data_pool.part_for(1, 513) != -1 do return 43; fi
+  if !data_pool.valid_lane(1) || !data_pool.valid_lane(5) || data_pool.valid_lane(0) || data_pool.valid_lane(6) do return 44; fi
+  return 42;
+}

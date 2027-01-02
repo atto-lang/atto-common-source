@@ -1619,7 +1619,25 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/data_pool.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/db_pool.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/replay_stream.atto",
       "layer": "alloc",
       "imports": [],
       "capabilities": [
