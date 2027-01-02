@@ -1452,7 +1452,6 @@
       "layer": "std",
       "imports": [
         "stdlib/alloc/string_builder.atto",
-        "stdlib/core/io.atto",
         "stdlib/std/buffer.atto"
       ],
       "capabilities": [

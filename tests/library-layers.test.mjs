@@ -363,3 +363,40 @@ test('hosted scheduler support cannot admit actor operations into std',()=>{
     assert.deepEqual(inspectAtto(source,'actor'),[]);
   }
 });
+
+function auditBindings(source, file) {
+  const tokens = lexAtto(source);
+  const globals = /^(?:u?int(?:8|16|32|64)?|[iu](?:8|16|32|64)|bool|boolean|string|char|float|double)$/;
+  const names = new Set();
+  const word = (i, name) => tokens[i]?.kind === 'word' && tokens[i].value === name;
+  for (let i = 0; i < tokens.length; i++) {
+    if (!word(i, 'import') || !word(i + 1, 'module')) continue;
+    const unit = tokens[i + 2].value;
+    const binding = word(i + 3, 'as') ? tokens[i + 4].value : unit;
+    assert.ok(!globals.test(unit) && !globals.test(binding), file+' imports a primitive '+binding);
+    assert.ok(!names.has(binding), file+' duplicates '+binding);
+    names.add(binding);
+    const used = tokens.some((token, j) => j > i && word(j, binding)
+      && tokens[j - 1]?.value !== '.' && tokens[j + 1]?.kind === 'punct'
+      && tokens[j + 1].value === '.' && tokens[j + 2]?.kind === 'word');
+    assert.ok(used, file+' has no qualified use of '+binding);
+  }
+}
+
+test('core, alloc and std imports have distinct, used module bindings', () => {
+  const {files} = readLibraryTree(new URL('..', import.meta.url).pathname);
+  for (const [file, source] of Object.entries(files)) {
+    if (/^stdlib\/(core|alloc|std)\//.test(file)) auditBindings(source, file);
+  }
+});
+
+test('comments, strings, shadowed primitives and duplicate imports do not satisfy the audit', () => {
+  const imp = 'import module io from "atto.core/io"; ';
+  assert.throws(() => auditBindings(imp+'// io.read()\n"io.read()";', 'sample'), /no qualified use/);
+  assert.throws(() => auditBindings(imp+imp+'io.read();', 'sample'), /duplicates/);
+  for (const name of ['string', 'int', 'int32', 'uint64']) {
+    assert.throws(() => auditBindings('import module '+name+' from "atto.core/'+name+'";', 'sample'),
+      /imports a primitive/);
+  }
+  auditBindings('import module io as core_io from "atto.core/io"; core_io.read();', 'sample');
+});

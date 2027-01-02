@@ -1,0 +1,36 @@
+# Collection window conformance
+
+Generate once into a fresh directory. Each adapter receives the same guest
+files. Run from this directory with Python 3.10+, Bash, Node, rustc, a JDK
+supporting release 22, and .NET 10.
+
+Build each checkout first. Use Maven test-compile for Java, a Release build
+of verification/Ores.Net.Tests for .NET, and Cargo debug builds for attoc,
+orescranelift and nominal-compiler/atto-llvm. Set JAVA_DEPS to the absolute
+classpath from Maven dependency:build-classpath. Keep builds unchanged
+until the runners finish.
+
+```sh
+out=$(mktemp -d)
+python3 -B matrix.py "$out"
+for backend in java net rs cranelift llvm
+do
+    bash run.sh "$backend" "$CHECKOUTS/atto-source.$backend" "$out"
+done
+python3 -B matrix.py "$out" --report
+```
+
+The last command writes report.json and exits nonzero for failed or
+unverified cases. A missing observation, duplicate ID or changed guest
+invalidates the report. Revisions identify the checkout and any tracked
+diff at launch. They cannot verify that a prebuilt binary is current.
+
+Java runs the linked program on the JVM. .NET emits a library and calls
+it on the CLR. Rust emits Wasm for Node. The native runners use the
+compiler's own object linker and execution helper. A native checked
+failure identifies a guest trap without distinguishing its cause.
+Static bounds rejections are recorded separately from runtime failures.
+The primitive probes check unqualified declarations only. They give
+no evidence of numeric width, overflow behavior or ABI compatibility.
+A rejected mixed tuple index requires the constant-index control to pass.
+A generic rejection cannot prove a borrowing rule.
