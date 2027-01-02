@@ -961,6 +961,16 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/http.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "os.net"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/http_response_policy.atto",
       "layer": "std",
       "imports": [],
