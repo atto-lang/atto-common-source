@@ -82,6 +82,30 @@ fnc damaged(int index, int value): bool {
   return zorde.decode_frame(wire).is_err();
 }
 
+// Takes at most three bytes a call, and knows nothing about frames.
+define class Slow implements io.Writer as
+  pub let mut int total = 0;
+  pub let mut int calls = 0;
+
+  pub write(mut self)(io.ByteSource source, int offset, int count): Result<int, int> {
+    let int part = count;
+    if part > 3 do set part <- 3; fi
+    for (let int i = 0; i < part; set i <- i + 1) do
+      self.total = self.total * 256 + source.byte_at(offset + i);
+    done
+    self.calls = self.calls + 1;
+    return Ok(part);
+  }
+end
+
+// The bytes as one number, sent through the shared writer helper.
+fnc sent(io.ByteSource source): int {
+  let mut Slow out = new Slow();
+  if io.write_available(borrow! out, source, 0, source.byte_len()).unwrap_or(-1) != source.byte_len() do return -1; fi
+  if out.calls != Integer.div_trunc(source.byte_len() + 2, 3) do return -2; fi
+  return out.total;
+}
+
 pub fnc main(): int {
   if !writer_refused(0) || !writer_refused(1048577) || writer_refused(1) || !reader_refused(list(0, 1, 256, 0)) || !reader_refused(list(0, -1, 2, 0)) || reader_refused(list(0, 1, 255, 0)) do return 2; fi
   if zorde.checked_writer(0).is_ok() || zorde.checked_writer(5).is_err() || zorde.checked_reader(list(0, 1, 256, 0)).is_ok() || zorde.checked_reader(empty()).is_err() do return 3; fi
@@ -90,6 +114,8 @@ pub fnc main(): int {
   if out.write_varuint(-1) || out.write_varuint(2147483648) || out.write_byte(256) || out.write_byte(-1) || out.size() != 0 || !out.write_varuint(300) || out.size() != 2 do return 5; fi
   // A write that does not fit changes nothing.
   if out.write_varuint(16384) || out.write_bytes(list(1, 2, 3, 4)) || out.write_length_delimited(list(1, 2, 3, 4)) || out.size() != 2 || !out.write_byte(9) || !out.write_length_delimited(empty()) || out.write_byte(1) || out.size() != 4 do return 6; fi
+  // 172, 2, 9, 0
+  if sent(out) != 2885814528 || out.byte_at(4) != -1 || out.byte_at(-1) != -1 do return 19; fi
   let Array<int> bytes = out.finish();
   if bytes.get(0) != 172 || bytes.get(1) != 2 || bytes.get(2) != 9 || bytes.get(3) != 0 do return 7; fi
   // Longer than needed, cut short, and too large.
@@ -105,6 +131,7 @@ pub fnc main(): int {
   if wire.size != 13 || wire.get(0) != 90 || wire.get(1) != 79 || wire.get(2) != 82 || wire.get(3) != 68 || wire.get(4) != 1 || wire.get(5) != 172 || wire.get(6) != 2 || wire.get(7) != 2 || wire.get(8) != 4 || wire.get(12) != 255 do return 12; fi
   let zorde.Frame parsed = zorde.decode_frame(frame()).unwrap();
   if parsed.schema() != 300 || parsed.version() != 2 || parsed.length() != 4 || parsed.bytes().get(3) != 255 do return 13; fi
+  if sent(parsed) != 16909311 || parsed.byte_at(4) != -1 || parsed.byte_at(-1) != -1 do return 20; fi
   if !damaged(0, 91) || !damaged(4, 2) || !damaged(7, 0) || !damaged(8, 3) || !damaged(8, 5) || !damaged(12, 256) || damaged(12, 0) do return 14; fi
   if zorde.decode_frame_for(300, 2, frame()).is_err() || zorde.decode_frame_for(301, 2, frame()).is_ok() || zorde.decode_frame_for(300, 3, frame()).is_ok() || zorde.decode_frame_for(0, 2, frame()).is_ok() || zorde.decode_frame(list(90, 79, 82, 68)).is_ok() do return 15; fi
   if zorde.encode_frame(0, 1, empty()).is_ok() || zorde.encode_frame(1, 0, empty()).is_ok() || zorde.encode_frame(2147483648, 1, empty()).is_ok() || zorde.encode_frame(1, 1, list(1, 2, 3, 256)).is_ok() || size(zorde.encode_frame(1, 1, empty())) != 8 do return 16; fi
