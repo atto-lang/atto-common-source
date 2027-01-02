@@ -45,9 +45,9 @@ compiler's share (`compare_base`, §6). The largest parts that are still local:
 
 | What | Where | What it needs |
 | --- | --- | --- |
-| `telemetry` (the rest) | Java, Graal, .NET | the rules are shared; the span classes and the header check are still local, and each differs |
+| `telemetry` (the rest) | Java, Graal, .NET | the rules are in `core/policy/telemetry`, and finished spans, the trace header and the OTLP JSON in `alloc/spans` and `std/otlp`; move the users of the local copies, then delete those. Java keeps its `span` object, which its compiler knows |
 | `testing`, `actor_event_sourcing`, `log`, `compute`, `tensor`, `actor_persistence` | Java, Graal | review, then move the portable part; `std/log` and `std/log_buffer` already replace most of `log` |
-| `path` | .NET | review against the shared `std/path` units |
+| `path` | .NET | the same functions are in `alloc/path_lexical`, and no program can import the local file; move its source checks, then delete it |
 | `slice`, `collections`, `arena`, `cell` | LLVM | its copies have other function names, and tests use them |
 | `quic`, `websocket`, `compute`, `aligned` | Rust | review against the shared files |
 | `sharded_counter` | Cranelift | review, then move it here |
