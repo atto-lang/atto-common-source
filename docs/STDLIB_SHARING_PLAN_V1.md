@@ -56,7 +56,7 @@ compiler's share (`compare_base`, §6). The largest parts that are still local:
 ### A pinned file is not always a usable file
 
 The share says where a file comes from. It does not say that the compiler can run it.
-For that, every file has a small guest program, and nine whole programs import several
+For that, every file but one has a small guest program, and nine whole programs import several
 files at once. `atto-guests table` prints the recorded results for each file. On
 2027-01-01, out of 191:
 
