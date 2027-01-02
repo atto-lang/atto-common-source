@@ -15,7 +15,7 @@ alloc/bitset	pass		e03714d2d0dcc35b	ebfc866483ff90c8
 alloc/bounds	pass		ce7c526c96187170	85b75c556c38a1d1
 alloc/box	pass		a6445627d6e5deb4	5f999c6c88a2717c
 alloc/byte_array	pass		6bf6c5597f8f94b9	1b34f323f0622c0e
-alloc/byte_region	pass		f25c8741961f55fd	985d4672e1b3b6b2
+alloc/byte_region	pass		961a68de79fd07ec	985d4672e1b3b6b2
 alloc/callable	pass		19b1816d97b431ce	b448f6eeb1cb9c92
 alloc/contracts	pass		ca1959dab7ef95d5	9cda7811180c1759
 alloc/dag_plan	pass		c3843dea1aefc776	f772d2b8948d8c0b
@@ -50,7 +50,7 @@ alloc/slab	pass		2eb7e098a191b254	6ba25215812035f2
 alloc/small_ascii_builder	pass		97a74edcca35059b	e19e70d982e01712
 alloc/stats	pass		ed6e43c08225411b	07d6c184a04be571
 alloc/string	pass		c97976053f6393dc	9d8dfa106fbce942
-alloc/string_builder	pass		fac56b86daa1e6fb	efb3732a90b621ec
+alloc/string_builder	pass		147e61594c0f94a2	efb3732a90b621ec
 alloc/string_methods	pass		a2abe20b297a29c3	a2df2a87719266dc
 alloc/task	pass		4edfc9d313a5a953	6bb52d6f9dd309fd
 alloc/text	pass		c4c3213d1a5550be	9bd9a0d17663eb36
