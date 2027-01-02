@@ -1,0 +1,22 @@
+fnc later(int ms, int value): Future<int> { return task { await sleep(ms); return value; }; }
+
+fnc failing(): Future<int> { return task { await sleep(1); throw! new Error("no luck"); }; }
+
+fnc cancelled(): Future<int> {
+  val Future<int> waiting = later(60000, 1);
+  waiting.cancel();
+  return waiting;
+}
+
+pub susp fnc main(): int {
+  // A failure and a cancelled task become values. Only the wait itself can fail.
+  if (await Future.settle(cancelled())) != Err(#cancelled); do return 2; fi
+  match await Future.settle(failing()) over
+    on Ok(value) -> { return 3; }
+    on Err(failure) -> { if failure.message != "no luck"; do return 4; fi }
+  end
+  match await Future.settle(later(1, 42)) over
+    on Ok(value) -> { return value; }
+    on Err(failure) -> { return 5; }
+  end
+}

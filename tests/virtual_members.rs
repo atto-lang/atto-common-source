@@ -14,11 +14,12 @@ const TABLE: &str = "contracts/virtual-members-v1/members.tsv";
 const PROGRAMS: &str = "contracts/virtual-members-v1/programs";
 const HEADER: &str = "owner\tmember\tsignature\tkind\tbody\tnote";
 // Every public function in these units is the body of a listed member.
-const BODY_UNITS: [&str; 4] = [
+const BODY_UNITS: [&str; 5] = [
     "stdlib/alloc/array_with.atto",
     "stdlib/alloc/callable.atto",
     "stdlib/alloc/option_with.atto",
     "stdlib/alloc/result_with.atto",
+    "stdlib/std/future_with.atto",
 ];
 
 fn read(path: &str) -> String {

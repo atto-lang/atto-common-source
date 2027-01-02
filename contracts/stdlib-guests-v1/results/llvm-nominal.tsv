@@ -1,6 +1,7 @@
-# compiler revision: 973507b844d20f895ae8e56241ce9fe40a5da598
+# compiler revision: afd1e574f4005f174d4bd7ff18485dfa0d549a8d
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
+actor/actor_result_policy	pass		930a7a3f411ba339	d495a67cf23a31a9
 actor/code_lease	pass		a7ed3a19f552dd4a	f8e0b4407e80f659
 actor/deployment	pass		c91c664c3e7bdf77	46170696d6c3bc32
 actor/perf_ids	pass		1a13765868717adb	3da112ebf461b275
@@ -14,8 +15,8 @@ alloc/bitset	pass		e03714d2d0dcc35b	ebfc866483ff90c8
 alloc/bounds	pass		ce7c526c96187170	85b75c556c38a1d1
 alloc/box	pass		a6445627d6e5deb4	5f999c6c88a2717c
 alloc/byte_array	pass		6bf6c5597f8f94b9	1b34f323f0622c0e
-alloc/byte_region	pass		f25c8741961f55fd	985d4672e1b3b6b2
-alloc/callable	rejected	E_NOMINAL_SOURCE: E_CAPTURE: a function value can keep only int, double and bool values that never change, and inner is not one; for a let binding, copy it to a	19b1816d97b431ce	b448f6eeb1cb9c92
+alloc/byte_region	pass		961a68de79fd07ec	985d4672e1b3b6b2
+alloc/callable	pass		19b1816d97b431ce	b448f6eeb1cb9c92
 alloc/contracts	pass		ca1959dab7ef95d5	9cda7811180c1759
 alloc/dag_plan	pass		c3843dea1aefc776	f772d2b8948d8c0b
 alloc/data_pool	pass		b1f1c6c92904e326	4f9fdc3606e03f0c
@@ -27,6 +28,7 @@ alloc/drop	pass		aca493b502a1b26f	a64b85317a31575e
 alloc/heap	pass		60f5eac0ffd4e12b	12ecfbca285ff7d0
 alloc/incremental/zset_int	pass		9eb1d14c8542c495	3ed2eeff1dc35379
 alloc/io_copy	pass		27ebe3960878b83c	f82d1a447a33d256
+alloc/layout_advice	pass		7aaa67dd324d5cf5	c987f1c14af1c316
 alloc/layout_policy	pass		d69e0af626a69a2f	65d6fe74f84dcef0
 alloc/linked_list	pass		090f8cd5ee7a8207	bb42d8c9964eec2f
 alloc/map	pass		378167c748620771	8b1eadea17d83b36
@@ -48,9 +50,10 @@ alloc/slab	pass		2eb7e098a191b254	6ba25215812035f2
 alloc/small_ascii_builder	pass		97a74edcca35059b	e19e70d982e01712
 alloc/stats	pass		ed6e43c08225411b	07d6c184a04be571
 alloc/string	pass		c97976053f6393dc	9d8dfa106fbce942
-alloc/string_builder	pass		fac56b86daa1e6fb	efb3732a90b621ec
-alloc/string_methods	rejected	E_NOMINAL_SOURCE: expected routine, found extension (token 1)	a2abe20b297a29c3	a2df2a87719266dc
+alloc/string_builder	pass		147e61594c0f94a2	efb3732a90b621ec
+alloc/string_methods	pass		a2abe20b297a29c3	a2df2a87719266dc
 alloc/task	pass		4edfc9d313a5a953	6bb52d6f9dd309fd
+alloc/text	pass		c4c3213d1a5550be	9bd9a0d17663eb36
 alloc/text_convert	pass		584d2891e12d4cc6	54bd0888523dbffc
 alloc/text_fmt	pass		18fa78c0f6cb0a90	f32aa76af764d16f
 alloc/vec	pass		952292521875da97	66c806ba9ed7abb7
@@ -78,7 +81,7 @@ core/counter_math	pass		d8de09f20c87134f	3331edde838ae9fb
 core/dag	pass		4ab63cfceb7d90ed	715759569dd6ef46
 core/deploy_receipt	pass		83306aea7aad14a6	5d629677dcc48ee7
 core/deploy_route	pass		f700a86491a369c9	2702e8438590480e
-core/deploy_upgrade	pass		a8215279519828ce	898c1be35b0e4890
+core/deploy_upgrade	pass		db85eed758e5cdea	8647f35e49c8a7d6
 core/distributed/delivery	pass		04488dc96a6b9849	ed1d523a0731aac3
 core/error	pass		79d758025e034387	528040a70a246ad5
 core/fmt	pass		125d2189af289d92	864eb6715b07acf7
@@ -91,7 +94,7 @@ core/incremental/preflight	pass		ea4ecb29fc5d0086	75589f4b603c9c95
 core/incremental/single_key_transaction	pass		39aaca4b278fecda	bd1d92d63cddc0f6
 core/incremental_scalar	pass		2a1259726abc7300	6c224f6a83b76f05
 core/index_bounds	pass		78cb50ae2bb52e34	7ac296aa829d535f
-core/int_methods	rejected	E_NOMINAL_SOURCE: expected routine, found extension (token 1)	29f1ad87effd894d	d46445af712307ef
+core/int_methods	pass		29f1ad87effd894d	d46445af712307ef
 core/integer	pass		60e0235e2bad9da6	943f6546b7218638
 core/io	pass		4bac57efd16e3911	84b09fab93fa3876
 core/iter	pass		dc8215dcb08f404e	7c1af4f13c9c7e20
@@ -106,9 +109,14 @@ core/option	pass		cc43bdf19dfaa6f2	0aaae615486c6451
 core/ordering	pass		612fd8fe9c5edad0	38fe58df22a2b565
 core/perf_ids	pass		059e0fdd2c874f44	dbd914f55c74e444
 core/perf_policy	pass		3f8d00127716a91f	b976285cdb4ffa8f
+core/policy/admission_deadline_policy	pass		ec0f30fb5e5806aa	21e704d51c00bca8
 core/policy/arena_limits	pass		476fac938c9e59d4	d7deba6c440a245a
+core/policy/cpu_budget_policy	pass		dfeef6a07aaca86a	d0cb6098d52537c6
+core/policy/http_response_phase_policy	pass		ec6df2d93705b15e	cc580eff4dfbfcbf
 core/policy/mem	pass		20d7795a59457437	ba15c80d88240f34
+core/policy/region_policy	pass		93d02d0f96e00817	57f8140e1eb656c9
 core/policy/sync	pass		9481d47e71dd8bf0	b6ff47bcaee0a1b8
+core/policy/task_parallel_policy	pass		2d9690888c88b3d7	4c10bbd4decc28c3
 core/policy/telemetry	pass		05d455c0d639e251	072f7117525b907b
 core/process_policy	pass		d7aae6bdfae9d4f2	3e09596b97ea48ba
 core/property	pass		c675f7bfea20d0d2	4f21023c5f22869b
@@ -127,6 +135,7 @@ core/slice_edit	pass		e1e68f31acc52005	2a35984be1f9dc73
 core/stream_watermarks	pass		3c99393f2977fb08	401d8d1d1767db01
 core/strided_ranges	pass		b3a5a2b6f9062fb5	1bd887b18c0446ec
 core/string_growth	pass		51a9d5768a2ef116	bf850ff692ef9bbb
+core/tensor	pass		8ee0f45b65ec85f6	a22529bc21dd9940
 core/time_index_aligned_layout	pass		f76cfa671cd35613	4fff283806a37678
 core/time_index_fenwick_update	pass		fb371c4f461e0566	52cbb80f33fe5284
 core/time_index_partition	pass		3719ebfa8a91bd52	6d4c3ea2ccdfe091
@@ -146,29 +155,70 @@ core/utf8_width_v1	pass		f4f054c5d63628c7	4332cfed900702c6
 core/websocket	pass		41ffd2af62befdfe	3ff66bb5627594cd
 core/zorde	pass		b5321401a10fdb19	de6f0187a2717cd8
 core/zset_weights	pass		cf977fbbe7f25413	c178fa1afc6a1ddc
-programs/collections_match_a_simple_model	pass		1f17a309a0364aa3	af5570f5a1810b7a
-programs/guide_collections	pass		c42da43cbb510fdc	af5570f5a1810b7a
+members/array_filter	pass		0b5edeadb6c17f13	af5570f5a1810b7a
+members/array_map	pass		35de497da845bca4	af5570f5a1810b7a
+members/array_reduce	pass		4b0453c1a52a421b	af5570f5a1810b7a
+members/arrays_of_objects	pass		8805048386bb3952	af5570f5a1810b7a
+members/function_and_then	pass		48162364c541714e	af5570f5a1810b7a
+members/function_compose	pass		583606c7608e440a	af5570f5a1810b7a
+members/functions_of_every_kind	pass		971e2b947a854920	af5570f5a1810b7a
+members/nested_options_are_copied	pass		4793378938c42fb9	af5570f5a1810b7a
+members/option_and_then	pass		adccb2ae9b3dda3f	af5570f5a1810b7a
+members/option_chain	pass		9e7c1527f2e93ac7	af5570f5a1810b7a
+members/option_flatten	pass		c8043d69384b8538	af5570f5a1810b7a
+members/option_map	pass		999f67ea85487ded	af5570f5a1810b7a
+members/option_ok_or	pass		6eed8cc90c696bdd	af5570f5a1810b7a
+members/option_ok_or_else	pass		9fad0c13cb1fbcf9	af5570f5a1810b7a
+members/option_or_else	pass		2171ea388f2505f0	af5570f5a1810b7a
+members/option_transpose	pass		a63f9b193f048d80	af5570f5a1810b7a
+members/option_unwrap_or	pass		71edd923b040b3f0	af5570f5a1810b7a
+members/option_unwrap_or_else	pass		66036e8be2f04914	af5570f5a1810b7a
+members/options_are_copied	pass		5d89a99d39e0bd7d	af5570f5a1810b7a
+members/options_of_objects	pass		481723e71fa46783	af5570f5a1810b7a
+members/own_member_wins	pass		0cb6d26a3552b5ac	af5570f5a1810b7a
+members/refused/compose_two_functions	pass		0ac776a06b6a7892	af5570f5a1810b7a
+members/refused/compose_without_call	pass		2c7ba4e82d2a9c06	af5570f5a1810b7a
+members/refused/compose_without_parentheses	pass		7ea11d99c45a766f	af5570f5a1810b7a
+members/refused/function_used_after	pass		61e1aa53bcf01343	af5570f5a1810b7a
+members/refused/option_used_after_and_then	pass		f1fbf786e4c92922	af5570f5a1810b7a
+members/refused/option_used_after_map	pass		4cc0171ff923faa9	af5570f5a1810b7a
+members/refused/option_used_after_unwrap_or	pass		fb31a5750893543d	af5570f5a1810b7a
+members/result_and_then	pass		22322b5c408071d1	af5570f5a1810b7a
+members/result_flatten	pass		74b08d232dd2d84e	af5570f5a1810b7a
+members/result_map	pass		b18001d064a9d1ed	af5570f5a1810b7a
+members/result_map_err	pass		de836677b66c9d34	af5570f5a1810b7a
+members/result_ok	pass		d78d66b580b86107	af5570f5a1810b7a
+members/result_or_else	pass		ba814a8bde456c9b	af5570f5a1810b7a
+members/result_transpose	pass		d0000c899b825332	af5570f5a1810b7a
+members/result_unwrap_or	pass		b120a328b0401032	af5570f5a1810b7a
+members/result_unwrap_or_else	pass		a4f73f2e00a10840	af5570f5a1810b7a
+programs/collections_match_a_simple_model	pass		f020167d46471822	af5570f5a1810b7a
+programs/guide_collections	pass		6e04778f4df83955	af5570f5a1810b7a
 programs/guide_money	pass		5b33746f82124578	af5570f5a1810b7a
+programs/guide_options	pass		ec35bd872d4c143e	af5570f5a1810b7a
 programs/guide_random_checks	pass		8c068a849d9cf8af	af5570f5a1810b7a
 programs/guide_sorting	pass		6636fbb8f31901ab	af5570f5a1810b7a
-programs/guide_text	pass		fdadb037686b8ba2	af5570f5a1810b7a
+programs/guide_text	pass		bf255db8003f4501	af5570f5a1810b7a
 programs/guide_time	pass		5306c43d715dbd28	af5570f5a1810b7a
+programs/guide_waiting_sources	pass		2025ec7fa81e6e35	af5570f5a1810b7a
 programs/numbers_keep_their_laws	pass		f3420606971aecc6	af5570f5a1810b7a
 programs/sets_and_slices_match_a_simple_model	pass		f5bda5ae3e389f8d	af5570f5a1810b7a
 std/assert	pass		897f38ce6d7c10ed	7ae871b15a5e3c33
-std/buffer	pass		1ce043de1c79db35	3feb8fadae9d8e82
+std/async_io	pass		04b91d8bb74a5476	a5712edd9ab1deef
+std/buffer	pass		08237e12f929a8b0	3feb8fadae9d8e82
 std/collections	pass		4095952cd5b8d22f	9c972be9a4d5c477
 std/compute	pass		f1f4c6f4701f8d42	305cc7e1292d9655
 std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
 std/crypto_envelope	pass		b0d3e72dc25941c0	59a2d8f662c66a23
-std/distributed/transaction	rejected	E_NOMINAL_SOURCE: unbound name host_actors in callable call	7d8a58853767afe5	02e7dbd4f2a82e24
-std/env	rejected	E_NOMINAL_SOURCE: unbound name env in callable get	3511a7266cc6b713	4091b904f93af342
-std/fs	rejected	E_NOMINAL_SOURCE: unknown imported provider operation in callable refused_read	6b2722a13fa89949	822da7e15f5472af
+std/distributed/transaction	rejected	E_NOMINAL_SOURCE: E_HOST_OPERATION: only atto.std/distributed/transaction can call host_actors.call, so import that file in callable call	7d8a58853767afe5	02e7dbd4f2a82e24
+std/env	pass		3511a7266cc6b713	4091b904f93af342
+std/fs	pass		6b2722a13fa89949	822da7e15f5472af
 std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
 std/fs_text_policy	pass		d9cc2fd27eca7485	eae4691675719223
-std/future	rejected	E_NOMINAL_SOURCE: expected do, found { (token 81)	25169a12d779a216	f38375c4bf4e9a90
+std/future	rejected	E_NOMINAL_SOURCE: generic type has no nominal lowering	25169a12d779a216	f38375c4bf4e9a90
+std/http	rejected	E_NOMINAL_SOURCE: unbound name host_http in callable get	ffda2311a560ac4c	e69e8b7107d76258
 std/http_response_policy	pass		3f33c2314c9d4ac1	4acb727291d1b849
 std/http_wire	pass		31c6d7945d57103b	0e14565bcbb54ca1
 std/io	pass		85cd97dfdf59342e	691325aec1b6b1df
@@ -180,17 +230,18 @@ std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
-std/observable	rejected	E_NOMINAL_SOURCE: expected ), found fnc (token 15)	57cb16c626312a14	3e935fb1c1be3f80
+std/observable	rejected	E_NOMINAL_SOURCE: expected (, found const (token 2652)	343903730b389587	3e935fb1c1be3f80
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
 std/policy/io	pass		16096b5110379c49	15a9ef1f3fbaa980
 std/reactive	pass		9f22e07d721b4b72	0a6fe048a12e599a
 std/reflect	pass		f5b19228d541547a	37c12b81bc5cba78
-std/stream	rejected	E_NOMINAL_SOURCE: expected ), found fnc (token 93)	2bd9e3f142a429cf	a887ce6846d3747e
-std/string_builder	pass		9270fd034f59bb72	0b61d0dc854e9f4e
+std/stream	rejected	E_NOMINAL_SOURCE: generic type has no nominal lowering	e519f148f6c3f7ed	799d6d81d6912edc
+std/stream_io	rejected	E_NOMINAL_SOURCE: E_CAPTURE: source is only lent here, so a function value that is kept cannot own it; take it as a rebind parameter in callable take<int>	89c35d9f048c5b2e	0075b23118597aae
+std/string_builder	pass		03711403e64621e3	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
 std/time	pass		ea9870d2d56c39f7	b60ce5253aa9ba99
-std/timer	rejected	E_NOMINAL_SOURCE: expected <, found { (token 57)	62469857ce8cbba4	8f11a0661996b92e
+std/timer	rejected	E_NOMINAL_SOURCE: generic type has no nominal lowering	19b4c67372a72a6a	dd0c7ca8aea5c28d
 std/zorde	pass		302f4f9cd3f9de48	7a7efa428abe360b

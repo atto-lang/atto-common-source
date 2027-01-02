@@ -7,6 +7,7 @@ const USAGE: &str = "usage:
   atto-hooks-conform capabilities MANIFEST.json      (or `attoc --instrument-capabilities | ... -`)
   atto-hooks-conform inventory FACTS.jsonl
   atto-hooks-conform map MAP.json FACTS.jsonl          (L2 identity check, same compilation)
+  atto-hooks-conform compare ROOT [--only FOLDER] [--all] NAME=COMPILER NAME=COMPILER...   (the same programs through each compiler)
   atto-hooks-conform ids UNIT FUNCTION_KEY [HOOK SITE_KEY]";
 
 fn read(p: &str) -> Result<String, String> {
@@ -37,6 +38,7 @@ fn run() -> Result<bool, String> {
             let inv = atto_hooks_conform::inventory(&read(s(2)?)?)?;
             atto_hooks_conform::check_map(&map, &inv)
         }
+        "compare" => atto_hooks_conform::compare::compare(s(1)?, a.get(2..).unwrap_or_default())?,
         "ids" => {
             let f = atto_hooks_conform::function_id(s(1)?, s(2)?);
             let p = match (a.get(3), a.get(4)) { (Some(h), Some(k)) => Some(atto_hooks_conform::probe_id(&f, h, k)), _ => None };
