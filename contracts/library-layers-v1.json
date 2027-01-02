@@ -1147,6 +1147,18 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/async_io.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/core/io.atto"
+      ],
+      "capabilities": [
+        "allocator",
+        "host.scheduler"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/stream.atto",
       "layer": "std",
       "imports": [],

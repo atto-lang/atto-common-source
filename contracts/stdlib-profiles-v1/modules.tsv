@@ -146,6 +146,7 @@ stdlib/core/websocket.atto	core	-	general
 stdlib/core/zorde.atto	core	-	general
 stdlib/core/zset_weights.atto	core	int64_exact	advanced_compute
 stdlib/std/assert.atto	std	classes	general
+stdlib/std/async_io.atto	std	classes,collections_closures,module_imports	general
 stdlib/std/buffer.atto	std	classes,mutable_receivers,module_imports	general
 stdlib/std/collections.atto	std	collections_closures	general
 stdlib/std/compute.atto	std	int64_exact	advanced_compute
