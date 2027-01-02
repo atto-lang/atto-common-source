@@ -511,6 +511,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/rounding.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/types.atto",
       "layer": "core",
       "imports": [],
@@ -1466,6 +1475,15 @@
     },
     {
       "path": "stdlib/alloc/set.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/row_table.atto",
       "layer": "alloc",
       "imports": [],
       "capabilities": [

@@ -1,0 +1,73 @@
+// Shared AttoLang core source: stdlib/core/rounding.atto (atto-common-source).
+// Compilers pin and vendor it via vendor/atto-stdlib/lock.json; see docs/SHARED_STDLIB.md.
+//
+// Turns a double into an int (core layer). Every function is exact: None means that the
+// result is no int, because the value is NaN, infinite or too large. Nothing here traps.
+//
+//   rounding.floor(-2.5)   Some(-3)      rounding.trunc(-2.5)   Some(-2)
+//   rounding.ceil(-2.5)    Some(-2)      rounding.round(-2.5)   Some(-3)
+define module rounding as
+  // Is the whole part of the value an int? False for NaN.
+  pub fnc fits_int(double value): bool {
+    return value >= -9223372036854775808.0 && value < 9223372036854775808.0;
+  }
+
+  // Removes the highest bit until nothing whole is left. Doubling, halving and taking away
+  // the highest bit are all exact. The value must fit.
+  fnc whole_part(double value): int {
+    if value <= -9223372036854775808.0 do return -9223372036854775807 - 1; fi
+    let double rest = value;
+    if value < 0.0 do set rest <- 0.0 - value; fi
+    let double power = 1.0;
+    let int unit = 1;
+    // Stops at 2^62, the highest bit of an int.
+    while unit < 4611686018427387904 && rest >= power * 2.0 do
+      set power <- power * 2.0;
+      set unit <- unit * 2;
+    done
+    let int whole = 0;
+    while unit > 0 do
+      if rest >= power do
+        set rest <- rest - power;
+        set whole <- whole + unit;
+      fi
+      set power <- power * 0.5;
+      set unit <- Integer.div_trunc(unit, 2);
+    done
+    if value < 0.0 do return 0 - whole; fi
+    return whole;
+  }
+
+  // Toward zero.
+  pub fnc trunc(double value): Option<int> {
+    if !fits_int(value) do return None; fi
+    return Some(whole_part(value));
+  }
+
+  // The largest int that is not above the value.
+  pub fnc floor(double value): Option<int> {
+    if !fits_int(value) do return None; fi
+    val int whole = whole_part(value);
+    // Only values below 2^53 have a fraction, and `whole` is then exact as a double.
+    if value - whole * 1.0 < 0.0 do return Some(whole - 1); fi
+    return Some(whole);
+  }
+
+  // The smallest int that is not below the value.
+  pub fnc ceil(double value): Option<int> {
+    if !fits_int(value) do return None; fi
+    val int whole = whole_part(value);
+    if value - whole * 1.0 > 0.0 do return Some(whole + 1); fi
+    return Some(whole);
+  }
+
+  // The nearest int. A value halfway between two goes away from zero, as in C and Rust.
+  pub fnc round(double value): Option<int> {
+    if !fits_int(value) do return None; fi
+    val int whole = whole_part(value);
+    val double fraction = value - whole * 1.0;
+    if fraction >= 0.5 do return Some(whole + 1); fi
+    if fraction <= -0.5 do return Some(whole - 1); fi
+    return Some(whole);
+  }
+end
