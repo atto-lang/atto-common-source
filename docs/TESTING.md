@@ -95,5 +95,5 @@ CI checks the runner and these files. It does not build the compilers, so it doe
 | [Guest](../contracts/stdlib-guests-v1/README.md#write-a-guest), `tests/fixtures/guests/` | One library unit, on every compiler | `main` returns 42 |
 | [Whole program](../contracts/stdlib-guests-v1/README.md#write-a-whole-program), `tests/fixtures/library-programs/` | A rule of several library units, often with random calls | `main` returns 42 |
 
-The unit `std/test` needs exceptions and function values. Guests and whole programs do not, so they also
-run on a compiler that lacks these.
+The unit `std/test` needs exceptions and function values. A guest or a whole program can do without them, so
+it can also run on a compiler that lacks them.
