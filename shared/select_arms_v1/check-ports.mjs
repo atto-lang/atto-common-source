@@ -12,7 +12,8 @@ import {cases} from './corpus.mjs';
 import {lowerSelectArmsV1} from './select-arms-v1.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-let seed = Number(process.argv[2] ?? 1);
+const start = Number(process.argv[2] ?? 1);
+let seed = start;
 const count = Number(process.argv[3] ?? 5000);
 const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor((seed >>> 8) / 16777216 * n); };
 const pick = list => list[rnd(list.length)];
@@ -36,14 +37,15 @@ function expr(type, names, depth) {
 function program() {
   const channels = [['a', 'int'], ['b', 'int'], ['p', 'bool'], ['q', 'bool']];
   let text = 'pub susp fnc main(): int {\n', next = 0, names = [];
-  const pending = [], word = () => pick(['when', 'case', 'upon', 'ready', 'once']);
+  const word = () => pick(['when', 'case', 'upon', 'ready', 'once']);
   for (const [c, type] of channels) text += `  val Channel<${type}> ${c} = Channel.new<${type}>(${1 + rnd(3)});\n`;
   const select = type => {
-    let out = 'select' + (rnd(3) ? `<${type}>` : '') + ' {\n';
+    let out = 'select' + (rnd(3) ? `<${type}>` : '') + pick(['', '', ' fair', ' first']) + ' {\n';
     for (let i = 1 + rnd(3); i; i--) {
       if (!rnd(2)) {
         const [c, payload] = pick(channels), name = 'x' + next++;
-        out += `    ${word()} ${c} >> val ${name} -> ${expr(type, [...names, {name, type: payload}], 3)};\n`;
+        const intro = pick([word, word, () => `once<count=${1 + rnd(3)}>`, () => `case<limit=${1 + rnd(3)}>`, () => rnd(4) ? word() : 'ready<rl=2>'])();
+        out += `    ${intro} ${c} >> val ${name} -> ${expr(type, [...names, {name, type: payload}], 3)};\n`;
         continue;
       }
       const inputs = [...channels].sort(() => rnd(2) - .5).slice(0, 2 + rnd(3));
@@ -63,14 +65,40 @@ function program() {
     return out + '  }';
   };
   const settle = p => { const name = 'v' + next++; text += `  const ${p.type} ${name} = await ${p.name};\n`; names = [...names, {name, type: p.type}]; };
-  for (let i = 3 + rnd(8); i; i--) {
-    const action = rnd(6), type = pick(['int', 'bool']);
-    if (action < 3) { const [c, payload] = pick(channels); text += `  ${rnd(2) ? `writech ${c},` : `${c} <<`} ${expr(payload, names, 2)};\n`; }
-    else if (action === 3) { const name = 'v' + next++; text += `  const ${type} ${name} = await ${select(type)};\n`; names = [...names, {name, type}]; }
-    else if (action === 4) { const name = 'f' + next++; text += `  const Future<${type}> ${name} = ${select(type)};\n`; pending.push({name, type}); }
-    else if (pending.length) settle(pending.splice(rnd(pending.length), 1)[0]);
-  }
-  pending.forEach(settle);
+  const statements = (size, nest) => {
+    const pending = [], outer = names;
+    for (let i = size; i; i--) {
+      const action = rnd(10), type = pick(['int', 'bool']);
+      if (action < 3) { const [c, payload] = pick(channels); text += `  ${rnd(2) ? `writech ${c},` : `${c} <<`} ${expr(payload, names, 2)};\n`; }
+      else if (action === 3) { const name = 'v' + next++; text += `  const ${type} ${name} = await ${select(type)};\n`; names = [...names, {name, type}]; }
+      else if (action === 4) { const name = 'f' + next++; text += `  const Future<${type}> ${name} = ${select(type)};\n`; pending.push({name, type}); }
+      else if (action === 5) { if (pending.length) settle(pending.splice(rnd(pending.length), 1)[0]); }
+      else if (action === 6) { const name = 'l' + next++; text += `  let ${type} ${name} = ${expr(type, names, 1)};\n`; names = [...names, {name, type, mutable: true}]; }
+      else if (action === 7) {
+        const to = names.filter(n => n.mutable || !rnd(9));
+        if (!to.length) continue;
+        const {name, type: t} = pick(to), value = () => rnd(3) ? expr(t, names, 2) : 'await ' + select(t);
+        text += `  set ${pick([() => `${name} <- ${value()}`, () => `${name} ${pick(['+=', '-=', '*='])} ${value()}`,
+          () => name + pick(['++', '--']), () => pick(['++', '--']) + name])()};\n`;
+      } else if (action === 8 && nest && (!pending.length || !rnd(4))) {
+        const exit = pick(['break', 'continue']) + ';', c = expr('bool', names, 2);
+        text += pick([`  if ${c} then ${exit} fi\n`, `  if ${c} { ${exit} }\n`, `  do if ${c} then ${exit} fi;\n`, `  ${exit}\n`]);
+      } else if (nest < 3) {
+        const name = 'i' + next++, before = names, kind = rnd(3);
+        if (!kind) { text += `  for ${name} in ${expr('int', names, 1)}..${rnd(2) ? '=' : ''}${rnd(3) ? rnd(5) : expr('int', names, 1)} `; names = [...names, {name, type: 'int'}]; }
+        else text += kind === 1 ? `  while ${expr('bool', names, 2)} ` : '  loop ';
+        const [open, close] = pick([['{', '}'], ['{', '};'], ['do', 'end'], ['do', 'done'], ['do {', '}']]);
+        text += open + '\n';
+        statements(1 + rnd(5), nest + 1);
+        if (kind && rnd(8)) text += `  if ${expr('bool', names, 1)} then break; fi\n`;
+        text += close + '\n';
+        names = before;
+      }
+    }
+    pending.forEach(settle);
+    if (nest) names = outer;
+  };
+  statements(3 + rnd(8), 0);
   text += `  return ${expr('int', names, 3)};\n}\n`;
   if (rnd(8)) return text;
   const at = rnd(text.length); // one damaged character, or a cut
@@ -170,7 +198,7 @@ const want = programs.map(p => {
 });
 const kinds = {};
 for (const w of want) { const k = /^E_SELECT_ARMS_(\w+)/.exec(w)?.[1] ?? (w.startsWith('CRASH') ? 'CRASH' : 'lowered'); kinds[k] = (kinds[k] ?? 0) + 1; }
-console.log(`${programs.length} programs on the JS port`, kinds);
+console.log(`seed ${start}: ${programs.length} programs on the JS port`, kinds);
 let bad = kinds.CRASH ? 1 : 0;
 try {
   await Promise.all(Object.entries(ports).map(async ([name, port]) => {

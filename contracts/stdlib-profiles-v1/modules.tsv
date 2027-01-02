@@ -58,6 +58,7 @@ stdlib/core/arena_plan.atto	core	-	general
 stdlib/core/array_ranges.atto	core	-	general
 stdlib/core/ascii.atto	core	-	general
 stdlib/core/atomic.atto	core	-	general
+stdlib/core/backoff.atto	core	int64_exact	general
 stdlib/core/bits.atto	core	int64_exact	general
 stdlib/core/borrow_admission.atto	core	-	general
 stdlib/core/borrow_ranges.atto	core	-	general
