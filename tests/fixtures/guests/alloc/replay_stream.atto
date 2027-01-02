@@ -1,0 +1,97 @@
+// Guest for stdlib/alloc/replay_stream.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// count bytes with the values of their positions: first, first + 1, ... modulo 251.
+pub fnc piece(int first, int count): Array<int> {
+  let mut Array<int> out = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) { out.add(Integer.rem(first + i, 251)); }
+  return take! out;
+}
+
+pub fnc appended(mut replay_stream.ReplayWindow w, int generation, Array<int> bytes): int {
+  match w.append(generation, bytes) over
+    on Ok(reached) -> { return reached; }
+    on Err(reason) -> {
+      if reason == "Backpressure" do return -1; fi
+      if reason == "StaleGeneration" do return -2; fi
+      if reason == "InvalidChunkSize" do return -3; fi
+      if reason == "InvalidByte" do return -4; fi
+      return -5;
+    }
+  end
+}
+
+// The number of bytes that came back, or a negative number for a refusal. -9 means that a
+// byte had another value than its position says.
+pub fnc replayed(replay_stream.ReplayWindow w, int generation, int offset, int maximum): int {
+  match w.replay_from(generation, offset, maximum) over
+    on Ok(bytes) -> { return checked(bytes, offset); }
+    on Err(reason) -> {
+      if reason == "ReplayWindowExpired" do return -1; fi
+      if reason == "StaleGeneration" do return -2; fi
+      if reason == "InvalidReadSize" do return -3; fi
+      if reason == "OffsetNotProduced" do return -4; fi
+      return -5;
+    }
+  end
+}
+
+pub fnc checked(Array<int> bytes, int offset): int {
+  for (let int i = 0; i < bytes.size; set i <- i + 1) {
+    if bytes.get(i) != Integer.rem(offset + i, 251) do return -9; fi
+  }
+  return bytes.size;
+}
+
+pub fnc refuses_window(int generation, int capacity): bool {
+  try {
+    return replay_stream.new_window(generation, capacity).capacity_bytes() < 1;
+  } catch (e) {
+    return true;
+  }
+}
+
+pub fnc main(): int {
+  let mut replay_stream.ReplayWindow w = replay_stream.new_window(3, 8);
+  if w.incarnation() != 3 || w.capacity_bytes() != 8 || w.produced_until() != 0 do return 2; fi
+  if replayed(w, 3, 0, 10) != 0 || replayed(w, 3, 1, 10) != -4 do return 3; fi
+
+  if appended(borrow! w, 3, piece(0, 5)) != 5 || appended(borrow! w, 3, piece(5, 4)) != -1 do return 4; fi
+  if w.produced_until() != 5 || w.unacked_bytes() != 5 do return 5; fi
+  if appended(borrow! w, 2, piece(5, 1)) != -2 || appended(borrow! w, 3, new Array<int>()) != -3 do return 6; fi
+  if appended(borrow! w, 3, [7, 256]) != -4 || appended(borrow! w, 3, [-1]) != -4 || w.produced_until() != 5 do return 7; fi
+
+  // An acknowledgement may not pass what was sent, and nothing goes back.
+  if w.acknowledge(3, 1) || w.mark_sent(3, 6) || w.mark_sent(4, 5) do return 10; fi
+  if !w.mark_sent(3, 5) || w.mark_sent(3, 4) || w.acknowledge(3, 6) || w.acknowledge(2, 4) do return 11; fi
+  if !w.acknowledge(3, 4) || w.acknowledge(3, 3) || !w.acknowledge(3, 4) do return 12; fi
+  if w.sent_until() != 5 || w.acked_until() != 4 || w.unacked_bytes() != 1 do return 13; fi
+
+  // 5..11 wraps around; positions 0..3 are gone.
+  if appended(borrow! w, 3, piece(5, 7)) != 12 || w.retained_from() != 4 do return 20; fi
+  if replayed(w, 3, 4, 100) != 8 || replayed(w, 3, 9, 2) != 2 || replayed(w, 3, 12, 1) != 0 do return 21; fi
+  if replayed(w, 3, 3, 1) != -1 || replayed(w, 3, 13, 1) != -4 || replayed(w, 1, 4, 1) != -2 do return 22; fi
+  if replayed(w, 3, 4, 0) != -3 || replayed(w, 3, 4, 65537) != -3 do return 23; fi
+  if appended(borrow! w, 3, piece(12, 1)) != -1 do return 24; fi
+
+  val replay_stream.ReplayCheckpoint point = w.checkpoint();
+  if point.generation != 3 || point.capacity_bytes != 8 || point.retained_from != 4 do return 30; fi
+  if point.produced_until != 12 || point.sent_until != 5 || point.acked_until != 4 do return 31; fi
+
+  // Pieces of changing sizes: what comes back always has the values of its positions.
+  let mut replay_stream.ReplayWindow long = replay_stream.new_window(1, 97);
+  let int at = 0;
+  for (let int round = 0; round < 300; set round <- round + 1) {
+    val int count = 1 + Integer.rem(round * 37, 60);
+    if appended(borrow! long, 1, piece(at, count)) != at + count do return 50; fi
+    set at <- at + count;
+    if !long.mark_sent(1, at) || !long.acknowledge(1, at) do return 51; fi
+    val int kept = at - long.retained_from();
+    if kept != (at < 97 ? at : 97) do return 52; fi
+    if replayed(long, 1, long.retained_from(), 97) != kept do return 53; fi
+  }
+
+  if !refuses_window(0, 8) || !refuses_window(1, 0) || !refuses_window(1, 2097153) do return 60; fi
+  if replay_stream.default_window(1).capacity_bytes() != 2097152 do return 61; fi
+  return 42;
+}
