@@ -5,7 +5,7 @@ susp fnc refused(String url, String asked): int {
     // Not reached without a server. A host with one checks these in its own tests.
     val types = page.header_values("content-type");
     val text = await page.text();
-    page.close();
+    await page.close();
     return 6;
   } catch (http.HttpError e) {
     if e.url != asked do return 2; fi

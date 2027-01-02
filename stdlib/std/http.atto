@@ -79,12 +79,14 @@ define pub module http as
     pub susp fnc text(): String {
       if self.consumed do throw! http_error(self.url, "body_consumed"); fi
       val text = self.body;
-      self.close();
+      self.let_go();
       return text;
     }
 
-    // Lets go of a body that nobody needs.
-    pub fnc close(): void {
+    // Lets go of a body that nobody needs. Once is enough, and more does no harm.
+    pub susp fnc close(): void { self.let_go(); }
+
+    fnc let_go(): void {
       set self.consumed <- true;
       set self.body <- "";
     }
