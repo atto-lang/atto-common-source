@@ -125,6 +125,57 @@ fnc with_tax(String price, String rate): Option<String> {
 - You choose how to round. `HalfUp` is common for prices, and `HalfEven` for long sums.
 - `alloc/bigint` has whole numbers that do not fit into an `int`.
 
+## A value that may be missing
+
+<!-- programs/guide_options -->
+```atto
+fnc light_enough(int grams): Result<int, string> {
+  if grams > 2000 do return Err("too heavy"); fi
+  return Ok(grams);
+}
+
+// What a parcel costs to send, or why it cannot be sent.
+fnc postage(Option<int> grams): Result<int, string> {
+  return grams
+    .ok_or("no weight")
+    .and_then(light_enough)
+    .map(|int g| -> g <= 500 ? 3 : 7);
+}
+```
+
+- `map`, `and_then`, `ok_or` and the other methods are functions of `alloc/option_with` and
+  `alloc/result_with`. They need no import.
+- A method uses the value up. An `Option<int>` is copied, so its name stays usable. An `Option` that
+  holds an object is moved, and using its name again is an error.
+
+## Reading from anything
+
+<!-- programs/guide_waiting_sources -->
+```atto
+import module async_io from std.async_io;
+
+// The sum of everything that `source` gives. It does not know where that comes from.
+susp fnc total(async_io.Readable<int> source): Result<int, int> {
+  let int sum = 0;
+  while true do
+    match await source.read() over
+      on Ok(item) -> {
+        if item.is_none() do return Ok(sum); fi
+        set sum <- sum + item.unwrap();
+      }
+      on Err(code) -> { return Err(code); }
+    end
+  done
+}
+```
+
+- A class can be read from when it implements `Readable<T>`, and written to when it implements
+  `Writable<T>`. The program next to this example has a class of its own.
+- `ChannelSource` and `ChannelSink` do that for a channel. `async_io.copy` moves items from any source
+  to any sink.
+- `stream_io.from_readable` turns a source into a stream, which has `map`, `filter` and `for await`.
+- `core/io` has the same contracts for code that never waits. A source there answers `would_block`.
+
 ## Time limits
 
 <!-- programs/guide_time -->
