@@ -1,5 +1,4 @@
-# compiler revision: 223833edcec3ee9cb5a589e803b5abf6deec4046
-# alloc/bigint, alloc/data_pool, alloc/decimal, alloc/replay_stream, core/property, std/assert, std/fs, std/observable, std/stream: 78a9cba1856f8b800bc6915332dd410f347d5720
+# compiler revision: 2d843408e2cfa73683f4808ce53c7ea9d24ab551
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/code_lease	pass		a7ed3a19f552dd4a	f8e0b4407e80f659
@@ -77,7 +76,7 @@ core/counter_math	pass		d8de09f20c87134f	3331edde838ae9fb
 core/dag	pass		4ab63cfceb7d90ed	715759569dd6ef46
 core/deploy_receipt	pass		83306aea7aad14a6	5d629677dcc48ee7
 core/deploy_route	pass		f700a86491a369c9	2702e8438590480e
-core/deploy_upgrade	pass		c2c5f25172ec0516	2d8821aa9bc599b4
+core/deploy_upgrade	pass		a8215279519828ce	898c1be35b0e4890
 core/distributed/delivery	pass		6262bb595377d050	7532b69325d95a25
 core/error	pass		79d758025e034387	528040a70a246ad5
 core/fmt	pass		125d2189af289d92	864eb6715b07acf7
@@ -152,7 +151,7 @@ std/compute	pass		f1f4c6f4701f8d42	305cc7e1292d9655
 std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
 std/crypto_envelope	pass		b0d3e72dc25941c0	59a2d8f662c66a23
 std/env	pass		3511a7266cc6b713	4091b904f93af342
-std/fs	rejected	main.atto:59:14: error: expected ')' after catch binding	aef9ea521fbe5343	822da7e15f5472af
+std/fs	rejected	main.atto:1:1: error: unknown name 'host_fs'	6b2722a13fa89949	822da7e15f5472af
 std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
@@ -164,22 +163,22 @@ std/io	pass		85cd97dfdf59342e	691325aec1b6b1df
 std/json	pass		23f7372e8f0ccb51	9dc69c0d945ea1ad
 std/json_text_object	pass		e1356007c2d42ad5	4de16112da33aad7
 std/log	pass		38cdcd6d69432c19	873564817a4d5b17
-std/log_buffer	pass		2c0c69d77ee2d6fc	7d71cb4c6266105c
+std/log_buffer	pass		2c0c69d77ee2d6fc	d7cde6ad9d6c38da
 std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
-std/observable	pass		5558e795a36b9e59	3e935fb1c1be3f80
+std/observable	pass		a23668f2a2afe40b	3e935fb1c1be3f80
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
 std/policy/io	pass		16096b5110379c49	15a9ef1f3fbaa980
 std/reactive	pass		9f22e07d721b4b72	0a6fe048a12e599a
 std/reflect	pass		f5b19228d541547a	37c12b81bc5cba78
-std/stream	pass		8a972347bd6e1c44	a887ce6846d3747e
+std/stream	pass		2bd9e3f142a429cf	a887ce6846d3747e
 std/string_builder	pass		9270fd034f59bb72	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
 std/time	pass		ea9870d2d56c39f7	b60ce5253aa9ba99
-std/timer	pass		f8b35cf27d8895d1	f1c79c1958f5e5d5
+std/timer	pass		9d18cbe88c2ced9b	f1c79c1958f5e5d5
 std/zorde	pass		778ff48576cfd63c	02c6683437c43fd8
