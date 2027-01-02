@@ -413,8 +413,11 @@ In this repository (CI workflow `freestanding-library-layers.yml`):
 
 * `node src/library-layers.mjs .`: every shared source is registered and layered.
 * `tools/atto-stdlib`: `cargo fmt --check`, `clippy -D warnings` and
-  `cargo test`, covering 26 cases (the 19 cases from the retired Python tests
+  `cargo test`, covering these cases (the 19 cases from the retired Python tests
   plus domain paths, in-place outputs, lock byte compatibility and the ratio).
+* `atto-stdlib api-diff --require-notes`: a removed or changed public name has a
+  note that says what to write instead. See
+  [Changing the library](SHARED_STDLIB.md#changing-the-library).
 
 In `generated-interfaces.yml`: the `.attoh`, `.atto.h`, `.attoabi` and `.attoi`
 files of the units in `contracts/generated-interfaces-v1.json` match what the
