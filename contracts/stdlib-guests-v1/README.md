@@ -90,6 +90,23 @@ this checkout, not the ones a compiler ships. A unit that declares no module is 
 A `rejected` unit is a gap in that compiler or a mistake in the unit. It says nothing about the
 unit's behaviour.
 
+## Find memory that is not given back
+
+`memory` takes the options of `run`, without `--revision` and `--out`. It builds every guest twice,
+with its `main` in a loop of N and of 10 N rounds (`--rounds`, default 1000), and compares the
+largest memory of the two runs. Code that frees what it takes needs the same for both. The command
+fails if a guest needs over 1 MiB more, and prints how many bytes each round leaves behind.
+
+```sh
+cargo run --release --manifest-path tools/atto-guests/Cargo.toml -- memory --backend llvm-nominal \
+  --compiler 'env CC=clang sh <atto-source.llvm>/scripts/compile-nominal-aot.sh <atto-llvm>' --rounds 200
+```
+
+For `rs` and `rs-nominal` add `--memory` to the runner
+(`node tools/atto-guests/wasm-main.mjs --memory`), so that it reports the memory of the WebAssembly
+module and not that of Node. Use the check for compilers to native code and WebAssembly. On the JVM
+and CoreCLR the collector and the JIT decide how large a process gets, so the numbers say little.
+
 ## Recorded results
 
 `results/<backend>.tsv` holds the last recorded run. Each row carries digests of the unit with its
