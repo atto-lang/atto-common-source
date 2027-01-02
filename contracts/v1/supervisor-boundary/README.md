@@ -1,8 +1,14 @@
 # Supervisor boundary machine v1
 
-**Status: proposed runtime contract.** The table is model-checked. In atto-source.llvm the
-actor tests check the life of general actors against it while they run
-(`docs/ACTOR_BOUNDARY_CHECK_V1.md` there). No other backend is tested against it yet.
+**Status: proposed runtime contract.** The table is model-checked. The actor tests
+of these compilers check the life of actors against it while they run
+(`docs/ACTOR_BOUNDARY_CHECK_V1.md` in each repository):
+
+| Compiler | Checked | Not checked |
+|---|---|---|
+| atto-source.llvm, and atto-source.cranelift, which uses its runtime | general actors, saved ones too. The runtime also keeps the life of an actor as states of this table | tenant actors |
+| atto-source.java, atto-source.graal | every actor of `ActorRuntime` | |
+| atto-source.net | general actors | saved actors, older actor runtimes |
 
 [`boundary-machine-v1.tsv`](boundary-machine-v1.tsv) defines what happens between
 a supervisor and one child. It covers start, crash, stop, restart and in-place
