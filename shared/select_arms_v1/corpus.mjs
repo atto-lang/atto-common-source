@@ -487,6 +487,30 @@ Object.assign(reject, {
   'do-other-statement': ['UNSUPPORTED', pass('if i == 1 do a << 1; fi await select<int> { default: -> 1; };')],
 });
 
+// The last `;` before `else`, `fi` or `}` is optional, and `;` may follow `fi`.
+for (const [name, body] of Object.entries({
+  fi: '{ if selected(x) do ^ x fi; ^ 7; }',
+  else: '{\n    if selected(x) do ^ x\n    else do ^ 7; fi\n  }',
+  'else-fi': '{ if selected(x) do ^ x else ^ 7 fi }',
+  'both-fi': '{ if selected(x) do ^ x; else do ^ 7; fi; }',
+  return: '{ if selected(x) do return x fi; return 7 }',
+  then: '{ if selected(x) then ^ x fi; ^ 7 }',
+  prefixed: '{ do if selected(x) then ^ x fi; ^ 7; }',
+  nested: '{ if !selected(x) do if selected(y) do ^ y fi; ^ 0 else ^ x fi; }',
+  value: '{ if selected(x) do ^ if x > 0 then x else 0 fi else ^ 7 fi }',
+})) value[`semicolon-${name}`] = [57, twice(body)];
+for (const [name, exit] of Object.entries({fi: 'do break fi;', 'no-end': 'do break fi', brace: '{ break }', then: 'then break fi;'}))
+  value[`semicolon-break-${name}`] = [3, loop(`  for i in 0..9 { if i == 3 ${exit} set total += await select<int> { default: -> 1; }; }\n`)];
+Object.assign(reject, {
+  'semicolon-twice-at-end': ['SYNTAX', twice('{ if selected(x) do ^ x fi; ^ 7;; }')],
+  'semicolon-missing': ['SYNTAX', twice('{ if selected(x) do ^ x fi ^ 7 ^ 8; }')],
+  'semicolon-twice': ['SYNTAX', twice('{ if selected(x) do ^ x;; fi ^ 7; }')],
+  'semicolon-twice-after-fi': ['SYNTAX', twice('{ if selected(x) do ^ x fi;; ^ 7; }')],
+  'semicolon-after-do': ['SYNTAX', twice('{ if selected(x) do; ^ x fi; ^ 7; }')],
+  'semicolon-before-nothing': ['SYNTAX', twice('{ if selected(x) do ^ x fi; }')],
+  'semicolon-loop-break': ['SYNTAX', loop('  loop { await select<int> { default: -> 1; }; break }\n')],
+});
+
 export const cases = {};
 for (const [name, [result, source]] of Object.entries(value)) cases[name] = {source, expect: {result}};
 for (const [name, source] of Object.entries(fault)) cases[name] = {source, expect: {fault: 'overflow'}};

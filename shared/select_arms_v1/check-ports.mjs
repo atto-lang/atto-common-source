@@ -41,6 +41,8 @@ function program() {
   for (const [c, type] of channels) text += `  val Channel<${type}> ${c} = Channel.new<${type}>(${1 + rnd(3)});\n`;
   // Often a bare `>`, which ends the guard early in every port.
   const guard = before => rnd(3) ? '' : `${before}guard=${pick([() => expr('bool', names, 2), () => `(${expr('bool', names, 2)})`])()}`;
+  // The last `;` of a body and the one after `fi` are optional.
+  const semi = () => pick([';', ';', '', '', rnd(30) ? '' : ';;']);
   const select = type => {
     let out = 'select' + (rnd(3) ? `<${type}>` : '') + pick(['', '', ' fair', ' first']) + ' {\n';
     for (let i = 1 + rnd(3); i; i--) {
@@ -63,7 +65,7 @@ function program() {
         const [before, open, rest, close] = pick([['', 'then', 'fi', ''], ['', 'do', 'fi', ''], ['do ', 'then', 'fi', ''], ['', 'do', 'else', ' fi'],
           ['', 'do', 'else do', ' fi'], ['', 'then', 'else', ' fi'], rnd(9) ? ['', 'do', 'fi', ''] : ['', pick(['do', 'then']), pick(['else do', 'else\ndo']), ' fi']]);
         body = `{ ${before}if selected(${proven.name}) ${rnd(2) ? '&& ' + expr('bool', [...names, ...known], 1) : ''} ${open} ^ ` +
-          `${expr(type, [...names, ...known], 2)}; ${rest} ^ ${expr(type, [...names, ...env.filter(e => e.name !== proven.name)], 2)};${close} }`;
+          `${expr(type, [...names, ...known], 2)}${semi()} ${rest}${rest === 'fi' ? semi() : ''} ^ ${expr(type, [...names, ...env.filter(e => e.name !== proven.name)], 2)}${semi()}${close}${close ? semi() : ''} }`;
       } else body = expr(type, [...names, ...env], 3);
       out += `    ${word()}<${mode}${guard(', ')}>(${bound.map(b => `${b.c} >> val ${b.name}`).join(', ')}) -> ${body};\n`;
     }
@@ -88,7 +90,7 @@ function program() {
           () => name + pick(['++', '--']), () => pick(['++', '--']) + name])()};\n`;
       } else if (action === 8 && nest && (!pending.length || !rnd(4))) {
         const exit = pick(['break', 'continue']) + ';', c = expr('bool', names, 2);
-        text += pick([`  if ${c} then ${exit} fi\n`, `  if ${c} do ${exit} fi\n`, `  if ${c} { ${exit} }\n`, `  do if ${c} then ${exit} fi;\n`, `  ${exit}\n`]);
+        text += pick([`  if ${c} then ${exit} fi\n`, `  if ${c} do ${exit} fi\n`, `  if ${c} do ${exit.slice(0, -1)} fi;\n`, `  if ${c} { ${exit.slice(0, -1)} }\n`, `  if ${c} { ${exit} }\n`, `  do if ${c} then ${exit} fi;\n`, `  ${exit}\n`]);
       } else if (nest < 3) {
         const name = 'i' + next++, before = names, kind = rnd(3);
         if (!kind) { text += `  for ${name} in ${expr('int', names, 1)}..${rnd(2) ? '=' : ''}${rnd(3) ? rnd(5) : expr('int', names, 1)} `; names = [...names, {name, type: 'int'}]; }
