@@ -1,4 +1,4 @@
-# compiler revision: c07bb5af113eb2c273403434d17b30d504c8d4e4
+# compiler revision: e59e0d64fce5e7e11dccb42541dc44a7e444ed9a
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/actor_result_policy	pass		930a7a3f411ba339	d495a67cf23a31a9
@@ -9,11 +9,11 @@ actor/policy	pass		df47d0510ee38fbb	4167889977167d47
 alloc/allocator	pass		cc7a940f95141c18	89844d10e59462e9
 alloc/arc	pass		48ca43ecc0b1f63b	3a3fc314be2c5a6e
 alloc/arena	pass		31aefbd0ccd9795f	1ee31b6ac2858321
-alloc/array_with	rejected	main.atto:1:1: error: Atto ownership error: E_MOVED: use of moved value 'numbers'	c36d0c2961ef4375	b951175238a2f711
+alloc/array_with	pass		c36d0c2961ef4375	b951175238a2f711
 alloc/bigint	pass		606ccd9b6a49ea6c	d783089f34c9454c
 alloc/bitset	pass		e03714d2d0dcc35b	ebfc866483ff90c8
 alloc/bounds	pass		ce7c526c96187170	85b75c556c38a1d1
-alloc/box	rejected	main.atto:33:22: error: external receiver must be a non-generic nominal actor	a6445627d6e5deb4	5f999c6c88a2717c
+alloc/box	rejected	main.atto:1:1: error: Atto ownership error: E_MOVE_UNPROVEN: rt take of member projection 'slot' lacks invalidation proof; move the containing owner instead	a6445627d6e5deb4	5f999c6c88a2717c
 alloc/byte_array	pass		6bf6c5597f8f94b9	1b34f323f0622c0e
 alloc/byte_region	pass		961a68de79fd07ec	985d4672e1b3b6b2
 alloc/callable	pass		19b1816d97b431ce	b448f6eeb1cb9c92
@@ -38,7 +38,7 @@ alloc/option_with	pass		5bb369bda22eb445	392248629e86d98d
 alloc/path_lexical	pass		dcde19734eda9a37	7c5d0ba89e353582
 alloc/perf_trace_buffer	pass		d6509af9dcc740cb	24cee99db5bf1a4f
 alloc/policy/arena_lifecycle	pass		e0b2941ef3158cd3	2ab2beffcbbdf695
-alloc/policy/vec	rejected	main.atto:18:17: error: external receiver must be a non-generic nominal actor	a37f5a3566e767d0	01bbd0acbb96d528
+alloc/policy/vec	rejected	main.atto:1:1: error: collection get_copy requires a proven Copy<int> element; other element types are not admitted yet	a37f5a3566e767d0	01bbd0acbb96d528
 alloc/pool	pass		090373bd30aaa3a1	07a27b09ee702410
 alloc/reactive	pass		d57d1d8331384c0e	6aebdaf176dd1ccf
 alloc/region	pass		57d16911373c3f97	fde1ba4053b04d60
@@ -198,14 +198,14 @@ programs/guide_money	pass		5b33746f82124578	af5570f5a1810b7a
 programs/guide_options	pass		ec35bd872d4c143e	af5570f5a1810b7a
 programs/guide_random_checks	pass		8c068a849d9cf8af	af5570f5a1810b7a
 programs/guide_sorting	pass		6636fbb8f31901ab	af5570f5a1810b7a
-programs/guide_text	pass		fdadb037686b8ba2	af5570f5a1810b7a
+programs/guide_text	pass		bf255db8003f4501	af5570f5a1810b7a
 programs/guide_time	pass		5306c43d715dbd28	af5570f5a1810b7a
 programs/guide_waiting_sources	pass		2025ec7fa81e6e35	af5570f5a1810b7a
 programs/numbers_keep_their_laws	pass		f3420606971aecc6	af5570f5a1810b7a
 programs/sets_and_slices_match_a_simple_model	pass		f5bda5ae3e389f8d	af5570f5a1810b7a
 std/assert	pass		897f38ce6d7c10ed	7ae871b15a5e3c33
 std/async_io	pass		04b91d8bb74a5476	a5712edd9ab1deef
-std/buffer	pass		1ce043de1c79db35	3feb8fadae9d8e82
+std/buffer	pass		08237e12f929a8b0	3feb8fadae9d8e82
 std/collections	pass		4095952cd5b8d22f	9c972be9a4d5c477
 std/compute	pass		f1f4c6f4701f8d42	305cc7e1292d9655
 std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
@@ -237,10 +237,10 @@ std/policy/io	pass		16096b5110379c49	15a9ef1f3fbaa980
 std/reactive	pass		9f22e07d721b4b72	0a6fe048a12e599a
 std/reflect	pass		f5b19228d541547a	37c12b81bc5cba78
 std/stream	pass		e519f148f6c3f7ed	799d6d81d6912edc
-std/stream_io	pass		b4abb5046e003287	0075b23118597aae
-std/string_builder	pass		9270fd034f59bb72	0b61d0dc854e9f4e
+std/stream_io	pass		89c35d9f048c5b2e	0075b23118597aae
+std/string_builder	pass		03711403e64621e3	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
 std/time	pass		ea9870d2d56c39f7	b60ce5253aa9ba99
-std/timer	pass		19b4c67372a72a6a	8f11a0661996b92e
+std/timer	pass		19b4c67372a72a6a	dd0c7ca8aea5c28d
 std/zorde	pass		302f4f9cd3f9de48	7a7efa428abe360b
