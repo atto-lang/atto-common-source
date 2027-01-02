@@ -33,3 +33,20 @@ loops, or general actor protocols. The external projection is scalar-only.
 Java and Graal share a host projection implementation at the split. Test each
 repository independently. Running generated classes on the JVM establishes
 neither Truffle execution nor Native Image qualification.
+
+## Split managed host checks
+
+Place independent atto-source.java and atto-source.graal trees under the
+same parent and run the paired suite from this directory with JDK 21.
+
+```sh
+c++ -std=c++20 -Wall -Wextra -Werror portable.cpp -o /tmp/emit-machine
+python3 -O managed_projection_test.py /tmp/emit-machine /path/to/parent
+```
+
+Each row compiles its own MachineV1.java into a fresh classpath. The runner
+prints the SHA-256 of each source snapshot. Identical content is valid, but
+a missing file or two paths to the same file fail the suite. Each helper
+calls the same external checker. The suite uses target_test.py to compile and
+run generated classes and compare diagnostics. It does not invoke OresMain
+or establish the origin of the local trees. Pin both checkouts separately.
