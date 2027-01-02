@@ -10,11 +10,16 @@ const USAGE: &str = "usage:
                   [--root DIR] [--unit LAYER/NAME]... [--jobs N] [--timeout SECONDS]
                   [--library staged|built-in]         built-in: import the units that come with
                                                       the compiler, as a user's program does
+  atto-guests memory [the options of run, without --out] [--rounds N]
+                                                      run each guest N and 10 N times in one
+                                                      process; fail if the memory grows
   atto-guests gate --baseline FILE --results FILE     fail if a unit that passed no longer passes
   atto-guests coverage [--root DIR] [--min N]         units with and without a guest
   atto-guests table [--root DIR]                      Markdown table of the recorded results
 
-  A program from tests/fixtures/library-programs is the unit programs/NAME.";
+  A program from tests/fixtures/library-programs is the unit programs/NAME.
+  One from contracts/virtual-members-v1/programs is members/NAME or members/refused/NAME.
+  --unit members/ runs all of those: a name that ends in / is a whole group.";
 
 #[derive(Default)]
 struct Options {
@@ -68,19 +73,31 @@ fn words(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_string).collect()
 }
 
-fn run(args: &[String]) -> Result<(), String> {
-    let options = Options::parse(
-        args,
-        &[
-            "backend", "compiler", "runner", "revision", "out", "root", "unit", "jobs", "timeout",
-            "library",
-        ],
-    )?;
+/// What `run` and `memory` have in common: a compiler and the guests to try on it.
+struct Setup {
+    options: Options,
+    root: PathBuf,
+    name: String,
+    backend: Backend,
+    compiler: Vec<String>,
+    runner: Vec<String>,
+    library: Library,
+    guests: BTreeMap<String, PathBuf>,
+    work: PathBuf,
+    limit: Duration,
+    jobs: usize,
+}
+
+const SETUP: [&str; 8] = [
+    "backend", "compiler", "runner", "root", "unit", "jobs", "timeout", "library",
+];
+
+fn set_up(args: &[String], more: &[&str]) -> Result<Setup, String> {
+    let options = Options::parse(args, &[&SETUP, more].concat())?;
     let root = options.root();
-    let name = options.get("backend")?;
-    let known = backends(&read(&root.join(BACKENDS).display().to_string())?)?;
-    let backend = known
-        .get(name)
+    let name = options.get("backend")?.to_string();
+    let backend = backends(&read(&root.join(BACKENDS).display().to_string())?)?
+        .remove(&name)
         .ok_or_else(|| format!("{name} is not in {BACKENDS}"))?;
     let compiler = words(options.get("compiler")?);
     let runner = words(options.values.get("runner").map_or("", String::as_str));
@@ -92,39 +109,116 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("built-in") => Library::BuiltIn,
         Some(other) => return Err(format!("--library {other}: use staged or built-in")),
     };
-    let (revision, out) = (options.get("revision")?, options.get("out")?);
     let mut guests = runnable(&root)?;
-    for unit in &options.units {
-        if !guests.contains_key(unit) {
-            return Err(format!("{unit} has no guest"));
+    let wanted = |unit: &String, wish: &String| {
+        unit == wish || wish.ends_with('/') && unit.starts_with(wish.as_str())
+    };
+    for wish in &options.units {
+        if !guests.keys().any(|unit| wanted(unit, wish)) {
+            return Err(format!("{wish} has no guest"));
         }
     }
     if !options.units.is_empty() {
-        guests.retain(|unit, _| options.units.contains(unit));
+        guests.retain(|unit, _| options.units.iter().any(|wish| wanted(unit, wish)));
     }
     if guests.is_empty() {
         return Err("no guests to run".into());
     }
+    let limit = Duration::from_secs(options.number("timeout", 60)?);
+    let jobs = options.number("jobs", 4)? as usize;
     let work = std::env::temp_dir().join(format!("atto-guests-{}", std::process::id()));
     fs::create_dir(&work).map_err(|e| format!("{}: {e}", work.display()))?;
-    let job = Job {
-        root: &root,
+    Ok(Setup {
+        options,
+        root,
+        name,
         backend,
-        compiler: &compiler,
-        runner: &runner,
-        limit: Duration::from_secs(options.number("timeout", 60)?),
-        work: &work,
+        compiler,
+        runner,
         library,
+        guests,
+        work,
+        limit,
+        jobs,
+    })
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    let setup = set_up(args, &["revision", "out"])?;
+    let job = Job {
+        root: &setup.root,
+        backend: &setup.backend,
+        compiler: &setup.compiler,
+        runner: &setup.runner,
+        limit: setup.limit,
+        work: &setup.work,
+        library: setup.library,
     };
-    let rows = job.run_all(&guests, options.number("jobs", 4)? as usize);
-    let _ = fs::remove_dir_all(&work);
-    let rows = rows?;
+    let targets = setup
+        .options
+        .get("revision")
+        .and_then(|r| Ok((r, setup.options.get("out")?)));
+    let rows = targets.and_then(|t| Ok((t, job.run_all(&setup.guests, setup.jobs)?)));
+    let _ = fs::remove_dir_all(&setup.work);
+    let ((revision, out), rows) = rows?;
     fs::write(out, render(&rows, revision)).map_err(|e| format!("{out}: {e}"))?;
     for row in rows.iter().filter(|row| row.status != Status::Pass) {
         println!("{:<9} {}  {}", row.status.name(), row.unit, row.detail);
     }
     let passed = rows.iter().filter(|row| row.status == Status::Pass).count();
-    println!("{name}: {passed} of {} guests pass", rows.len());
+    println!("{}: {passed} of {} guests pass", setup.name, rows.len());
+    Ok(())
+}
+
+fn memory(args: &[String]) -> Result<(), String> {
+    let mut setup = set_up(args, &["rounds"])?;
+    // Programs that must not compile use no memory.
+    setup.guests.retain(|unit, _| !unit.starts_with(REFUSED));
+    let rounds = setup.options.number("rounds", 1000);
+    let check = |rounds| memory::Check {
+        root: &setup.root,
+        backend: &setup.backend,
+        compiler: &setup.compiler,
+        runner: &setup.runner,
+        limit: setup.limit,
+        work: &setup.work,
+        library: setup.library,
+        rounds,
+    };
+    let rows = rounds.and_then(|rounds| match rounds {
+        0 => Err("--rounds must be at least 1".into()),
+        _ => Ok((
+            rounds,
+            check(rounds).measure_all(&setup.guests, setup.jobs)?,
+        )),
+    });
+    let _ = fs::remove_dir_all(&setup.work);
+    let (rounds, rows) = rows?;
+    let (mut steady, mut growing) = (0, 0);
+    for row in &rows {
+        match &row.verdict {
+            memory::Verdict::Steady => steady += 1,
+            memory::Verdict::Grows => {
+                growing += 1;
+                println!(
+                    "grows     {}  {} bytes per round ({} KiB, then {} KiB)",
+                    row.unit,
+                    row.bytes_per_round(rounds),
+                    row.few / 1024,
+                    row.many / 1024
+                );
+            }
+            memory::Verdict::NotRun(reason) => println!("not run   {}  {reason}", row.unit),
+        }
+    }
+    println!(
+        "{}: memory stays the same in {steady} of {} guests",
+        setup.name,
+        rows.len()
+    );
+    if growing > 0 {
+        return Err(format!("{growing} guests need more memory for more rounds"));
+    }
     Ok(())
 }
 
@@ -203,6 +297,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("run") => run(&args[1..]),
+        Some("memory") => memory(&args[1..]),
         Some("gate") => gate(&args[1..]),
         Some("coverage") => coverage(&args[1..]),
         Some("table") => table(&args[1..]),

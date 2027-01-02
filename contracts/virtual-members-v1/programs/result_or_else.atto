@@ -1,0 +1,9 @@
+// The new error may have another type.
+fnc other(String why): Result<int, int> { if why == "no" do return Ok(42); fi return Err(3); }
+pub fnc main(): int {
+  val Result<int, String> good = Ok(7);
+  val Result<int, String> bad = Err("no");
+  val Result<int, String> worse = Err("never");
+  if good.or_else(other).unwrap() != 7 || worse.or_else(other).is_ok() do return 2; fi
+  return bad.or_else(other).unwrap();
+}

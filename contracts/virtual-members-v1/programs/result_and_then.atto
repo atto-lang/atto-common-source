@@ -1,0 +1,8 @@
+fnc next(int n): Result<int, String> { if n > 41 do return Err("last"); fi return Ok(n + 1); }
+pub fnc main(): int {
+  val Result<int, String> good = Ok(41);
+  val Result<int, String> last = Ok(42);
+  val Result<int, String> bad = Err("no");
+  if last.and_then(next).is_ok() || bad.and_then(next).is_ok() do return 2; fi
+  return good.and_then(next).unwrap();
+}

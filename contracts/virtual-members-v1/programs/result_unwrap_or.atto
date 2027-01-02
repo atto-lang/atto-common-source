@@ -1,0 +1,6 @@
+pub fnc main(): int {
+  val Result<int, String> good = Ok(7);
+  val Result<int, String> bad = Err("no");
+  if good.unwrap_or(8) != 7 do return 2; fi
+  return bad.unwrap_or(42);
+}

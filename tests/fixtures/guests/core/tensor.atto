@@ -1,0 +1,70 @@
+// Guest for stdlib/core/tensor.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !tensor.valid_tensor_span(new tensor.TensorSpan(10, 0, 10, 1)) do return 2; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, 0, 11, 1)) do return 3; fi
+  if !tensor.valid_tensor_span(new tensor.TensorSpan(10, 0, 5, 2)) do return 4; fi
+  if !tensor.valid_tensor_span(new tensor.TensorSpan(10, 1, 5, 2)) do return 5; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, 2, 5, 2)) do return 6; fi
+  if !tensor.valid_tensor_span(new tensor.TensorSpan(10, 10, 0, 1)) do return 7; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, 11, 0, 1)) do return 8; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, 10, 1, 1)) do return 9; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, 0, 1, 0)) do return 10; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, 0, 0, 0)) do return 11; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, -1, 1, 1)) do return 12; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(-1, 0, 0, 1)) do return 13; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(10, 0, -1, 1)) do return 14; fi
+  if !tensor.valid_tensor_span(new tensor.TensorSpan(0, 0, 0, 1)) do return 15; fi
+  if !tensor.valid_tensor_span(new tensor.TensorSpan(9223372036854775807, 0, 9223372036854775807, 1)) do return 16; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(9223372036854775807, 1, 9223372036854775807, 1)) do return 17; fi
+  if tensor.valid_tensor_span(new tensor.TensorSpan(9223372036854775807, 0, 2, 9223372036854775807)) do return 18; fi
+  if !tensor.valid_tensor_span(new tensor.TensorSpan(9223372036854775807, 0, 2, 9223372036854775806)) do return 19; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 4, 1, 8, 96, true)) do return 20; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 4, 1, 8, 95, true)) do return 21; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 5, 1, 8, 112, true)) do return 22; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 5, 1, 8, 111, true)) do return 23; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 3, 1, 8, 1000, true)) do return 24; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 3, 1, 8, 1000, false)) do return 25; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 0, 1, 8, 32, false)) do return 26; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 0, 1, 8, 32, true)) do return 27; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 4, 0, 8, 1000, true)) do return 28; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(1, 4, 0, 1, 8, 32, true)) do return 29; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 1, 1, 0, 8, 24, true)) do return 30; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(0, 4, 0, 0, 8, 0, true)) do return 31; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(-1, 4, 4, 1, 8, 96, true)) do return 32; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, -4, 4, 1, 8, 96, true)) do return 33; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, -4, 1, 8, 96, false)) do return 34; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 4, -1, 8, 96, false)) do return 35; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 4, 1, 0, 96, true)) do return 36; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 4, 4, 1, 8, -1, true)) do return 37; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(0, 0, 0, 0, 8, -1, true)) do return 38; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(3, 1, 9223372036854775807, 1, 1, 9223372036854775807, false)) do return 39; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(1, 3, 1, 9223372036854775807, 1, 9223372036854775807, false)) do return 40; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(2, 2, 4611686018427387904, 4611686018427387904, 1, 9223372036854775807, false)) do return 41; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(2, 1, 9223372036854775807, 1, 1, 9223372036854775807, false)) do return 43; fi
+  if !tensor.valid_tensor_view_2d(new tensor.TensorView2D(2, 1, 9223372036854775806, 1, 1, 9223372036854775807, true)) do return 44; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(2, 1, 9223372036854775806, 1, 2, 9223372036854775807, true)) do return 45; fi
+  if tensor.valid_tensor_view_2d(new tensor.TensorView2D(2, 3, 9223372036854775807, 4611686018427387903, 1, 9223372036854775807, true)) do return 46; fi
+  if !tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(3, 4, 4, 1, 8, 96, true)) do return 47; fi
+  if tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(3, 4, 4, 1, 8, 97, true)) do return 48; fi
+  if tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(3, 4, 5, 1, 8, 112, true)) do return 49; fi
+  if tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(3, 4, 4, 1, 8, 95, true)) do return 50; fi
+  if !tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(0, 4, 4, 1, 8, 0, true)) do return 51; fi
+  if tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(0, 4, 4, 1, 8, 8, true)) do return 52; fi
+  if !tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(1, 1, 1, 1, 1, 1, false)) do return 53; fi
+  if !tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(4, 3, 3, 1, 4, 48, false)) do return 54; fi
+  if tensor.valid_contiguous_tensor_2d(new tensor.TensorView2D(4, 3, 3, 2, 4, 200, false)) do return 55; fi
+  if !tensor.can_broadcast_2d(3, 4, 3, 4) do return 56; fi
+  if !tensor.can_broadcast_2d(3, 4, 1, 4) do return 57; fi
+  if !tensor.can_broadcast_2d(1, 4, 3, 1) do return 58; fi
+  if !tensor.can_broadcast_2d(3, 1, 1, 4) do return 59; fi
+  if tensor.can_broadcast_2d(3, 4, 5, 4) do return 60; fi
+  if tensor.can_broadcast_2d(3, 4, 3, 2) do return 61; fi
+  if !tensor.can_broadcast_2d(0, 4, 0, 4) do return 62; fi
+  if !tensor.can_broadcast_2d(0, 4, 1, 1) do return 63; fi
+  if tensor.can_broadcast_2d(0, 4, 2, 4) do return 64; fi
+  if tensor.can_broadcast_2d(-1, 4, 3, 4) do return 65; fi
+  if tensor.can_broadcast_2d(3, 4, 3, -4) do return 66; fi
+  return 42;
+}

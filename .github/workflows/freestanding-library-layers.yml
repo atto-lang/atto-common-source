@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify exact commit/tree
         env:
@@ -66,6 +67,13 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+      - name: Removed or changed library names have a note
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'HEAD^1' }}
+        run: |
+          base="$(git merge-base "$BASE" HEAD)"
+          cargo run -q --locked --manifest-path tools/atto-stdlib/Cargo.toml -- \
+            api-diff --upstream . --baseline "$base" --revision HEAD --require-notes
 
   zorde-checked-promotion-model:
     runs-on: ubuntu-24.04

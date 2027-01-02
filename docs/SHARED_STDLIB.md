@@ -71,6 +71,48 @@ cargo run --locked --manifest-path "$T" -- --compiler . audit \
   --upstream ../atto-common-source --upstream-ref refs/remotes/origin/main --require-lock
 ~~~
 
+## Changing the library
+
+Every compiler pins a commit of this repository, so a change here breaks nobody
+until a compiler moves its pin. Then it can break that compiler's users. These
+rules keep that small and make it visible:
+
+1. **Adding is free.** New units, functions, methods, overloads and implemented
+   interfaces need nothing extra.
+2. **Removing or changing a public name needs a note.** Add a row to
+   `contracts/library-changes-v1.tsv` in the same pull request: the unit, the
+   name, `removed` or `changed`, the date, and what to write instead. Notes stay
+   in the file, because a compiler may move over many versions at once. Keep the
+   rows sorted.
+3. **Prefer adding.** If the old name can stay and call the new one, keep it. Remove
+   it once no compiler repository and no guest program uses it.
+4. **Bodies and results.** The tool cannot see that a function now gives another
+   answer. The guest programs can: a pull request that changes an expected result
+   explains why in its description.
+
+These count as a change, because each can stop a program from compiling:
+
+| Change | Why |
+| --- | --- |
+| a parameter's type, name, order, `mut` or `rebind` | callers pass it, and may name it |
+| a return type, or `susp` added or taken away | callers use the result or wait for it |
+| a case added to or taken from an enum | a `match` names every case |
+| a member added to or taken from an interface | every class that implements it needs it |
+| the scale of a unit of measure | numbers get another meaning |
+
+Comments, line breaks, `->` instead of `:`, and moving a method into or out of its
+class do not count.
+
+~~~sh
+# What must users change when a compiler moves from OLD to NEW?
+cargo run -q --manifest-path "$T" -- api-diff --upstream ../atto-common-source --baseline OLD --revision NEW
+# Every public name and its signature
+cargo run -q --manifest-path "$T" -- api --upstream ../atto-common-source --revision NEW
+~~~
+
+Put the first output in the pull request that moves the pin if it lists anything as
+`removed` or `changed`. CI here runs it with `--require-notes` for every pull request.
+
 ## Generated interfaces
 
 Units listed in `contracts/generated-interfaces-v1.json` ship four files beside

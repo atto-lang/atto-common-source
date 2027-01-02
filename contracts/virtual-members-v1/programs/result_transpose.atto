@@ -1,0 +1,6 @@
+pub fnc main(): int {
+  val Result<Option<int>, String> good = Ok(Some(42));
+  val Result<Option<int>, String> bad = Err("no");
+  if bad.transpose().unwrap().is_ok() do return 2; fi
+  return good.transpose().unwrap().unwrap();
+}
