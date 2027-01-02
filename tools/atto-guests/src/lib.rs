@@ -11,6 +11,11 @@
 //! `contracts/virtual-members-v1/programs/<name>.atto` and is called `members/<name>`. The
 //! ones in the folder `refused` below it must not compile; `// refused: E_CODE` on their first
 //! line says why.
+//!
+//! A suite is a program with named cases that uses the `std/test` unit. It lives in
+//! `tests/suites/<name>.atto` and is called `suites/<name>`. It is judged by the lines it prints,
+//! not by 42. The ones in the folder `failing` below it must fail; `// must fail: <reason>` on
+//! their first line says how. See `docs/TESTING.md`.
 
 pub mod bench;
 pub mod memory;
@@ -33,6 +38,10 @@ const MEMBER: &str = "members/";
 const BENCHMARK: &str = "benchmarks/";
 pub const REFUSED: &str = "members/refused/";
 const REFUSAL: &str = "// refused: ";
+pub const SUITES: &str = "tests/suites";
+pub const SUITE: &str = "suites/";
+const FAILING: &str = "suites/failing/";
+const MUST_FAIL: &str = "// must fail: ";
 pub const BACKENDS: &str = "contracts/stdlib-guests-v1/backends.tsv";
 pub const HEADER: &str = "unit\tstatus\tdetail\tsource\tguest";
 const WITNESS: &str = "42";
@@ -132,6 +141,13 @@ pub fn members(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
     Ok(all)
 }
 
+/// The suites, as `suites/<name>` and `suites/failing/<name>`.
+pub fn suites(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut all = folder(&root.join(SUITES), SUITE)?;
+    all.extend(folder(&root.join(SUITES).join("failing"), FAILING)?);
+    Ok(all)
+}
+
 /// The error that a program which must not compile names on its first line.
 fn refusal<'a>(unit: &str, program: &'a str) -> Result<Option<&'a str>, String> {
     if !unit.starts_with(REFUSED) {
@@ -159,11 +175,12 @@ fn folder(dir: &Path, prefix: &str) -> Result<BTreeMap<String, PathBuf>, String>
     Ok(found)
 }
 
-/// Everything that `run` can run: the guests, the whole programs and those about members.
+/// Everything that `run` can run: the guests, the whole programs, those about members, and the suites.
 pub fn runnable(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
     let mut all = guests(root)?;
     all.extend(programs(root)?);
     all.extend(members(root)?);
+    all.extend(suites(root)?);
     Ok(all)
 }
 
@@ -403,7 +420,7 @@ impl Program {
 /// Builds the program for one unit: its source, its guest, and its imports.
 pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
     // A whole program brings its own imports and has no unit text before it.
-    let whole = [PROGRAM, MEMBER, BENCHMARK]
+    let whole = [PROGRAM, MEMBER, BENCHMARK, SUITE]
         .iter()
         .any(|group| unit.starts_with(group));
     let (source, guest) = if whole {
@@ -489,6 +506,14 @@ impl Backend {
             (_, Some(0)) => printed,
             _ => None,
         }
+    }
+
+    /// What the `main` of a suite returned. Its last line is the summary where a compiler does
+    /// not print the 0 that `main` returned.
+    fn returned(&self, done: &Outcome) -> Option<i64> {
+        let value = self.witness(done).and_then(|value| value.parse().ok());
+        let silent = self.witness == Witness::Either && done.code == Some(0);
+        value.or(silent.then_some(0))
     }
 }
 
@@ -652,6 +677,62 @@ fn names(message: &str, code: &str) -> bool {
         .any(|word| word == code || word.ends_with(code.trim_start_matches('E')))
 }
 
+/// Checks the lines that a suite printed, and that `main` returned 0 only if all is well.
+/// The reason for a failure is the same on every compiler.
+pub fn check_receipt(stdout: &str, returned: Option<i64>) -> Result<(), String> {
+    let mut titles = BTreeSet::new();
+    let mut counts = [0usize; 3];
+    let mut failures = Vec::new();
+    let mut summary = None;
+    for line in stdout.lines().filter_map(|l| l.strip_prefix("ORES_TEST|")) {
+        if summary.is_some() {
+            return Err("a line after the summary".into());
+        }
+        let (kind, rest) = line.split_once('|').unwrap_or((line, ""));
+        if kind == "SUMMARY" {
+            summary = Some(rest);
+            continue;
+        }
+        let at = ["PASS", "FAIL", "SKIP"].iter().position(|k| *k == kind);
+        let at = at.ok_or_else(|| format!("unknown line {line:?}"))?;
+        let (title, why) = rest.split_once('|').unwrap_or((rest, ""));
+        if title.is_empty() || !titles.insert(title) {
+            return Err(format!("case {title:?} is unnamed or listed twice"));
+        }
+        counts[at] += 1;
+        if kind == "FAIL" {
+            failures.push(format!("{title}: {why}"));
+        }
+    }
+    let summary = summary.ok_or("no summary: the suite did not finish")?;
+    let [passed, failed, skipped] = counts;
+    let total = passed + failed + skipped;
+    let expected =
+        format!("total={total}|passed={passed}|failed={failed}|skipped={skipped}|filtered=0");
+    if summary != expected {
+        return Err(format!("summary says {summary}, the cases say {expected}"));
+    }
+    if failed > 0 {
+        let hidden = if returned == Some(0) {
+            ", but main returned 0"
+        } else {
+            ""
+        };
+        return Err(format!(
+            "{failed} of {total} cases failed{hidden}; {}",
+            failures.join("; ")
+        ));
+    }
+    if passed == 0 {
+        return Err("no case ran".into());
+    }
+    match returned {
+        Some(0) => Ok(()),
+        Some(value) => Err(format!("every case passed, but main returned {value}")),
+        None => Err("every case passed, but the program crashed".into()),
+    }
+}
+
 pub struct Job<'a> {
     pub root: &'a Path,
     pub backend: &'a Backend,
@@ -667,9 +748,13 @@ impl Job<'_> {
         let program = compose(self.root, unit, guest, self.library)?;
         let dir = self.work.join(unit.replace('/', "__"));
         let src = program.write(&dir)?;
-        let (status, detail) = match refusal(unit, &program.main)? {
-            Some(code) => self.judge_refusal(&dir, &src, code)?,
-            None => self.judge(&dir, &src)?,
+        let (status, detail) = if unit.starts_with(SUITE) {
+            self.judge_suite(unit, &program.main, &dir, &src)?
+        } else {
+            match refusal(unit, &program.main)? {
+                Some(code) => self.judge_refusal(&dir, &src, code)?,
+                None => self.judge(&dir, &src)?,
+            }
         };
         Ok(Row {
             unit: unit.to_string(),
@@ -710,21 +795,42 @@ impl Job<'_> {
         })
     }
 
-    fn judge(&self, dir: &Path, src: &Path) -> Result<(Status, String), String> {
-        let (src, out) = (
-            src.display().to_string(),
-            dir.join("main.out").display().to_string(),
-        );
-        let command = |template: &str| expand(template, self.compiler, self.runner, &src, &out);
-        match execute(&command(&self.backend.compile), self.limit)? {
-            None => return Ok((Status::Timeout, "compile".into())),
-            Some(done) if done.code != Some(0) => {
-                return Ok((Status::Rejected, explain(&done, dir)))
-            }
-            Some(_) => {}
+    /// A suite passes by what it printed. One that must fail passes when it fails for the reason
+    /// on its first line.
+    fn judge_suite(
+        &self,
+        unit: &str,
+        program: &str,
+        dir: &Path,
+        src: &Path,
+    ) -> Result<(Status, String), String> {
+        let first = program.lines().next().unwrap_or_default();
+        let reason = first.strip_prefix(MUST_FAIL);
+        if reason.is_some() != unit.starts_with(FAILING) {
+            return Err(format!(
+                "{unit}: suites in {FAILING}, and only those, start with `{MUST_FAIL}<reason>`"
+            ));
         }
-        let Some(done) = execute(&command(&self.backend.run), self.limit)? else {
-            return Ok((Status::Timeout, "run".into()));
+        let done = match self.outcome(dir, src)? {
+            Ok(done) => done,
+            Err(stopped) => return Ok(stopped),
+        };
+        let why = match check_receipt(&done.stdout, self.backend.returned(&done)) {
+            Ok(()) if reason.is_none() => return Ok((Status::Pass, String::new())),
+            Ok(()) => "it passed, but must fail".into(),
+            Err(why) if reason == Some(why.as_str()) => return Ok((Status::Pass, String::new())),
+            Err(why) if why.starts_with("no summary") => {
+                format!("{why}; {}", explain(&done, dir))
+            }
+            Err(why) => why,
+        };
+        Ok((Status::Fail, why.replace('\t', " ")))
+    }
+
+    fn judge(&self, dir: &Path, src: &Path) -> Result<(Status, String), String> {
+        let done = match self.outcome(dir, src)? {
+            Ok(done) => done,
+            Err(stopped) => return Ok(stopped),
         };
         Ok(match self.backend.witness(&done) {
             Some(value) if value == WITNESS => (Status::Pass, String::new()),
@@ -733,6 +839,24 @@ impl Job<'_> {
             }
             _ => (Status::Fail, explain(&done, dir)),
         })
+    }
+
+    /// Compiles and runs a program. The inner error says why it did not come to its end.
+    fn outcome(&self, dir: &Path, src: &Path) -> Result<Result<Outcome, (Status, String)>, String> {
+        let (src, out) = (
+            src.display().to_string(),
+            dir.join("main.out").display().to_string(),
+        );
+        let command = |template: &str| expand(template, self.compiler, self.runner, &src, &out);
+        match execute(&command(&self.backend.compile), self.limit)? {
+            None => return Ok(Err((Status::Timeout, "compile".into()))),
+            Some(done) if done.code != Some(0) => {
+                return Ok(Err((Status::Rejected, explain(&done, dir))))
+            }
+            Some(_) => {}
+        }
+        let done = execute(&command(&self.backend.run), self.limit)?;
+        Ok(done.ok_or((Status::Timeout, "run".into())))
     }
 
     /// Runs every guest on up to `jobs` threads; rows come back sorted by unit.

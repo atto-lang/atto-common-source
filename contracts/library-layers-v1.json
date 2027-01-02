@@ -1304,15 +1304,6 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/test.atto",
-      "layer": "std",
-      "imports": [],
-      "capabilities": [
-        "allocator"
-      ],
-      "execution": "NOT_EXECUTED"
-    },
-    {
       "path": "stdlib/core/canary_control.atto",
       "layer": "core",
       "imports": [],
@@ -1745,6 +1736,18 @@
       "imports": [],
       "capabilities": [
         "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/test.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/alloc/text_fmt.atto"
+      ],
+      "capabilities": [
+        "allocator",
+        "os.stdio"
       ],
       "execution": "NOT_EXECUTED"
     },

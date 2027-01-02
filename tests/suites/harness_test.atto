@@ -1,0 +1,79 @@
+// The harness tests itself: what a failing, skipped or repeated case leaves in the report.
+import module test from std.test;
+
+fnc nothing(): void { return; }
+fnc broken(): void { throw! new Error("disk | full\nretry"); }
+fnc wrong_sum(): void { test.equal_int(5, 2 + 2); return; }
+
+fnc passing_checks(): void {
+  test.is_true(2 > 1, "2 > 1");
+  test.is_false(1 > 2, "1 > 2");
+  test.equal_int(-9223372036854775807, -9223372036854775807);
+  test.equal_bool(false, false);
+  test.equal_string("é|", "é|");
+  test.equal_ints([1, 2, 3], [1, 2, 3]);
+  test.throws("disk | full\nretry", broken);
+  return;
+}
+
+fnc failing_checks(): void {
+  test.throws("why", || -> { test.fail("why"); return; });
+  test.throws("expected true: open", || -> { test.is_true(false, "open"); return; });
+  test.throws("expected false: open", || -> { test.is_false(true, "open"); return; });
+  test.throws("expected 5, got 4", wrong_sum);
+  test.throws("expected true, got false", || -> { test.equal_bool(true, false); return; });
+  test.throws("expected \"a\", got \"A\"", || -> { test.equal_string("a", "A"); return; });
+  test.throws("at index 1: expected 2, got 9", || -> { test.equal_ints([1, 2], [1, 9, 3]); return; });
+  test.throws("expected 2 items, got 1", || -> { test.equal_ints([1, 2], [1]); return; });
+  test.throws("expected an error: boom", || -> { test.throws("boom", nothing); return; });
+  test.throws("expected \"boom\", got \"why\"", || -> { test.throws("boom", || -> { test.fail("why"); return; }); return; });
+  return;
+}
+
+fnc mixed_report(): void {
+  let mut test.Suite inner = test.quiet_suite("inner");
+  inner.run("ok", nothing);
+  inner.run("sum", wrong_sum);
+  inner.run("after a failure", nothing);
+  inner.skip("later", "needs a | network");
+  inner.run("crash", broken);
+  test.equal_int(1, inner.finish());
+  test.equal_ints([2, 2, 1], [inner.passed(), inner.failed(), inner.skipped()]);
+  test.equal_string(
+    "ORES_TEST|PASS|inner/ok|\n" +
+    "ORES_TEST|FAIL|inner/sum|expected 5, got 4\n" +
+    "ORES_TEST|PASS|inner/after a failure|\n" +
+    "ORES_TEST|SKIP|inner/later|needs a \\p network\n" +
+    "ORES_TEST|FAIL|inner/crash|disk \\p full\\nretry\n" +
+    "ORES_TEST|SUMMARY|total=5|passed=2|failed=2|skipped=1|filtered=0\n",
+    inner.report());
+  return;
+}
+
+fnc repeated_title(): void {
+  let mut test.Suite inner = test.quiet_suite("inner");
+  inner.run("same", nothing);
+  inner.run("same", nothing);
+  test.equal_int(1, inner.failed());
+  test.equal_int(1, inner.finish());
+  return;
+}
+
+fnc nothing_ran(): void {
+  let mut test.Suite empty = test.quiet_suite("empty");
+  test.equal_int(1, empty.finish());
+  let mut test.Suite skips = test.quiet_suite("skips");
+  skips.skip("only", "not ready");
+  test.equal_int(1, skips.finish());
+  return;
+}
+
+pub fnc main(): int {
+  let mut test.Suite suite = test.suite("harness");
+  suite.run("checks that hold", passing_checks);
+  suite.run("checks that fail", failing_checks);
+  suite.run("report of a mixed suite", mixed_report);
+  suite.run("a repeated title fails", repeated_title);
+  suite.run("a suite that ran nothing fails", nothing_ran);
+  return suite.finish();
+}

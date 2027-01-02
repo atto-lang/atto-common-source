@@ -22,6 +22,8 @@ Maintain shared IR, contract schemas, and reusable compiler building blocks.
 
 Validation should rely on checked-in tests and exact-commit CI results. When reporting parity, distinguish **passed**, **failed**, **unsupported**, and **not executed**. Avoid inferring guest-runtime support from host-only tests.
 
+To test Atto programs, see [Testing Atto programs](docs/TESTING.md).
+
 ## Status and development
 
 This README records the intended role of this repository; it is not a claim of feature completeness. Consult the source tree and workflow files for actual implementation and verified build commands. Contributions should preserve compatibility with the canonical language contract.

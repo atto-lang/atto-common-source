@@ -10,6 +10,8 @@ const USAGE: &str = "usage:
                   [--root DIR] [--unit LAYER/NAME]... [--jobs N] [--timeout SECONDS]
                   [--library staged|built-in]         built-in: import the units that come with
                                                       the compiler, as a user's program does
+  atto-guests test [the options of run, without --revision and --out]
+                                                      run the suites; fail unless all pass
   atto-guests memory [the options of run, without --out] [--rounds N]
                                                       run each guest N and 10 N times in one
                                                       process; fail if the memory grows
@@ -28,6 +30,7 @@ const USAGE: &str = "usage:
 
   A program from tests/fixtures/library-programs is the unit programs/NAME.
   One from contracts/virtual-members-v1/programs is members/NAME or members/refused/NAME.
+  One from tests/suites is suites/NAME or suites/failing/NAME.
   --unit members/ runs all of those: a name that ends in / is a whole group.";
 
 #[derive(Default)]
@@ -139,6 +142,8 @@ fn set_up(args: &[String], more: &[&str], list: Listing) -> Result<Setup, String
     let jobs = options.number("jobs", 4)? as usize;
     let work = std::env::temp_dir().join(format!("atto-guests-{}", std::process::id()));
     fs::create_dir(&work).map_err(|e| format!("{}: {e}", work.display()))?;
+    // Some compilers refuse a path with a link in it, and on macOS the temporary folder has one.
+    let work = fs::canonicalize(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     Ok(Setup {
         options,
         root,
@@ -154,37 +159,62 @@ fn set_up(args: &[String], more: &[&str], list: Listing) -> Result<Setup, String
     })
 }
 
+impl Setup {
+    fn run(&self) -> Result<Vec<Row>, String> {
+        let job = Job {
+            root: &self.root,
+            backend: &self.backend,
+            compiler: &self.compiler,
+            runner: &self.runner,
+            limit: self.limit,
+            work: &self.work,
+            library: self.library,
+        };
+        job.run_all(&self.guests, self.jobs)
+    }
+
+    /// Prints what did not pass, and returns how many did.
+    fn report(&self, rows: &[Row], what: &str) -> usize {
+        for row in rows.iter().filter(|row| row.status != Status::Pass) {
+            println!("{:<9} {}  {}", row.status.name(), row.unit, row.detail);
+        }
+        let passed = rows.iter().filter(|row| row.status == Status::Pass).count();
+        println!("{}: {passed} of {} {what} pass", self.name, rows.len());
+        passed
+    }
+}
+
+fn test(args: &[String]) -> Result<(), String> {
+    let setup = set_up(args, &[], suites)?;
+    let rows = setup.run();
+    let _ = fs::remove_dir_all(&setup.work);
+    let rows = rows?;
+    match rows.len() - setup.report(&rows, "suites") {
+        0 => Ok(()),
+        failed => Err(format!("{failed} suites did not pass")),
+    }
+}
+
 fn run(args: &[String]) -> Result<(), String> {
     let setup = set_up(args, &["revision", "out"], runnable)?;
-    let job = Job {
-        root: &setup.root,
-        backend: &setup.backend,
-        compiler: &setup.compiler,
-        runner: &setup.runner,
-        limit: setup.limit,
-        work: &setup.work,
-        library: setup.library,
-    };
     let targets = setup
         .options
         .get("revision")
         .and_then(|r| Ok((r, setup.options.get("out")?)));
-    let rows = targets.and_then(|t| Ok((t, job.run_all(&setup.guests, setup.jobs)?)));
+    let rows = targets.and_then(|t| Ok((t, setup.run()?)));
     let _ = fs::remove_dir_all(&setup.work);
     let ((revision, out), rows) = rows?;
     fs::write(out, render(&rows, revision)).map_err(|e| format!("{out}: {e}"))?;
-    for row in rows.iter().filter(|row| row.status != Status::Pass) {
-        println!("{:<9} {}  {}", row.status.name(), row.unit, row.detail);
-    }
-    let passed = rows.iter().filter(|row| row.status == Status::Pass).count();
-    println!("{}: {passed} of {} guests pass", setup.name, rows.len());
+    setup.report(&rows, "guests");
     Ok(())
 }
 
 fn memory(args: &[String]) -> Result<(), String> {
     let mut setup = set_up(args, &["rounds"], runnable)?;
-    // Programs that must not compile use no memory.
-    setup.guests.retain(|unit, _| !unit.starts_with(REFUSED));
+    // Programs that must not compile use no memory, and a suite does not return 42.
+    setup
+        .guests
+        .retain(|unit, _| !unit.starts_with(REFUSED) && !unit.starts_with(SUITE));
     let rounds = setup.options.number("rounds", 1000);
     let check = |rounds| memory::Check {
         root: &setup.root,
@@ -442,6 +472,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("run") => run(&args[1..]),
+        Some("test") => test(&args[1..]),
         Some("memory") => memory(&args[1..]),
         Some("bench") => bench(&args[1..]),
         Some("slower") => slower(&args[1..]),

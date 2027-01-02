@@ -5,16 +5,11 @@ on:
       - 'reference/test_harness_v1.mjs'
       - 'reference/test_property_v1.mjs'
       - 'reference/test_reporters_v1.mjs'
-      - 'stdlib/test.atto'
-      - 'fixtures/pure-suite.atto'
-      - 'fixtures/filter-fail-fast.atto'
-      - 'contracts/test-core-guest-candidates-v1.json'
       - 'docs/TEST_FRAMEWORK_COMPARISON.md'
       - 'tests/test_harness_v1.test.mjs'
       - 'tests/test_harness_hardening_v1.test.mjs'
       - 'tests/test_property_v1.test.mjs'
       - 'tests/test_reporters_v1.test.mjs'
-      - 'tests/test_core_guest_registry_v1.test.mjs'
       - 'tests/test_harness_manifest_v1.test.mjs'
       - 'contracts/test-harness-v1.json'
       - '.github/workflows/test-harness-v1.yml'
@@ -23,16 +18,11 @@ on:
       - 'reference/test_harness_v1.mjs'
       - 'reference/test_property_v1.mjs'
       - 'reference/test_reporters_v1.mjs'
-      - 'stdlib/test.atto'
-      - 'fixtures/pure-suite.atto'
-      - 'fixtures/filter-fail-fast.atto'
-      - 'contracts/test-core-guest-candidates-v1.json'
       - 'docs/TEST_FRAMEWORK_COMPARISON.md'
       - 'tests/test_harness_v1.test.mjs'
       - 'tests/test_harness_hardening_v1.test.mjs'
       - 'tests/test_property_v1.test.mjs'
       - 'tests/test_reporters_v1.test.mjs'
-      - 'tests/test_core_guest_registry_v1.test.mjs'
       - 'tests/test_harness_manifest_v1.test.mjs'
       - 'contracts/test-harness-v1.json'
       - '.github/workflows/test-harness-v1.yml'
@@ -64,11 +54,11 @@ jobs:
       - name: Execute host-only reference semantics
         run: |
           set -euo pipefail
-          node --test tests/test_harness_v1.test.mjs tests/test_harness_hardening_v1.test.mjs tests/test_property_v1.test.mjs tests/test_reporters_v1.test.mjs tests/test_harness_manifest_v1.test.mjs tests/test_core_guest_registry_v1.test.mjs | tee "$RUNNER_TEMP/atto-harness.tap"
+          node --test tests/test_harness_v1.test.mjs tests/test_harness_hardening_v1.test.mjs tests/test_property_v1.test.mjs tests/test_reporters_v1.test.mjs tests/test_harness_manifest_v1.test.mjs | tee "$RUNNER_TEMP/atto-harness.tap"
           test_count=$(awk '/^# tests / {print $3}' "$RUNNER_TEMP/atto-harness.tap")
           pass_count=$(awk '/^# pass / {print $3}' "$RUNNER_TEMP/atto-harness.tap")
           fail_count=$(awk '/^# fail / {print $3}' "$RUNNER_TEMP/atto-harness.tap")
-          test "${test_count:-0}" -ge 46
+          test "${test_count:-0}" -ge 44
           test "$pass_count" -eq "$test_count"
           test "$fail_count" -eq 0
       - name: Verify tests did not mutate checked-out source

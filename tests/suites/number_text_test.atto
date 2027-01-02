@@ -1,0 +1,62 @@
+// Writing a number and reading it back gives the same number, also at the limits.
+import module test from std.test;
+import module text_fmt from alloc.text_fmt;
+import module text_convert from alloc.text_convert;
+
+fnc read(String text): int {
+  match text_convert.try_int_from_string(text) over
+    on Ok(value) -> { return value; }
+    on Err(why) -> { throw! new Error(why); }
+  end
+}
+
+fnc round_trip(int value): void {
+  test.equal_int(value, read(text_fmt.format_int(value)));
+  return;
+}
+
+fnc powers(): void {
+  let int value = 1;
+  for (let int i = 0; i < 62; set i <- i + 1) do
+    round_trip(value);
+    round_trip(-value);
+    round_trip(value - 1);
+    set value <- value * 2;
+  done
+  return;
+}
+
+fnc many(): void {
+  let int seed = 5;
+  for (let int i = 0; i < 300; set i <- i + 1) do
+    set seed <- Integer.rem(seed * 1103515245 + 12345, 2147483648);
+    round_trip((seed - 1073741824) * (1 + Integer.rem(i, 4000000)));
+  done
+  return;
+}
+
+pub fnc main(): int {
+  let mut test.Suite suite = test.suite("number text");
+  suite.run("exact text", || -> {
+    test.equal_string("0", text_fmt.format_int(0));
+    test.equal_string("-105", text_fmt.format_int(-105));
+    test.equal_string("9223372036854775807", text_fmt.format_int(9223372036854775807));
+    test.equal_string("-9223372036854775808", text_fmt.format_int(-9223372036854775807 - 1));
+    return;
+  });
+  suite.run("limits", || -> {
+    round_trip(9223372036854775807);
+    round_trip(-9223372036854775807 - 1);
+    return;
+  });
+  suite.run("powers of two", powers);
+  suite.run("300 other numbers", many);
+  suite.run("text that is no number", || -> {
+    test.throws("invalid signed decimal length", || -> { val int ignored = read(""); return; });
+    test.throws("missing decimal digits", || -> { val int ignored = read("-"); return; });
+    test.throws("invalid ASCII decimal digit", || -> { val int ignored = read("12a"); return; });
+    test.throws("signed decimal overflow", || -> { val int ignored = read("9223372036854775808"); return; });
+    return;
+  });
+  return suite.finish();
+}

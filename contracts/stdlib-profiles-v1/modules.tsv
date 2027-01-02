@@ -197,9 +197,9 @@ stdlib/std/reflect.atto	std	classes,mutable_receivers,collections_closures	gener
 stdlib/std/stream.atto	std	classes,mutable_receivers,collections_closures,function_values	general
 stdlib/std/stream_io.atto	std	classes,collections_closures,module_imports	general
 stdlib/std/string_builder.atto	std	module_imports	general
+stdlib/std/test.atto	std	classes,mutable_receivers,module_imports,collections_closures,exceptions,function_values	general
 stdlib/std/test_assert.atto	std	classes	general
 stdlib/std/thread.atto	std	-	general
 stdlib/std/time.atto	std	classes,mutable_receivers,int64_exact	general
 stdlib/std/timer.atto	std	classes,module_imports,collections_closures,function_values	general
 stdlib/std/zorde.atto	std	classes,mutable_receivers,module_imports,collections_closures	general
-stdlib/test.atto	std	classes,collections_closures	general

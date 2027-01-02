@@ -1,5 +1,7 @@
 # Atto `std.test`: functional, resource-scoped test harness (v1 proposal)
 
+**To write tests now, see [Testing Atto programs](TESTING.md).** The `std/test` unit described there is compiled and run on real compilers. This page is the wider proposal: fixtures, properties and actor cases are not written yet.
+
 **Status:** RFC + executable **host-only reference oracle**, not a compiled Atto standard-library implementation. Do not label Java/LLVM/.NET/Wasm/Forge guest parity as passed on the basis of the reference tests.
 
 ## Motivation and prior art
@@ -122,7 +124,7 @@ A legacy `before_each` adapter, if ever provided, must **not** share a mutable c
 ## Implementation and evidence stages
 
 - **Stage A (this PR):** this v1 contract, a dependency-free executable JS semantic reference and its regression tests. **Host-only**. No claim of compiled Atto code or actor scheduling.
-- **Stage B (source candidate added, guest still NOT_EXECUTED):** `stdlib/test.atto` stages core outcome/assertions, immutable case/suite builders and a result-only runner. It has not been compiled as an Atto guest. Next: type-check and execute it against a real compiler, preserve Oreslang compatibility, and pin exact source/compiler SHA with negative no-artifact checks.
+- **Stage B (done for suites and checks):** [`stdlib/std/test.atto`](../stdlib/std/test.atto) has checks, suites and skipped cases, and runs on real compilers; see [Testing Atto programs](TESTING.md). It replaced the first candidate, `stdlib/test.atto`, which was never compiled. Its `only` filter and fail-fast option were not carried over.
 - **Stage C:** typed fixture/HIR ownership/effect admission and runtime-guaranteed LIFO teardown. Negative mutable capture, use-after-test, duplicate full names, failure in acquisition and release.
 - **Stage D:** scheduler/actor supervisor integration with bounded child task scope, deadline/cancel handling, mailbox leak detection, and actual actor panic CONTROL case tests. Execute real guest on supported backends; isolate untrusted tests in OS-backed tenant sandbox.
 - **Stage E (host oracle partially added):** `reference/test_property_v1.mjs` and `reference/test_reporters_v1.mjs` now model bounded int/list strategies, property replay/shrinking and safe JSONL receipts. The `.atto` implementation, model-based concurrency, fake clock/ports, snapshots, coverage, CLI discovery and guest reporter remain pending. All nondeterminism must be replayable or explicitly marked non-replayable.

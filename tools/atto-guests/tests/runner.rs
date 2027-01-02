@@ -447,3 +447,158 @@ fn a_whole_program_runs_with_its_own_imports() {
     tree.write("stdlib/core/a.atto", "define module a as\nend\n");
     assert_eq!(stale(&tree.0, &rows).unwrap().len(), 1);
 }
+
+/// A receipt with the given cases and a summary that agrees with them.
+fn receipt(cases: &[&str]) -> String {
+    let count = |kind: &str| cases.iter().filter(|c| c.starts_with(kind)).count();
+    let (passed, failed, skipped) = (count("PASS|"), count("FAIL|"), count("SKIP|"));
+    let mut out = String::from("other output\n");
+    for case in cases {
+        out.push_str(&format!("ORES_TEST|{case}\n"));
+    }
+    out + &format!(
+        "ORES_TEST|SUMMARY|total={}|passed={passed}|failed={failed}|skipped={skipped}|filtered=0\n",
+        cases.len()
+    )
+}
+
+#[test]
+fn a_receipt_counts_only_when_it_is_whole_and_true() {
+    let good = receipt(&["PASS|s/a|", "SKIP|s/b|later"]);
+    assert_eq!(check_receipt(&good, Some(0)), Ok(()));
+    let why = |text: &str, returned| check_receipt(text, returned).unwrap_err();
+
+    assert_eq!(why("", Some(0)), "no summary: the suite did not finish");
+    let cut = good.split("ORES_TEST|SUMMARY").next().unwrap();
+    assert_eq!(why(cut, Some(0)), "no summary: the suite did not finish");
+    assert_eq!(why(&receipt(&[]), Some(0)), "no case ran");
+    assert_eq!(why(&receipt(&["SKIP|s/a|x"]), Some(1)), "no case ran");
+    assert_eq!(
+        why(&good, Some(1)),
+        "every case passed, but main returned 1"
+    );
+    assert_eq!(
+        why(&good, None),
+        "every case passed, but the program crashed"
+    );
+
+    let bad = receipt(&["PASS|s/a|", "FAIL|s/b|expected 1, got 2"]);
+    assert_eq!(
+        why(&bad, Some(1)),
+        "1 of 2 cases failed; s/b: expected 1, got 2"
+    );
+    assert_eq!(
+        why(&bad, Some(0)),
+        "1 of 2 cases failed, but main returned 0; s/b: expected 1, got 2"
+    );
+
+    let twice = receipt(&["PASS|s/a|", "PASS|s/a|"]);
+    assert!(why(&twice, Some(0)).contains("listed twice"));
+    assert!(why(&format!("{good}ORES_TEST|PASS|s/c|\n"), Some(0)).contains("after the summary"));
+    assert!(why(&format!("{good}{good}"), Some(0)).contains("after the summary"));
+    assert!(why(&good.replace("passed=1", "passed=2"), Some(0)).contains("summary says"));
+    assert!(why(&good.replace("SKIP|", "MAYBE|"), Some(0)).contains("unknown line"));
+}
+
+const HOLDS: &str = "PRINT ORES_TEST|PASS|s/a|\n\
+    PRINT ORES_TEST|SUMMARY|total=1|passed=1|failed=0|skipped=0|filtered=0\n";
+const FAILS: &str = "PRINT ORES_TEST|FAIL|s/a|no\n\
+    PRINT ORES_TEST|SUMMARY|total=1|passed=0|failed=1|skipped=0|filtered=0\n";
+
+#[test]
+fn suites_pass_by_their_receipt_and_failing_ones_by_their_reason() {
+    let good = |name: &str| format!("{SUITES}/{name}.atto");
+    let bad = |name: &str| format!("{SUITES}/failing/{name}.atto");
+    let tree = Tree::new(&[
+        (&good("good"), &format!("{HOLDS}EXIT 0\n")),
+        (&good("bad"), &format!("{FAILS}EXIT 1\n")),
+        // 42 means nothing here.
+        (&good("silent"), "EXIT 42\n"),
+        (&good("refused"), "REJECT\n"),
+        (
+            &bad("right"),
+            &format!("// must fail: 1 of 1 cases failed; s/a: no\n{FAILS}EXIT 1\n"),
+        ),
+        (
+            &bad("other_reason"),
+            &format!("// must fail: no case ran\n{FAILS}EXIT 1\n"),
+        ),
+        (
+            &bad("passes"),
+            &format!("// must fail: no case ran\n{HOLDS}EXIT 0\n"),
+        ),
+        // Not compiling is not the failure that was asked for.
+        (&bad("refused"), "// must fail: no case ran\nREJECT\n"),
+    ]);
+    let rows = run(&tree, Witness::Exit, LONG);
+    let found: Vec<_> = rows
+        .values()
+        .map(|row| (row.unit.as_str(), row.status, row.detail.as_str()))
+        .collect();
+    let no = "1 of 1 cases failed; s/a: no";
+    let refused = "E_NOPE: not supported";
+    assert_eq!(
+        found,
+        [
+            ("suites/bad", Status::Fail, no),
+            ("suites/failing/other_reason", Status::Fail, no),
+            (
+                "suites/failing/passes",
+                Status::Fail,
+                "it passed, but must fail"
+            ),
+            (
+                "suites/failing/refused",
+                Status::Rejected,
+                &format!("main.atto:3:1: {refused}")
+            ),
+            ("suites/failing/right", Status::Pass, ""),
+            ("suites/good", Status::Pass, ""),
+            (
+                "suites/refused",
+                Status::Rejected,
+                &format!("main.atto:3:1: {refused}")
+            ),
+            (
+                "suites/silent",
+                Status::Fail,
+                "no summary: the suite did not finish; no output"
+            ),
+        ]
+    );
+}
+
+#[test]
+fn every_kind_of_witness_gives_the_value_that_a_suite_returned() {
+    let file = |name: &str| format!("{SUITES}/{name}.atto");
+    let tree = Tree::new(&[
+        (&file("printed"), &format!("{HOLDS}PRINT 0\nEXIT 0\n")),
+        (&file("printed_one"), &format!("{HOLDS}PRINT 1\nEXIT 0\n")),
+        (&file("not_printed"), &format!("{HOLDS}EXIT 0\n")),
+        (&file("ended_badly"), &format!("{HOLDS}EXIT 1\n")),
+    ]);
+    let crashed = "every case passed, but the program crashed";
+    let one = "every case passed, but main returned 1";
+    // In the order of the names: ended_badly, not_printed, printed, printed_one.
+    for (witness, expected) in [
+        (Witness::Stdout, [crashed, crashed, "", one]),
+        (Witness::Either, [one, "", "", one]),
+        (Witness::Exit, [one, "", "", ""]),
+    ] {
+        let rows = run(&tree, witness, LONG);
+        let found: Vec<_> = rows.values().map(|row| row.detail.as_str()).collect();
+        assert_eq!(found, expected, "{witness:?}");
+    }
+}
+
+#[test]
+fn only_suites_that_must_fail_say_so() {
+    for (path, text) in [
+        ("failing/unmarked", HOLDS),
+        ("marked", "// must fail: x\nEXIT 0\n"),
+    ] {
+        let tree = Tree::new(&[(&format!("{SUITES}/{path}.atto"), text)]);
+        let result = std::panic::catch_unwind(|| run(&tree, Witness::Exit, LONG));
+        assert!(result.is_err(), "{path} is a mistake");
+    }
+}

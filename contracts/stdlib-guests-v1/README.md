@@ -152,3 +152,9 @@ does.
 
 These files are records, not proof for other compiler versions. The compiler commit is on the first
 line of each file.
+
+## Suites
+
+A suite is a program with named cases. Suites are in `tests/suites`, and their names for the tool are
+`suites/<name>` and `suites/failing/<name>`. They are judged by the lines they print, not by 42.
+See [Testing Atto programs](../../docs/TESTING.md).
