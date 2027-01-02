@@ -14,7 +14,7 @@ const LIMIT = 65536;
 const document = (value, frame = '{"a":""}') => frame.slice(0, 6) + value + frame.slice(6);
 
 test('guest fixture passes and is sensitive to each limit', () => {
-  const fixture = module => load('verification/json_text_object.atto', {modules: {'atto.std/json_text_object': module}}).main();
+  const fixture = module => load('verification/json_text_object.atto', {modules: {'std.json_text_object': module}}).main();
   assert.equal(fixture(json), 0n);
   const err = json.decode('');
   // A decoder that rejects at a given predicate must be caught by the fixture.

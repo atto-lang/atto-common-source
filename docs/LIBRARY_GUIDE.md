@@ -19,8 +19,8 @@ out. You import one file of a layer and then call its functions through the modu
 
 <!-- programs/guide_collections -->
 ```atto
-import module deque from "atto.alloc/deque";
-import module map from "atto.alloc/map";
+import module deque from alloc.deque;
+import module map from alloc.map;
 
 // How often each number occurs.
 fnc count_each(Array<int> numbers): map.IntMap {
@@ -59,8 +59,8 @@ fnc best_window(Array<int> numbers, int width): int {
 
 <!-- programs/guide_sorting -->
 ```atto
-import module slice from "atto.core/slice";
-import module slice_edit from "atto.core/slice_edit";
+import module slice from core.slice;
+import module slice_edit from core.slice_edit;
 
 // Puts the numbers in order and gives the one in the middle.
 fnc median(mut Array<int> numbers): Option<int> {
@@ -79,8 +79,8 @@ fnc median(mut Array<int> numbers): Option<int> {
 
 <!-- programs/guide_text -->
 ```atto
-import module string_builder from "atto.alloc/string_builder";
-import module text_convert from "atto.alloc/text_convert";
+import module string_builder from alloc.string_builder;
+import module text_convert from alloc.text_convert;
 
 // Joins numbers to one line: 1, 2, 3.
 fnc joined(Array<int> numbers): String {
@@ -108,7 +108,7 @@ fnc add_text(String left, String right): Result<int, String> {
 
 <!-- programs/guide_money -->
 ```atto
-import module decimal from "atto.alloc/decimal";
+import module decimal from alloc.decimal;
 
 // A price with tax, rounded to cents. None when one of the texts is not a number.
 fnc with_tax(String price, String rate): Option<String> {
@@ -129,7 +129,7 @@ fnc with_tax(String price, String rate): Option<String> {
 
 <!-- programs/guide_time -->
 ```atto
-import module time from "atto.std/time";
+import module time from std.time;
 
 // How many tries fit before the deadline, when each one takes `step_ms`.
 fnc tries_before(int limit_ms, int step_ms): int {
@@ -151,7 +151,7 @@ fnc tries_before(int limit_ms, int step_ms): int {
 
 <!-- programs/guide_random_checks -->
 ```atto
-import module property from "atto.core/property";
+import module property from core.property;
 
 fnc absolute(int value): int { return value < 0 ? -value : value; }
 

@@ -34,7 +34,7 @@ test('sealed owned byte ABI is not falsely certified', () => {
 test('public ByteBuffer source has all u8/u16/u32 endian reads/writes and explicit ownership', () => {
   assert.match(source, /define pub class ByteBuffer implements io\.ByteBlock as/);
   assert.match(source, /let mut byte_region\.ByteRegion storage;/);
-  assert.match(source, /import module byte_region from "atto\.alloc\/byte_region";/);
+  assert.match(source, /import module byte_region from alloc\.byte_region;/);
   assert.doesNotMatch(source, /\bOwnedBytes\s*\./);
   assert.match(source, /pub static fnc allocate\(int count\): ByteBuffer/);
   for (const method of [
