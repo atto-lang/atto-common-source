@@ -55,6 +55,8 @@ fnc best_window(Array<int> numbers, int width): int {
 - `counts` is lent to `try_insert` while that call runs. So read `counts.get_or(...)` into its own
   `val` before the call, not between its parentheses.
 
+For many objects of one class, see [Objects in columns](INVERTED_ARRAYS_GUIDE.md).
+
 ## Sorting and searching
 
 <!-- programs/guide_sorting -->
