@@ -48,6 +48,11 @@ susp fnc long_step(Channel<int> log, int ms): int {
   await sleep(ms);
   return ms;
 }
+fnc spin(int ns): int {
+  val int began = process.monotonic_ns();
+  while process.monotonic_ns() - began < ns { }
+  return 7;
+}
 fnc error_of(Result<int, Error> outcome): string {
   match outcome over
     on Ok(value) -> { return "ok " + value.to_string(); }
@@ -67,6 +72,9 @@ susp fnc limits_and_retries(): int {
   val overdue = await Future.settle(timer.within<int>(ms(20), susp || : int -> long_step(slow, 60000)));
   if !error_of(overdue).starts_with("E_TIMEOUT"); do return 62; fi
   if entries(slow) != 2; do return 63; fi
+  // A step that never waits runs to its end, and is late all the same.
+  val late = await Future.settle(timer.within<int>(ms(5), || : int -> spin(40000000)));
+  if !error_of(late).starts_with("E_TIMEOUT"); do return 74; fi
   // Cancelling the result cancels the step.
   val Channel<int> stopped = Channel.new<int>(9);
   val Future<int> waiting = timer.within<int>(ms(60000), susp || : int -> long_step(stopped, 60000));

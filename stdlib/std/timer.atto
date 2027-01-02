@@ -106,8 +106,8 @@ define module timer as
   // Runs `step` and gives it at most `limit`. If that passes first, `step` is
   // cancelled and the result fails with E_TIMEOUT. The result settles only when
   // `step` has ended, so nothing of it is still running afterwards: a step that
-  // never waits cannot be stopped early. A value that `step` still returned is
-  // kept. Cancelling the result cancels `step`.
+  // never waits cannot be stopped early. A value that it returns after the limit
+  // is dropped. Cancelling the result cancels `step`.
   pub fnc within<T: Sendable>(time.Duration limit, Sendable<fnc() -> T> step): Future<T> {
     val int due_ns = due_in(limit.nanos);
     return task {
@@ -117,7 +117,7 @@ define module timer as
       task scope {
         val Future<void> work = task {
           val T value = step();
-          val kept = try writech result, take! value;
+          if now().ticks_ns < due_ns; do val kept = try writech result, take! value; fi
           val told = try writech first, true;
           return;
         };
