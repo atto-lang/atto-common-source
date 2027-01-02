@@ -104,15 +104,18 @@ has not ended and the message is not in the mailbox yet. One time limit covers
 both. When it runs out, the supervisor's policy decides:
 
 - **roll back:** the actor stays on the old version and keeps all of its mail;
-- **cancel:** the invocations are cancelled, and old mail that is left is a
-  counted, reported loss. Mail that the candidate can read is kept.
+- **cancel:** the invocations are cancelled, and the old code handles no more mail.
+  `upgrade_cleanup` decides what follows.
 
-`upgrade_cleanup` decides what follows a cancel. The cancelled invocations run
-their cleanup on the old code, and that gets the same time once more, counted
-from the cancel. When they have ended, the actor switches. If the time runs out
-first, the actor stays on the old version after all. What was cancelled stays
-cancelled, and nothing is cancelled a second time. So an upgrade waits at most
-twice its time limit, under either policy.
+The cancelled invocations run their cleanup on the old code, and that gets the
+same time once more, counted from the cancel. So an upgrade waits at most twice
+its time limit, under either policy. Nothing is cancelled a second time.
+
+- When they have ended, the actor switches. Old mail that is left is then a
+  counted, reported loss. Mail that the candidate can read is kept.
+- If the time runs out first, the actor stays on the old version after all and
+  keeps all of its mail. What was cancelled stays cancelled. The mail is also
+  kept if the migration fails (owner decision of 2027-01-01).
 
 `upgrade_send` decides about a message that is sent during the wait. It is
 admitted only if both versions can read it. `CLOSED` means that the candidate

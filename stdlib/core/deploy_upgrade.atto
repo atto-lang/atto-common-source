@@ -118,9 +118,10 @@ pub fnc upgrade_after_failure(int kept_schema, int image_schema) -> bool {
 //                    then ask again
 //          2 STAY    out of time under roll back, or bad input: keep the old
 //                    version and all of its mail
-//          3 CANCEL  out of time: cancel the invocations, discard the old mail
-//                    that is left, report how much, then ask upgrade_cleanup
-// Only CANCEL loses accepted mail, and only mail the candidate cannot read.
+//          3 CANCEL  out of time: cancel the invocations, handle no more mail,
+//                    then ask upgrade_cleanup
+// Accepted mail is lost only in a switch after CANCEL, and only mail that the
+// candidate cannot read.
 pub fnc upgrade_wait(int old_mail, int running, int elapsed, int limit, bool cancel) -> int {
   if old_mail < 0 || running < 0 || elapsed < 0 || limit < 0 do
     return 2;
@@ -139,8 +140,12 @@ pub fnc upgrade_wait(int old_mail, int running, int elapsed, int limit, bool can
 //   running   invocations that have not ended yet
 //   elapsed   ticks since the invocations were cancelled
 //   limit     the same limit as before
-// Results: 0 SWITCH, 1 WAIT, 2 STAY. Nothing is cancelled a second time. After
-// STAY the old version goes on, and what was cancelled stays cancelled.
+// Results: 0 SWITCH  discard the old mail that is left and report how much. If
+//                    the migration fails, the old version keeps that mail too
+//          1 WAIT    handle no mail, then ask again
+//          2 STAY    out of time, or bad input: keep the old version and all of
+//                    its mail. What was cancelled stays cancelled
+// Nothing is cancelled a second time.
 pub fnc upgrade_cleanup(int running, int elapsed, int limit) -> int {
   return upgrade_wait(0, running, elapsed, limit, false);
 }

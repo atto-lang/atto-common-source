@@ -199,19 +199,24 @@ test('old mail finishes on the old code, or the old version stays', () => {
 // version only, `n` by the new one only, `b` by both. One invocation is still
 // running for `busy` steps. Once it is cancelled it needs `cleanup` steps to end.
 const reads = {o: [1, 0], n: [0, 1], b: [1, 1]};
-function wholeUpgrade({mailbox, sends, busy, limit, cancel, cleanup}, wait, send, clean) {
+// Old mail that is left is dropped in the switch, not at the cancel (`dropsAt`).
+function wholeUpgrade({mailbox, sends, busy, limit, cancel, cleanup}, wait, send, clean, dropsAt = SWITCH) {
   let queue = [...mailbox], lost = [], at = 0, cancelled = -1;
+  const drop = () => {
+    lost.push(...queue.filter(m => m === 'o'));
+    queue = queue.filter(m => m !== 'o');
+  };
   const accepted = [...mailbox], log = [], answers = [];
   for (let asked = 0; asked < 40; ++asked) {
     const old = queue.filter(m => m === 'o').length, running = Number(busy > 0);
     const step = cancelled < 0 ? wait([old, running, at, limit, cancel]) : clean([running, at - cancelled, limit]);
+    if (step === SWITCH && cancelled >= 0) drop();
     if (step === SWITCH || step === STAY) return {version: step === SWITCH ? 1 : 0, queue, lost, log, accepted, answers, busy, waited: at};
     if (step === CANCEL && cancelled < 0) {
       cancelled = at;
-      lost.push(...queue.filter(m => m === 'o'));
-      queue = queue.filter(m => m !== 'o');
+      if (dropsAt === CANCEL) drop();
       busy = busy && cleanup;
-    } else if (queue.includes('o')) log.push(queue.shift());
+    } else if (cancelled < 0 && queue.includes('o')) log.push(queue.shift());
     busy = Math.max(0, busy - 1);
     if (at < sends.length) {
       const answer = send(reads[sends[at]]);
@@ -226,14 +231,15 @@ const upgrades = product(
   [0, 1, 2, 3].flatMap(n => product(...Array(n).fill(['o', 'b']))), product(['o', 'n', 'b'], ['o', 'n', 'b']), [0, 1, 3], [0, 1, 2, 4], BIT, [1, 2, 4, 9])
   .map(([mailbox, sends, busy, limit, cancel, cleanup]) => ({mailbox, sends, busy, limit, cancel, cleanup}));
 const count = list => String(['o', 'n', 'b'].map(m => list.filter(x => x === m).length));
-function waitProblem(wait, send, clean = cleanupRule) {
+function waitProblem(wait, send, clean = cleanupRule, dropsAt = SWITCH) {
   for (const u of upgrades) {
-    const end = wholeUpgrade(u, wait, send, clean);
+    const end = wholeUpgrade(u, wait, send, clean, dropsAt);
     if (!end) return 'never ends';
     const {version, queue, lost, log, accepted, answers, busy, waited} = end;
     if (count([...log, ...queue, ...lost]) !== count(accepted)) return 'mail vanished';
     if (!lost.length && String([...log, ...queue]) !== String(accepted)) return 'reordered';
     if (lost.length && !u.cancel) return 'roll back lost mail';
+    if (lost.length && version === 0) return 'lost mail without a switch';
     if (log.some(m => !reads[m][0]) || queue.some(m => !reads[m][version])) return 'mail reached a version that cannot read it';
     if (version === 1 && busy) return 'both versions ran at once';
     const inTime = Math.max(u.mailbox.lastIndexOf('o') + 1, u.busy) <= u.limit;
@@ -274,6 +280,7 @@ test('a whole upgrade ends, and mail only reaches a version that can read it', (
     'asks upgrade_wait again': v => waitRule([0, ...v, 1]),
   };
   for (const [name, rule] of Object.entries(brokenCleanup)) assert.notEqual(waitProblem(waitRule, sendRule, rule), null, name);
+  assert.equal(waitProblem(waitRule, sendRule, cleanupRule, CANCEL), 'lost mail without a switch');
   const brokenSend = {
     'admits everything': () => ADMIT,
     'admits what the old version reads': v => v[0] ? ADMIT : sendRule(v),
