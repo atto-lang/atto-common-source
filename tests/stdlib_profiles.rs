@@ -572,6 +572,7 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/timeseries_bounds.atto",
         "stdlib/core/zset_weights.atto",
         "stdlib/std/compute.atto",
+        "stdlib/std/distributed/transaction.atto",
     ]);
     for p in ["stdlib/core/num.atto", "stdlib/alloc/stats.atto", "stdlib/std/io.atto", "stdlib/core/net/udp.atto"] {
         assert!(mini.contains(p), "mini must retain general-purpose module {p}");
