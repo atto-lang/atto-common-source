@@ -120,6 +120,10 @@ a live result remain unsupported.
 
 ### Consuming helper calls
 
+The helper parameter uses `rebind` because this profile consumes the result.
+Callers transfer it with `take!`. A call operator in the declaration produces
+`E_SM_SIGNATURE`.
+
 In relay.atto, relay takes one result by ownership and returns exactly that
 input via take!. Its input and output must identify the same guarded edge
 types, even for an uncalled helper. The caller consumes the live binding in

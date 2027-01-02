@@ -177,7 +177,8 @@ def invalid_sources():
     yield guarded.replace("take! original","take! pending"),"MOVED"
 
     for old,new,code in [
-        ("take! outcome:", "outcome:", "MISSING_TAKE"),
+        ("rebind outcome:", "outcome:", "SIGNATURE"),
+        *(("rebind outcome:", f"{op}! outcome:", "SIGNATURE") for op in ("take","share","borrow","copy")),
         ("take! outcome over", "outcome over", "MISSING_TAKE"),
         ("take! outcome over", "take! pending over", "RESULT_BINDING"),
         ("settle(take! forwarded)", "settle(forwarded)", "MISSING_TAKE"),
@@ -204,7 +205,8 @@ def invalid_sources():
     yield settle.split("fnc main")[0].replace("failure.requested","amount")+"fnc main"+relay.split("fnc main")[1],"PAYLOAD_TYPE"
 
     for old,new,code in [
-        ("take! value:", "value:", "MISSING_TAKE"),
+        ("rebind value:", "value:", "SIGNATURE"),
+        *(("rebind value:", f"{op}! value:", "SIGNATURE") for op in ("take","share","borrow","copy")),
         ("return take! value", "return value", "MISSING_TAKE"),
         ("return take! value", "return take! other", "RESULT_BINDING"),
         ("return take! value;", "return take! value; return take! value;", "SYNTAX"),
