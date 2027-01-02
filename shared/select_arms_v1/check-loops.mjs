@@ -75,7 +75,7 @@ function select(vars) {
     policy.splice(rand(policy.length + 1), 0, mode);
     if (take === size) return {from, take, limit, on, text: `${word}${wrap()}(${list}) -> ${x.join(' + ')}`,
       value: got => from.reduce((n, c) => n + got[c], 0)};
-    return {from, take, limit, on, text: `${word}${wrap()}(${list}) -> { ${x.map((n, i) => `if selected(${n}) then ^ ${n} + ${i}; fi`).join(' ')} ^ 99; }`,
+    return {from, take, limit, on, text: `${word}${wrap()}(${list}) -> { ${x.map((n, i) => `if selected(${n}) ${pick(['then', 'do'])} ^ ${n} + ${i}; fi`).join(' ')} ^ 99; }`,
       value: got => { const i = from.findIndex(c => c in got); return got[from[i]] + i; }};
   });
   const policy = pick(['', '', ' fair', ' first']), fallback = chance(2) ? 50 + rand(9) : null;
@@ -111,13 +111,13 @@ function block(vars, depth, inLoop, size) {
     else if (action === 9 && pending.length) settleOne();
     else if (action === 10 && inLoop && !pending.length) {
       const v = pick(own), k = rand(30), word = pick(['break', 'continue']);
-      add(pick([`if ${v} > ${k} then ${word}; fi`, `if ${v} > ${k} { ${word}; }`, `do if ${v} > ${k} then ${word}; fi;`]), env => env[v] > k ? word : '');
+      add(pick([`if ${v} > ${k} then ${word}; fi`, `if ${v} > ${k} do ${word}; fi`, `if ${v} > ${k} { ${word}; }`, `do if ${v} > ${k} then ${word}; fi;`]), env => env[v] > k ? word : '');
     } else if (depth) {
       const kind = pick(['for', 'while', 'loop']), i = 'i' + serial++, low = rand(3), high = rand(5), last = chance(2);
       if (kind !== 'for') add(`let ${i} = 0;`, env => { env[i] = 0; });
       const body = block([...own, i], depth - 1, true, 2 + rand(4));
       if (kind !== 'for') body.unshift({text: `set ${i}++;`, run: env => { tick(); env[i]++; }});
-      if (kind === 'loop') body.splice(1, 0, {text: `if ${i} > ${high} then break; fi`, run: env => { tick(); return env[i] > high ? 'break' : ''; }});
+      if (kind === 'loop') body.splice(1, 0, {text: `if ${i} > ${high} ${pick(['then', 'do'])} break; fi`, run: env => { tick(); return env[i] > high ? 'break' : ''; }});
       const head = {for: `for ${i} in ${low}..${last ? '=' : ''}${high}`, while: `while ${i} < ${high}`, loop: 'loop'}[kind];
       const [open, close] = pick([['{', '}'], ['do', 'end'], ['do', 'done'], ['do {', '};']]);
       add(`${head} ${open}\n${body.map(s => s.text).join('\n')}\n${close}`, env => {

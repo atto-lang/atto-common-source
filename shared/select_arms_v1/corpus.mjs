@@ -452,6 +452,41 @@ Object.assign(reject, {
   'guard-checked-unrun': ['TYPE', loop('  while false { set total += await select<int> { case<guard=1> a >> val n -> n; }; }\n')],
 });
 
+// Conditions that open with `do`. Each body gives x when a won and 7 when b won, so both paths run.
+const twice = body => main(`  a << 5;
+  const int r = await select<int> { when<any>(a >> val x, b >> val y) -> ${body}; };
+  b << 7;
+  const int q = await select<int> { when<any>(a >> val x, b >> val y) -> ${body}; };
+  return r * 10 + q;
+`);
+for (const [name, body] of Object.entries({
+  arm: '{ if selected(x) do ^ x; fi if selected(y) do ^ y; fi ^ 0; }',
+  else: '{ if selected(x) do ^ x; else ^ 7; fi }',
+  'else-do': '{ if selected(x) do ^ x; else do ^ 7; fi }',
+  'else-do-nested': '{ if selected(x) do ^ x; else do\n      if selected(y) do ^ y; fi\n      ^ 0; fi }',
+  'else-prefixed': '{ if selected(x) do ^ x; else do if selected(y) then ^ y; fi ^ 0; fi }',
+  'else-line-prefixed': '{ if selected(x) do ^ x; else\n      do if selected(y) then ^ y; fi ^ 0; fi }',
+  prefixed: '{ do if selected(x) then ^ x; fi ^ 7; }',
+  'then-else-prefixed': '{ if selected(x) then ^ x; else do if selected(y) then ^ y; fi ^ 0; fi }',
+  'inside-then': '{ if !selected(x) then if selected(y) do ^ y; fi ^ 0; else ^ x; fi }',
+})) value[`do-${name}`] = [57, twice(body)];
+value['do-break'] = [3, loop('  for i in 0..9 { if i == 3 do break; fi set total += await select<int> { default: -> 1; }; }\n')];
+value['do-continue'] = [8, loop('  for i in 0..9 { if i == 3 do continue; fi; set total += await select<int> { default: -> 1; }; }\n')];
+Object.assign(reject, {
+  'do-else-next-line': ['SYNTAX', twice('{ if selected(x) do ^ x; else\n      do ^ 7; fi }')],
+  'do-after-then-else': ['SYNTAX', twice('{ if selected(x) then ^ x; else do ^ 7; fi }')],
+  'do-twice-after-else': ['SYNTAX', twice('{ if selected(x) do ^ x; else do do ^ 7; fi }')],
+  'do-prefixed-do': ['SYNTAX', twice('{ do if selected(x) do ^ x; fi ^ 7; }')],
+  'do-prefixed-do-break': ['SYNTAX', pass('do if i == 1 do break; fi await select<int> { default: -> 1; };')],
+  'do-and-then': ['SYNTAX', twice('{ if selected(x) do then ^ x; fi ^ 7; }')],
+  'do-value-if': ['SYNTAX', twice('if selected(x) do x else 7 fi')],
+  'do-no-opener': ['SYNTAX', twice('{ if selected(x) ^ x; fi ^ 7; }')],
+  'do-unproven-after': ['UNPROVEN', twice('{ if selected(x) do ^ x; fi ^ x; }')],
+  'do-unproven-else': ['UNPROVEN', twice('{ if selected(x) do ^ x; else do ^ x; fi }')],
+  'do-not-bool': ['TYPE', twice('{ if 1 do ^ 1; fi ^ 7; }')],
+  'do-other-statement': ['UNSUPPORTED', pass('if i == 1 do a << 1; fi await select<int> { default: -> 1; };')],
+});
+
 export const cases = {};
 for (const [name, [result, source]] of Object.entries(value)) cases[name] = {source, expect: {result}};
 for (const [name, source] of Object.entries(fault)) cases[name] = {source, expect: {fault: 'overflow'}};
