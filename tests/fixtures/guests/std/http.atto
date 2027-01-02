@@ -3,7 +3,7 @@ susp fnc refused(String url, String asked): int {
   try {
     val page = await http.get(url);
     // Not reached without a server. A host with one checks these in its own tests.
-    val types = page.header_values("content-type");
+    val kinds = page.header_values("content-type");
     val text = await page.text();
     await page.close();
     return 6;

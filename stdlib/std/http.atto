@@ -114,13 +114,13 @@ define pub module http as
   }
 
   // Where a redirect leads, as RFC 3986, 5.2, or an empty text if that is no web server.
-  fnc redirect_target(String from, String location): String {
+  fnc redirect_target(String base, String location): String {
     val String to = location.split_literal("#").get(0);
-    val String page = from.split_literal("?").get(0);
+    val String page = base.split_literal("?").get(0);
     val parts = page.split_literal("/");
     val String scheme = parts.get(0);
     val String origin = scheme + "//" + parts.get(2);
-    if to == "" do return from; fi
+    if to == "" do return base; fi
     if to.starts_with("//") do return scheme + to; fi
     if to.starts_with("?") do return page + to; fi
     val String head = to.split_literal("?").get(0);
