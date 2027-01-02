@@ -22,6 +22,10 @@ Function	do	(...) => R	syntax	-	the same as a direct call
 Function	partial	(slots) => Function	syntax	-	open slots are written $ or ::
 Function	ref	Function	syntax	-	selects without calling
 Function	signature	() => string	syntax	-	known at compile time
+Future	all	(Array<Future<T>>) => Future<Array<T>>	atto	stdlib/std/future_with.atto#all	List on a compiler that keeps List and Array apart
+Future	settle	(Future<T>) => Future<Result<T, Error>>	atto	stdlib/std/future_with.atto#settle	-
+Future<T>	flat_map	((fnc(T) => Future<U>)) => Future<U>	atto	stdlib/std/future_with.atto#flat_map	the callback is Sendable
+Future<T>	map	((fnc(T) => U)) => Future<U>	atto	stdlib/std/future_with.atto#map	the callback is Sendable
 Option<T>	and_then	((fnc(T) => Option<U>)) => Option<U>	atto	stdlib/alloc/option_with.atto#and_then	-
 Option<T>	expect	(string) => T	compiler	-	stops the program on None
 Option<T>	filter	((fnc(T) => bool)) => Option<T>	compiler	-	the callback must borrow a value that is kept

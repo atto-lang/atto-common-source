@@ -1,0 +1,20 @@
+fnc later(int ms, int value): Future<int> { return task { await sleep(ms); return value; }; }
+
+fnc failing(int ms): Future<int> { return task { await sleep(ms); throw! new Error("no luck"); }; }
+
+pub susp fnc main(): int {
+  // The results have the order of the inputs, not the order in which they ended.
+  val values = await Future.all([later(20, 1), later(1, 2), later(10, 3)]);
+  if values.length != 3 || values.get(0) != 1 || values.get(1) != 2 || values.get(2) != 3; do return 2; fi
+  // The first failure is reported at once, and the other inputs go on.
+  val Channel<int> finished = Channel.new<int>(1);
+  val Future<int> slow = task { await sleep(40); writech finished, 5; return 5; };
+  try {
+    val never = await Future.all([take! slow, failing(1)]);
+    return 3;
+  } catch (e) {
+    if e.message != "no luck"; do return 4; fi
+  }
+  if (readch finished) != 5; do return 5; fi
+  return 42;
+}

@@ -1,0 +1,15 @@
+fnc later(int ms, int value): Future<int> { return task { await sleep(ms); return value; }; }
+
+fnc twice(int n): Future<int> {
+  return task {
+    await sleep(1);
+    if n == 0; do throw! new Error("nothing"); fi
+    return n * 2;
+  };
+}
+
+pub susp fnc main(): int {
+  // The next Future starts when the first one has its value, and its result is the result.
+  try { val never = await later(1, 0).flat_map(twice); return 2; } catch (e) { if e.message != "nothing"; do return 3; fi }
+  return await later(1, 10).flat_map(twice).flat_map(|int n| -> later(1, n + 22));
+}

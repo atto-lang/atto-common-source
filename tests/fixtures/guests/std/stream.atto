@@ -242,7 +242,7 @@ pub susp fnc main(): int {
   for (let int side = 0; side < 2; set side <- side + 1) {
     val Channel<int> late = Channel.new<int>(1);
     val Channel<int> full = numbers(3);
-    val merged = if side == 0 then two_merged(late, full) else two_merged(full, late) fi;
+    val merged = two_merged(if side == 0 then late else full fi, if side == 0 then full else late fi);
     for (let int want = 1; want <= 3; set want <- want + 1) {
       val got = await merged.next();
       if got.item.unwrap_or(0) != want; do return 17; fi
@@ -370,7 +370,8 @@ pub susp fnc main(): int {
     val nothing = await pair.next_until(process.monotonic_ns() + 2000000);
     if !nothing.late; do return 70; fi
     val Future<int> second = task { await sleep(20); writech arrivals, 2; arrivals.close(); return 1; };
-    val got = await pair.next_until(if how == 1 then process.monotonic_ns() + 30000000000 else 0 fi);
+    val int soon = process.monotonic_ns() + 30000000000;
+    val got = await pair.next_until(if how == 1 then soon else 0 fi);
     if got.item.unwrap_or(0) != 11; do return 64; fi
     if await pair.fold<int>(0, digits) != 2 || await second != 1; do return 65; fi
   }
