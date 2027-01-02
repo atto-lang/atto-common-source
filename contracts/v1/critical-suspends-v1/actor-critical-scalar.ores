@@ -4,7 +4,7 @@ define actor CriticalWorker as
   suspends receive(ActorMail<String> mail): void {
     let int value = 40;
     critical {
-      value = value + 2;
+      set value <- value + 2;
     }
     self.send(value);
     self.end();
