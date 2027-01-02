@@ -103,6 +103,28 @@ impl Machine {
         Ok(Step { target, emit: &row.emit })
     }
 
+    /// One row for each leaf, event and guard: inheritance, `=` and initial
+    /// substates are resolved.
+    pub fn flat(&self) -> Result<Vec<Row>, String> {
+        let events: BTreeSet<&String> = self.rows.iter().map(|r| &r.event).collect();
+        let mut flat = Vec::new();
+        for leaf in &self.leaves {
+            for event in &events {
+                let found = || self.rows.iter().filter(|r| r.event == **event && within(leaf, &r.state));
+                let depth = found().map(|r| r.state.len()).max();
+                for r in found().filter(|r| Some(r.state.len()) == depth) {
+                    let target = match r.target.as_str() {
+                        "never" => "never".into(),
+                        "=" => leaf.clone(),
+                        other => self.enter(other)?,
+                    };
+                    flat.push(Row { state: leaf.clone(), target, ..r.clone() });
+                }
+            }
+        }
+        Ok(flat)
+    }
+
     pub fn handles(&self, leaf: &str, event: &str) -> bool {
         self.rows.iter().any(|r| r.event == event && within(leaf, &r.state))
     }
