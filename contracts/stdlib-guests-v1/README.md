@@ -40,8 +40,12 @@ cargo run --manifest-path tools/atto-guests/Cargo.toml -- run --backend rs \
 
 By default the unit's text becomes part of the program, so the results say what the compiler can
 compile. With `--library built-in` the program instead imports the unit from the compiler
-(`import module map from "atto.alloc/map";`), as a user's program does. Use it to check that a unit
+(`import module map from alloc.map;`), as a user's program does. Use it to check that a unit
 can also be imported. The recorded results are made without this option.
+
+`std.env` and `std.fs` are always imported from the compiler, with or without the option. They call
+operations of the host (`env.get`, `host_fs.read_text`), and a compiler allows those calls only in
+its own copy of the file. For these two units a run therefore tests the copy that the compiler ships.
 
 ### Without an operating system
 

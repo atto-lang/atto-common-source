@@ -1,8 +1,8 @@
 // Rules that have to hold for every number, tried with random ones from alloc/bigint and
 // alloc/decimal. main() returns 42 when all of them held. Any other value names the rule.
-import module property from "atto.core/property";
-import module bigint from "atto.alloc/bigint";
-import module decimal from "atto.alloc/decimal";
+import module property from core.property;
+import module bigint from alloc.bigint;
+import module decimal from alloc.decimal;
 
 fnc draw(int sample, int part, int low, int high): int {
   return property.between(20270103, sample, part, low, high).unwrap_or(low);

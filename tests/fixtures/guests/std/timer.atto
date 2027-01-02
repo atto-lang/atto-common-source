@@ -44,7 +44,7 @@ susp fnc shaky(Channel<int> log, int fail, string why): int {
 // Logs 1 when it starts and -1 when it ends, however it ends.
 susp fnc long_step(Channel<int> log, int ms): int {
   val noted = try writech log, 1;
-  defer { val gone = try writech log, -1; }
+  defer { val gone = try writech log, -1; };
   await sleep(ms);
   return ms;
 }
@@ -67,9 +67,10 @@ susp fnc limits_and_retries(): int {
   if await timer.within<int>(ms(60000), susp || : int -> long_step(log, 2)) != 2; do return 60; fi
   val own = await Future.settle(timer.within<int>(ms(60000), susp || : int -> shaky(log, 99, "own")));
   if error_of(own) != "own"; do return 61; fi
-  // A slow one is cancelled, and has ended by the time the result settles.
+  // A slow one is cancelled, and has ended by the time the result settles. The limit leaves
+  // the step time to start on a busy machine.
   val Channel<int> slow = Channel.new<int>(9);
-  val overdue = await Future.settle(timer.within<int>(ms(20), susp || : int -> long_step(slow, 60000)));
+  val overdue = await Future.settle(timer.within<int>(ms(500), susp || : int -> long_step(slow, 60000)));
   if !error_of(overdue).starts_with("E_TIMEOUT"); do return 62; fi
   if entries(slow) != 2; do return 63; fi
   // A step that never waits runs to its end, and is late all the same.
@@ -103,7 +104,7 @@ susp fnc limits_and_retries(): int {
   // Each attempt can have its own limit.
   val Channel<int> hung = Channel.new<int>(50);
   val all_late = await Future.settle(timer.retry<int>(2, ms(1), ms(1), susp || : int ->
-    await timer.within<int>(ms(5), susp || : int -> long_step(hung, 60000))));
+    await timer.within<int>(ms(500), susp || : int -> long_step(hung, 60000))));
   if !error_of(all_late).starts_with("E_TIMEOUT") || entries(hung) != 4; do return 70; fi
   // Cancelling it during a wait ends it, and a cancelled step is not tried again.
   val Channel<int> quiet = Channel.new<int>(50);
