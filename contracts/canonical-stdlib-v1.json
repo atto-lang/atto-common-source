@@ -68,6 +68,10 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "backend": "graal",
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "backend": "hdl",
       "execution": "NOT_EXECUTED"
     },

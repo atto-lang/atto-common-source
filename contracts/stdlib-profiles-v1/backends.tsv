@@ -2,6 +2,7 @@ backend	library_mode	concurrency	excludes	outcome
 atto	hosted-std	actors	extension_methods	NOT_EXECUTED
 cranelift	hosted-std	actors	extension_methods	NOT_EXECUTED
 forge	hosted-std	actors	extension_methods	NOT_EXECUTED
+graal	hosted-std	actors	-	NOT_EXECUTED
 hdl	freestanding-core	none	exceptions,classes,mutable_receivers,collections_closures,function_values,hot_code_loading,actor_runtime,extension_methods	NOT_EXECUTED
 java	hosted-std	actors	-	NOT_EXECUTED
 js	hosted-std	actors	extension_methods	NOT_EXECUTED
