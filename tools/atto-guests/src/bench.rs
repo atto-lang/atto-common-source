@@ -142,6 +142,57 @@ impl Bench<'_> {
     }
 }
 
+/// How a benchmark does on two compilers.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Compared {
+    /// The times of one round, before and now.
+    Same(Timing, Timing),
+    Slower(Timing, Timing),
+    /// Only the newer compiler runs it. Why the older does not.
+    New(Timing, String),
+    /// Only the older compiler runs it. Why the newer does not.
+    Lost(String),
+    Neither(String),
+}
+
+/// A busy machine can make one measurement slow. Code that is slower is slower every time.
+const TRIES: usize = 3;
+
+impl Bench<'_> {
+    /// Measures with `older` and then with this compiler, on the same machine. What looks over
+    /// `percent` slower is measured again with both.
+    pub fn against(
+        &self,
+        older: &Bench,
+        unit: &str,
+        file: &Path,
+        percent: u64,
+    ) -> Result<Compared, String> {
+        let mut tries = 1;
+        loop {
+            let before = older.measure(unit, file)?;
+            let now = self.measure(unit, file)?;
+            let (before, now) = match (before, now) {
+                (Ok(before), Ok(now)) => (before, now),
+                (Err(reason), Ok(now)) => return Ok(Compared::New(now, reason)),
+                (Ok(_), Err(reason)) => return Ok(Compared::Lost(reason)),
+                (Err(_), Err(reason)) => return Ok(Compared::Neither(reason)),
+            };
+            if !is_slower(&before, &now, percent) {
+                return Ok(Compared::Same(before, now));
+            }
+            if tries == TRIES {
+                return Ok(Compared::Slower(before, now));
+            }
+            tries += 1;
+        }
+    }
+}
+
+fn is_slower(before: &Timing, now: &Timing, percent: u64) -> bool {
+    now.ns_per_round > before.ns_per_round * (1.0 + percent as f64 / 100.0)
+}
+
 pub fn render(timings: &BTreeMap<String, Timing>) -> String {
     let mut text = format!("{HEADER}\n");
     for (name, t) in timings {
@@ -190,7 +241,7 @@ pub fn slower(
             found.push(format!("{name}: no result any more"));
             continue;
         };
-        if new.ns_per_round > old.ns_per_round * (1.0 + percent as f64 / 100.0) {
+        if is_slower(old, new, percent) {
             found.push(format!(
                 "{name}: {:.1} ns per round, was {:.1}",
                 new.ns_per_round, old.ns_per_round

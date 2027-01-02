@@ -16,6 +16,10 @@ const USAGE: &str = "usage:
   atto-guests bench [the options of run but --revision and --jobs; --out is optional] [--goal MS]
                                                       time of one round of each program in
                                                       tests/fixtures/library-benchmarks
+  atto-guests bench ... --against 'CMD' [--percent N]
+                                                      also measure with another compiler, and fail
+                                                      if a benchmark takes N% longer than there
+                                                      (25), each time it is measured
   atto-guests slower --baseline FILE --results FILE [--percent N]
                                                       fail if a benchmark takes N% longer (25)
   atto-guests gate --baseline FILE --results FILE     fail if a unit that passed no longer passes
@@ -233,7 +237,16 @@ fn memory(args: &[String]) -> Result<(), String> {
 }
 
 fn bench(args: &[String]) -> Result<(), String> {
-    let setup = set_up(args, &["out", "goal"], bench::benchmarks)?;
+    let setup = set_up(
+        args,
+        &["out", "goal", "against", "percent"],
+        bench::benchmarks,
+    )?;
+    if let Some(older) = setup.options.values.get("against") {
+        let result = compare(&setup, &words(older));
+        let _ = fs::remove_dir_all(&setup.work);
+        return result;
+    }
     let goal = setup.options.number("goal", 400);
     let timings = goal.and_then(|goal| {
         let bench = bench::Bench {
@@ -275,6 +288,65 @@ fn bench(args: &[String]) -> Result<(), String> {
     if timings.is_empty() {
         return Err("no benchmark ran, so this shows nothing".into());
     }
+    Ok(())
+}
+
+fn compare(setup: &Setup, older: &[String]) -> Result<(), String> {
+    if setup.options.values.contains_key("out") {
+        return Err("--out does not go with --against".into());
+    }
+    let goal = Duration::from_millis(setup.options.number("goal", 400)?.max(1));
+    let percent = setup.options.number("percent", 25)?;
+    let with = |compiler| bench::Bench {
+        root: &setup.root,
+        backend: &setup.backend,
+        compiler,
+        runner: &setup.runner,
+        limit: setup.limit,
+        work: &setup.work,
+        library: setup.library,
+        goal,
+    };
+    let (older, newer) = (with(older), with(&setup.compiler));
+    let (mut both, mut worse) = (0, 0);
+    for (name, file) in &setup.guests {
+        let line = |word, before: &bench::Timing, now: &bench::Timing| {
+            let change = (now.ns_per_round / before.ns_per_round - 1.0) * 100.0;
+            println!(
+                "{word:<8} {name}  {:.1} ns, was {:.1} ({change:+.0}%)",
+                now.ns_per_round, before.ns_per_round
+            );
+        };
+        match newer.against(&older, name, file, percent)? {
+            bench::Compared::Same(before, now) => {
+                both += 1;
+                line("ok", &before, &now);
+            }
+            bench::Compared::Slower(before, now) => {
+                both += 1;
+                worse += 1;
+                line("SLOWER", &before, &now);
+            }
+            bench::Compared::New(now, reason) => println!(
+                "{:<8} {name}  {:.1} ns, and before: {reason}",
+                "new", now.ns_per_round
+            ),
+            bench::Compared::Lost(reason) => {
+                worse += 1;
+                println!("{:<8} {name}  {reason}", "LOST");
+            }
+            bench::Compared::Neither(reason) => println!("{:<8} {name}  {reason}", "not run"),
+        }
+    }
+    if worse > 0 {
+        return Err(format!(
+            "{worse} benchmarks are over {percent}% slower or no longer run"
+        ));
+    }
+    if both == 0 {
+        return Err("no benchmark ran on both compilers, so this shows nothing".into());
+    }
+    println!("none of {both} benchmarks is {percent}% slower");
     Ok(())
 }
 

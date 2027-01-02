@@ -1,5 +1,5 @@
 //! Drives the benchmarks with a stand-in compiler: no AttoLang compiler is needed.
-use atto_guests::bench::{benchmarks, more, parse, render, slower, timed, Bench, Timing};
+use atto_guests::bench::{benchmarks, more, parse, render, slower, timed, Bench, Compared, Timing};
 use atto_guests::bench::{BENCHMARKS, HEADER};
 use atto_guests::{Backend, Library, Witness};
 use std::collections::BTreeMap;
@@ -120,5 +120,61 @@ fn a_round_has_a_time_and_a_failure_has_a_reason() {
         "{counts:?}"
     );
     assert_eq!(measure("benchmarks/fails"), Err("guest failed".to_string()));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn two_compilers_are_compared_on_the_same_machine() {
+    let root = std::env::temp_dir().join(format!("atto-guests-against-{}", std::process::id()));
+    fs::create_dir_all(root.join(BENCHMARKS)).unwrap();
+    // `slow.sh` counts four times as far, and `none.sh` runs nothing.
+    let slow = FAKE.replace("-lt \"$rounds\"", "-lt $((rounds * 4))");
+    assert_ne!(slow, FAKE);
+    for (name, text) in [
+        ("fast.sh", FAKE),
+        ("slow.sh", &slow),
+        ("none.sh", "echo no >&2; exit 1\n"),
+    ] {
+        fs::write(root.join(name), text).unwrap();
+    }
+    fs::write(root.join(BENCHMARKS).join("counts.atto"), PROGRAM).unwrap();
+    let backend = Backend {
+        compile: "{compiler} check {src}".into(),
+        run: "{compiler} run {src}".into(),
+        witness: Witness::Stdout,
+    };
+    let command = |name: &str| ["sh".to_string(), root.join(name).display().to_string()];
+    let all = benchmarks(&root).unwrap();
+    let compare = |older: &str, newer: &str| {
+        let (older, newer, work) = (command(older), command(newer), root.join("work"));
+        let with = |compiler| Bench {
+            root: &root,
+            backend: &backend,
+            compiler,
+            runner: &[],
+            limit: Duration::from_secs(60),
+            work: &work,
+            library: Library::Staged,
+            goal: Duration::from_millis(50),
+        };
+        let file = &all["benchmarks/counts"];
+        with(&newer)
+            .against(&with(&older), "benchmarks/counts", file, 100)
+            .unwrap()
+    };
+    assert!(matches!(
+        compare("fast.sh", "slow.sh"),
+        Compared::Slower(..)
+    ));
+    assert!(matches!(compare("slow.sh", "fast.sh"), Compared::Same(..)));
+    assert!(matches!(compare("none.sh", "fast.sh"), Compared::New(..)));
+    assert_eq!(
+        compare("fast.sh", "none.sh"),
+        Compared::Lost("no".to_string())
+    );
+    assert_eq!(
+        compare("none.sh", "none.sh"),
+        Compared::Neither("no".to_string())
+    );
     fs::remove_dir_all(&root).unwrap();
 }

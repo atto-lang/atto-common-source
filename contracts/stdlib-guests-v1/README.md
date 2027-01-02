@@ -135,6 +135,11 @@ is high, measure again on a quieter machine.
 only results from the same machine. With a JIT, the time includes the slower first rounds, so use a
 larger `--goal` there.
 
+`bench --against '...'` takes the command of another compiler, for example last week's, and measures
+each benchmark with both, one after the other. It fails if one takes over 25% longer on the compiler
+of `--compiler`, or runs only on the other. A benchmark that looks slower is measured up to three
+times, so one busy moment does not fail the check.
+
 To add a benchmark, add a program with both functions. The answer of `work` has to depend on
 `round` and on everything that is measured, or the compiler may leave work out.
 
