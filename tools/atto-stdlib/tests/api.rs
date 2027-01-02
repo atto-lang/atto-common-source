@@ -67,6 +67,8 @@ define pub interface Source<T> as
   size(): int;
 end
 define unit Kilometer: Length = Meter * 1000;
+define pub inverted struct Place as let int row; end
+define inverted struct Hidden as let int row; end
 "#;
     assert_eq!(
         names(source),
@@ -78,6 +80,7 @@ define unit Kilometer: Length = Meter * 1000;
             "Ledger.id | id(): int",
             "Ledger.retire | retire(mut self)(): bool",
             "Mode | enum Mode Up, Down(int),",
+            "Place | inverted struct Place",
             "Source | interface Source<T> requires next(mut self)(): Option<T>; size(): int;",
             "string.is_empty | extension mtd (string self) is_empty(): bool",
         ]
