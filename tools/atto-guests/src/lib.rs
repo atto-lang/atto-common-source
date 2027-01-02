@@ -376,7 +376,12 @@ pub enum Library {
 
 /// Units that call operations of the host. A compiler allows those calls only in its own
 /// copy of the file, so a program always imports these units from the compiler.
-const HOST_UNITS: [&str; 4] = ["std/distributed/transaction", "std/env", "std/fs", "std/http"];
+const HOST_UNITS: [&str; 4] = [
+    "std/distributed/transaction",
+    "std/env",
+    "std/fs",
+    "std/http",
+];
 
 impl Program {
     /// Writes the program and the files it imports; returns the path of its main file.
