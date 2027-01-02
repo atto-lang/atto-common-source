@@ -1,0 +1,202 @@
+# Which actor types have other code after an edit (print-actor-code-v1).
+#
+# program: actor-code-program-v1.atto
+# line WORDS     a line that the compiler prints for the program, with spaces for its tabs.
+#                These are all its takes, sends and starts lines, in any order.
+# case NAME      starts a case: the program with the edits below it.
+# must NAMES     the digests of these change. Without this line, none has to.
+# may NAMES      these may change as well, or * for any. All others stay as they are.
+# - TEXT         replace every occurrence of TEXT, which the program has at least once,
+# + TEXT         by this one. \n is a new line. The edits of a case are made in order.
+#
+# A name is that of an actor type, or main for the code outside the actors. A type
+# that only one of the two programs has counts as changed.
+# A digest that changes without need only deploys something twice. One that stays the
+# same although the code changed leaves old code running, so that is never allowed.
+
+line takes Stock int
+line takes Cart int
+line takes Log int
+line takes Slow enum Step{Add{by:int;},Show{}}
+line sends - Cart int
+line sends - Log int
+line sends - Slow enum Step{Add{by:int;},Show{}}
+line sends Cart Stock int
+line sends Slow Log int
+line starts - Cart
+line starts - Log
+line starts - Slow
+line starts Cart Stock
+
+case nothing
+
+case a comment
+- define actor Cart
++ // new\n\ndefine actor Cart
+
+case an unused function
+- n + 1;
++ n + 2;
+
+case the name of a function
+- label(
++ title(
+
+case text in one type
+must Log
+- "log "
++ "LOG "
+
+case a function of one type
+must Cart
+- n * rate()
++ n * rate() + 1
+
+case a function under that
+must Cart
+- return 3;
++ return 4;
+
+case a shared function
+must Cart Stock
+- "item "
++ "thing "
+
+case an operator
+must Stock
+- s.left - mail.value
++ s.left + mail.value
+
+case a new state field
+must Stock
+- let int left = 9;
++ let int left = 9; let int more = 0;
+
+case the first value of a state field
+must Stock
+- left = 9
++ left = 8
+
+case main
+must main
+- cart.send(2)
++ cart.send(3)
+
+case a new type at the end
+must Extra
+- pub susp
++ define actor Extra as\n  receive(ActorMail<int> mail): void { stdio.println("extra"); }\nend\npub susp
+
+# Numbers that a compiler gives out over the whole program may shift here.
+case a new type at the start
+must Extra
+may *
+- define actor Stock
++ define actor Extra as\n  receive(ActorMail<int> mail): void { stdio.println("extra"); }\nend\ndefine actor Stock
+
+case serial
+must Stock
+- define actor Stock
++ define serial actor Stock
+
+case another name of a type that Cart starts
+must Cart Shelf Stock
+- define actor Stock
++ define actor Shelf
+- spawn Stock()
++ spawn Shelf()
+
+case the name of a type that only main starts
+must Late Slow main
+- Slow
++ Late
+
+case a case of an enum
+must Slow
+may main
+- define enum Step { Add { by: int }, Show }
++ define enum Step { Add { by: int }, Show, More }
+- on Show ->
++ on More -> { }\n      on Show ->
+
+case a field of a case that main sends
+must Slow main
+- Add { by: int }, Show
++ Add { by: int, more: int }, Show
+- Step.Add { by: 1 }
++ Step.Add { by: 1, more: 2 }
+- on Add { by }
++ on Add { by, more }
+
+case another order of cases
+must Slow main
+- Add { by: int }, Show
++ Show, Add { by: int }
+
+case the message type
+must Log Slow main
+- receive(ActorMail<int> mail): void { stdio.println("log " + to_string(mail.value)); }
++ receive(ActorMail<String> mail): void { stdio.println("log " + mail.value); }
+- log.send(1)
++ log.send("1")
+- log.send(by + kept)
++ log.send(to_string(by + kept))
+- log.send(shape.area())
++ log.send(to_string(shape.area()))
+
+case a wait
+must Cart
+-     val int sum = self
++     await process.sleep_async(1);\n    val int sum = self
+- state { let int total = 0; }\n  receive
++ state { let int total = 0; }\n  susp receive
+
+case a longer wait
+must Slow
+- sleep_async(1)
++ sleep_async(2)
+
+case a function of Slow
+must Slow
+- return n * 2
++ return n * 3
+
+case a method
+must Slow
+- self.n * 2
++ self.n * 3
+
+case a method that nobody calls
+may Slow
+- self.n * 2; }
++ self.n * 2; }\n  pub thrice(): int { return self.n * 3; }
+
+case a field of a class
+must Slow
+- pub val int n;
++ pub val int n;\n  let int more = 0;
+
+case a class behind an interface
+must Slow
+- self.side * self.side
++ self.side + self.side
+
+case main with more sends
+must main
+-   return 0;\n
++   cart.send(3);\n  cart.send(4);\n  log.send(5);\n  return 0;\n
+
+case main with more locals
+must main
+-   return 0;\n
++   val int v0 = 1;\n  log.send(v0);\n  val int v1 = v0 + 1;\n  log.send(v1);\n  val int v2 = v1 + 1;\n  log.send(v2);\n  return 0;\n
+
+case main with more waits
+must main
+-   return 0;\n
++   val int w0 = 1;\n  await process.sleep_async(1);\n  log.send(w0);\n  val int w1 = 2;\n  await process.sleep_async(1);\n  log.send(w1);\n  return 0;\n
+
+case main with more actors
+must main
+-   return 0;\n
++   val more0 = spawn Cart();\n  more0.send(0);\n  val more1 = spawn Cart();\n  more1.send(1);\n  return 0;\n

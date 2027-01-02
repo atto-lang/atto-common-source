@@ -1,5 +1,5 @@
 // Guest fixture: main returns 0, or the number of the first failed check.
-import module json_text_object as json_text from "atto.std/json_text_object";
+import module json_text_object as json_text from std.json_text_object;
 
 fnc repeat(String unit, int count) -> String {
   val points = unit.codepoints();

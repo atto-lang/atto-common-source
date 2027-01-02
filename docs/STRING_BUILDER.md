@@ -5,8 +5,8 @@ core/string_growth, core/unicode and alloc/byte_region, and nothing hosted.
 `std/string_builder` adds two names for moving text to and from a ByteBuffer.
 
 ```atto
-import module string_builder from "atto.alloc/string_builder";
-import module byte_region from "atto.alloc/byte_region";
+import module string_builder from alloc.string_builder;
+import module byte_region from alloc.byte_region;
 
 // A length-checked label for a packet. Returns its length in bytes.
 pub fnc write_label(String name, int id, mut byte_region.ByteRegion packet): int {
@@ -54,7 +54,7 @@ for short tags or protocol fields with a known maximum. The class itself can
 still require allocation. Appending needs no secondary buffer.
 
 ```atto
-import class SmallAsciiBuilder from "atto.alloc/small_ascii_builder";
+import class SmallAsciiBuilder from alloc.small_ascii_builder;
 
 pub fnc main(): int {
   let mut SmallAsciiBuilder tag = new SmallAsciiBuilder();

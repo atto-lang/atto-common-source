@@ -1,7 +1,8 @@
 //! Exhaustive exploration of slot x child x in-flight messages.
 //!
 //! Bounds: two restarts (three incarnations), three promotions among three
-//! versions, two stop requests, and one duplicated notice. Within them every interleaving is tried.
+//! versions, two stop requests, one duplicated notice, and one or two open receives. Within
+//! them every interleaving is tried.
 
 use crate::table::Table;
 use std::collections::{HashMap, VecDeque};
@@ -10,6 +11,8 @@ const RESTARTS: u8 = 2;
 const PROMOTIONS: u8 = 3;
 const IMAGES: u8 = 3;
 const STOPS: u8 = 2;
+/// Receives a child may have open at once: one for a serial actor, more for others.
+const LIMITS: [u8; 2] = [1, 2];
 
 /// Which stale notices the supervisor drops. `On` drops notices from an older
 /// incarnation and ones already consumed. The partial fences exist so tests can
@@ -48,7 +51,8 @@ struct World {
     stops: u8,
     child: Option<String>,
     child_image: u8,
-    turn_open: bool,
+    limit: u8,
+    open: u8,
     notices_sent: u8,
     terminal_sent: bool,
     to_child: VecDeque<(String, u8)>,
@@ -58,7 +62,7 @@ struct World {
 }
 
 impl World {
-    fn new(t: &Table) -> Result<Self, String> {
+    fn new(t: &Table, limit: u8) -> Result<Self, String> {
         Ok(World {
             slot: t.slot.enter("-")?,
             generation: 0,
@@ -71,7 +75,8 @@ impl World {
             stops: 0,
             child: None,
             child_image: 0,
-            turn_open: false,
+            limit,
+            open: 0,
             notices_sent: 0,
             terminal_sent: false,
             to_child: VecDeque::new(),
@@ -128,7 +133,7 @@ impl World {
                 self.to_child.clear();
                 self.child = Some(t.child.enter("-")?);
                 self.child_image = self.route;
-                self.turn_open = false;
+                self.open = 0;
                 self.notices_sent = 0;
                 self.terminal_sent = false;
             }
@@ -139,16 +144,27 @@ impl World {
 
     fn child_event(&mut self, t: &Table, event: &str, image: u8) -> Result<(), String> {
         let from = self.child.clone().ok_or("event for a child that was never started")?;
-        let step = t.child.step(&from, event, &|_| false)?;
+        let step = t.child.step(&from, event, &|g| match g {
+            "admit" => self.open < self.limit,
+            "full" => self.open >= self.limit,
+            "last" => self.open == 1,
+            "more" => self.open > 1,
+            _ => false,
+        })?;
         let emit = step.emit.to_owned();
         let to = step.target;
         match event {
-            "mail" if to != from => self.turn_open = true,
-            "turn_end" => self.turn_open = false,
+            "mail" if to != from => {
+                self.open += 1;
+                if self.open > self.limit {
+                    return Err("more receives are open than the actor may have".into());
+                }
+            }
+            "turn_end" => self.open = self.open.checked_sub(1).ok_or("a receive ended that was never open")?,
             "upgrade" if to != from => self.sent = image,
             _ => {}
         }
-        if to.ends_with(".switching") && self.turn_open {
+        if to.ends_with(".switching") && self.open > 0 {
             return Err("switched code while a turn was still open".into());
         }
         // A result that arrives after stop or panic is discarded, not installed.
@@ -266,6 +282,7 @@ impl World {
             "resume",
             "drain_cancel",
             "drain_timeout",
+            "upgrade_withdrawn",
             "switch_ok",
             "switch_fail",
             "owned_settled",
@@ -296,11 +313,10 @@ impl World {
 }
 
 pub fn explore(t: &Table, fence: Fence) -> Result<Report, String> {
-    let start = World::new(t)?;
-    let mut index = HashMap::from([(start.clone(), 0usize)]);
-    let mut worlds = vec![start];
-    let mut from: Vec<Option<(usize, String)>> = vec![None];
-    let mut back: Vec<Vec<usize>> = vec![Vec::new()];
+    let mut worlds = LIMITS.iter().map(|&limit| World::new(t, limit)).collect::<Result<Vec<_>, _>>()?;
+    let mut index: HashMap<World, usize> = worlds.iter().cloned().zip(0..).collect();
+    let mut from: Vec<Option<(usize, String)>> = vec![None; worlds.len()];
+    let mut back: Vec<Vec<usize>> = vec![Vec::new(); worlds.len()];
     let mut transitions = 0;
     let trace = |from: &[Option<(usize, String)>], mut at: usize| {
         let mut steps = Vec::new();
@@ -410,14 +426,24 @@ mod tests {
         broken("slot present failed exhausted escalated escalate", "slot present failed exhausted restarting charge", "budget went negative");
         // Leaving an any-time event undefined.
         broken("child done mail - = refuse", "child done mail_typo - = refuse", "no rule for `mail`");
+        // Switching while another receive is still open.
+        broken(
+            "child live.serving.turn turn_end more live.serving.suspended -",
+            "child live.serving.turn turn_end more live.serving.idle -",
+            "turn was still open",
+        );
+        // A serial actor must not take a second message while its receive waits.
+        broken("child live.serving.suspended mail full = defer", "child live.serving.suspended mail full live.serving.turn -", "more receives are open");
+        // A stop during the start must not lose the failure of that start.
+        broken("child stopping.starting init_fail - failing -", "child stopping.starting init_fail - done -", "without telling its supervisor");
         // A finished child must stay finished.
-        broken("child done stop - = -", "child done stop - stopping -", "finished child ran again");
+        broken("child done stop - = -", "child done stop - stopping.settling -", "finished child ran again");
     }
 
     /// Follow one exact path and return the world it ends in.
-    fn walk(path: &[&str]) -> World {
+    fn walk(limit: u8, path: &[&str]) -> World {
         let table = Table::parse(TABLE).unwrap();
-        let mut world = World::new(&table).unwrap();
+        let mut world = World::new(&table, limit).unwrap();
         for step in path {
             let next = world.successors(&table, Fence::On).unwrap();
             world = next.into_iter().find(|(label, _)| label == step).unwrap_or_else(|| panic!("`{step}` is not possible")).1;
@@ -432,13 +458,13 @@ mod tests {
             "supervisor spawns", "init_ok", "notice delivered", "mail", "promote 1", "command reaches child",
             "drain_timeout", "notice delivered", "turn_end",
         ];
-        let world = walk(&refused);
+        let world = walk(1, &refused);
         assert_eq!((world.slot.as_str(), world.child_image), ("present.running.steady", 0));
         for again in [&["promote 0", "promote 1"][..], &["promote 1"][..]] {
             let mut path = refused.to_vec();
             path.extend(again);
             path.extend(["command reaches child", "switch_ok", "notice delivered"]);
-            let world = walk(&path);
+            let world = walk(1, &path);
             assert_eq!((world.slot.as_str(), world.child_image), ("present.running.steady", 1), "{again:?}");
         }
     }

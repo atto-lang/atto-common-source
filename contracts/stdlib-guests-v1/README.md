@@ -40,8 +40,28 @@ cargo run --manifest-path tools/atto-guests/Cargo.toml -- run --backend rs \
 
 By default the unit's text becomes part of the program, so the results say what the compiler can
 compile. With `--library built-in` the program instead imports the unit from the compiler
-(`import module map from "atto.alloc/map";`), as a user's program does. Use it to check that a unit
+(`import module map from alloc.map;`), as a user's program does. Use it to check that a unit
 can also be imported. The recorded results are made without this option.
+
+`std.env` and `std.fs` are always imported from the compiler, with or without the option. They call
+operations of the host (`env.get`, `host_fs.read_text`), and a compiler allows those calls only in
+its own copy of the file. For these two units a run therefore tests the copy that the compiler ships.
+
+### Without an operating system
+
+`core` and `alloc` may not need an operating system. A WebAssembly program lists everything it wants
+from outside, so this can be checked. Run the `core` and `alloc` guests with this runner, which offers
+nothing and refuses a program that wants something:
+
+```sh
+  --runner 'node tools/atto-guests/wasm-main.mjs --no-host'
+```
+
+On 2027-01-01, with `rs-nominal`, 88 of 90 `core` guests, 47 of 49 `alloc` guests
+and all 5 `actor` guests passed this way.
+The compiler does not accept the other four files yet: `core/int_methods`, `core/measure`,
+`alloc/callable` and `alloc/string_methods`. An `alloc` program still needs memory, which the
+WebAssembly module brings itself.
 
 `backends.tsv` says how each compiler builds and runs a program. For Java the compiler is
 `java -cp <classes and jars> dev.oreslang.launcher.OresMain`. For LLVM it is

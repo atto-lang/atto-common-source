@@ -264,6 +264,31 @@ What it stops, and what it does not:
 - **Not an old image.** One that was signed once stays valid while its key is
   trusted, also if a later version fixed a fault in it. There is no date.
 
+## The code of each actor type
+
+`atto deploy changed` and `plan` compare the code that a process runs with the code
+of a source file, and name the actor types that differ. For this a compiler prints
+one SHA-256 for each actor type and one for the code outside the actors
+(`print-actor-code-v1`), and a running process gives the same values in its
+`inspect` reply.
+
+- **What a value covers** is all code that an actor of this type can run: its own, and
+  that of the functions, methods and classes it uses. Comments, other names for
+  functions and code that it does not use do not count. Another actor type counts by
+  its name only, because it is deployed on its own.
+- **When in doubt, changed.** A value that changes without need deploys something
+  twice. A value that stays the same although the code changed leaves old code
+  running, so that is always a fault.
+- **Only for one compiler.** Two compilers, or two versions of one, give different
+  values for the same source. They must agree on which types an edit changes.
+- **Who depends on whom:** the lines `takes TYPE MESSAGE`, `sends FROM TO MESSAGE` and
+  `starts FROM TO` follow, with tabs between the parts. `-` is the code outside the
+  actors. They are the same for every compiler.
+
+`actor-code-vectors-v1.txt` is normative: edits of `actor-code-program-v1.atto`, and for
+each the types whose value must change or may change. Every compiler has limits of its
+own on top, for example for programs with several files, and tests them itself.
+
 ## Status codes (shared by every backend's native ABI)
 
 `0 OK, 1 INVALID_ARTIFACT, 2 INCOMPATIBLE, 3 STALE_EPOCH, 4 BUSY,
@@ -285,6 +310,9 @@ What it stops, and what it does not:
 - Runtimes: atto-source.llvm (#2908, also used by atto-source.cranelift),
   atto-source.net (#1481) and atto-source.java (#4321) check the same signature
   vectors, and their deploy tests cover refusals and restarts with other keys.
+- Any compiler: `ATTO_ACTOR_CODE="COMMAND print-actor-code-v1" node --test
+  tests/actor-code-vectors.test.mjs` runs every edit in `actor-code-vectors-v1.txt`
+  through it. atto-source.net and atto-source.cranelift pass all of them.
 - Host: `tests/deploy-upgrade.test.mjs` compares the field rules with a model of
   whole schemas, and the wait, cleanup and send rules with a simulation of whole
   upgrades.

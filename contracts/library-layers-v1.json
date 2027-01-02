@@ -63,7 +63,9 @@
     {
       "path": "stdlib/alloc/bitset.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -111,7 +113,9 @@
     {
       "path": "stdlib/alloc/map.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -910,6 +914,16 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/distributed/transaction.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "os.fs"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/fs_api_policy.atto",
       "layer": "std",
       "imports": [],
@@ -1217,7 +1231,9 @@
     {
       "path": "stdlib/std/zorde.atto",
       "layer": "std",
-      "imports": [],
+      "imports": [
+        "stdlib/core/io.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -1423,7 +1439,9 @@
     {
       "path": "stdlib/alloc/slab.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
