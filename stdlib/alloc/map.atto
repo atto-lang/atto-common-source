@@ -9,7 +9,7 @@
 //
 // The hash is public and has no secret. Someone who chooses the keys can put them
 // all in one bucket, and every lookup then walks all of them.
-import module collection from "atto.core/collection";
+import module collection from core.collection;
 
 define module map as
   pub define class IntMap implements collection.Bounded, collection.Clearable as

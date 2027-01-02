@@ -101,7 +101,9 @@ end
 // The bytes as one number, sent through the shared writer helper.
 fnc sent(io.ByteSource source): int {
   let mut Slow out = new Slow();
-  if io.write_available(borrow! out, source, 0, source.byte_len()).unwrap_or(-1) != source.byte_len() do return -1; fi
+  let written = io.write_available(borrow! out, source, 0, source.byte_len());
+  if written.is_err() do return -1; fi
+  if written.unwrap() != source.byte_len() do return -1; fi
   if out.calls != Integer.div_trunc(source.byte_len() + 2, 3) do return -2; fi
   return out.total;
 }

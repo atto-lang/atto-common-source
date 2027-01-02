@@ -4,7 +4,7 @@
 // Not serde. AOT-friendly: explicit schema IDs and source-authored codecs;
 // no reflection, capability/actor/pointer serialization, host callbacks or I/O.
 // Schema-specific field encoders/decoders are intentionally separate.
-import module io from "atto.core/io";
+import module io from core.io;
 
 define module zorde as
   // The payload can be read as bytes, so any core writer can take it without a copy.
