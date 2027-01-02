@@ -38,7 +38,7 @@ The specification decides what each member does. If a row disagrees with it, the
 3. Add or change the row here.
 
 The check fails when a listed function does not exist, when a function in `alloc/callable`,
-`alloc/option_with` or `alloc/result_with` has no row, or when rows are out of order or repeated.
+`alloc/array_with`, `alloc/option_with` or `alloc/result_with` has no row, or when rows are out of order or repeated.
 
 ```sh
 rustc --edition=2021 --test -D warnings tests/virtual_members.rs -o /tmp/virtual-members

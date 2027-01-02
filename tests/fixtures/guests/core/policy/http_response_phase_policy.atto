@@ -1,0 +1,28 @@
+// Guest for stdlib/core/policy/http_response_phase_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if http_response_phase_policy.may_begin(true, true, true) do return 2; fi
+  if http_response_phase_policy.may_send_error(true, true, true) do return 3; fi
+  if http_response_phase_policy.may_begin(true, true, false) do return 4; fi
+  if http_response_phase_policy.may_send_error(true, true, false) do return 5; fi
+  if http_response_phase_policy.may_begin(true, false, true) do return 6; fi
+  if http_response_phase_policy.may_send_error(true, false, true) do return 7; fi
+  if !http_response_phase_policy.may_begin(true, false, false) do return 8; fi
+  if http_response_phase_policy.may_send_error(true, false, false) do return 9; fi
+  if http_response_phase_policy.may_begin(false, true, true) do return 10; fi
+  if http_response_phase_policy.may_send_error(false, true, true) do return 11; fi
+  if http_response_phase_policy.may_begin(false, true, false) do return 12; fi
+  if http_response_phase_policy.may_send_error(false, true, false) do return 13; fi
+  if http_response_phase_policy.may_begin(false, false, true) do return 14; fi
+  if http_response_phase_policy.may_send_error(false, false, true) do return 15; fi
+  if http_response_phase_policy.may_begin(false, false, false) do return 16; fi
+  if !http_response_phase_policy.may_send_error(false, false, false) do return 17; fi
+  if http_response_phase_policy.may_record_sent(true, true) do return 18; fi
+  if !http_response_phase_policy.may_record_sent(true, false) do return 19; fi
+  if http_response_phase_policy.may_record_sent(false, true) do return 20; fi
+  if http_response_phase_policy.may_record_sent(false, false) do return 21; fi
+  if http_response_phase_policy.may_finish(true) do return 22; fi
+  if !http_response_phase_policy.may_finish(false) do return 23; fi
+  return 42;
+}

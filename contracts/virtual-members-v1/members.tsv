@@ -1,9 +1,9 @@
 owner	member	signature	kind	body	note
 Array<T>	add	(T) => void	compiler	-	grows the storage
-Array<T>	filter	((fnc(T) => bool)) => Array<T>	atto	library/ores.core/collections.atto#filter_array	copyable elements only
+Array<T>	filter	((fnc(T) => bool)) => Array<T>	atto	stdlib/alloc/array_with.atto#filter	copyable elements only
 Array<T>	get	(int) => T	compiler	-	reads the storage
-Array<T>	map	((fnc(T) => U)) => Array<U>	atto	library/ores.core/collections.atto#map_array	copyable elements only
-Array<T>	reduce	(A, (fnc(A, T) => A)) => A	atto	library/ores.core/collections.atto#reduce_array	copyable elements only
+Array<T>	map	((fnc(T) => U)) => Array<U>	atto	stdlib/alloc/array_with.atto#map	-
+Array<T>	reduce	(A, (fnc(A, T) => A)) => A	atto	stdlib/alloc/array_with.atto#reduce	copyable total only
 Array<T>	set	(int, T) => void	compiler	-	writes the storage
 Array<T>	size	int	compiler	-	reads the storage
 Array<T>	sort	() => void	compiler	-	natural order depends on the element type
