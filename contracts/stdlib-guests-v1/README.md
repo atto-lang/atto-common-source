@@ -115,7 +115,9 @@ and CoreCLR the collector and the JIT decide how large a process gets, so the nu
 
 The programs in `tests/fixtures/library-benchmarks` do a fixed amount of work with the library: sort
 numbers, count in a map, move numbers through a queue, build a line of text, check a JSON document,
-read the head of a request, and hash bytes. Each has a `fnc work(int round): int`, and a `main` that
+read the head of a request, and hash bytes. Five more measure arrays of objects: read one field of an
+ordinary array and of an inverted one, call a method on each row, compare the text of each row, and
+sort the rows by a column. Each has a `fnc work(int round): int`, and a `main` that
 checks what `work` returns.
 
 ```sh

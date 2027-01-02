@@ -1,0 +1,28 @@
+// Makes 1000 objects with four fields and adds up one field 50 times.
+// `read_one_field_inverted` does the same with an inverted array.
+define pub class Planet as
+  pub let int mass = 0;
+  pub let int moons = 0;
+  pub let int distance = 0;
+  pub let double speed = 0.0;
+  pub constructor(int mass, int moons, int distance) {
+    set self.mass <- mass;
+    set self.moons <- moons;
+    set self.distance <- distance;
+  }
+end
+
+fnc work(int round): int {
+  let mut Array<Planet> planets = new Array<Planet>();
+  for (let int i = 0; i < 1000; set i <- i + 1) { planets.add(new Planet(i + round, i, round)); }
+  let int sum = 0;
+  for (let int pass = 0; pass < 50; set pass <- pass + 1) {
+    for (const planet of planets) { set sum <- sum + planet.mass; }
+  }
+  return sum;
+}
+
+pub fnc main(): int {
+  if work(0) != 24975000 || work(3) != 25125000 do return 10; fi
+  return 42;
+}

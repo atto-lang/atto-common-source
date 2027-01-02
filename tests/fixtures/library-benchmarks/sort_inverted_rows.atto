@@ -1,0 +1,28 @@
+// Makes 300 rows in no order and sorts them by one column.
+define pub inverted class Score as
+  pub let int points = 0;
+  pub let int player = 0;
+  pub constructor(int points, int player) {
+    set self.points <- points;
+    set self.player <- player;
+  }
+end
+
+fnc work(int round): int {
+  let mut InvertedArray<Score> scores = new InvertedArray<Score>();
+  let int next = Integer.rem(round, 1000) + 1;
+  for (let int i = 0; i < 300; set i <- i + 1) {
+    set next <- Integer.rem(next * 48271, 2147483647);
+    scores.push(new Score(next, i));
+  }
+  scores.sort_by_key(|s| -> s.points);
+  for (let int i = 1; i < scores.size; set i <- i + 1) {
+    if scores[i - 1].points > scores[i].points do return -1; fi
+  }
+  return scores[150].points + scores[0].player;
+}
+
+pub fnc main(): int {
+  if work(0) < 1 || work(0) != work(1000) || work(1) == work(2) do return 10; fi
+  return 42;
+}
