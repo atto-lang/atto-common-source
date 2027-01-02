@@ -803,6 +803,8 @@ fn declared_functions(source: &str) -> BTreeSet<String> {
             !hidden
         })
         .filter_map(|line| line.trim_start().strip_prefix("pub "))
+        // `pub val (fnc(String) => T) made;` is a field.
+        .filter(|rest| !rest.starts_with("val "))
         .filter_map(|rest| match rest.trim_start_matches("extension ").strip_prefix("mtd (") {
             Some(method) => method.split_once(')').map(|(_, name)| name),
             None => Some(rest.trim_start_matches("static ").trim_start_matches("susp ").trim_start_matches("fnc ")),
@@ -822,8 +824,9 @@ fn declared_module(source: &str) -> Option<&str> {
     })
 }
 
-/// A guest calls every public function of its unit, so a new export cannot
-/// ship without an executable check. This test never runs the guest.
+/// A guest calls every public function of its unit, or a whole program that imports
+/// the unit does, so a new export cannot ship without an executable check. This test
+/// never runs them.
 #[test]
 fn guest_fixtures_call_every_public_function() {
     let root = Path::new(".");
@@ -836,6 +839,10 @@ fn guest_fixtures_call_every_public_function() {
     let stdlib = root.join("stdlib");
     let mut units = BTreeSet::new();
     stdlib_files(&stdlib, &stdlib, &mut units);
+    let folder = root.join("tests/fixtures/library-programs");
+    let programs: Vec<String> = fs::read_dir(folder).expect("whole programs")
+        .map(|entry| fs::read_to_string(entry.expect("entry").path()).expect("whole program"))
+        .collect();
     for file in files {
         // <name>.atto, or <layer>/<name>.atto when two layers share a name.
         // A unit may sit in a folder below its layer, such as std/incremental.
@@ -843,7 +850,7 @@ fn guest_fixtures_call_every_public_function() {
         let named = Path::new(&file).with_extension("");
         let guest = fs::read_to_string(&path).expect("guest source");
         let sources: Vec<String> = if layers.iter().any(|layer| named.starts_with(layer)) {
-            fs::read_to_string(root.join("stdlib").join(&named).with_extension("atto")).into_iter().collect()
+            units.get(&file).cloned().into_iter().collect()
         } else {
             let named_alike = |unit: &&String| {
                 Path::new(unit.as_str()).file_name() == path.file_name()
@@ -853,20 +860,23 @@ fn guest_fixtures_call_every_public_function() {
             // A unit directly in its layer goes before one in a folder below it.
             let direct: Vec<&String> = alike.iter().copied().filter(|unit| Path::new(unit.as_str()).components().count() == 2).collect();
             let chosen = if direct.is_empty() { alike } else { direct };
-            chosen.iter().filter_map(|unit| fs::read_to_string(stdlib.join(unit)).ok()).collect()
+            chosen.into_iter().cloned().collect()
         };
         assert_eq!(sources.len(), 1, "{}: a guest names exactly one shared unit", named.display());
+        let import = format!(" from {};", sources[0].trim_end_matches(".atto").replace('/', "."));
+        let source = fs::read_to_string(stdlib.join(&sources[0])).expect("unit source");
         let unit = path.file_stem().and_then(|s| s.to_str()).expect("unit name").to_string();
-        let public = declared_functions(&sources[0]);
+        let public = declared_functions(&source);
         // A catalog of units of measure has no functions.
-        let catalog = sources[0].lines().any(|line| line.starts_with("define unit "));
+        let catalog = source.lines().any(|line| line.starts_with("define unit "));
         assert!(catalog || !public.is_empty(), "{unit}: no public function found");
-        let module = declared_module(&sources[0]);
+        let module = declared_module(&source);
         for name in &public {
             // Through a module, a value or a class.
-            let called = guest.contains(&format!(".{name}("))
-                || guest.contains(&format!(".{name}<"))
-                || (module.is_none() && guest.contains(&format!("{name}(")));
+            let calls = |text: &String| text.contains(&format!(".{name}(")) || text.contains(&format!(".{name}<"));
+            let called = calls(&guest)
+                || (module.is_none() && guest.contains(&format!("{name}(")))
+                || programs.iter().any(|program| program.contains(&import) && calls(program));
             if !called {
                 uncalled.push(format!("{unit}.{name}"));
             }
