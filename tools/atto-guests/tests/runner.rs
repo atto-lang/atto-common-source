@@ -333,3 +333,42 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
         "import fnc used from \"atto.std/plain\";\nimport class Box from \"atto.std/plain\";\n\nused(1) hidden() Box\n"
     );
 }
+
+#[test]
+fn a_whole_program_runs_with_its_own_imports() {
+    let program =
+        "import module a from \"atto.core/a\";\npub fnc main(): int { return a.one(); }\n";
+    let tree = Tree::new(&[
+        (
+            "stdlib/core/a.atto",
+            "define module a as\n  pub fnc one(): int { return 1; }\nend\n",
+        ),
+        (&format!("{PROGRAMS}/laws.atto"), program),
+    ]);
+    assert!(
+        guests(&tree.0).unwrap().is_empty(),
+        "a program is no guest of a unit"
+    );
+    let all = runnable(&tree.0).unwrap();
+    assert_eq!(all.keys().collect::<Vec<_>>(), ["programs/laws"]);
+
+    let path = &all["programs/laws"];
+    let staged = compose(&tree.0, "programs/laws", path, Library::Staged).unwrap();
+    assert!(staged.main.contains("from \"./units/core__a.atto\""));
+    assert!(staged.imports.contains_key("core__a.atto"));
+    let built_in = compose(&tree.0, "programs/laws", path, Library::BuiltIn).unwrap();
+    assert_eq!(built_in.main, program);
+
+    // A change in an imported unit makes a recorded row out of date.
+    let row = Row {
+        unit: "programs/laws".into(),
+        status: Status::Pass,
+        detail: String::new(),
+        source: staged.source,
+        guest: staged.guest,
+    };
+    let rows = BTreeMap::from([(row.unit.clone(), row)]);
+    assert!(stale(&tree.0, &rows).unwrap().is_empty());
+    tree.write("stdlib/core/a.atto", "define module a as\nend\n");
+    assert_eq!(stale(&tree.0, &rows).unwrap().len(), 1);
+}
