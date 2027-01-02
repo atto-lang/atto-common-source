@@ -6,13 +6,20 @@
 //!
 //! A whole program that imports several units lives in
 //! `tests/fixtures/library-programs/<name>.atto` and is called `programs/<name>`.
+//!
+//! A program that uses members supplied by the language, such as `option.map(f)`, lives in
+//! `contracts/virtual-members-v1/programs/<name>.atto` and is called `members/<name>`. The
+//! ones in the folder `refused` below it must not compile; `// refused: E_CODE` on their first
+//! line says why.
+
+pub mod memory;
 
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{atomic::AtomicUsize, atomic::Ordering, Mutex};
 use std::time::{Duration, Instant};
 
@@ -20,6 +27,10 @@ pub const LAYERS: [&str; 4] = ["core", "alloc", "std", "actor"];
 pub const GUESTS: &str = "tests/fixtures/guests";
 pub const PROGRAMS: &str = "tests/fixtures/library-programs";
 const PROGRAM: &str = "programs/";
+pub const MEMBERS: &str = "contracts/virtual-members-v1/programs";
+const MEMBER: &str = "members/";
+pub const REFUSED: &str = "members/refused/";
+const REFUSAL: &str = "// refused: ";
 pub const BACKENDS: &str = "contracts/stdlib-guests-v1/backends.tsv";
 pub const HEADER: &str = "unit\tstatus\tdetail\tsource\tguest";
 const WITNESS: &str = "42";
@@ -64,11 +75,22 @@ pub struct Row {
     pub guest: String,
 }
 
+/// Where a program leaves the value of its `main`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Witness {
+    /// The exit status.
+    Exit,
+    /// The last line printed, with exit status 0.
+    Stdout,
+    /// An exit status other than 0, or else the last line printed.
+    Either,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Backend {
     pub compile: String,
     pub run: String,
-    pub witness_is_exit: bool,
+    pub witness: Witness,
 }
 
 /// Every shared unit, as `<layer>/<path>` without the extension.
@@ -98,24 +120,48 @@ pub fn units(root: &Path) -> Result<BTreeSet<String>, String> {
 
 /// The whole programs, as `programs/<name>`.
 pub fn programs(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    folder(&root.join(PROGRAMS), PROGRAM)
+}
+
+/// The programs about members, as `members/<name>` and `members/refused/<name>`.
+pub fn members(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut all = folder(&root.join(MEMBERS), MEMBER)?;
+    all.extend(folder(&root.join(MEMBERS).join("refused"), REFUSED)?);
+    Ok(all)
+}
+
+/// The error that a program which must not compile names on its first line.
+fn refusal<'a>(unit: &str, program: &'a str) -> Result<Option<&'a str>, String> {
+    if !unit.starts_with(REFUSED) {
+        return Ok(None);
+    }
+    let first = program.lines().next().unwrap_or_default();
+    let code = first.strip_prefix(REFUSAL).map(str::trim);
+    code.filter(|code| code.starts_with("E_"))
+        .map(Some)
+        .ok_or_else(|| format!("{unit}: the first line must be `{REFUSAL}E_CODE`"))
+}
+
+fn folder(dir: &Path, prefix: &str) -> Result<BTreeMap<String, PathBuf>, String> {
     let mut found = BTreeMap::new();
-    let Ok(entries) = fs::read_dir(root.join(PROGRAMS)) else {
+    let Ok(entries) = fs::read_dir(dir) else {
         return Ok(found);
     };
     for entry in entries {
         let path = entry.map_err(|e| e.to_string())?.path();
         if path.extension().is_some_and(|ext| ext == "atto") {
             let name = path.file_stem().unwrap_or_default().to_string_lossy();
-            found.insert(format!("{PROGRAM}{name}"), path.clone());
+            found.insert(format!("{prefix}{name}"), path.clone());
         }
     }
     Ok(found)
 }
 
-/// Everything that `run` can run: the guests and the whole programs.
+/// Everything that `run` can run: the guests, the whole programs and those about members.
 pub fn runnable(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
     let mut all = guests(root)?;
     all.extend(programs(root)?);
+    all.extend(members(root)?);
     Ok(all)
 }
 
@@ -330,10 +376,27 @@ pub enum Library {
 /// copy of the file, so a program always imports these units from the compiler.
 const HOST_UNITS: [&str; 2] = ["std/env", "std/fs"];
 
+impl Program {
+    /// Writes the program and the files it imports; returns the path of its main file.
+    pub fn write(&self, dir: &Path) -> Result<PathBuf, String> {
+        let units = dir.join(IMPORTS);
+        fs::create_dir_all(&units).map_err(|e| format!("{}: {e}", units.display()))?;
+        for (name, text) in &self.imports {
+            fs::write(units.join(name), text).map_err(|e| e.to_string())?;
+        }
+        // Files may import each other only inside a package.
+        let manifest = "[package]\nname = \"program\"\nversion = \"0.0.0\"\n";
+        fs::write(dir.join(".atto.pkg.toml"), manifest).map_err(|e| e.to_string())?;
+        let src = dir.join("main.atto");
+        fs::write(&src, &self.main).map_err(|e| e.to_string())?;
+        Ok(src)
+    }
+}
+
 /// Builds the program for one unit: its source, its guest, and its imports.
 pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
     // A whole program brings its own imports and has no unit text before it.
-    let whole = unit.starts_with(PROGRAM);
+    let whole = unit.starts_with(PROGRAM) || unit.starts_with(MEMBER);
     let (source, guest) = if whole {
         (read(guest)?, String::new())
     } else {
@@ -388,21 +451,36 @@ pub fn backends(text: &str) -> Result<BTreeMap<String, Backend>, String> {
         let [name, compile, run, witness] = cells.as_slice() else {
             return Err(format!("{BACKENDS}: expected 4 columns in {line:?}"));
         };
-        let witness_is_exit = match *witness {
-            "exit" => true,
-            "stdout" => false,
+        let witness = match *witness {
+            "exit" => Witness::Exit,
+            "stdout" => Witness::Stdout,
+            "either" => Witness::Either,
             other => return Err(format!("{BACKENDS}: unknown witness {other:?}")),
         };
         let backend = Backend {
             compile: compile.to_string(),
             run: run.to_string(),
-            witness_is_exit,
+            witness,
         };
         if out.insert(name.to_string(), backend).is_some() {
             return Err(format!("{BACKENDS}: {name} is listed twice"));
         }
     }
     Ok(out)
+}
+
+impl Backend {
+    /// What `main` returned, if the program came to its end.
+    fn witness(&self, done: &Outcome) -> Option<String> {
+        let exit = done.code.map(|code| code.to_string());
+        let printed = done.stdout.lines().last().map(|l| l.trim().to_string());
+        match (self.witness, done.code) {
+            (Witness::Exit, _) => exit,
+            (Witness::Either, Some(code)) if code != 0 => exit,
+            (_, Some(0)) => printed,
+            _ => None,
+        }
+    }
 }
 
 struct Outcome {
@@ -431,6 +509,41 @@ fn drain(stream: impl Read + Send + 'static) -> std::thread::JoinHandle<String> 
 
 /// Runs a command without a shell. `None` means it ran out of time.
 fn execute(words: &[String], limit: Duration) -> Result<Option<Outcome>, String> {
+    Ok(execute_measured(words, limit)?.map(|(outcome, _)| outcome))
+}
+
+/// The child's exit code and its largest memory in bytes, once it has ended.
+#[cfg(unix)]
+fn ended(child: &mut Child) -> Result<Option<(Option<i32>, u64)>, String> {
+    let (mut status, mut usage) = (0, std::mem::MaybeUninit::<libc::rusage>::zeroed());
+    // SAFETY: both pointers are valid for the call, and an all-zero rusage is valid. This is
+    // the only place that waits for the child, so its process id cannot have been reused.
+    let (pid, usage) = unsafe {
+        let pid = libc::wait4(
+            child.id() as i32,
+            &mut status,
+            libc::WNOHANG,
+            usage.as_mut_ptr(),
+        );
+        (pid, usage.assume_init())
+    };
+    if pid < 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    // macOS counts bytes, Linux counts KiB.
+    let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
+    let code = libc::WIFEXITED(status).then(|| libc::WEXITSTATUS(status));
+    Ok((pid > 0).then_some((code, usage.ru_maxrss as u64 * unit)))
+}
+
+#[cfg(not(unix))]
+fn ended(child: &mut Child) -> Result<Option<(Option<i32>, u64)>, String> {
+    let status = child.try_wait().map_err(|e| e.to_string())?;
+    Ok(status.map(|status| (status.code(), 0)))
+}
+
+/// `execute`, and the largest memory in bytes that the process used.
+fn execute_measured(words: &[String], limit: Duration) -> Result<Option<(Outcome, u64)>, String> {
     let (program, args) = words.split_first().ok_or("empty command")?;
     let mut child = Command::new(program)
         .args(args)
@@ -443,8 +556,8 @@ fn execute(words: &[String], limit: Duration) -> Result<Option<Outcome>, String>
     let stderr = drain(child.stderr.take().ok_or("no stderr")?);
     let started = Instant::now();
     let status = loop {
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            break Some(status);
+        if let Some(result) = ended(&mut child)? {
+            break Some(result);
         }
         if started.elapsed() >= limit {
             let _ = child.kill();
@@ -453,14 +566,15 @@ fn execute(words: &[String], limit: Duration) -> Result<Option<Outcome>, String>
         }
         std::thread::sleep(Duration::from_millis(10));
     };
-    let Some(status) = status else {
+    let Some((code, peak)) = status else {
         return Ok(None);
     };
-    Ok(Some(Outcome {
-        code: status.code(),
+    let outcome = Outcome {
+        code,
         stdout: stdout.join().unwrap_or_default(),
         stderr: stderr.join().unwrap_or_default(),
-    }))
+    };
+    Ok(Some((outcome, peak)))
 }
 
 /// Splits a command on spaces and fills in the placeholders. `{compiler}` and
@@ -509,6 +623,14 @@ fn explain(outcome: &Outcome, dir: &Path) -> String {
     line.chars().take(160).collect()
 }
 
+/// Whether a message has this error code. A compiler may put its own name in place of the `E`:
+/// the .NET compiler says `NET_NOMINAL_MOVED` for `E_MOVED`.
+fn names(message: &str, code: &str) -> bool {
+    message
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .any(|word| word == code || word.ends_with(code.trim_start_matches('E')))
+}
+
 pub struct Job<'a> {
     pub root: &'a Path,
     pub backend: &'a Backend,
@@ -523,23 +645,47 @@ impl Job<'_> {
     pub fn run_one(&self, unit: &str, guest: &Path) -> Result<Row, String> {
         let program = compose(self.root, unit, guest, self.library)?;
         let dir = self.work.join(unit.replace('/', "__"));
-        let units = dir.join(IMPORTS);
-        fs::create_dir_all(&units).map_err(|e| format!("{}: {e}", units.display()))?;
-        for (name, text) in &program.imports {
-            fs::write(units.join(name), text).map_err(|e| e.to_string())?;
-        }
-        // Files may import each other only inside a package.
-        let manifest = "[package]\nname = \"program\"\nversion = \"0.0.0\"\n";
-        fs::write(dir.join(".atto.pkg.toml"), manifest).map_err(|e| e.to_string())?;
-        let src = dir.join("main.atto");
-        fs::write(&src, &program.main).map_err(|e| e.to_string())?;
-        let (status, detail) = self.judge(&dir, &src)?;
+        let src = program.write(&dir)?;
+        let (status, detail) = match refusal(unit, &program.main)? {
+            Some(code) => self.judge_refusal(&dir, &src, code)?,
+            None => self.judge(&dir, &src)?,
+        };
         Ok(Row {
             unit: unit.to_string(),
             status,
             detail,
             source: program.source,
             guest: program.guest,
+        })
+    }
+
+    /// A program that must not compile passes when the compiler refuses it for the named reason.
+    fn judge_refusal(
+        &self,
+        dir: &Path,
+        src: &Path,
+        code: &str,
+    ) -> Result<(Status, String), String> {
+        let (src, out) = (
+            src.display().to_string(),
+            dir.join("main.out").display().to_string(),
+        );
+        let command = expand(
+            &self.backend.compile,
+            self.compiler,
+            self.runner,
+            &src,
+            &out,
+        );
+        Ok(match execute(&command, self.limit)? {
+            None => (Status::Timeout, "compile".into()),
+            Some(done) if done.code == Some(0) => {
+                (Status::Fail, format!("accepted, but {code} was expected"))
+            }
+            Some(done) if names(&done.stderr, code) || names(&done.stdout, code) => {
+                (Status::Pass, String::new())
+            }
+            Some(done) => (Status::Rejected, explain(&done, dir)),
         })
     }
 
@@ -559,17 +705,7 @@ impl Job<'_> {
         let Some(done) = execute(&command(&self.backend.run), self.limit)? else {
             return Ok((Status::Timeout, "run".into()));
         };
-        let value = if self.backend.witness_is_exit {
-            done.code.map(|code| code.to_string())
-        } else if done.code == Some(0) {
-            done.stdout
-                .lines()
-                .last()
-                .map(|line| line.trim().to_string())
-        } else {
-            None
-        };
-        Ok(match value {
+        Ok(match self.backend.witness(&done) {
             Some(value) if value == WITNESS => (Status::Pass, String::new()),
             Some(value) if value != "1" && value.parse::<i64>().is_ok() => {
                 (Status::Fail, format!("returned {value}"))

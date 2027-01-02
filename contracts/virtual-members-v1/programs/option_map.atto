@@ -1,0 +1,7 @@
+pub fnc main(): int {
+  val Option<int> some = Some(41);
+  val Option<int> none = None;
+  if none.map(|int n| -> n + 1).is_some() do return 2; fi
+  if some.map(|int n| -> "text").unwrap() != "text" do return 3; fi
+  return some.map(|int n| -> n + 1).unwrap();
+}

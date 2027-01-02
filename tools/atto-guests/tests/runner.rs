@@ -44,6 +44,7 @@ fn guest(name: &str) -> String {
 const FAKE: &str = r#"
 src="$2"
 if [ "$1" = check ]; then
+  if grep -q "REJECT NET" "$src"; then sed -n 's/^REJECT //p' "$src" >&2; exit 1; fi
   if grep -q REJECT "$src"; then echo "noise"; echo "$src:3:1: E_NOPE: not supported" >&2; exit 1; fi
   exit 0
 fi
@@ -52,12 +53,12 @@ sed -n 's/^PRINT //p' "$src"
 exit "$(sed -n 's/^EXIT //p' "$src")"
 "#;
 
-fn run(tree: &Tree, witness_is_exit: bool, limit: Duration) -> BTreeMap<String, Row> {
+fn run(tree: &Tree, witness: Witness, limit: Duration) -> BTreeMap<String, Row> {
     tree.write("fake.sh", FAKE);
     let backend = Backend {
         compile: "{compiler} check {src}".into(),
         run: "{compiler} run {src}".into(),
-        witness_is_exit,
+        witness,
     };
     let compiler = [
         "sh".to_string(),
@@ -73,7 +74,7 @@ fn run(tree: &Tree, witness_is_exit: bool, limit: Duration) -> BTreeMap<String, 
         work: &work,
         library: Library::Staged,
     };
-    let rows = job.run_all(&guests(&tree.0).unwrap(), 3).unwrap();
+    let rows = job.run_all(&runnable(&tree.0).unwrap(), 3).unwrap();
     rows.into_iter()
         .map(|row| (row.unit.clone(), row))
         .collect()
@@ -99,7 +100,7 @@ fn every_outcome_is_told_apart() {
         files.push((unit.as_str(), "unit\n"));
         files.push((guest.as_str(), *text));
     }
-    let rows = run(&Tree::new(&files), true, LONG);
+    let rows = run(&Tree::new(&files), Witness::Exit, LONG);
     let got = |name: &str| {
         let row = &rows[&format!("core/{name}")];
         (row.status, row.detail.as_str())
@@ -125,7 +126,7 @@ fn a_printed_witness_needs_a_clean_exit() {
         (&guest("b"), "PRINT 42\nEXIT 3"),
         (&guest("c"), "PRINT 1007\nEXIT 0"),
     ];
-    let rows = run(&Tree::new(&files), false, LONG);
+    let rows = run(&Tree::new(&files), Witness::Stdout, LONG);
     assert_eq!(rows["core/a"].status, Status::Pass);
     assert_eq!(rows["core/b"].status, Status::Fail);
     assert_eq!(
@@ -135,11 +136,30 @@ fn a_printed_witness_needs_a_clean_exit() {
 }
 
 #[test]
+fn a_program_may_print_the_witness_or_exit_with_it() {
+    let files = [
+        ("stdlib/core/a.atto", ""),
+        ("stdlib/core/b.atto", ""),
+        ("stdlib/core/c.atto", ""),
+        ("stdlib/core/d.atto", ""),
+        (&guest("a"), "PRINT noise\nPRINT 42\nEXIT 0"),
+        (&guest("b"), "PRINT noise\nEXIT 42"),
+        (&guest("c"), "PRINT 42\nEXIT 3"),
+        (&guest("d"), "PRINT 42\nEXIT 1"),
+    ];
+    let rows = run(&Tree::new(&files), Witness::Either, LONG);
+    assert_eq!(rows["core/a"].status, Status::Pass);
+    assert_eq!(rows["core/b"].status, Status::Pass);
+    assert_eq!(rows["core/c"].detail, "returned 3");
+    assert_eq!(rows["core/d"].status, Status::Fail);
+}
+
+#[test]
 fn a_guest_that_hangs_is_stopped() {
     let tree = Tree::new(&[("stdlib/core/a.atto", ""), (&guest("a"), "HANG")]);
     let started = std::time::Instant::now();
     // The limit also covers the compile step, which is slow to start on a busy machine.
-    let rows = run(&tree, true, Duration::from_secs(3));
+    let rows = run(&tree, Witness::Exit, Duration::from_secs(3));
     assert_eq!(
         (rows["core/a"].status, rows["core/a"].detail.as_str()),
         (Status::Timeout, "run")
@@ -348,6 +368,46 @@ fn a_unit_that_calls_the_host_always_comes_from_the_compiler() {
     assert_eq!(main("std/env", Library::Staged), imported);
     assert_eq!(main("std/env", Library::BuiltIn), imported);
     assert!(main("std/other", Library::Staged).starts_with("define pub module std_env as\n"));
+}
+
+#[test]
+fn a_refused_program_passes_only_for_the_named_reason() {
+    let file = |name: &str| format!("{MEMBERS}/refused/{name}.atto");
+    let tree = Tree::new(&[
+        (&format!("{MEMBERS}/works.atto"), "EXIT 42\n"),
+        (&file("right"), "// refused: E_NOPE\nREJECT\n"),
+        (&file("other"), "// refused: E_MOVED\nREJECT\n"),
+        (&file("renamed"), "// refused: E_MOVED\nREJECT NET_MOVED\n"),
+        (&file("accepted"), "// refused: E_MOVED\nEXIT 42\n"),
+    ]);
+    let rows = run(&tree, Witness::Exit, Duration::from_secs(20));
+    let found: Vec<_> = rows
+        .values()
+        .map(|row| (row.unit.as_str(), row.status, row.detail.as_str()))
+        .collect();
+    let why = "main.atto:3:1: E_NOPE: not supported";
+    assert_eq!(
+        found,
+        [
+            (
+                "members/refused/accepted",
+                Status::Fail,
+                "accepted, but E_MOVED was expected"
+            ),
+            ("members/refused/other", Status::Rejected, why),
+            ("members/refused/renamed", Status::Pass, ""),
+            ("members/refused/right", Status::Pass, ""),
+            ("members/works", Status::Pass, ""),
+        ]
+    );
+}
+
+#[test]
+fn a_refused_program_has_to_say_why() {
+    let name = format!("{MEMBERS}/refused/silent.atto");
+    let tree = Tree::new(&[(&name, "REJECT\n")]);
+    let result = std::panic::catch_unwind(|| run(&tree, Witness::Exit, Duration::from_secs(20)));
+    assert!(result.is_err(), "a program without a reason is a mistake");
 }
 
 #[test]

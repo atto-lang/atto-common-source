@@ -1,0 +1,6 @@
+pub fnc main(): int {
+  val Option<int> some = Some(7);
+  val Option<int> none = None;
+  if some.unwrap_or_else(|| -> 8) != 7 do return 2; fi
+  return none.unwrap_or_else(|| -> 42);
+}

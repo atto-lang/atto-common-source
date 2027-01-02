@@ -1,0 +1,10 @@
+// refused: E_MOVED
+define class Box as
+  pub val int size;
+  constructor(int size) { self.size = size; }
+end
+pub fnc main(): int {
+  val Option<Box> held = Some(new Box(3));
+  val first = held.unwrap_or(new Box(1));
+  return held.unwrap().size;
+}
