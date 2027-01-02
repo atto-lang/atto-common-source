@@ -24,11 +24,11 @@ fnc zero_period_refused(): bool {
 // How many numbers a log holds. Reads them out and puts them back.
 fnc entries(Channel<int> log): int {
   let mut int count = 0;
-  let mut List<int> seen = [];
+  let mut Array<int> seen = [];
   while true {
     val Option<int> next = try readch log;
     if next.is_none(); do break; fi
-    seen.push(next.unwrap());
+    seen.add(next.unwrap());
     set count <- count + 1;
   }
   for (const one of seen) { val kept = try writech log, one; }
@@ -92,10 +92,10 @@ susp fnc limits_and_retries(): int {
   val tired = await Future.settle(timer.retry<int>(3, ms(1), ms(2), susp || : int -> shaky(never, 99, "still no")));
   if error_of(tired) != "still no" || entries(never) != 3; do return 66; fi
   // A failure that is not worth another attempt is final.
-  val Channel<int> final = Channel.new<int>(50);
+  val Channel<int> denied = Channel.new<int>(50);
   val given_up = await Future.settle(timer.retry<int>(5, ms(1), ms(2),
-    |Error cause| : bool -> cause.message != "denied", susp || : int -> shaky(final, 99, "denied")));
-  if error_of(given_up) != "denied" || entries(final) != 1; do return 67; fi
+    |Error cause| : bool -> cause.message != "denied", susp || : int -> shaky(denied, 99, "denied")));
+  if error_of(given_up) != "denied" || entries(denied) != 1; do return 67; fi
   // It waits between attempts: at least half of 20 and half of 40 ms.
   val Channel<int> paced = Channel.new<int>(50);
   val int began = process.monotonic_ns();
