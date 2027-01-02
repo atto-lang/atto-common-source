@@ -29,31 +29,52 @@ left out of the count.
 
 | Compiler | Shared | Files pinned |
 | --- | ---: | ---: |
+| cranelift | 98% | 178 |
 | wasm | 96% | 57 |
-| cranelift | 95% | 53 |
-| js | 93% | 42 |
+| rs | 95% | 174 |
+| net | 95% | 181 |
 | forge | 94% | 51 |
+| js | 93% | 42 |
+| llvm | 92% | 169 |
 | hdl | 91% | 36 |
-| rs | 86% | 63 |
-| llvm | 84% | 84 |
-| net | 73% | 60 |
-| java | 72% | 89 |
-| graal | 72% | 89 |
+| java | 81% | 176 |
+| graal | 81% | 176 |
 
-Every compiler is well above the 50% floor, and CI refuses a change that lowers
-a compiler's share (`compare_base`). The largest parts that are still local:
+Every compiler is at or above 80%, and CI refuses a change that lowers a
+compiler's share (`compare_base`, §6). The largest parts that are still local:
 
 | What | Where | What it needs |
 | --- | --- | --- |
 | `telemetry` (the rest) | Java, Graal, .NET | the rules are shared; the span classes and the header check are still local, and each differs |
-| `actor_event_sourcing`, `actor_persistence`, `testing`, `tensor`, `data_pool` | Java, Graal | review, then move the portable part |
-| `bigint`, `decimal`, `path` | .NET | review, then move the portable part |
-| `cell` | LLVM | its copy has other function names, and tests use them |
+| `testing`, `actor_event_sourcing`, `log`, `compute`, `tensor`, `actor_persistence` | Java, Graal | review, then move the portable part; `std/log` and `std/log_buffer` already replace most of `log` |
+| `path` | .NET | review against the shared `std/path` units |
+| `slice`, `collections`, `arena`, `cell` | LLVM | its copies have other function names, and tests use them |
+| `quic`, `websocket`, `compute`, `aligned` | Rust | review against the shared files |
+| `sharded_counter` | Cranelift | review, then move it here |
 | `option`, `result` | all but Java and Graal | generic enums with methods on every compiler |
-| `iter` | Rust, .NET, LLVM | functions as parameters in imported modules |
-| `slice` | LLVM | its sealed profile refuses a module in which any function uses arrays or `Option`, even when nothing calls that function |
-| `slice`, `arena` | .NET | its module lane does not read plain `match` or array parameters |
-| `net/tcp_policy` | Java, Graal | the shared file has the same functions and gives the same results; Java and Graal still have to switch |
+
+### A pinned file is not always a usable file
+
+The share says where a file comes from. It does not say that the compiler can run it.
+For that, every file but one has a small guest program, and nine whole programs import several
+files at once. `atto-guests table` prints the recorded results for each file. On
+2027-01-01, out of 191:
+
+| Compiler | Pass |
+| --- | ---: |
+| net | 188 |
+| cranelift | 185 |
+| llvm (nominal) | 181 |
+| rs (nominal) | 181 |
+| java, graal | 181 |
+| rs (`attoc`) | 114 |
+
+Files that most compilers still refuse: `std/fs` and `core/measure`, and on the native
+compilers `std/env`, `std/future`, `std/observable`, `std/stream` and `std/timer`.
+
+These runs use the text of this repository. `atto-guests run --library built-in` imports
+each file from the library inside the compiler instead, as a user's program does. When a
+compiler pins a new file, its guest must also pass that way.
 
 ## 2. Layers, as in Rust
 
@@ -82,6 +103,12 @@ Rules for shared source:
    upward import, a cycle, a host or actor construct in the wrong layer, or an
    undeclared allocation. This check is structural only. It is not proof that
    any compiler builds the unit.
+4. A guest run with `--no-host` is the executed form of that check: the program
+   fails when it wants anything from outside. On 2027-01-01 every `core`, `alloc`
+   and `actor` guest that the WebAssembly compiler accepts passed, 140 of 144. 30 of
+   38 `std` guests passed too. Some of those files only hold rules, such as the path
+   and HTTP policies, and may belong in a lower layer. See
+   [the guest contract](../contracts/stdlib-guests-v1/README.md#without-an-operating-system).
 
 Directory layout: `stdlib/<layer>/<unit>.atto`, with one optional domain level
 for related units, `stdlib/<layer>/<domain>/<unit>.atto` (`policy/`, `net/`).
@@ -385,8 +412,8 @@ Both run in the reusable workflow `shared-stdlib-admission.yml`.
 **Ratchet:** with the workflow input `compare_base: true`, CI measures the pull
 request and its base with the same tool and refuses a pull request that lowers the
 shared part of `core`, `alloc`, `std` or `actor`. No number has to be kept up to
-date by hand. It is on in Cranelift, Forge, HDL, Java and JS. LLVM, Rust, .NET and
-Wasm turn it on with their next pin update.
+date by hand. It is on in Cranelift, Forge, Graal, HDL, Java, JS, LLVM, .NET and Rust.
+Wasm turns it on with its next pin update.
 
 **When a compiler refuses a shared file,** fix the compiler, or fix the shared file
 for everyone. Do not edit the pinned copy. If neither is possible yet, keep the old

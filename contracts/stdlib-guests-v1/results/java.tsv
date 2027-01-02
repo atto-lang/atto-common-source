@@ -1,33 +1,33 @@
-# compiler revision: 2d843408e2cfa73683f4808ce53c7ea9d24ab551
+# compiler revision: 36a0a649606bb11283265435975edaad7e8aa8cf
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/code_lease	pass		a7ed3a19f552dd4a	f8e0b4407e80f659
-actor/deployment	pass		c91c664c3e7bdf77	46170696d6c3bc32
+actor/deployment	pass		ea68de459726f0cd	46170696d6c3bc32
 actor/perf_ids	pass		1a13765868717adb	3da112ebf461b275
 actor/policy	pass		df47d0510ee38fbb	4167889977167d47
 alloc/allocator	pass		cc7a940f95141c18	89844d10e59462e9
 alloc/arc	pass		48ca43ecc0b1f63b	3a3fc314be2c5a6e
-alloc/arena	pass		31aefbd0ccd9795f	1ee31b6ac2858321
+alloc/arena	pass		6e1870691d515e4b	1ee31b6ac2858321
 alloc/bigint	pass		606ccd9b6a49ea6c	d783089f34c9454c
 alloc/bitset	pass		13f986a88b1f7c22	4bc73baa714c0f43
 alloc/bounds	pass		ce7c526c96187170	85b75c556c38a1d1
 alloc/box	rejected	main.atto:33:22: error: external receiver must be a non-generic nominal actor	a6445627d6e5deb4	5f999c6c88a2717c
-alloc/byte_array	pass		6bf6c5597f8f94b9	1b34f323f0622c0e
-alloc/byte_region	pass		f25c8741961f55fd	985d4672e1b3b6b2
+alloc/byte_array	pass		046ce166ee93059f	1b34f323f0622c0e
+alloc/byte_region	pass		d9413f16d05b4a50	985d4672e1b3b6b2
 alloc/callable	pass		19b1816d97b431ce	b448f6eeb1cb9c92
 alloc/contracts	pass		ca1959dab7ef95d5	9cda7811180c1759
-alloc/dag_plan	pass		c3843dea1aefc776	f772d2b8948d8c0b
+alloc/dag_plan	pass		93c96d27a15bd280	f772d2b8948d8c0b
 alloc/data_pool	pass		c94fc96fbb3bb9ae	4f9fdc3606e03f0c
 alloc/db_pool	pass		a69135dc0104e211	9a14c0a5439246cf
-alloc/decimal	pass		6e10824f74b31dce	db161a57505b5cb2
+alloc/decimal	pass		0abe334e1a89ac70	db161a57505b5cb2
 alloc/dense_index	pass		2d0aa78fa96add50	f34fad4ef1c5f039
-alloc/deque	pass		2749eebb2033a076	bc807940dbbfce69
+alloc/deque	pass		0b710449d0caafaa	bc807940dbbfce69
 alloc/drop	pass		aca493b502a1b26f	a64b85317a31575e
 alloc/heap	pass		60f5eac0ffd4e12b	12ecfbca285ff7d0
-alloc/incremental/zset_int	pass		9eb1d14c8542c495	3ed2eeff1dc35379
-alloc/io_copy	pass		27ebe3960878b83c	f82d1a447a33d256
+alloc/incremental/zset_int	pass		a2993c4d521efe0c	3ed2eeff1dc35379
+alloc/io_copy	pass		548704c3d7541934	f82d1a447a33d256
 alloc/layout_policy	pass		d69e0af626a69a2f	65d6fe74f84dcef0
-alloc/linked_list	pass		090f8cd5ee7a8207	bb42d8c9964eec2f
+alloc/linked_list	pass		c5e953149689f4a6	bb42d8c9964eec2f
 alloc/map	pass		85d87a503ec93d7a	d32f07008dd1f03b
 alloc/net/http	pass		d26c28c21d4fe014	58ef81782bef4084
 alloc/net/udp_stream_budget	pass		f49b16b3793eb26b	fc07f919cd1f98e3
@@ -37,17 +37,17 @@ alloc/perf_trace_buffer	pass		d6509af9dcc740cb	24cee99db5bf1a4f
 alloc/policy/arena_lifecycle	pass		e0b2941ef3158cd3	2ab2beffcbbdf695
 alloc/policy/vec	rejected	main.atto:18:17: error: external receiver must be a non-generic nominal actor	a37f5a3566e767d0	01bbd0acbb96d528
 alloc/pool	pass		090373bd30aaa3a1	07a27b09ee702410
-alloc/reactive	pass		d57d1d8331384c0e	6aebdaf176dd1ccf
+alloc/reactive	pass		a8eb923e60467156	6aebdaf176dd1ccf
 alloc/region	pass		57d16911373c3f97	fde1ba4053b04d60
 alloc/replay_stream	pass		9ae935b1b1e23b91	3f5d8559e6780674
 alloc/result_with	pass		9c35a137a96f8abf	dbbef7482a511282
 alloc/secure	pass		e6e767c225fbe313	4500aac09f437909
 alloc/set	pass		b2732908cff80319	0a2f9032216b5a73
 alloc/slab	pass		e4351f9c6db48199	479375ee2e202578
-alloc/small_ascii_builder	pass		97a74edcca35059b	e19e70d982e01712
+alloc/small_ascii_builder	pass		5ba06223ebc14ebe	e19e70d982e01712
 alloc/stats	pass		ed6e43c08225411b	07d6c184a04be571
 alloc/string	pass		c97976053f6393dc	9d8dfa106fbce942
-alloc/string_builder	pass		fac56b86daa1e6fb	efb3732a90b621ec
+alloc/string_builder	pass		9ec6a5f95eb6f822	efb3732a90b621ec
 alloc/string_methods	pass		a2abe20b297a29c3	a2df2a87719266dc
 alloc/task	pass		4edfc9d313a5a953	6bb52d6f9dd309fd
 alloc/text_convert	pass		584d2891e12d4cc6	54bd0888523dbffc
@@ -64,12 +64,12 @@ core/borrow_ranges	pass		915d4c770a38ff69	8600c49138f451d5
 core/budget_growth_v2	pass		3158c6b1ebedb26f	2b6ec42242e0a317
 core/byte_bounds	pass		dbddba0c210c282b	ea9623aefca41eed
 core/byte_budget	pass		ba566c3c238ee9ce	60ed0d8b2bb9eb3f
-core/byte_ops	pass		1037564a8ea2ff77	32b8e08888e9d956
+core/byte_ops	pass		456a22840c512da1	32b8e08888e9d956
 core/canary_control	pass		bdacbc0efee81c88	3a0266b6927e30ef
 core/capacity_plan	pass		07f0bbb2f0a8624d	f8ba2ea76a900cb4
 core/cell	pass		42c745afadfbb421	ef6a72fa9fad5e82
 core/cmp	pass		24dce953bddd050e	b42c98f9f4f43b9b
-core/collection	pass		7e17ad7cc1ad58c3	e3ae8dd1ee3be525
+core/collection	pass		7be0efa07782ae6d	e3ae8dd1ee3be525
 core/convert	pass		0a23defd51f6478f	8c472e7267ba99f2
 core/coordination	pass		f3b8f6aec9f5dece	c9fd1591d61b0230
 core/counter_math	pass		d8de09f20c87134f	3331edde838ae9fb
@@ -92,7 +92,7 @@ core/index_bounds	pass		78cb50ae2bb52e34	7ac296aa829d535f
 core/int_methods	pass		29f1ad87effd894d	d46445af712307ef
 core/integer	pass		60e0235e2bad9da6	943f6546b7218638
 core/io	pass		4bac57efd16e3911	84b09fab93fa3876
-core/iter	pass		dc8215dcb08f404e	7c1af4f13c9c7e20
+core/iter	pass		d8cb2cf2e4fc19d8	7c1af4f13c9c7e20
 core/math	pass		89d4f17b54183cf5	00a2dcdecd6de2cc
 core/measure	rejected	main.atto:3:1: error: expected module, class, enum, interface, trait, type, fnc, or routine after 'define'	103739578d68604d	cf965f373d98de2f
 core/mem	pass		65580307d7e0e423	d11a9fd611d6246f
@@ -121,7 +121,7 @@ core/result	pass		a894f48d410a674d	ee288e09a658f1dc
 core/shard_route	pass		a9b2f0023af3bb2a	5dae66b686639e82
 core/size_math	pass		080d21b799b90282	c304b45a6764f211
 core/slice	pass		7825330861447049	b2f551408abd3a60
-core/slice_edit	pass		e1e68f31acc52005	2a35984be1f9dc73
+core/slice_edit	pass		f08b390af87bf3c7	2a35984be1f9dc73
 core/stream_watermarks	pass		3c99393f2977fb08	401d8d1d1767db01
 core/strided_ranges	pass		b3a5a2b6f9062fb5	1bd887b18c0446ec
 core/string_growth	pass		51a9d5768a2ef116	bf850ff692ef9bbb
@@ -144,14 +144,23 @@ core/utf8_width_v1	pass		f4f054c5d63628c7	4332cfed900702c6
 core/websocket	pass		41ffd2af62befdfe	3ff66bb5627594cd
 core/zorde	pass		b5321401a10fdb19	de6f0187a2717cd8
 core/zset_weights	pass		cf977fbbe7f25413	c178fa1afc6a1ddc
-std/assert	pass		897f38ce6d7c10ed	7ae871b15a5e3c33
-std/buffer	pass		1ce043de1c79db35	3feb8fadae9d8e82
+programs/collections_match_a_simple_model	pass		124af1d32d733ac8	af5570f5a1810b7a
+programs/guide_collections	pass		9d36711db390cc69	af5570f5a1810b7a
+programs/guide_money	rejected	main.atto:1:1: error: [module: __root__] E_PRELUDE_SPOOF: explicit import cannot rebind compiler-owned prelude identity 'decimal'	47ece9f830d5e532	af5570f5a1810b7a
+programs/guide_random_checks	pass		b8ddebb594647585	af5570f5a1810b7a
+programs/guide_sorting	pass		140da3e7368b9691	af5570f5a1810b7a
+programs/guide_text	pass		d18cc118497add9d	af5570f5a1810b7a
+programs/guide_time	pass		35e35f3d591d80b5	af5570f5a1810b7a
+programs/numbers_keep_their_laws	rejected	main.atto:1:1: error: [module: __root__] E_PRELUDE_SPOOF: explicit import cannot rebind compiler-owned prelude identity 'decimal'	741af6603d943de2	af5570f5a1810b7a
+programs/sets_and_slices_match_a_simple_model	pass		08da6fbb3c31b112	af5570f5a1810b7a
+std/assert	rejected	main.atto:1:1: error: throw requires an Error value; got Named[name=assert.AssertionError, arguments=[]]	897f38ce6d7c10ed	7ae871b15a5e3c33
+std/buffer	pass		eedf0feb47f98443	3feb8fadae9d8e82
 std/collections	pass		4095952cd5b8d22f	9c972be9a4d5c477
 std/compute	pass		f1f4c6f4701f8d42	305cc7e1292d9655
 std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
 std/crypto_envelope	pass		b0d3e72dc25941c0	59a2d8f662c66a23
 std/env	pass		3511a7266cc6b713	4091b904f93af342
-std/fs	pass		6b2722a13fa89949	822da7e15f5472af
+std/fs	rejected	main.atto:59:14: error: expected ')' after catch binding	6b2722a13fa89949	822da7e15f5472af
 std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
@@ -168,17 +177,17 @@ std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
-std/observable	pass		a23668f2a2afe40b	3e935fb1c1be3f80
+std/observable	rejected	main.atto:1:1: error: Atto ownership error: E_UNSUPPORTED: projected borrow requires a known owned field type for 'message'	37c36f94c856e9e2	3e935fb1c1be3f80
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
-std/policy/io	pass		16096b5110379c49	15a9ef1f3fbaa980
+std/policy/io	pass		c482d27492793b73	15a9ef1f3fbaa980
 std/reactive	pass		9f22e07d721b4b72	0a6fe048a12e599a
 std/reflect	pass		f5b19228d541547a	37c12b81bc5cba78
-std/stream	pass		2bd9e3f142a429cf	a887ce6846d3747e
-std/string_builder	pass		9270fd034f59bb72	0b61d0dc854e9f4e
+std/stream	rejected	main.atto:1:1: error: Atto ownership error: E_COPY_GRAPH_UNPROVEN: binding transfer requires a proven intrinsic Copy value	2bd9e3f142a429cf	a887ce6846d3747e
+std/string_builder	pass		e3f38191f6fc9ac8	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
-std/time	pass		ea9870d2d56c39f7	b60ce5253aa9ba99
-std/timer	pass		9d18cbe88c2ced9b	f1c79c1958f5e5d5
+std/time	pass		8720cf98a5d2d216	b60ce5253aa9ba99
+std/timer	rejected	units/std__stream.atto:1:1: error: Atto ownership error: E_COPY_GRAPH_UNPROVEN: binding transfer requires a proven intrinsic Copy value	f293bea460ec3938	f1c79c1958f5e5d5
 std/zorde	pass		778ff48576cfd63c	02c6683437c43fd8

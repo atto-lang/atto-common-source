@@ -1,0 +1,190 @@
+// Random calls on the collections of alloc, each compared with a plain array that does the
+// same in the simplest way. main() returns 42 when every answer was equal. Any other value
+// names the collection: 10 deque, 11 map, 12 bitset, 13 linked list.
+import module property from core.property;
+import module deque from alloc.deque;
+import module map from alloc.map;
+import module bitset from alloc.bitset;
+import module linked_list from alloc.linked_list;
+
+// Number `part` of sample `sample`, from 0 up to but not including `count`.
+fnc draw(int sample, int part, int count): int {
+  return property.between(20270102, sample, part, 0, count - 1).unwrap_or(0);
+}
+
+fnc index_of(Array<int> values, int wanted): int {
+  for (let int i = 0; i < values.size; set i <- i + 1) {
+    if values.get(i) == wanted do return i; fi
+  }
+  return -1;
+}
+
+// Takes the value at `index` out and keeps the order of the others.
+fnc take_at(mut Array<int> values, int index): int {
+  val int taken = values.get(index);
+  for (let int i = index; i + 1 < values.size; set i <- i + 1) { values.set(i, values.get(i + 1)); }
+  values.pop();
+  return taken;
+}
+
+fnc put_first(mut Array<int> values, int value): void {
+  values.add(value);
+  for (let int i = values.size - 1; i > 0; set i <- i - 1) { values.set(i, values.get(i - 1)); }
+  values.set(0, value);
+}
+
+fnc deque_agrees(int sample): bool {
+  val int capacity = 1 + draw(sample, 0, 9);
+  let mut deque.Deque real = deque.new_deque(capacity);
+  let mut Array<int> model = new Array<int>();
+  for (let int step = 1; step <= 60; set step <- step + 1) {
+    val int action = draw(sample, step * 2, 5);
+    val int value = draw(sample, step * 2 + 1, 1000);
+    val bool room = model.size < capacity;
+    if action == 0 do
+      if real.push_back(value) != room do return false; fi
+      if room do model.add(value); fi
+    fi
+    if action == 1 do
+      if real.push_front(value) != room do return false; fi
+      if room do put_first(borrow! model, value); fi
+    fi
+    if action == 2 do
+      val int expected = model.size == 0 ? -1 : model.get(0);
+      if real.pop_front().unwrap_or(-1) != expected do return false; fi
+      if expected != -1 do take_at(borrow! model, 0); fi
+    fi
+    if action == 3 do
+      val int expected = model.size == 0 ? -1 : model.get(model.size - 1);
+      if real.pop_back().unwrap_or(-1) != expected do return false; fi
+      if expected != -1 do
+        val int last = model.size - 1;
+        take_at(borrow! model, last);
+      fi
+    fi
+    if real.len() != model.size || real.is_full() != (model.size == capacity) do return false; fi
+    for (let int i = 0; i < model.size; set i <- i + 1) {
+      if real.at(i).unwrap_or(-1) != model.get(i) do return false; fi
+    }
+    if real.at(model.size).is_some() do return false; fi
+  }
+  return true;
+}
+
+fnc map_agrees(int sample): bool {
+  val int capacity = 1 + draw(sample, 0, 8);
+  let mut map.IntMap real = map.new_map(capacity);
+  let mut Array<int> keys = new Array<int>();
+  let mut Array<int> values = new Array<int>();
+  for (let int step = 1; step <= 60; set step <- step + 1) {
+    // Few keys, so that most calls meet one that is already there. Some are negative.
+    val int key = draw(sample, step * 3, 12) - 4;
+    val int value = draw(sample, step * 3 + 1, 1000);
+    val int at = index_of(keys, key);
+    if draw(sample, step * 3 + 2, 3) == 0 do
+      val int expected = at < 0 ? -1 : values.get(at);
+      if real.remove(key).unwrap_or(-1) != expected do return false; fi
+      if at >= 0 do
+        take_at(borrow! keys, at);
+        take_at(borrow! values, at);
+      fi
+    else
+      val bool fits = at >= 0 || keys.size < capacity;
+      if real.try_insert(key, value).is_ok() != fits do return false; fi
+      if fits && at >= 0 do values.set(at, value); fi
+      if fits && at < 0 do
+        keys.add(key);
+        values.add(value);
+      fi
+    fi
+    if real.len() != keys.size do return false; fi
+    for (let int k = -4; k < 8; set k <- k + 1) {
+      val int now = index_of(keys, k);
+      if real.contains_key(k) != (now >= 0) do return false; fi
+      if now >= 0 && real.get_or(k, -1) != values.get(now) do return false; fi
+    }
+  }
+  return true;
+}
+
+fnc bitset_agrees(int sample): bool {
+  // Around 63 and 126 bits, where the next word starts.
+  val int length = 1 + draw(sample, 0, 130);
+  let mut bitset.BitSet real = bitset.new_bitset(length);
+  let mut Array<int> model = new Array<int>();
+  for (let int i = 0; i < length; set i <- i + 1) { model.add(0); }
+  for (let int step = 1; step <= 60; set step <- step + 1) {
+    val int index = draw(sample, step * 2, length + 2) - 1;
+    val bool value = draw(sample, step * 2 + 1, 3) != 0;
+    val bool inside = index >= 0 && index < length;
+    if real.try_set(index, value).is_ok() != inside do return false; fi
+    if inside do
+      if value do
+        model.set(index, 1);
+      else
+        model.set(index, 0);
+      fi
+    fi
+  }
+  let int ones = 0;
+  let int next = -1;
+  for (let int i = length - 1; i >= 0; set i <- i - 1) {
+    if model.get(i) == 1 do
+      set ones <- ones + 1;
+      set next <- i;
+    fi
+    if real.get(i).unwrap_or(false) != (model.get(i) == 1) do return false; fi
+    if real.next_set(i).unwrap_or(-1) != next do return false; fi
+  }
+  return real.count_ones() == ones && real.get(length).is_none();
+}
+
+fnc list_agrees(int sample): bool {
+  let mut linked_list.IntLinkedList real = linked_list.new_linked_list();
+  let mut Array<int> model = new Array<int>();
+  for (let int step = 1; step <= 60; set step <- step + 1) {
+    val int action = draw(sample, step * 2, 6);
+    val int value = draw(sample, step * 2 + 1, 6);
+    if action == 0 || action == 5 do
+      real.push_back(value);
+      model.add(value);
+    fi
+    if action == 1 do
+      real.push_front(value);
+      put_first(borrow! model, value);
+    fi
+    if action == 2 do
+      val int expected = model.size == 0 ? -1 : model.get(0);
+      if real.pop_front().unwrap_or(-1) != expected do return false; fi
+      if expected != -1 do take_at(borrow! model, 0); fi
+    fi
+    if action == 3 do
+      val int expected = model.size == 0 ? -1 : model.get(model.size - 1);
+      if real.pop_back().unwrap_or(-1) != expected do return false; fi
+      if expected != -1 do
+        val int last = model.size - 1;
+        take_at(borrow! model, last);
+      fi
+    fi
+    if action == 4 do
+      val int at = index_of(model, value);
+      if real.remove_first(value) != (at >= 0) do return false; fi
+      if at >= 0 do take_at(borrow! model, at); fi
+    fi
+    val Array<int> seen = real.to_array();
+    if seen.size != model.size || real.len() != model.size do return false; fi
+    for (let int i = 0; i < model.size; set i <- i + 1) {
+      if seen.get(i) != model.get(i) do return false; fi
+    }
+    if real.contains(value) != (index_of(model, value) >= 0) do return false; fi
+  }
+  return true;
+}
+
+pub fnc main(): int {
+  if property.failing_sample(60, deque_agrees).is_some() do return 10; fi
+  if property.failing_sample(60, map_agrees).is_some() do return 11; fi
+  if property.failing_sample(120, bitset_agrees).is_some() do return 12; fi
+  if property.failing_sample(60, list_agrees).is_some() do return 13; fi
+  return 42;
+}

@@ -3,6 +3,9 @@
 //! A guest lives in `tests/fixtures/guests/<unit>.atto`. It is appended to its
 //! unit, compiled, and `main` is called: 42 means every check passed, any other
 //! value names the first failing check. See `contracts/stdlib-guests-v1`.
+//!
+//! A whole program that imports several units lives in
+//! `tests/fixtures/library-programs/<name>.atto` and is called `programs/<name>`.
 
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +18,8 @@ use std::time::{Duration, Instant};
 
 pub const LAYERS: [&str; 4] = ["core", "alloc", "std", "actor"];
 pub const GUESTS: &str = "tests/fixtures/guests";
+pub const PROGRAMS: &str = "tests/fixtures/library-programs";
+const PROGRAM: &str = "programs/";
 pub const BACKENDS: &str = "contracts/stdlib-guests-v1/backends.tsv";
 pub const HEADER: &str = "unit\tstatus\tdetail\tsource\tguest";
 const WITNESS: &str = "42";
@@ -89,6 +94,29 @@ pub fn units(root: &Path) -> Result<BTreeSet<String>, String> {
         }
     }
     Ok(out)
+}
+
+/// The whole programs, as `programs/<name>`.
+pub fn programs(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut found = BTreeMap::new();
+    let Ok(entries) = fs::read_dir(root.join(PROGRAMS)) else {
+        return Ok(found);
+    };
+    for entry in entries {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().is_some_and(|ext| ext == "atto") {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+            found.insert(format!("{PROGRAM}{name}"), path.clone());
+        }
+    }
+    Ok(found)
+}
+
+/// Everything that `run` can run: the guests and the whole programs.
+pub fn runnable(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut all = guests(root)?;
+    all.extend(programs(root)?);
+    Ok(all)
 }
 
 /// Maps each unit to its guest. A guest is `<layer>/<path>.atto`, or just
@@ -304,8 +332,13 @@ const HOST_UNITS: [&str; 2] = ["std/env", "std/fs"];
 
 /// Builds the program for one unit: its source, its guest, and its imports.
 pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
-    let source = read(&unit_path(root, unit))?;
-    let guest = read(guest)?;
+    // A whole program brings its own imports and has no unit text before it.
+    let whole = unit.starts_with(PROGRAM);
+    let (source, guest) = if whole {
+        (read(guest)?, String::new())
+    } else {
+        (read(&unit_path(root, unit))?, read(guest)?)
+    };
     let (main, first) = localize(root, &source, &format!("{IMPORTS}/"))?;
     let mut imports = BTreeMap::new();
     let mut originals = BTreeMap::new();
@@ -326,7 +359,11 @@ pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Resul
         return Ok(Program {
             source: digest(&parts),
             guest: digest(&[guest.as_bytes()]),
-            main: format!("{}\n{guest}", import_lines(unit, &source, &guest)),
+            main: if whole {
+                source.clone()
+            } else {
+                format!("{}\n{guest}", import_lines(unit, &source, &guest))
+            },
             imports: BTreeMap::new(),
         });
     }
@@ -632,7 +669,7 @@ pub fn regressions(before: &BTreeMap<String, Row>, after: &BTreeMap<String, Row>
 
 /// Recorded rows whose unit, imports or guest changed since they were run.
 pub fn stale(root: &Path, rows: &BTreeMap<String, Row>) -> Result<Vec<String>, String> {
-    let guests = guests(root)?;
+    let guests = runnable(root)?;
     let mut out = Vec::new();
     for row in rows.values() {
         let Some(guest) = guests.get(&row.unit) else {

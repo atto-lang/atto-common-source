@@ -277,7 +277,7 @@ fn repository() -> PathBuf {
 fn committed_guests_and_results_match_this_repository() {
     let root = repository();
     let known = backends(&fs::read_to_string(root.join(BACKENDS)).unwrap()).unwrap();
-    let guests = guests(&root).unwrap();
+    let guests = runnable(&root).unwrap();
     assert!(!guests.is_empty());
     for entry in fs::read_dir(root.join("contracts/stdlib-guests-v1/results")).unwrap() {
         let path = entry.unwrap().path();
@@ -348,4 +348,42 @@ fn a_unit_that_calls_the_host_always_comes_from_the_compiler() {
     assert_eq!(main("std/env", Library::Staged), imported);
     assert_eq!(main("std/env", Library::BuiltIn), imported);
     assert!(main("std/other", Library::Staged).starts_with("define pub module std_env as\n"));
+}
+
+#[test]
+fn a_whole_program_runs_with_its_own_imports() {
+    let program = "import module a from core.a;\npub fnc main(): int { return a.one(); }\n";
+    let tree = Tree::new(&[
+        (
+            "stdlib/core/a.atto",
+            "define module a as\n  pub fnc one(): int { return 1; }\nend\n",
+        ),
+        (&format!("{PROGRAMS}/laws.atto"), program),
+    ]);
+    assert!(
+        guests(&tree.0).unwrap().is_empty(),
+        "a program is no guest of a unit"
+    );
+    let all = runnable(&tree.0).unwrap();
+    assert_eq!(all.keys().collect::<Vec<_>>(), ["programs/laws"]);
+
+    let path = &all["programs/laws"];
+    let staged = compose(&tree.0, "programs/laws", path, Library::Staged).unwrap();
+    assert!(staged.main.contains("from \"./units/core__a.atto\""));
+    assert!(staged.imports.contains_key("core__a.atto"));
+    let built_in = compose(&tree.0, "programs/laws", path, Library::BuiltIn).unwrap();
+    assert_eq!(built_in.main, program);
+
+    // A change in an imported unit makes a recorded row out of date.
+    let row = Row {
+        unit: "programs/laws".into(),
+        status: Status::Pass,
+        detail: String::new(),
+        source: staged.source,
+        guest: staged.guest,
+    };
+    let rows = BTreeMap::from([(row.unit.clone(), row)]);
+    assert!(stale(&tree.0, &rows).unwrap().is_empty());
+    tree.write("stdlib/core/a.atto", "define module a as\nend\n");
+    assert_eq!(stale(&tree.0, &rows).unwrap().len(), 1);
 }
