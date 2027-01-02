@@ -172,6 +172,21 @@ fnc cleanup_vectors(): int {
   return sum;
 }
 
+// The rows of contracts/v1/hot-deploy/upgrade-restore-vectors-v1.txt, in file order.
+fnc restore_vectors(): int {
+  let int sum = 0;
+  for (let int kept = 0; kept <= 1; set kept <- kept + 1) do
+    for (let int changes = -1; changes <= 2; set changes <- changes + 1) do
+      for (let int lose = -1; lose <= 2; set lose <- lose + 1) do
+        for (let int flags = 0; flags < 8; set flags <- flags + 1) do
+          set sum <- mix(sum, upgrade_restore(kept == 1, changes, lose, flags >= 4, Integer.rem(flags, 4) >= 2, Integer.rem(flags, 2) == 1));
+        done
+      done
+    done
+  done
+  return sum;
+}
+
 pub fnc main(): int {
   // 625556 is the same checksum over the result column of the published file.
   if vectors() != 625556 do return 2; fi
@@ -193,5 +208,7 @@ pub fnc main(): int {
   if upgrade_send(true, true) != 0 || upgrade_send(false, true) != 1 || upgrade_send(true, false) != 2 || upgrade_send(false, false) != 2 do return 14; fi
   if cleanup_vectors() != 793344 do return 15; fi
   if upgrade_cleanup(0, 9, 5) != 0 || upgrade_cleanup(1, 4, 5) != 1 || upgrade_cleanup(1, 5, 5) != 2 || upgrade_cleanup(-1, 0, 5) != 2 do return 16; fi
+  if restore_vectors() != 744481 do return 17; fi
+  if upgrade_restore(true, 2, 2, false, false, false) != 1 || upgrade_restore(true, 3, 2, false, false, true) != 3 || upgrade_restore(false, 3, 2, false, false, true) != 2 || upgrade_restore(false, 0, 2, true, false, true) != 4 || upgrade_restore(true, 1, 2, false, true, true) != 1 || upgrade_restore(false, 1, 0, false, true, false) != 0 do return 18; fi
   return 42;
 }

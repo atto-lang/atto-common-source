@@ -11,10 +11,12 @@ const FILE = new URL('../contracts/v1/hot-deploy/upgrade-vectors-v1.txt', import
 const WAIT_FILE = new URL('../contracts/v1/hot-deploy/upgrade-wait-vectors-v1.txt', import.meta.url);
 // Again its own file, because LLVM's test compares the whole file above.
 const CLEANUP_FILE = new URL('../contracts/v1/hot-deploy/upgrade-cleanup-vectors-v1.txt', import.meta.url);
+const RESTORE_FILE = new URL('../contracts/v1/hot-deploy/upgrade-restore-vectors-v1.txt', import.meta.url);
 const CARRY = 0, INITIALIZE = 1, UNSOURCED = 2, REMOVED = 3, RETYPED = 4;
 const REFUSED = 0, KEEP_HEAP = 1, UPGRADE = 2, DOWNGRADE = 3, DERIVED = 4;
 const SWITCH = 0, WAIT = 1, STAY = 2, CANCEL = 3;
 const ADMIT = 0, FULL = 1, CLOSED = 2;
+const EXACT = 1, CARRIED = 2, REFUSE = 3, BUSY = 4;
 const BIT = [0, 1];
 
 const first = (rules, otherwise) => rules.find(([hit]) => hit)?.[1] ?? otherwise;
@@ -96,7 +98,19 @@ const cleanupRule = ([running, elapsed, limit]) =>
   first([[Math.min(running, elapsed, limit) < 0, STAY], [running === 0, SWITCH], [elapsed < limit, WAIT]], STAY);
 const cleanupRows = product([-1, 0, 1, 2], [-1, 0, 1, 4, 5], [-1, 0, 1, 5]).map(v => ['cleanup', ...v, cleanupRule(v)]);
 
+const RESTORE_HEADER = `# Atto hot-upgrade restore vectors v1 (stdlib/core/deploy_upgrade.atto).
+# Booleans are 0 and 1.
+# restore kept changes lose switching on_stable can_return result
+#   result: 0 STAY, 1 EXACT, 2 CARRY, 3 REFUSE, 4 BUSY
+# Every Atto backend must match exactly.
+`;
+const restoreRule = ([kept, changes, lose, switching, onStable, canReturn]) => first([
+  [Math.min(changes, lose) < 0, REFUSE], [onStable && !(kept && changes), 0], [kept && changes > lose, REFUSE],
+  [kept, EXACT], [switching, BUSY], [canReturn, CARRIED]], REFUSE);
+const restoreRows = product(BIT, [-1, 0, 1, 2], [-1, 0, 1, 2], BIT, BIT, BIT).map(v => ['restore', ...v, restoreRule(v)]);
+
 if (process.argv.includes('--write')) {
+  writeFileSync(RESTORE_FILE, text(RESTORE_HEADER, restoreRows));
   writeFileSync(FILE, render());
   writeFileSync(WAIT_FILE, text(WAIT_HEADER, waitRows));
   writeFileSync(CLEANUP_FILE, text(CLEANUP_HEADER, cleanupRows));
@@ -115,6 +129,8 @@ test('vectors match the rule table and reach every result', () => {
   assert.deepEqual(results('send'), [ADMIT, FULL, CLOSED]);
   assert.equal(readFileSync(CLEANUP_FILE, 'utf8'), text(CLEANUP_HEADER, cleanupRows));
   assert.deepEqual([...new Set(cleanupRows.map(r => r.at(-1)))].sort(), [SWITCH, WAIT, STAY]);
+  assert.equal(readFileSync(RESTORE_FILE, 'utf8'), text(RESTORE_HEADER, restoreRows));
+  assert.deepEqual([...new Set(restoreRows.map(r => r.at(-1)))].sort(), [0, EXACT, CARRIED, REFUSE, BUSY]);
 });
 
 test('waiting for mail alone under roll back is the mail rule', () => {
@@ -124,7 +140,7 @@ test('waiting for mail alone under roll back is the mail rule', () => {
 // The guest walks the same rows in the same order.
 test('the guest expects the checksum of the published results', () => {
   const guest = readFileSync(new URL('./fixtures/guests/deploy_upgrade.atto', import.meta.url), 'utf8');
-  for (const [name, list] of [['vectors', rows], ['wait_vectors', waitRows], ['cleanup_vectors', cleanupRows]]) {
+  for (const [name, list] of [['vectors', rows], ['wait_vectors', waitRows], ['cleanup_vectors', cleanupRows], ['restore_vectors', restoreRows]]) {
     const sum = list.reduce((s, r) => (s * 31 + r.at(-1) + 1) % 1000003, 0);
     assert.match(guest, new RegExp(` ${name}\\(\\) != ${sum} `), `${name} checksum is ${sum}`);
   }
@@ -289,4 +305,41 @@ test('a whole upgrade ends, and mail only reaches a version that can read it', (
     'reasons swapped': v => [ADMIT, CLOSED, FULL][sendRule(v)],
   };
   for (const [name, rule] of Object.entries(brokenSend)) assert.notEqual(waitProblem(waitRule, rule), null, name);
+});
+
+// One actor: what it has done on each code, and where its state is. 'x' is a change.
+const lives = product([0, 1, 2], BIT, BIT, BIT, BIT).map(([changes, proven, back, switching, canReturn]) => ({changes, proven, back, switching, canReturn}))
+  .filter(a => !(a.back && a.switching));
+function restoreProblem(rule) {
+  for (const a of lives) for (const lose of [0, 1, 2]) {
+    const before = ['old'], now = [...before, ...Array(a.changes).fill('x')];
+    const got = rule([Number(!a.proven), a.changes, lose, a.switching, a.back, a.canReturn]);
+    if (![0, EXACT, CARRIED, REFUSE, BUSY].includes(got)) return 'no such result';
+    if (got === REFUSE || got === BUSY) {
+      if (!a.proven && a.changes <= lose) return 'refused an allowed loss';
+      if (a.proven && a.back) return 'refused with nothing to do';
+      if (got === BUSY && !a.switching) return 'busy for no reason';
+      continue;
+    }
+    const state = got === EXACT ? before : now, lost = now.length - state.length;
+    if (got === EXACT && a.proven) return 'restored a state that is gone';
+    if (got === CARRIED && !a.canReturn) return 'carried without a way back';
+    if (got === 0 && !a.back) return 'left on the new code';
+    if (lost > lose) return 'lost too much';
+    if (!a.proven && String(state) !== String(before)) return 'not the state from before';
+  }
+  return null;
+}
+test('a restore loses no more than allowed, and only an actor without an earlier state keeps the later one', () => {
+  assert.equal(restoreProblem(restoreRule), null);
+  const broken = {
+    'ignores the limit': ([k, c, , ...rest]) => restoreRule([k, c, 9, ...rest]),
+    'one change short': ([k, c, l, ...rest]) => restoreRule([k, c, l - 1, ...rest]),
+    'always carries': ([, ...rest]) => restoreRule([0, ...rest]),
+    'always exact': ([, ...rest]) => restoreRule([1, ...rest]),
+    'leaves a carried state': v => v[4] ? 0 : restoreRule(v),
+    'waits before it looks': v => v[3] ? BUSY : restoreRule(v),
+    'ignores the way back': v => restoreRule([...v.slice(0, 5), 1]),
+  };
+  for (const [name, rule] of Object.entries(broken)) assert.notEqual(restoreProblem(rule), null, name);
 });
