@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::{
-    fail, git, git_line, is_git_hash, is_test_program, load_lock, prepare, verify, Error, Mode,
-    Result, LIBRARY_ROOTS, LOCK,
+    fail, git, git_blobs, git_line, is_git_hash, is_test_program, load_lock, prepare, verify,
+    Error, Mode, Result, LIBRARY_ROOTS, LOCK,
 };
 
 const LAYERS: [&str; 5] = ["core", "alloc", "std", "actor", "total"];
@@ -141,6 +141,19 @@ fn measure(
     let output = String::from_utf8(git(compiler, &args)?)
         .map_err(|_| Error("library tree contains a non-UTF-8 path".into()))?;
     let entries = tree_entries(&output)?;
+    // A locked audit reads every shared unit twice (the vendored copy and the
+    // compiler source), so one Git process reads them all.
+    let mut tracked = BTreeMap::new();
+    if entries.contains_key(LOCK) {
+        let (paths, oids): (Vec<_>, Vec<_>) = entries
+            .iter()
+            .filter(|(path, entry)| {
+                entry.mode == "100644" && (path.ends_with(".atto") || path.ends_with(".atto.inc"))
+            })
+            .map(|(path, entry)| (path.to_string(), entry.oid))
+            .unzip();
+        tracked.extend(paths.into_iter().zip(git_blobs(compiler, &oids)?));
+    }
     let read = |path: &str| {
         let entry = entries
             .get(path)
@@ -150,7 +163,10 @@ fn measure(
                 "expected a regular non-executable Git blob: {path}"
             ));
         }
-        git(compiler, &["cat-file", "blob", entry.oid])
+        match tracked.get(path) {
+            Some(contents) => Ok(contents.clone()),
+            None => git(compiler, &["cat-file", "blob", entry.oid]),
+        }
     };
     let mut credited = BTreeMap::new();
     let mut summary = format!("ATTO_STDLIB_AUDIT compiler_commit={commit} compiler_tree={tree}\n");
