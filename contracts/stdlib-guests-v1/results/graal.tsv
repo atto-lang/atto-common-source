@@ -1,4 +1,4 @@
-# compiler revision: 6c5ef184a6472cbe8e5eca9153e05e39a330a0ca
+# compiler revision: 4e1323ba94ad08ee3636befd8322aa710cdb18f7
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/code_lease	pass		a7ed3a19f552dd4a	f8e0b4407e80f659
@@ -145,14 +145,14 @@ core/utf8_width_v1	pass		f4f054c5d63628c7	4332cfed900702c6
 core/websocket	pass		41ffd2af62befdfe	3ff66bb5627594cd
 core/zorde	pass		b5321401a10fdb19	de6f0187a2717cd8
 core/zset_weights	pass		cf977fbbe7f25413	c178fa1afc6a1ddc
-programs/collections_match_a_simple_model	pass		1f17a309a0364aa3	af5570f5a1810b7a
-programs/guide_collections	pass		c42da43cbb510fdc	af5570f5a1810b7a
-programs/guide_money	rejected	main.atto:1:1: error: [module: __root__] E_PRELUDE_SPOOF: explicit import cannot rebind compiler-owned prelude identity 'decimal'	5b33746f82124578	af5570f5a1810b7a
+programs/collections_match_a_simple_model	pass		f020167d46471822	af5570f5a1810b7a
+programs/guide_collections	pass		6e04778f4df83955	af5570f5a1810b7a
+programs/guide_money	pass		5b33746f82124578	af5570f5a1810b7a
 programs/guide_random_checks	pass		8c068a849d9cf8af	af5570f5a1810b7a
 programs/guide_sorting	pass		6636fbb8f31901ab	af5570f5a1810b7a
 programs/guide_text	pass		fdadb037686b8ba2	af5570f5a1810b7a
 programs/guide_time	pass		5306c43d715dbd28	af5570f5a1810b7a
-programs/numbers_keep_their_laws	rejected	main.atto:1:1: error: [module: __root__] E_PRELUDE_SPOOF: explicit import cannot rebind compiler-owned prelude identity 'decimal'	f3420606971aecc6	af5570f5a1810b7a
+programs/numbers_keep_their_laws	pass		f3420606971aecc6	af5570f5a1810b7a
 programs/sets_and_slices_match_a_simple_model	pass		f5bda5ae3e389f8d	af5570f5a1810b7a
 std/assert	pass		897f38ce6d7c10ed	7ae871b15a5e3c33
 std/buffer	pass		1ce043de1c79db35	3feb8fadae9d8e82
@@ -162,7 +162,7 @@ std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
 std/crypto_envelope	pass		b0d3e72dc25941c0	59a2d8f662c66a23
 std/distributed/transaction	rejected	main.atto:1:1: error: unknown name 'host_actors'	7d8a58853767afe5	02e7dbd4f2a82e24
 std/env	pass		3511a7266cc6b713	4091b904f93af342
-std/fs	rejected	main.atto:1:1: error: [module: __root__] impossible type test: Named[name=Error, arguments=[]] cannot be Named[name=fs.FsError, arguments=[]]	6b2722a13fa89949	822da7e15f5472af
+std/fs	pass		6b2722a13fa89949	822da7e15f5472af
 std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
@@ -179,7 +179,7 @@ std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
-std/observable	rejected	units/std__timer.atto:1:1: error: Atto ownership error: E_LOAN_SUSPEND: cannot call potentially runtime-parking tried_again while an ordinary borrow is live; en	57cb16c626312a14	3e935fb1c1be3f80
+std/observable	pass		57cb16c626312a14	3e935fb1c1be3f80
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
@@ -191,5 +191,5 @@ std/string_builder	pass		9270fd034f59bb72	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
 std/time	pass		ea9870d2d56c39f7	b60ce5253aa9ba99
-std/timer	rejected	main.atto:1:1: error: Atto ownership error: E_MOVED: use of moved value 'overdue'	62469857ce8cbba4	8f11a0661996b92e
+std/timer	pass		62469857ce8cbba4	8f11a0661996b92e
 std/zorde	pass		302f4f9cd3f9de48	7a7efa428abe360b
