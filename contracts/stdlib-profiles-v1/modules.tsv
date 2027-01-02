@@ -47,6 +47,7 @@ stdlib/alloc/secure.atto	alloc	classes,mutable_receivers,collections_closures	ge
 stdlib/alloc/set.atto	alloc	classes,mutable_receivers,collections_closures	general
 stdlib/alloc/slab.atto	alloc	classes,mutable_receivers,module_imports,collections_closures	general
 stdlib/alloc/small_ascii_builder.atto	alloc	classes,mutable_receivers,module_imports	general
+stdlib/alloc/spans.atto	alloc	classes,mutable_receivers,module_imports,int64_exact,collections_closures	general
 stdlib/alloc/stats.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/string.atto	alloc	classes,mutable_receivers,int64_exact,collections_closures	general
 stdlib/alloc/string_builder.atto	alloc	classes,mutable_receivers,module_imports,int64_exact,collections_closures	general
@@ -183,6 +184,7 @@ stdlib/std/net/http3_frames.atto	std	int64_exact	general
 stdlib/std/net/http_policy.atto	std	-	general
 stdlib/std/net/quic_varint.atto	std	int64_exact	general
 stdlib/std/observable.atto	std	classes,mutable_receivers,module_imports,collections_closures,function_values	general
+stdlib/std/otlp.atto	std	classes,module_imports,int64_exact,collections_closures	general
 stdlib/std/path_posix.atto	std	-	general
 stdlib/std/path_windows.atto	std	-	general
 stdlib/std/perf.atto	std	-	general

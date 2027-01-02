@@ -1874,6 +1874,30 @@
         "pure"
       ],
       "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/spans.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/alloc/string_builder.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/otlp.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/alloc/spans.atto",
+        "stdlib/alloc/string_builder.atto",
+        "stdlib/std/json_text_object.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
     }
   ],
   "proof": {
