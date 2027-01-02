@@ -1,0 +1,25 @@
+name: Reactor i64 reference
+on:
+  pull_request:
+    paths:
+      - 'src/reactor-i64-v1.mjs'
+      - 'tests/reactor-i64-v1.test.mjs'
+      - 'contracts/v1/actor-reactor/**'
+      - '.github/workflows/reactor-i64.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Validate lowered plans and transaction histories
+        run: |
+          set -eu
+          git rev-parse HEAD 'HEAD^{tree}'
+          node --version
+          node --test tests/reactor-i64-v1.test.mjs

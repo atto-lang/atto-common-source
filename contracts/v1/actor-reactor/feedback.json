@@ -1,0 +1,18 @@
+[
+  "reactor-i64-v1",
+  [
+    ["inc", 1, [["arg", 0], ["lit", "1"], ["add"]]],
+    ["double", 1, [["arg", 0], ["lit", "2"], ["mul"]]],
+    ["sum", 2, [["arg", 0], ["arg", 1], ["add"]]],
+    ["step", 3, [["arg", 0], ["arg", 1], ["call", "sum"], ["arg", 2], ["call", "sum"]]]
+  ],
+  [
+    ["combine", "s", "step", [["delay", "s", "0"], "d", "x"]],
+    ["combine", "d", "sum", ["b", "c"]],
+    ["map", "c", "double", ["a"]],
+    ["source", "x", "0"],
+    ["source", "a", "1"],
+    ["map", "b", "inc", ["a"]]
+  ],
+  ["d", "s"]
+]
