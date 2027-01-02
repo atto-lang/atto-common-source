@@ -29,6 +29,7 @@ on:
       - 'contracts/stdlib-guests-v1/**'
       - 'contracts/borrow-admission-v1/**'
       - 'tests/fixtures/guests/**'
+      - 'tests/fixtures/library-programs/**'
       - '.github/workflows/shared-stdlib-admission.yml'
   push:
     branches: [main]
