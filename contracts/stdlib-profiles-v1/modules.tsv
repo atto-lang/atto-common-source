@@ -109,6 +109,7 @@ stdlib/core/policy/mem.atto	core	int64_exact	general
 stdlib/core/policy/sync.atto	core	-	general
 stdlib/core/policy/telemetry.atto	core	-	general
 stdlib/core/process_policy.atto	core	-	general
+stdlib/core/property.atto	core	int64_exact,function_values	general
 stdlib/core/ptr.atto	core	-	general
 stdlib/core/quic.atto	core	int64_exact	general
 stdlib/core/random_philox.atto	core	-	general

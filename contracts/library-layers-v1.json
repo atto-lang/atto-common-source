@@ -552,6 +552,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/property.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/random_philox.atto",
       "layer": "core",
       "imports": [],

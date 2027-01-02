@@ -1,0 +1,75 @@
+// Guest for stdlib/core/property.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+fnc always(int value): bool { return true; }
+fnc never(int value): bool { return false; }
+fnc below_1000(int value): bool { return value < 1000; }
+fnc above_minus_77(int value): bool { return value > -77; }
+fnc not_seven(int value): bool { return value != 7; }
+fnc in_range(int value): bool { return value >= -5 && value <= 300; }
+fnc value_is(Option<int> got, int expected): bool { return got.is_some() && got.unwrap_or(0) == expected; }
+
+fnc value_at(int sample, int part): int { return property.between(9, sample, part, 0, 1000000).unwrap_or(-1); }
+// A rule with two values: adding does not depend on the order.
+fnc adds_both_ways(int sample): bool {
+  return value_at(sample, 0) + value_at(sample, 1) == value_at(sample, 1) + value_at(sample, 0);
+}
+// A wrong one: it says that the first value is never above the second.
+fnc is_sorted(int sample): bool { return value_at(sample, 0) <= value_at(sample, 1); }
+
+pub fnc main(): int {
+  val int huge = 9223372036854775807;
+  // The first numbers are the edges.
+  if !value_is(property.between(1, 0, 0, -5, 300), 0) || !value_is(property.between(1, 1, 0, -5, 300), -5) do return 2; fi
+  if !value_is(property.between(1, 2, 0, -5, 300), 300) || !value_is(property.between(1, 3, 0, -5, 300), 1) do return 3; fi
+  if !value_is(property.between(1, 4, 0, -5, 300), -1) || !value_is(property.between(1, 0, 0, 20, 30), 20) do return 4; fi
+  if !value_is(property.between(1, 0, 0, -30, -20), -20) || !value_is(property.between(1, 3, 0, 8, 8), 8) do return 5; fi
+  if !value_is(property.between(1, 900, 0, 8, 8), 8) || !value_is(property.between(1, 4, 0, 0, 0), 0) do return 6; fi
+
+  // The same on every compiler.
+  if !value_is(property.between(1, 6, 0, 0, 1000000), 153939) || !value_is(property.between(1, 7, 0, 0, 1000000), 53) do return 7; fi
+  if !value_is(property.between(-1, 1000, 3, -1000000, 1000000), 14) do return 8; fi
+  if !value_is(property.between(5, 8, 0, 0, 4611686018427387903), 1916429312274716817) do return 9; fi
+
+  // What is refused.
+  if property.between(1, 0, 0, 2, 1).is_some() || property.between(1, -1, 0, 1, 2).is_some() do return 10; fi
+  if property.between(1, 0, -1, 1, 2).is_some() || property.between(1, 0, 4294967296, 1, 2).is_some() do return 11; fi
+  if property.between(1, 0, 0, -1, 4611686018427387903).is_some() || property.between(1, 0, 0, -huge, huge).is_some() do return 12; fi
+  if !property.between(1, 8, 0, 4611686018427387904, huge).is_some() || !property.between(1, 8, 0, -huge, -4611686018427387904).is_some() do return 13; fi
+  if property.failing_int(1, 10, 2, 1, never).is_some() || property.failing_int(1, 0, 1, 2, never).is_some() do return 14; fi
+
+  // Every number is in the range, and all of a small range are used.
+  if property.failing_int(3, 2000, -5, 300, in_range).is_some() do return 20; fi
+  let int seen = 0;
+  for (let int i = 0; i < 400; set i <- i + 1) {
+    val int got = property.between(7, i, 0, 0, 40).unwrap_or(99);
+    if got < 0 || got > 40 do return 21; fi
+    if ((seen >>> got) & 1) == 0 do set seen <- seen + (1 <<< got); fi
+  }
+  if seen != 2199023255551 do return 22; fi
+
+  // Another seed, sample or part gives other numbers.
+  let int same = 0;
+  for (let int i = 5; i < 205; set i <- i + 1) {
+    val int got = property.between(7, i, 0, 0, 1000000000).unwrap_or(-1);
+    if got == property.between(8, i, 0, 0, 1000000000).unwrap_or(-2) do set same <- same + 1; fi
+    if got == property.between(7 + 4294967296, i, 0, 0, 1000000000).unwrap_or(-2) do set same <- same + 1; fi
+    if got == property.between(7, i, 1, 0, 1000000000).unwrap_or(-2) do set same <- same + 1; fi
+    if got == property.between(7, i + 2, 0, 0, 1000000000).unwrap_or(-2) do set same <- same + 1; fi
+  }
+  // Half of them come from only 65 numbers, so a few are equal.
+  if same > 20 do return 23; fi
+
+  // The smallest number that fails, on both sides of zero.
+  if property.failing_int(1, 500, -100000, 100000, always).is_some() do return 30; fi
+  if !value_is(property.failing_int(1, 500, 0, 100000000, below_1000), 1000) do return 31; fi
+  if !value_is(property.failing_int(1, 500, -100000000, 0, above_minus_77), -77) do return 32; fi
+  if !value_is(property.failing_int(1, 500, 0, 64, not_seven), 7) || !value_is(property.failing_int(1, 1, 5, 9, never), 5) do return 33; fi
+  if property.smallest_failing_int(4000000000000000000, 0, 4611686018427387903, below_1000) != 1000 do return 34; fi
+  if property.smallest_failing_int(3, 10, 20, never) != 3 || property.smallest_failing_int(20, 10, 20, never) != 10 do return 35; fi
+
+  if property.failing_sample(300, adds_both_ways).is_some() do return 50; fi
+  val int unsorted = property.failing_sample(300, is_sorted).unwrap_or(-1);
+  if unsorted < 0 || value_at(unsorted, 0) <= value_at(unsorted, 1) do return 51; fi
+  if !value_is(property.failing_sample(5, never), 0) || property.failing_sample(0, never).is_some() do return 52; fi
+  return 42;
+}
