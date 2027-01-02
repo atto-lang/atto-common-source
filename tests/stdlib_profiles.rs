@@ -8,7 +8,7 @@
 //   * a module's layer disagrees with contracts/library-layers-v1.json;
 //   * a lexically detectable feature is used but not declared (or declared
 //     but not used), so the tags cannot silently drift from the sources;
-//   * a backend set differs from the 14 atto-source.* compilers;
+//   * a backend set differs from the 15 atto-source.* compilers;
 //   * an actor-free backend (mini) would ship an actor or hot-load module;
 //   * an actor-only feature is required outside the actor layer;
 //   * a shipped module imports a module the same backend does not ship;
@@ -20,8 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BACKENDS: [&str; 14] = [
-    "atto", "cranelift", "forge", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
+const BACKENDS: [&str; 15] = [
+    "atto", "cranelift", "forge", "graal", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
     "rust", "wasm", "wasmtime",
 ];
 const FEATURES: [&str; 12] = [

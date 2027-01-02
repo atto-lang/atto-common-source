@@ -122,6 +122,10 @@
         "status": "NOT_EXECUTED"
       },
       {
+        "backend": "graal",
+        "status": "NOT_EXECUTED"
+      },
+      {
         "backend": "hdl",
         "status": "NOT_EXECUTED"
       },
