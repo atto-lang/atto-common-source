@@ -185,10 +185,48 @@ the join. Arm locals do not escape. The old owner stays consumed even
 when both arms only rename it.
 
 OwnerJoin records the destination binding, state and incoming leaf/owner
-indices. The checker specializes one straight-line continuation per incoming
-path, bounded by 256 owners per path. Every path must still settle at a
-terminal projection. This subset has one live owner and one join per main.
-It does not merge arbitrary graphs or guarded transition results.
+indices. The checker specializes continuations per incoming path, bounded
+by 256 owners per path. A single live owner may cross several consecutive
+joins before reaching a terminal projection or a guarded result match.
+See [sequential joins](sequential.md) for limits and examples.
+
+### In-process host compiler
+
+The C API in machine_abi.h invokes the same typed checker and v1 scalar
+projection as portable.cpp. Accept only the returned span. Negative lengths
+carry semantic diagnostics, zero signals a host failure. The compiler does
+not read files, run commands or retain pointers. Input is ASCII, up to
+65536 bytes. The API is for build hosts, never for granting actor authority.
+
+Build on Linux with a trusted compiler installation and a JDK with JNI headers.
+
+```sh
+g++ -std=c++20 -O2 -Wall -Wextra -Werror -fPIC -c machine_abi.cpp -o machine_abi.o
+ar rcs libatto_machine_v1.a machine_abi.o
+g++ -std=c++20 -O2 -Wall -Wextra -Werror -fPIC -shared \
+  -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
+  machine_abi.o machine_jni.cpp -o libatto_machine_v1.so
+python3 -O machine_abi_test.py ./libatto_machine_v1.so
+```
+
+For a C-only shared library, link machine_abi.o alone. Rebuild after
+changing the checker. Keep libraries in a trusted host directory.
+
+For managed tests, set JAVA_HOME and PATH to JDK 25 and TRUFFLE_CP to an
+absolute classpath containing Truffle and its runtime dependencies. Match
+the Truffle release to the Native Image builder. Each command compiles
+the selected repository's MachineSource, MachineV1 and MachineTarget files.
+Add --native to require Native Image. A missing tool or failed image fails
+the suite. Java generates guest classes, then runs a guest-only JAR and
+optionally compiles that guest to native code. Graal executes a Truffle tree
+and optionally compiles its host into a native executable. The latter does
+not establish guest AOT or optimized code generation. These are backend
+component tests, not end-to-end tests of a packaged OresMain launcher.
+
+```sh
+python3 -O managed_execution_test.py java /path/to/atto-source.java "$PWD" --native
+python3 -O managed_execution_test.py graal /path/to/atto-source.graal "$PWD" --native
+```
 
 ### Scalar target execution
 
