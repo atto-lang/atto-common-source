@@ -23,8 +23,8 @@ This split keeps JSON usable on bare metal in two forms:
 The canonical first source-visible boundary is deliberately narrow:
 
 ```ores
-import class JsonValue from "alloc/json";
-import class Json from "alloc/json";
+import class JsonValue from alloc.json;
+import class Json from alloc.json;
 
 val Map<String, JsonValue> obj = new Map<String, JsonValue>();
 obj["name"] = Json.of("Ada");

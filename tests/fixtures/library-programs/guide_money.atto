@@ -1,4 +1,4 @@
-import module decimal from "atto.alloc/decimal";
+import module decimal from alloc.decimal;
 
 // A price with tax, rounded to cents. None when one of the texts is not a number.
 fnc with_tax(String price, String rate): Option<String> {

@@ -1,4 +1,4 @@
-import module property from "atto.core/property";
+import module property from core.property;
 
 fnc absolute(int value): int { return value < 0 ? -value : value; }
 

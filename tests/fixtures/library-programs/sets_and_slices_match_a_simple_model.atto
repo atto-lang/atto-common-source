@@ -1,10 +1,10 @@
 // Random calls on the two sets of alloc/set and on core/slice and core/slice_edit, each
 // compared with the simplest way to get the same answer. main() returns 42 when every
 // answer was equal. Any other value names the part that was wrong.
-import module property from "atto.core/property";
-import module slice from "atto.core/slice";
-import module slice_edit from "atto.core/slice_edit";
-import module set_of from "atto.alloc/set";
+import module property from core.property;
+import module slice from core.slice;
+import module slice_edit from core.slice_edit;
+import module set_of from alloc.set;
 
 fnc draw(int sample, int part, int low, int high): int {
   return property.between(20270104, sample, part, low, high).unwrap_or(low);

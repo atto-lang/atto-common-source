@@ -1,5 +1,5 @@
-import module string_builder from "atto.alloc/string_builder";
-import module text_convert from "atto.alloc/text_convert";
+import module string_builder from alloc.string_builder;
+import module text_convert from alloc.text_convert;
 
 // Joins numbers to one line: 1, 2, 3.
 fnc joined(Array<int> numbers): String {

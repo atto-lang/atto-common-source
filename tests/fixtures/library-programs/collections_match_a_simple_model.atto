@@ -1,11 +1,11 @@
 // Random calls on the collections of alloc, each compared with a plain array that does the
 // same in the simplest way. main() returns 42 when every answer was equal. Any other value
 // names the collection: 10 deque, 11 map, 12 bitset, 13 linked list.
-import module property from "atto.core/property";
-import module deque from "atto.alloc/deque";
-import module map from "atto.alloc/map";
-import module bitset from "atto.alloc/bitset";
-import module linked_list from "atto.alloc/linked_list";
+import module property from core.property;
+import module deque from alloc.deque;
+import module map from alloc.map;
+import module bitset from alloc.bitset;
+import module linked_list from alloc.linked_list;
 
 // Number `part` of sample `sample`, from 0 up to but not including `count`.
 fnc draw(int sample, int part, int count): int {
