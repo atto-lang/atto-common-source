@@ -103,6 +103,12 @@ Rules for shared source:
    upward import, a cycle, a host or actor construct in the wrong layer, or an
    undeclared allocation. This check is structural only. It is not proof that
    any compiler builds the unit.
+4. A guest run with `--no-host` is the executed form of that check: the program
+   fails when it wants anything from outside. On 2027-01-01 every `core`, `alloc`
+   and `actor` guest that the WebAssembly compiler accepts passed, 140 of 144. 30 of
+   38 `std` guests passed too. Some of those files only hold rules, such as the path
+   and HTTP policies, and may belong in a lower layer. See
+   [the guest contract](../contracts/stdlib-guests-v1/README.md#without-an-operating-system).
 
 Directory layout: `stdlib/<layer>/<unit>.atto`, with one optional domain level
 for related units, `stdlib/<layer>/<domain>/<unit>.atto` (`policy/`, `net/`).

@@ -43,6 +43,22 @@ compile. With `--library built-in` the program instead imports the unit from the
 (`import module map from "atto.alloc/map";`), as a user's program does. Use it to check that a unit
 can also be imported. The recorded results are made without this option.
 
+### Without an operating system
+
+`core` and `alloc` may not need an operating system. A WebAssembly program lists everything it wants
+from outside, so this can be checked. Run the `core` and `alloc` guests with this runner, which offers
+nothing and refuses a program that wants something:
+
+```sh
+  --runner 'node tools/atto-guests/wasm-main.mjs --no-host'
+```
+
+On 2027-01-01, with `rs-nominal`, 88 of 90 `core` guests, 47 of 49 `alloc` guests
+and all 5 `actor` guests passed this way.
+The compiler does not accept the other four files yet: `core/int_methods`, `core/measure`,
+`alloc/callable` and `alloc/string_methods`. An `alloc` program still needs memory, which the
+WebAssembly module brings itself.
+
 `backends.tsv` says how each compiler builds and runs a program. For Java the compiler is
 `java -cp <classes and jars> dev.oreslang.launcher.OresMain`. For LLVM it is
 `env ORESLANG_LLVMC=<oreslang-llvmc> ORES_NO_GC_IR_AUDIT=<audit tool> bash <atto-source.llvm>/scripts/compile-aot.sh`.
