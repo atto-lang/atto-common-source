@@ -60,6 +60,7 @@ fnc count_refused(int which): bool {
     if which == 1; do val s = stream.skip<int>(stream.from_ch<int>(ch), -1); fi
     if which == 2; do val s = stream.merge<int>([]); fi
     if which == 3; do val s = stream.zip_all<int>([]); fi
+    if which == 4; do val s = stream.map_limit<int, int>(stream.from_ch<int>(ch), 0, |int x| -> x); fi
     return false;
   } catch (e) { return true; }
 }
@@ -88,6 +89,20 @@ fnc task_pull(Channel<int> ch): Future<stream.Step<int>> {
     try { return stream.yielded<int>(readch ch); }
     catch (e) { return stream.ended<int>(); }
   };
+}
+
+// Item 1 ends only after item 2 has started, so this needs both at work at once.
+fnc second_first(Channel<int> source, Channel<int> started): stream.Stream<int> {
+  return stream.map_limit<int, int>(stream.from_ch<int>(source), 2, susp |int x| : int -> {
+    if x == 1; do return x + (readch started); fi
+    writech started, 10;
+    return x;
+  });
+}
+
+fnc tell(Channel<int> ch, int x): void {
+  val told = try writech ch, x;
+  return;
 }
 
 pub susp fnc main(): int {
@@ -311,7 +326,7 @@ pub susp fnc main(): int {
   // zip_all gives whole rows only, and stops at the shortest source.
   val rows = stream.zip_all<int>([stream.from_ch<int>(numbers(3)), stream.from_ch<int>(numbers(2)), stream.from_ch<int>(numbers(3))]);
   if await rows.fold<int>(0, |int acc, Array<int> row| -> acc * 1000 + row[0] * 100 + row[1] * 10 + row[2]) != 111222; do return 34; fi
-  for (let int which = 0; which < 4; set which <- which + 1) {
+  for (let int which = 0; which < 5; set which <- which + 1) {
     if !count_refused(which); do return 35; fi
   }
 
@@ -322,5 +337,76 @@ pub susp fnc main(): int {
   val step_over = stream.no_item<int>(false, 0);
   if !step_idle.late || step_idle.ended || step_idle.again_ns != 9 || step_over.late || !step_over.ended; do return 37; fi
   if stream.earlier(0, 5) != 5 || stream.earlier(5, 0) != 5 || stream.earlier(5, 3) != 3 || stream.earlier(3, 5) != 3; do return 38; fi
+
+  // map_limit: the results keep the order of the items, whoever ends first.
+  val all_four = stream.map_limit<int, int>(stream.from_ch<int>(numbers(4)), 3, susp |int x| : int -> {
+    await sleep(5 * (4 - x));
+    return x + 1;
+  });
+  if await all_four.fold<int>(0, digits) != 2345; do return 60; fi
+  // With a limit of 1 it reads nothing ahead. A plain function will do.
+  val Channel<int> singles = numbers(3);
+  val single = stream.map_limit<int, int>(stream.from_ch<int>(singles), 1, |int x| -> x * 2);
+  val doubled = await single.next();
+  if doubled.item.unwrap_or(0) != 2 || (readch singles) != 2; do return 61; fi
+  // It never takes more than `limit` items before it has given a result.
+  val Channel<int> many = numbers(5);
+  val Channel<int> release = Channel.new<int>(5);
+  val window = stream.map_limit<int, int>(stream.from_ch<int>(many), 2, susp |int x| : int -> x * (readch release));
+  val not_done = await window.next_until(process.monotonic_ns() + 20000000);
+  if !not_done.late || (readch many) != 3; do return 62; fi
+  // That work went on, and nothing was lost.
+  for (let int i = 0; i < 4; set i <- i + 1) { writech release, 1; }
+  if await window.fold<int>(0, digits) != 1245; do return 63; fi
+  // An item that comes while the oldest one is at work starts at once, whether
+  // the reader waits for this stream alone, with a due time, or in a merge.
+  for (let int how = 0; how < 3; set how <- how + 1) {
+    val Channel<int> arrivals = Channel.new<int>(2);
+    val Channel<int> started = Channel.new<int>(2);
+    writech arrivals, 1;
+    let mut stream.Stream<int> pair = second_first(arrivals, started);
+    if how == 2; do set pair <- stream.merge<int>([second_first(arrivals, started)]); fi
+    // Neither an item nor a result can come before this due time.
+    val nothing = await pair.next_until(process.monotonic_ns() + 2000000);
+    if !nothing.late; do return 70; fi
+    val Future<int> second = task { await sleep(20); writech arrivals, 2; arrivals.close(); return 1; };
+    val got = await pair.next_until(if how == 1 then process.monotonic_ns() + 30000000000 else 0 fi);
+    if got.item.unwrap_or(0) != 11; do return 64; fi
+    if await pair.fold<int>(0, digits) != 2 || await second != 1; do return 65; fi
+  }
+  // Many items that come and end at odd moments: none is lost or out of order.
+  val Channel<int> busy = Channel.new<int>(3);
+  val Future<int> busy_feeder = task {
+    for (let int i = 0; i < 300; set i <- i + 1) {
+      if Integer.rem(i, 11) == 0; do await sleep(1); fi
+      writech busy, i;
+    }
+    busy.close();
+    return 0;
+  };
+  val uneven = stream.map_limit<int, int>(stream.from_ch<int>(busy), 4, susp |int x| : int -> {
+    if Integer.rem(x, 5) == 0; do await sleep(Integer.rem(x, 3)); fi
+    return x;
+  });
+  if await uneven.fold<int>(0, |int want, int x| -> if x == want then want + 1 else 0 - 1000 fi) != 300 || await busy_feeder != 0; do return 71; fi
+  // A failure comes in its item's place, and stays. Item 4 would work for an hour,
+  // but is cancelled.
+  val Channel<int> stopped = Channel.new<int>(4);
+  val third_fails = stream.map_limit<int, int>(stream.from_ch<int>(numbers(4)), 4, susp |int x| : int -> {
+    if x == 3; do throw new Error("two"); fi
+    defer tell(stopped, x);
+    await sleep(if x == 4 then 3600000 else 10 * (3 - x) fi);
+    return x;
+  });
+  if await failures_of(take! third_fails) != 12999; do return 66; fi
+  if (readch stopped) + (readch stopped) + (readch stopped) != 7; do return 67; fi
+  // So does a failure of the source: first the results of the items before it.
+  val bad_source = stream.map_limit<int, int>(stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two), 3, susp |int x| : int -> {
+    await sleep(10);
+    return x;
+  });
+  if await failures_of(take! bad_source) != 1999; do return 68; fi
+  // A source that always waits for its item works too.
+  if await stream.map_limit<int, int>(by_task(numbers(3)), 2, |int x| -> x + 1).fold<int>(0, digits) != 234; do return 69; fi
   return 42;
 }
