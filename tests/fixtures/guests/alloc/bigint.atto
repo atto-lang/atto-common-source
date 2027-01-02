@@ -1,0 +1,153 @@
+// Guest for stdlib/alloc/bigint.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc big(String digits): bigint.BigInt { return bigint.parse(digits).unwrap(); }
+
+// A result as text, also when it is an error.
+fnc shown(Result<bigint.BigInt, String> result): String {
+  match result over
+    on Ok(value) -> { return value.to_text(); }
+    on Err(reason) -> { return reason; }
+  end
+}
+
+fnc one(String operation, String operand): String {
+  val bigint.BigInt value = big(operand);
+  if operation == "neg" do return value.neg().to_text(); fi
+  return value.abs().to_text();
+}
+
+fnc two(String operation, String left, String right): String {
+  val bigint.BigInt a = big(left);
+  val bigint.BigInt b = big(right);
+  if operation == "add" do return shown(a.add(b)); fi
+  if operation == "sub" do return shown(a.sub(b)); fi
+  if operation == "mul" do return shown(a.mul(b)); fi
+  if operation == "quot" do return shown(a.quot(b)); fi
+  return shown(a.rem(b));
+}
+
+// The int, or -1 on overflow. Only used where -1 is not the answer.
+fnc narrowed(String digits): int {
+  match big(digits).to_i64_checked() over
+    on Ok(value) -> { return value; }
+    on Err(reason) -> { return reason == "OVERFLOW" ? -1 : -2; }
+  end
+}
+
+// The cases of contracts/library/v1/bigint-exact.json.
+fnc contract_cases(): int {
+  if two("add", "170141183460469231731687303715884105728", "1") != "170141183460469231731687303715884105729" do return 1; fi
+  if two("sub", "-170141183460469231731687303715884105728", "1") != "-170141183460469231731687303715884105729" do return 2; fi
+  if two("mul", "18446744073709551616", "18446744073709551616") != "340282366920938463463374607431768211456" do return 3; fi
+  if one("neg", "115792089237316195423570985008687907853269984665640564039457584007913129639936") != "-115792089237316195423570985008687907853269984665640564039457584007913129639936" do return 4; fi
+  if one("abs", "-115792089237316195423570985008687907853269984665640564039457584007913129639936") != "115792089237316195423570985008687907853269984665640564039457584007913129639936" do return 5; fi
+  if two("quot", "7", "3") != "2" do return 6; fi
+  if two("rem", "7", "3") != "1" do return 7; fi
+  if two("quot", "-7", "3") != "-2" do return 8; fi
+  if two("rem", "-7", "3") != "-1" do return 9; fi
+  if two("quot", "7", "-3") != "-2" do return 10; fi
+  if two("rem", "7", "-3") != "1" do return 11; fi
+  if two("quot", "-7", "-3") != "2" do return 12; fi
+  if two("rem", "-7", "-3") != "-1" do return 13; fi
+  if two("quot", "115792089237316195423570985008687907853269984665640564039457584007913129639936", "340282366920938463463374607431768211456") != "340282366920938463463374607431768211456" do return 14; fi
+  if two("rem", "115792089237316195423570985008687907853269984665640564039457584007913129639936", "340282366920938463463374607431768211456") != "0" do return 15; fi
+  if two("quot", "115792089237316195423570985008687907853269984665640564039457584007913129652281", "340282366920938463463374607431768211456") != "340282366920938463463374607431768211456" do return 16; fi
+  if two("rem", "115792089237316195423570985008687907853269984665640564039457584007913129652281", "340282366920938463463374607431768211456") != "12345" do return 17; fi
+  if two("quot", "1", "0") != "DIVISOR_ZERO" do return 18; fi
+  if two("rem", "1", "0") != "DIVISOR_ZERO" do return 19; fi
+  if narrowed("9223372036854775807") != 9223372036854775807 do return 20; fi
+  if narrowed("-9223372036854775808") != -9223372036854775808 do return 21; fi
+  if narrowed("9223372036854775808") != -1 do return 22; fi
+  if narrowed("-9223372036854775809") != -1 do return 23; fi
+  return 0;
+}
+
+// Divisions in which the first guess of a digit is wrong, and digits that are zero.
+fnc hard_divisions(): int {
+  if two("quot", "1993841993677378531722615672537676879", "39614081257132309534260330497") != "50331647" do return 31; fi
+  if two("rem", "1993841993677378531722615672537676879", "39614081257132309534260330497") != "39614078895949490311859338320" do return 32; fi
+  if two("quot", "664613997892462658818527137265352703", "39614081257132591009237041153") != "16777215" do return 33; fi
+  if two("rem", "664613997892462658818527137265352703", "39614081257132591009237041153") != "39614078895949490311877623808" do return 34; fi
+  if two("quot", "664613958278371956953674076188049408", "39614081257131934727520639929") != "16777214" do return 35; fi
+  if two("rem", "664613958278371956953674076188049408", "39614081257131934727520639929") != "39614080461796028610682271602" do return 36; fi
+  if two("quot", "79228162514264337593543950336", "281474976710656") != "281474976710656" do return 40; fi
+  if two("rem", "79228162514264337593543950335", "281474976710656") != "281474976710655" do return 41; fi
+  if two("quot", "5", "79228162514264337593543950336") != "0" do return 42; fi
+  if two("rem", "-5", "79228162514264337593543950336") != "-5" do return 43; fi
+  val bigint.DivRem both = big("-1000000000000000000000000000007").div_rem(big("1000000000000000")).unwrap();
+  if both.quotient.to_text() != "-1000000000000000" do return 44; fi
+  if both.remainder.to_text() != "-7" do return 45; fi
+  return 0;
+}
+
+fnc signs_and_order(): int {
+  if two("add", "16777215", "1") != "16777216" do return 50; fi
+  if two("add", "-16777216", "1") != "-16777215" do return 51; fi
+  if two("sub", "5", "5") != "0" do return 52; fi
+  if two("sub", "0", "7") != "-7" do return 53; fi
+  if two("mul", "-3", "0") != "0" do return 54; fi
+  if two("quot", "0", "-3") != "0" do return 55; fi
+  val bigint.BigInt low = big("-340282366920938463463374607431768211456");
+  val bigint.BigInt high = big("340282366920938463463374607431768211456");
+  if low.compare(high) != -1 || high.compare(low) != 1 do return 56; fi
+  if low.compare(big("-340282366920938463463374607431768211455")) != -1 do return 57; fi
+  if !low.neg().equal(high) || low.equal(high) do return 58; fi
+  if low.signum() != -1 || big("0").signum() != 0 || high.signum() != 1 do return 59; fi
+  if high.bit_length() != 129 || big("0").bit_length() != 0 || big("-1").bit_length() != 1 do return 60; fi
+  // neg and abs leave the value alone.
+  if low.to_text() != "-340282366920938463463374607431768211456" do return 61; fi
+  return 0;
+}
+
+fnc text_and_ints(): int {
+  if big("-0").to_text() != "0" || big("-0").signum() != 0 do return 70; fi
+  if big("000000000000000000000000000042").to_text() != "42" do return 71; fi
+  if big("1000000000000000000000000").to_text() != "1000000000000000000000000" do return 72; fi
+  if shown(bigint.parse("")) != "InvalidDecimal" || shown(bigint.parse("-")) != "InvalidDecimal" do return 73; fi
+  if shown(bigint.parse("+1")) != "InvalidDecimal" || shown(bigint.parse("1 ")) != "InvalidDecimal" do return 74; fi
+  if shown(bigint.parse("12a4")) != "InvalidDecimal" || shown(bigint.parse("--1")) != "InvalidDecimal" do return 75; fi
+  if bigint.from_int(-9223372036854775808).to_text() != "-9223372036854775808" do return 76; fi
+  if bigint.from_int(9223372036854775807).to_text() != "9223372036854775807" do return 77; fi
+  if bigint.from_int(0).to_text() != "0" || bigint.from_int(-16777216).to_text() != "-16777216" do return 78; fi
+  return 0;
+}
+
+// 2^24552 has 1024 limbs, and 2^24576 is the first power that does not fit.
+fnc limits(): int {
+  val bigint.BigInt limb = bigint.from_int(16777216);
+  let bigint.BigInt power = bigint.from_int(1);
+  for (let int i = 0; i < 1023; set i <- i + 1) do
+    set power <- power.mul(limb).unwrap();
+  done
+  if power.bit_length() != 24553 do return 80; fi
+  if shown(power.mul(limb)) != "LimitExceeded" do return 81; fi
+  // The largest value: 2^24552 * (2^24 - 1) + (2^24552 - 1).
+  val bigint.BigInt below = power.sub(bigint.from_int(1)).unwrap();
+  val bigint.BigInt most = power.mul(bigint.from_int(16777215)).unwrap().add(below).unwrap();
+  if most.bit_length() != 24576 do return 82; fi
+  if shown(most.add(bigint.from_int(1))) != "LimitExceeded" do return 83; fi
+  if shown(most.neg().sub(bigint.from_int(1))) != "LimitExceeded" do return 84; fi
+  if !most.sub(most).unwrap().equal(bigint.from_int(0)) do return 85; fi
+  if !most.quot(power).unwrap().equal(bigint.from_int(16777215)) do return 86; fi
+  if !most.rem(power).unwrap().equal(below) do return 87; fi
+  val String digits = most.to_text();
+  if digits.codepoints().size != 7399 do return 88; fi
+  if !big(digits).equal(most) do return 89; fi
+  if shown(bigint.parse(digits + "0")) != "LimitExceeded" do return 90; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  val int exact = contract_cases();
+  if exact != 0 do return exact; fi
+  val int division = hard_divisions();
+  if division != 0 do return division; fi
+  val int order = signs_and_order();
+  if order != 0 do return order; fi
+  val int text = text_and_ints();
+  if text != 0 do return text; fi
+  val int limit = limits();
+  if limit != 0 do return limit; fi
+  return 42;
+}
