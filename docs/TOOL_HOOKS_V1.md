@@ -127,11 +127,13 @@ Rules:
 
 **Counting calls.** Every compiler that lowers `fn.enter` and `fn.exit.*` for the profiler follows these rules, so that the counts of one program can be compared between compilers:
 
-- Each function, class method, actor hook, actor member and waiting function has three counters: entered, returned (`fn.exit.normal`) and failed (`fn.exit.throw`, `fn.exit.raise`, `fn.exit.panic`). A lambda or task body belongs to the function that contains it.
+- Each function, class method, actor hook, actor member and waiting function has three counters: entered, returned (`fn.exit.normal`) and failed (`fn.exit.throw`, `fn.exit.raise`, `fn.exit.panic`). A lambda and the body of a `task` have no counters; the functions that they call do.
 - A call is entered where its body starts, not where the call is written. A call whose arguments fail is not entered.
 - A cancelled call, or one that has not ended when the program stops, neither returned nor failed. So `returned + failed <= entered`, with equality when every call has ended.
 - A snapshot can be taken while threads run. It reads both ends of a function before its entries.
 - Rows of a CALL_COUNTS_V1 frame are numbered from 1, in the order of the map.
+
+A compiler whose counts can still differ for some programs says so in its own document: atto-source.cranelift in `docs/profile-object-v1.md`, atto-source.net in `docs/call-counts-v1.md`.
 
 Every per-tool **map** binds the dense probe ordinals of one artifact to canonical keys. It carries the shared **build identity**: source tree digest, artifact digest, compiler digest, configuration digest, and, when produced with an index, the AttoIndex static manifest digest.
 
