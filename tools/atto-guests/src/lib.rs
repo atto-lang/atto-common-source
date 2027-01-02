@@ -64,11 +64,22 @@ pub struct Row {
     pub guest: String,
 }
 
+/// Where a program leaves the value of its `main`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Witness {
+    /// The exit status.
+    Exit,
+    /// The last line printed, with exit status 0.
+    Stdout,
+    /// An exit status other than 0, or else the last line printed.
+    Either,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Backend {
     pub compile: String,
     pub run: String,
-    pub witness_is_exit: bool,
+    pub witness: Witness,
 }
 
 /// Every shared unit, as `<layer>/<path>` without the extension.
@@ -388,15 +399,16 @@ pub fn backends(text: &str) -> Result<BTreeMap<String, Backend>, String> {
         let [name, compile, run, witness] = cells.as_slice() else {
             return Err(format!("{BACKENDS}: expected 4 columns in {line:?}"));
         };
-        let witness_is_exit = match *witness {
-            "exit" => true,
-            "stdout" => false,
+        let witness = match *witness {
+            "exit" => Witness::Exit,
+            "stdout" => Witness::Stdout,
+            "either" => Witness::Either,
             other => return Err(format!("{BACKENDS}: unknown witness {other:?}")),
         };
         let backend = Backend {
             compile: compile.to_string(),
             run: run.to_string(),
-            witness_is_exit,
+            witness,
         };
         if out.insert(name.to_string(), backend).is_some() {
             return Err(format!("{BACKENDS}: {name} is listed twice"));
@@ -559,15 +571,13 @@ impl Job<'_> {
         let Some(done) = execute(&command(&self.backend.run), self.limit)? else {
             return Ok((Status::Timeout, "run".into()));
         };
-        let value = if self.backend.witness_is_exit {
-            done.code.map(|code| code.to_string())
-        } else if done.code == Some(0) {
-            done.stdout
-                .lines()
-                .last()
-                .map(|line| line.trim().to_string())
-        } else {
-            None
+        let exit = done.code.map(|code| code.to_string());
+        let printed = done.stdout.lines().last().map(|l| l.trim().to_string());
+        let value = match (self.backend.witness, done.code) {
+            (Witness::Exit, _) => exit,
+            (Witness::Either, Some(code)) if code != 0 => exit,
+            (_, Some(0)) => printed,
+            _ => None,
         };
         Ok(match value {
             Some(value) if value == WITNESS => (Status::Pass, String::new()),
