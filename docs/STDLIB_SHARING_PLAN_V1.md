@@ -22,38 +22,75 @@ not a ceiling to fight against: a backend can go higher. It is roughly where
 legitimate backend-specific code (§3.2) starts to dominate what is left, so
 contorting code to share past that point is not a goal.
 
-### Where each compiler stands (2027-01-01)
+### Where each compiler stands (2027-01-02)
 
 Measured with `atto-stdlib ratio` on each compiler's `main`. Test programs are
 left out of the count.
 
 | Compiler | Shared | Files pinned |
 | --- | ---: | ---: |
+| cranelift | 99% | 200 |
 | wasm | 96% | 57 |
-| cranelift | 95% | 53 |
-| js | 93% | 42 |
-| forge | 94% | 51 |
+| rs | 96% | 195 |
+| net | 95% | 197 |
+| llvm | 94% | 189 |
+| forge | 94% | 54 |
+| js | 93% | 45 |
 | hdl | 91% | 36 |
-| rs | 86% | 63 |
-| llvm | 84% | 84 |
-| net | 73% | 60 |
-| java | 72% | 89 |
-| graal | 72% | 89 |
+| java | 88% | 196 |
+| graal | 88% | 195 |
 
-Every compiler is well above the 50% floor, and CI refuses a change that lowers
-a compiler's share (`compare_base`). The largest parts that are still local:
+The shares of wasm, forge, js and hdl are from 2027-01-01.
+
+Every compiler is above the 80% goal, and CI refuses a change that lowers a
+compiler's share (`compare_base`, §6). The largest parts that are still local:
 
 | What | Where | What it needs |
 | --- | --- | --- |
-| `telemetry` (the rest) | Java, Graal, .NET | the rules are shared; the span classes and the header check are still local, and each differs |
-| `actor_event_sourcing`, `actor_persistence`, `testing`, `tensor`, `data_pool` | Java, Graal | review, then move the portable part |
-| `bigint`, `decimal`, `path` | .NET | review, then move the portable part |
-| `cell` | LLVM | its copy has other function names, and tests use them |
+| `telemetry` (the rest) | .NET | the rules are in `core/policy/telemetry`, and finished spans, the trace header and the OTLP JSON in `alloc/spans` and `std/otlp`; a source check still reads the local copy. Java and Graal use the shared files since 2027-01-02, and keep only the `span` object that their compiler knows |
+| `testing`, `actor_event_sourcing`, `log`, `compute`, `tensor`, `actor_persistence` | Java, Graal | review, then move the portable part; `std/log` and `std/log_buffer` already replace most of `log` |
+| `path` | .NET | the same functions are in `alloc/path_lexical`, and no program can import the local file; move its source checks, then delete it |
+| `slice`, `collections`, `arena`, `cell` | LLVM | its copies have other function names, and tests use them |
+| `quic`, `websocket`, `compute`, `aligned` | Rust | review against the shared files |
+| `sharded_counter` | Cranelift | review, then move it here |
 | `option`, `result` | all but Java and Graal | generic enums with methods on every compiler |
-| `iter` | Rust, .NET, LLVM | functions as parameters in imported modules |
-| `slice` | LLVM | its sealed profile refuses a module in which any function uses arrays or `Option`, even when nothing calls that function |
-| `slice`, `arena` | .NET | its module lane does not read plain `match` or array parameters |
-| `net/tcp_policy` | Java, Graal | the shared file has the same functions and gives the same results; Java and Graal still have to switch |
+
+### A pinned file is not always a usable file
+
+The share says where a file comes from. It does not say that the compiler can run it.
+For that, every file but one has a small guest program, and nine whole programs import several
+files at once. `atto-guests table` prints the recorded results for each file. On
+2027-01-02, out of 251:
+
+| Compiler | Pass |
+| --- | ---: |
+| cranelift | 250 |
+| net | 249 |
+| java | 246 |
+| graal | 245 |
+| llvm (nominal) | 239 |
+| rs (`attoc`) | 123 |
+
+The nominal compiler in atto-source.rs was last recorded on an older set of guests: 183
+of 194.
+
+What is still refused on the first four:
+
+| File | Where | What it needs |
+| --- | --- | --- |
+| `core/measure` | Java, Graal, .NET | units of measure (`dimension`); Cranelift has them only in programs without classes |
+| `std/http` | all | a web client in every host; on Cranelift it works only in a TenantVM |
+| `alloc/box`, `alloc/policy/vec` | Java, Graal | a type parameter that is known to be copyable (`T: Copy`), for `copy!` and `get_copy` |
+| `members/arrays_of_objects` | Java, Graal | `map`, `filter` and `reduce` on an array of objects |
+| `std/distributed/transaction` | Graal | the host operation that Java already has |
+
+LLVM does not pin `std/async_io`, `std/future`, `std/observable`, `std/stream`, `std/stream_io` and
+`std/timer` yet, and Rust not `std/async_io` and `std/stream_io`. Both wait for a newer copy of
+Cranelift's front end. Rust also lacks the host operation of `std/distributed/transaction`.
+
+These runs use the text of this repository. `atto-guests run --library built-in` imports
+each file from the library inside the compiler instead, as a user's program does. When a
+compiler pins a new file, its guest must also pass that way.
 
 ## 2. Layers, as in Rust
 
@@ -82,6 +119,12 @@ Rules for shared source:
    upward import, a cycle, a host or actor construct in the wrong layer, or an
    undeclared allocation. This check is structural only. It is not proof that
    any compiler builds the unit.
+4. A guest run with `--no-host` is the executed form of that check: the program
+   fails when it wants anything from outside. On 2027-01-01 every `core`, `alloc`
+   and `actor` guest that the WebAssembly compiler accepts passed, 140 of 144. 30 of
+   38 `std` guests passed too. Some of those files only hold rules, such as the path
+   and HTTP policies, and may belong in a lower layer. See
+   [the guest contract](../contracts/stdlib-guests-v1/README.md#without-an-operating-system).
 
 Directory layout: `stdlib/<layer>/<unit>.atto`, with one optional domain level
 for related units, `stdlib/<layer>/<domain>/<unit>.atto` (`policy/`, `net/`).
@@ -352,6 +395,27 @@ Since 2026-12-31 there is one shared version of each:
 
 Java uses all four. LLVM uses `bitset` and `aligned`.
 
+### Wave 5, first part: what Java and Graal still had twice (2027-01-02)
+
+Java and Graal each had their own copy of these files. They need nothing from a
+host, so they are shared now, and every compiler can use them:
+
+* `core/policy/`: `admission_deadline_policy`, `cpu_budget_policy`,
+  `http_response_phase_policy`, `region_policy`, `task_parallel_policy`.
+* `alloc/text` (checks for identifiers and URL route segments) and
+  `alloc/layout_advice` (both handle strings, so they are not in `core`).
+* `actor/actor_result_policy`.
+* `core/tensor` (checks for descriptions of vectors and matrices).
+
+These stay in Java and Graal:
+
+* `otp/supervisor` and `trace`: shared `actor/policy` and
+  `alloc/perf_trace_buffer` do the same. Move their users, then delete them.
+* `channel`, `process` and `statechart`: they need generic channels, child
+  processes and `Symbol`, which the other compilers do not have yet.
+* `source_budget_policy` and `cooperation_policy`: limits of Java's own compiler
+  and interpreter.
+
 ### Measured effect of wave 1
 
 In December each compiler's tree was measured with the wave 1 files pinned at their
@@ -365,8 +429,11 @@ In this repository (CI workflow `freestanding-library-layers.yml`):
 
 * `node src/library-layers.mjs .`: every shared source is registered and layered.
 * `tools/atto-stdlib`: `cargo fmt --check`, `clippy -D warnings` and
-  `cargo test`, covering 26 cases (the 19 cases from the retired Python tests
+  `cargo test`, covering these cases (the 19 cases from the retired Python tests
   plus domain paths, in-place outputs, lock byte compatibility and the ratio).
+* `atto-stdlib api-diff --require-notes`: a removed or changed public name has a
+  note that says what to write instead. See
+  [Changing the library](SHARED_STDLIB.md#changing-the-library).
 
 In `generated-interfaces.yml`: the `.attoh`, `.atto.h`, `.attoabi` and `.attoi`
 files of the units in `contracts/generated-interfaces-v1.json` match what the
@@ -385,8 +452,8 @@ Both run in the reusable workflow `shared-stdlib-admission.yml`.
 **Ratchet:** with the workflow input `compare_base: true`, CI measures the pull
 request and its base with the same tool and refuses a pull request that lowers the
 shared part of `core`, `alloc`, `std` or `actor`. No number has to be kept up to
-date by hand. It is on in Cranelift, Forge, HDL, Java and JS. LLVM, Rust, .NET and
-Wasm turn it on with their next pin update.
+date by hand. It is on in Cranelift, Forge, Graal, HDL, Java, JS, LLVM, .NET and Rust.
+Wasm turns it on with its next pin update.
 
 **When a compiler refuses a shared file,** fix the compiler, or fix the shared file
 for everyone. Do not edit the pinned copy. If neither is possible yet, keep the old

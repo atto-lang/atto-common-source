@@ -1,0 +1,6 @@
+pub fnc main(): int {
+  val Result<int, String> good = Ok(41);
+  val Result<int, String> bad = Err("no");
+  if bad.map(|int n| -> n + 1).is_ok() do return 2; fi
+  return good.map(|int n| -> n + 1).unwrap();
+}

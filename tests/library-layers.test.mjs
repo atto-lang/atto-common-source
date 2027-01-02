@@ -75,6 +75,12 @@ test('hosted output requires the declared stdio capability',()=>{
   m.sources.at(-1).capabilities=['os.stdio'];
   assert.equal(check(m,s).libraryCount,2);
 });
+test('a library name has dots, with or without quotes',()=>{
+  for(const name of ['core.io','"core.io"',"'core.io'",'"atto.core/io"'])
+    assert.deepEqual(inspectAtto(`import module io from ${name};`,'std'),['stdlib/core/io.atto'],name);
+  for(const name of ['core','core.','core..io','io','kernel.io','core.io.x','core/io'])
+    denied('E_LIBRARY_IMPORT',()=>inspectAtto(`import module io from ${name};`,'std'));
+});
 test('an import may be renamed only when the unit declares a module of that name',()=>{
   assert.deepEqual(inspectAtto('import module io as core_io from "atto.core/io";\ndefine module io as end','std'),
     ['stdlib/core/io.atto']);
@@ -283,7 +289,9 @@ test('import admission requires actual keyword and punctuation tokens and litera
     'import module identity "from" "stdlib/core/identity.atto";',
     'import "stdlib/core/identi\\ty.atto";'
   ]) denied('E_LIBRARY_IMPORT',()=>inspectAtto(bad,'core'));
-  assert.deepEqual(inspectAtto('import module identity from "stdlib/core/identity.atto";','core'),[id]);
+  assert.deepEqual(inspectAtto('import namespace io as core_io from core.io;','std'),['stdlib/core/io.atto']);
+  for(const kind of ['module','namespace'])
+    assert.deepEqual(inspectAtto(`import ${kind} identity from "stdlib/core/identity.atto";`,'core'),[id]);
 });
 
 test('inventory rejects hidden, symbol and accessor source entries without invoking getters',()=>{

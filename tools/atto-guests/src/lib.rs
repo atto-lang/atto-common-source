@@ -4,29 +4,46 @@
 //! unit, compiled, and `main` is called: 42 means every check passed, any other
 //! value names the first failing check. See `contracts/stdlib-guests-v1`.
 //!
-//! It also runs whole test programs, `tests/programs/*_test.atto`, which use the
-//! `std/test` unit and print one line per case. See `docs/TESTING.md`.
+//! A whole program that imports several units lives in
+//! `tests/fixtures/library-programs/<name>.atto` and is called `programs/<name>`.
+//!
+//! A program that uses members supplied by the language, such as `option.map(f)`, lives in
+//! `contracts/virtual-members-v1/programs/<name>.atto` and is called `members/<name>`. The
+//! ones in the folder `refused` below it must not compile; `// refused: E_CODE` on their first
+//! line says why.
+//!
+//! A suite is a program with named cases that uses the `std/test` unit. It lives in
+//! `tests/suites/<name>.atto` and is called `suites/<name>`. It is judged by the lines it prints,
+//! not by 42. The ones in the folder `failing` below it must fail; `// must fail: <reason>` on
+//! their first line says how. See `docs/TESTING.md`.
+
+pub mod bench;
+pub mod memory;
 
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{atomic::AtomicUsize, atomic::Ordering, Mutex};
 use std::time::{Duration, Instant};
 
 pub const LAYERS: [&str; 4] = ["core", "alloc", "std", "actor"];
 pub const GUESTS: &str = "tests/fixtures/guests";
-pub const BACKENDS: &str = "contracts/stdlib-guests-v1/backends.tsv";
-/// The last recorded runs, one file per compiler.
-pub const RESULTS: &str = "contracts/stdlib-guests-v1/results";
-pub const PROGRAM_RESULTS: &str = "contracts/stdlib-guests-v1/programs";
-pub const HEADER: &str = "unit\tstatus\tdetail\tsource\tguest";
-/// Test programs, and below them the programs that must fail.
-pub const PROGRAMS: &str = "tests/programs";
-pub const FAILING: &str = "failing";
+pub const PROGRAMS: &str = "tests/fixtures/library-programs";
+const PROGRAM: &str = "programs/";
+pub const MEMBERS: &str = "contracts/virtual-members-v1/programs";
+const MEMBER: &str = "members/";
+const BENCHMARK: &str = "benchmarks/";
+pub const REFUSED: &str = "members/refused/";
+const REFUSAL: &str = "// refused: ";
+pub const SUITES: &str = "tests/suites";
+pub const SUITE: &str = "suites/";
+const FAILING: &str = "suites/failing/";
 const MUST_FAIL: &str = "// must fail: ";
+pub const BACKENDS: &str = "contracts/stdlib-guests-v1/backends.tsv";
+pub const HEADER: &str = "unit\tstatus\tdetail\tsource\tguest";
 const WITNESS: &str = "42";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,11 +86,22 @@ pub struct Row {
     pub guest: String,
 }
 
+/// Where a program leaves the value of its `main`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Witness {
+    /// The exit status.
+    Exit,
+    /// The last line printed, with exit status 0.
+    Stdout,
+    /// An exit status other than 0, or else the last line printed.
+    Either,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Backend {
     pub compile: String,
     pub run: String,
-    pub witness_is_exit: bool,
+    pub witness: Witness,
 }
 
 /// Every shared unit, as `<layer>/<path>` without the extension.
@@ -99,6 +127,61 @@ pub fn units(root: &Path) -> Result<BTreeSet<String>, String> {
         }
     }
     Ok(out)
+}
+
+/// The whole programs, as `programs/<name>`.
+pub fn programs(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    folder(&root.join(PROGRAMS), PROGRAM)
+}
+
+/// The programs about members, as `members/<name>` and `members/refused/<name>`.
+pub fn members(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut all = folder(&root.join(MEMBERS), MEMBER)?;
+    all.extend(folder(&root.join(MEMBERS).join("refused"), REFUSED)?);
+    Ok(all)
+}
+
+/// The suites, as `suites/<name>` and `suites/failing/<name>`.
+pub fn suites(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut all = folder(&root.join(SUITES), SUITE)?;
+    all.extend(folder(&root.join(SUITES).join("failing"), FAILING)?);
+    Ok(all)
+}
+
+/// The error that a program which must not compile names on its first line.
+fn refusal<'a>(unit: &str, program: &'a str) -> Result<Option<&'a str>, String> {
+    if !unit.starts_with(REFUSED) {
+        return Ok(None);
+    }
+    let first = program.lines().next().unwrap_or_default();
+    let code = first.strip_prefix(REFUSAL).map(str::trim);
+    code.filter(|code| code.starts_with("E_"))
+        .map(Some)
+        .ok_or_else(|| format!("{unit}: the first line must be `{REFUSAL}E_CODE`"))
+}
+
+fn folder(dir: &Path, prefix: &str) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut found = BTreeMap::new();
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Ok(found);
+    };
+    for entry in entries {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().is_some_and(|ext| ext == "atto") {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+            found.insert(format!("{prefix}{name}"), path.clone());
+        }
+    }
+    Ok(found)
+}
+
+/// Everything that `run` can run: the guests, the whole programs, those about members, and the suites.
+pub fn runnable(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut all = guests(root)?;
+    all.extend(programs(root)?);
+    all.extend(members(root)?);
+    all.extend(suites(root)?);
+    Ok(all)
 }
 
 /// Maps each unit to its guest. A guest is `<layer>/<path>.atto`, or just
@@ -157,14 +240,23 @@ pub fn guests(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
     Ok(found)
 }
 
-fn import_target(line: &str) -> Option<&str> {
+/// The source that an import line names, as written, and the unit that it means.
+/// `std.time`, `"std.time"` and the older `"atto.std/time"` are `std/time`.
+fn import_target(line: &str) -> Option<(&str, String)> {
     let line = line.trim_start();
     let rest = line
         .strip_prefix("pub ")
         .unwrap_or(line)
         .strip_prefix("import ")?;
-    let quoted = rest.split('"').nth(1)?;
-    quoted.strip_prefix("atto.")
+    let (_, written) = rest.split_once(" from ")?;
+    let written = written.split_once(';')?.0.trim();
+    let name = written.trim_matches('"');
+    if let Some(unit) = name.strip_prefix("atto.") {
+        return (name != written).then(|| (written, unit.to_string()));
+    }
+    let (layer, _) = name.split_once('.')?;
+    let library = matches!(layer, "core" | "alloc" | "std" | "actor") && !name.contains('/');
+    library.then(|| (written, name.replace('.', "/")))
 }
 
 fn staged_name(unit: &str) -> String {
@@ -187,7 +279,7 @@ fn declares_module(source: &str) -> bool {
 /// std/policy must not sit next to the `io` of core that it imports.
 const IMPORTS: &str = "units";
 
-/// Rewrites `"atto.<unit>"` imports to staged files. `folder` leads from the
+/// Rewrites imports of library units to staged files. `folder` leads from the
 /// importing file to the imported ones.
 ///
 /// `import module` may only name a module that the file declares (atto-spec
@@ -199,16 +291,16 @@ fn localize(root: &Path, source: &str, folder: &str) -> Result<(String, Vec<Stri
     let mut out = String::with_capacity(source.len());
     for line in source.split_inclusive('\n') {
         match import_target(line) {
-            Some(unit) => {
+            Some((written, unit)) => {
                 let mut local = line.replace(
-                    &format!("\"atto.{unit}\""),
-                    &format!("\"./{folder}{}\"", staged_name(unit)),
+                    &format!(" from {written}"),
+                    &format!(" from \"./{folder}{}\"", staged_name(&unit)),
                 );
-                if !declares_module(&read(&unit_path(root, unit))?) {
+                if !declares_module(&read(&unit_path(root, &unit))?) {
                     local = local.replacen("import module ", "import namespace ", 1);
                 }
                 out.push_str(&local);
-                imports.push(unit.to_string());
+                imports.push(unit);
             }
             None => out.push_str(line),
         }
@@ -255,7 +347,8 @@ fn import_lines(unit: &str, source: &str, guest: &str) -> String {
             _ => continue,
         };
         if (public || kind == "module") && used.contains(name) && seen.insert(name) {
-            out.push_str(&format!("import {kind} {name} from \"atto.{unit}\";\n"));
+            let library = unit.replace('/', ".");
+            out.push_str(&format!("import {kind} {name} from {library};\n"));
         }
     }
     out
@@ -294,149 +387,72 @@ pub struct Program {
 pub enum Library {
     /// The unit's text is part of the program; the units it imports are files.
     Staged,
-    /// The program imports the unit from the compiler: `from "atto.alloc/map"`.
+    /// The program imports the unit from the compiler: `from alloc.map`.
     BuiltIn,
 }
 
-type Texts = BTreeMap<String, String>;
+/// Units that call operations of the host. A compiler allows those calls only in its own
+/// copy of the file, so a program always imports these units from the compiler.
+const HOST_UNITS: [&str; 4] = [
+    "std/distributed/transaction",
+    "std/env",
+    "std/fs",
+    "std/http",
+];
 
-/// Every unit that `first` needs, directly or not: the staged files by name, and
-/// the original texts by unit. `program` is left out, as its text is in the program.
-fn imported(root: &Path, first: Vec<String>, program: &str) -> Result<(Texts, Texts), String> {
-    let mut staged = BTreeMap::new();
-    let mut originals = BTreeMap::new();
-    let mut pending = first;
-    while let Some(next) = pending.pop() {
-        if next == program || originals.contains_key(&next) {
-            continue;
+impl Program {
+    /// Writes the program and the files it imports; returns the path of its main file.
+    pub fn write(&self, dir: &Path) -> Result<PathBuf, String> {
+        let units = dir.join(IMPORTS);
+        fs::create_dir_all(&units).map_err(|e| format!("{}: {e}", units.display()))?;
+        for (name, text) in &self.imports {
+            fs::write(units.join(name), text).map_err(|e| e.to_string())?;
         }
-        let text = read(&unit_path(root, &next))?;
-        let (local, more) = localize(root, &text, "")?;
-        staged.insert(staged_name(&next), local);
-        originals.insert(next, text);
-        pending.extend(more);
-    }
-    Ok((staged, originals))
-}
-
-/// The test programs by name: `bank_test`, or `failing/stops_early`.
-pub fn programs(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
-    let base = root.join(PROGRAMS);
-    let mut found = BTreeMap::new();
-    for (folder, prefix) in [
-        (base.clone(), String::new()),
-        (base.join(FAILING), format!("{FAILING}/")),
-    ] {
-        let Ok(entries) = fs::read_dir(&folder) else {
-            continue;
-        };
-        for entry in entries {
-            let path = entry.map_err(|e| e.to_string())?.path();
-            if path.extension().is_none_or(|ext| ext != "atto") {
-                continue;
-            }
-            let stem = path
-                .file_stem()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned();
-            // A file that is silently left out would look like a passing test.
-            if prefix.is_empty() && !stem.ends_with("_test") {
-                return Err(format!("{}: name it {stem}_test.atto", path.display()));
-            }
-            found.insert(format!("{prefix}{stem}"), path);
-        }
-    }
-    Ok(found)
-}
-
-/// Builds a test program, which imports everything it uses.
-pub fn compose_program(root: &Path, path: &Path, library: Library) -> Result<Program, String> {
-    let text = read(path)?;
-    let (local, first) = localize(root, &text, &format!("{IMPORTS}/"))?;
-    let (staged, originals) = imported(root, first, "")?;
-    let parts: Vec<_> = originals.values().map(|text| text.as_bytes()).collect();
-    let (main, imports) = match library {
-        Library::Staged => (local, staged),
-        Library::BuiltIn => (text.clone(), BTreeMap::new()),
-    };
-    Ok(Program {
-        source: digest(&parts),
-        guest: digest(&[text.as_bytes()]),
-        main,
-        imports,
-    })
-}
-
-/// Checks the lines a suite printed, and that `main` returned 0 only if all is well.
-/// The reason for a failure is the same on every compiler.
-pub fn check_receipt(stdout: &str, returned: Option<i64>) -> Result<(), String> {
-    let mut titles = BTreeSet::new();
-    let mut counts = [0usize; 3];
-    let mut failures = Vec::new();
-    let mut summary = None;
-    for line in stdout.lines().filter_map(|l| l.strip_prefix("ORES_TEST|")) {
-        if summary.is_some() {
-            return Err("a line after the summary".into());
-        }
-        let (kind, rest) = line.split_once('|').unwrap_or((line, ""));
-        if kind == "SUMMARY" {
-            summary = Some(rest);
-            continue;
-        }
-        let at = ["PASS", "FAIL", "SKIP"].iter().position(|k| *k == kind);
-        let at = at.ok_or_else(|| format!("unknown line {line:?}"))?;
-        let (title, why) = rest.split_once('|').unwrap_or((rest, ""));
-        if title.is_empty() || !titles.insert(title) {
-            return Err(format!("case {title:?} is unnamed or listed twice"));
-        }
-        counts[at] += 1;
-        if kind == "FAIL" {
-            failures.push(format!("{title}: {why}"));
-        }
-    }
-    let summary = summary.ok_or("no summary: the suite did not finish")?;
-    let [passed, failed, skipped] = counts;
-    let total = passed + failed + skipped;
-    let expected =
-        format!("total={total}|passed={passed}|failed={failed}|skipped={skipped}|filtered=0");
-    if summary != expected {
-        return Err(format!("summary says {summary}, the cases say {expected}"));
-    }
-    let hidden = if failed > 0 && returned == Some(0) {
-        ", but main returned 0"
-    } else {
-        ""
-    };
-    if failed > 0 {
-        return Err(format!(
-            "{failed} of {total} cases failed{hidden}; {}",
-            failures.join("; ")
-        ));
-    }
-    if passed == 0 {
-        return Err("no case ran".into());
-    }
-    match returned {
-        Some(0) => Ok(()),
-        Some(value) => Err(format!("every case passed, but main returned {value}")),
-        None => Err("every case passed, but the program crashed".into()),
+        // Files may import each other only inside a package.
+        let manifest = "[package]\nname = \"program\"\nversion = \"0.0.0\"\n";
+        fs::write(dir.join(".atto.pkg.toml"), manifest).map_err(|e| e.to_string())?;
+        let src = dir.join("main.atto");
+        fs::write(&src, &self.main).map_err(|e| e.to_string())?;
+        Ok(src)
     }
 }
 
 /// Builds the program for one unit: its source, its guest, and its imports.
 pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
-    let source = read(&unit_path(root, unit))?;
-    let guest = read(guest)?;
+    // A whole program brings its own imports and has no unit text before it.
+    let whole = [PROGRAM, MEMBER, BENCHMARK, SUITE]
+        .iter()
+        .any(|group| unit.starts_with(group));
+    let (source, guest) = if whole {
+        (read(guest)?, String::new())
+    } else {
+        (read(&unit_path(root, unit))?, read(guest)?)
+    };
     let (main, first) = localize(root, &source, &format!("{IMPORTS}/"))?;
-    let (imports, originals) = imported(root, first, unit)?;
+    let mut imports = BTreeMap::new();
+    let mut originals = BTreeMap::new();
+    let mut pending = first;
+    while let Some(next) = pending.pop() {
+        if next == unit || originals.contains_key(&next) {
+            continue;
+        }
+        let text = read(&unit_path(root, &next))?;
+        let (local, more) = localize(root, &text, "")?;
+        imports.insert(staged_name(&next), local);
+        originals.insert(next, text);
+        pending.extend(more);
+    }
     let mut parts = vec![source.as_bytes()];
     parts.extend(originals.values().map(|text| text.as_bytes()));
-    if library == Library::BuiltIn {
+    if library == Library::BuiltIn || HOST_UNITS.contains(&unit) {
         return Ok(Program {
             source: digest(&parts),
             guest: digest(&[guest.as_bytes()]),
-            main: format!("{}\n{guest}", import_lines(unit, &source, &guest)),
+            main: if whole {
+                source.clone()
+            } else {
+                format!("{}\n{guest}", import_lines(unit, &source, &guest))
+            },
             imports: BTreeMap::new(),
         });
     }
@@ -461,21 +477,44 @@ pub fn backends(text: &str) -> Result<BTreeMap<String, Backend>, String> {
         let [name, compile, run, witness] = cells.as_slice() else {
             return Err(format!("{BACKENDS}: expected 4 columns in {line:?}"));
         };
-        let witness_is_exit = match *witness {
-            "exit" => true,
-            "stdout" => false,
+        let witness = match *witness {
+            "exit" => Witness::Exit,
+            "stdout" => Witness::Stdout,
+            "either" => Witness::Either,
             other => return Err(format!("{BACKENDS}: unknown witness {other:?}")),
         };
         let backend = Backend {
             compile: compile.to_string(),
             run: run.to_string(),
-            witness_is_exit,
+            witness,
         };
         if out.insert(name.to_string(), backend).is_some() {
             return Err(format!("{BACKENDS}: {name} is listed twice"));
         }
     }
     Ok(out)
+}
+
+impl Backend {
+    /// What `main` returned, if the program came to its end.
+    fn witness(&self, done: &Outcome) -> Option<String> {
+        let exit = done.code.map(|code| code.to_string());
+        let printed = done.stdout.lines().last().map(|l| l.trim().to_string());
+        match (self.witness, done.code) {
+            (Witness::Exit, _) => exit,
+            (Witness::Either, Some(code)) if code != 0 => exit,
+            (_, Some(0)) => printed,
+            _ => None,
+        }
+    }
+
+    /// What the `main` of a suite returned. Its last line is the summary where a compiler does
+    /// not print the 0 that `main` returned.
+    fn returned(&self, done: &Outcome) -> Option<i64> {
+        let value = self.witness(done).and_then(|value| value.parse().ok());
+        let silent = self.witness == Witness::Either && done.code == Some(0);
+        value.or(silent.then_some(0))
+    }
 }
 
 struct Outcome {
@@ -504,6 +543,53 @@ fn drain(stream: impl Read + Send + 'static) -> std::thread::JoinHandle<String> 
 
 /// Runs a command without a shell. `None` means it ran out of time.
 fn execute(words: &[String], limit: Duration) -> Result<Option<Outcome>, String> {
+    Ok(execute_measured(words, limit)?.map(|(outcome, _)| outcome))
+}
+
+/// What a process used: its largest memory in bytes, and the time of the processor.
+#[derive(Clone, Copy, Debug, Default)]
+struct Used {
+    peak: u64,
+    processor: Duration,
+}
+
+/// The child's exit code and what it used, once it has ended.
+#[cfg(unix)]
+fn ended(child: &mut Child) -> Result<Option<(Option<i32>, Used)>, String> {
+    let (mut status, mut usage) = (0, std::mem::MaybeUninit::<libc::rusage>::zeroed());
+    // SAFETY: both pointers are valid for the call, and an all-zero rusage is valid. This is
+    // the only place that waits for the child, so its process id cannot have been reused.
+    let (pid, usage) = unsafe {
+        let pid = libc::wait4(
+            child.id() as i32,
+            &mut status,
+            libc::WNOHANG,
+            usage.as_mut_ptr(),
+        );
+        (pid, usage.assume_init())
+    };
+    if pid < 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    // macOS counts bytes, Linux counts KiB.
+    let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
+    let code = libc::WIFEXITED(status).then(|| libc::WEXITSTATUS(status));
+    let time = |t: libc::timeval| Duration::new(t.tv_sec as u64, t.tv_usec as u32 * 1000);
+    let used = Used {
+        peak: usage.ru_maxrss as u64 * unit,
+        processor: time(usage.ru_utime) + time(usage.ru_stime),
+    };
+    Ok((pid > 0).then_some((code, used)))
+}
+
+#[cfg(not(unix))]
+fn ended(child: &mut Child) -> Result<Option<(Option<i32>, Used)>, String> {
+    let status = child.try_wait().map_err(|e| e.to_string())?;
+    Ok(status.map(|status| (status.code(), Used::default())))
+}
+
+/// `execute`, and what the process used.
+fn execute_measured(words: &[String], limit: Duration) -> Result<Option<(Outcome, Used)>, String> {
     let (program, args) = words.split_first().ok_or("empty command")?;
     let mut child = Command::new(program)
         .args(args)
@@ -516,8 +602,8 @@ fn execute(words: &[String], limit: Duration) -> Result<Option<Outcome>, String>
     let stderr = drain(child.stderr.take().ok_or("no stderr")?);
     let started = Instant::now();
     let status = loop {
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            break Some(status);
+        if let Some(result) = ended(&mut child)? {
+            break Some(result);
         }
         if started.elapsed() >= limit {
             let _ = child.kill();
@@ -526,14 +612,15 @@ fn execute(words: &[String], limit: Duration) -> Result<Option<Outcome>, String>
         }
         std::thread::sleep(Duration::from_millis(10));
     };
-    let Some(status) = status else {
+    let Some((code, used)) = status else {
         return Ok(None);
     };
-    Ok(Some(Outcome {
-        code: status.code(),
+    let outcome = Outcome {
+        code,
         stdout: stdout.join().unwrap_or_default(),
         stderr: stderr.join().unwrap_or_default(),
-    }))
+    };
+    Ok(Some((outcome, used)))
 }
 
 /// Splits a command on spaces and fills in the placeholders. `{compiler}` and
@@ -582,6 +669,70 @@ fn explain(outcome: &Outcome, dir: &Path) -> String {
     line.chars().take(160).collect()
 }
 
+/// Whether a message has this error code. A compiler may put its own name in place of the `E`:
+/// the .NET compiler says `NET_NOMINAL_MOVED` for `E_MOVED`.
+fn names(message: &str, code: &str) -> bool {
+    message
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .any(|word| word == code || word.ends_with(code.trim_start_matches('E')))
+}
+
+/// Checks the lines that a suite printed, and that `main` returned 0 only if all is well.
+/// The reason for a failure is the same on every compiler.
+pub fn check_receipt(stdout: &str, returned: Option<i64>) -> Result<(), String> {
+    let mut titles = BTreeSet::new();
+    let mut counts = [0usize; 3];
+    let mut failures = Vec::new();
+    let mut summary = None;
+    for line in stdout.lines().filter_map(|l| l.strip_prefix("ORES_TEST|")) {
+        if summary.is_some() {
+            return Err("a line after the summary".into());
+        }
+        let (kind, rest) = line.split_once('|').unwrap_or((line, ""));
+        if kind == "SUMMARY" {
+            summary = Some(rest);
+            continue;
+        }
+        let at = ["PASS", "FAIL", "SKIP"].iter().position(|k| *k == kind);
+        let at = at.ok_or_else(|| format!("unknown line {line:?}"))?;
+        let (title, why) = rest.split_once('|').unwrap_or((rest, ""));
+        if title.is_empty() || !titles.insert(title) {
+            return Err(format!("case {title:?} is unnamed or listed twice"));
+        }
+        counts[at] += 1;
+        if kind == "FAIL" {
+            failures.push(format!("{title}: {why}"));
+        }
+    }
+    let summary = summary.ok_or("no summary: the suite did not finish")?;
+    let [passed, failed, skipped] = counts;
+    let total = passed + failed + skipped;
+    let expected =
+        format!("total={total}|passed={passed}|failed={failed}|skipped={skipped}|filtered=0");
+    if summary != expected {
+        return Err(format!("summary says {summary}, the cases say {expected}"));
+    }
+    if failed > 0 {
+        let hidden = if returned == Some(0) {
+            ", but main returned 0"
+        } else {
+            ""
+        };
+        return Err(format!(
+            "{failed} of {total} cases failed{hidden}; {}",
+            failures.join("; ")
+        ));
+    }
+    if passed == 0 {
+        return Err("no case ran".into());
+    }
+    match returned {
+        Some(0) => Ok(()),
+        Some(value) => Err(format!("every case passed, but main returned {value}")),
+        None => Err("every case passed, but the program crashed".into()),
+    }
+}
+
 pub struct Job<'a> {
     pub root: &'a Path,
     pub backend: &'a Backend,
@@ -595,15 +746,15 @@ pub struct Job<'a> {
 impl Job<'_> {
     pub fn run_one(&self, unit: &str, guest: &Path) -> Result<Row, String> {
         let program = compose(self.root, unit, guest, self.library)?;
-        let (status, detail) = match self.execute_program(unit, &program)? {
-            Err(stopped) => stopped,
-            Ok(ran) => match ran.value.as_deref() {
-                Some(WITNESS) => (Status::Pass, String::new()),
-                Some(value) if value != "1" && value.parse::<i64>().is_ok() => {
-                    (Status::Fail, format!("returned {value}"))
-                }
-                _ => (Status::Fail, ran.explanation),
-            },
+        let dir = self.work.join(unit.replace('/', "__"));
+        let src = program.write(&dir)?;
+        let (status, detail) = if unit.starts_with(SUITE) {
+            self.judge_suite(unit, &program.main, &dir, &src)?
+        } else {
+            match refusal(unit, &program.main)? {
+                Some(code) => self.judge_refusal(&dir, &src, code)?,
+                None => self.judge(&dir, &src)?,
+            }
         };
         Ok(Row {
             unit: unit.to_string(),
@@ -614,57 +765,84 @@ impl Job<'_> {
         })
     }
 
-    /// Runs one test program. One in `failing/` passes when it fails for the reason
-    /// that its `// must fail:` line gives.
-    pub fn run_program(&self, name: &str, path: &Path) -> Result<Row, String> {
-        let program = compose_program(self.root, path, self.library)?;
-        let reason = program.main.lines().find_map(|l| l.strip_prefix(MUST_FAIL));
-        if reason.is_some() != name.starts_with(&format!("{FAILING}/")) {
-            return Err(format!(
-                "{name}: programs in {FAILING}/, and only those, need a {MUST_FAIL:?} line"
-            ));
-        }
-        let (status, detail) = match self.execute_program(name, &program)? {
-            Err(stopped) => stopped,
-            Ok(ran) => {
-                let value = ran.value.as_deref().and_then(|v| v.parse().ok());
-                match (check_receipt(&ran.stdout, value), reason) {
-                    (Ok(()), None) => (Status::Pass, String::new()),
-                    (Ok(()), Some(_)) => (Status::Fail, "it passed, but must fail".into()),
-                    (Err(why), Some(reason)) if why == reason => (Status::Pass, String::new()),
-                    (Err(why), _) if why.starts_with("no summary") => {
-                        (Status::Fail, format!("{why}; {}", ran.explanation))
-                    }
-                    (Err(why), _) => (Status::Fail, why),
-                }
+    /// A program that must not compile passes when the compiler refuses it for the named reason.
+    fn judge_refusal(
+        &self,
+        dir: &Path,
+        src: &Path,
+        code: &str,
+    ) -> Result<(Status, String), String> {
+        let (src, out) = (
+            src.display().to_string(),
+            dir.join("main.out").display().to_string(),
+        );
+        let command = expand(
+            &self.backend.compile,
+            self.compiler,
+            self.runner,
+            &src,
+            &out,
+        );
+        Ok(match execute(&command, self.limit)? {
+            None => (Status::Timeout, "compile".into()),
+            Some(done) if done.code == Some(0) => {
+                (Status::Fail, format!("accepted, but {code} was expected"))
             }
-        };
-        Ok(Row {
-            unit: name.to_string(),
-            status,
-            detail: detail.replace('\t', " "),
-            source: program.source,
-            guest: program.guest,
+            Some(done) if names(&done.stderr, code) || names(&done.stdout, code) => {
+                (Status::Pass, String::new())
+            }
+            Some(done) => (Status::Rejected, explain(&done, dir)),
         })
     }
 
-    /// Writes, compiles and runs a program. The inner error says why it did not run.
-    fn execute_program(
+    /// A suite passes by what it printed. One that must fail passes when it fails for the reason
+    /// on its first line.
+    fn judge_suite(
         &self,
-        name: &str,
-        program: &Program,
-    ) -> Result<Result<Ran, (Status, String)>, String> {
-        let dir = self.work.join(name.replace('/', "__"));
-        let units = dir.join(IMPORTS);
-        fs::create_dir_all(&units).map_err(|e| format!("{}: {e}", units.display()))?;
-        for (name, text) in &program.imports {
-            fs::write(units.join(name), text).map_err(|e| e.to_string())?;
+        unit: &str,
+        program: &str,
+        dir: &Path,
+        src: &Path,
+    ) -> Result<(Status, String), String> {
+        let first = program.lines().next().unwrap_or_default();
+        let reason = first.strip_prefix(MUST_FAIL);
+        if reason.is_some() != unit.starts_with(FAILING) {
+            return Err(format!(
+                "{unit}: suites in {FAILING}, and only those, start with `{MUST_FAIL}<reason>`"
+            ));
         }
-        // Files may import each other only inside a package.
-        let manifest = "[package]\nname = \"program\"\nversion = \"0.0.0\"\n";
-        fs::write(dir.join(".atto.pkg.toml"), manifest).map_err(|e| e.to_string())?;
-        let src = dir.join("main.atto");
-        fs::write(&src, &program.main).map_err(|e| e.to_string())?;
+        let done = match self.outcome(dir, src)? {
+            Ok(done) => done,
+            Err(stopped) => return Ok(stopped),
+        };
+        let why = match check_receipt(&done.stdout, self.backend.returned(&done)) {
+            Ok(()) if reason.is_none() => return Ok((Status::Pass, String::new())),
+            Ok(()) => "it passed, but must fail".into(),
+            Err(why) if reason == Some(why.as_str()) => return Ok((Status::Pass, String::new())),
+            Err(why) if why.starts_with("no summary") => {
+                format!("{why}; {}", explain(&done, dir))
+            }
+            Err(why) => why,
+        };
+        Ok((Status::Fail, why.replace('\t', " ")))
+    }
+
+    fn judge(&self, dir: &Path, src: &Path) -> Result<(Status, String), String> {
+        let done = match self.outcome(dir, src)? {
+            Ok(done) => done,
+            Err(stopped) => return Ok(stopped),
+        };
+        Ok(match self.backend.witness(&done) {
+            Some(value) if value == WITNESS => (Status::Pass, String::new()),
+            Some(value) if value != "1" && value.parse::<i64>().is_ok() => {
+                (Status::Fail, format!("returned {value}"))
+            }
+            _ => (Status::Fail, explain(&done, dir)),
+        })
+    }
+
+    /// Compiles and runs a program. The inner error says why it did not come to its end.
+    fn outcome(&self, dir: &Path, src: &Path) -> Result<Result<Outcome, (Status, String)>, String> {
         let (src, out) = (
             src.display().to_string(),
             dir.join("main.out").display().to_string(),
@@ -673,28 +851,12 @@ impl Job<'_> {
         match execute(&command(&self.backend.compile), self.limit)? {
             None => return Ok(Err((Status::Timeout, "compile".into()))),
             Some(done) if done.code != Some(0) => {
-                return Ok(Err((Status::Rejected, explain(&done, &dir))))
+                return Ok(Err((Status::Rejected, explain(&done, dir))))
             }
             Some(_) => {}
         }
-        let Some(done) = execute(&command(&self.backend.run), self.limit)? else {
-            return Ok(Err((Status::Timeout, "run".into())));
-        };
-        let value = if self.backend.witness_is_exit {
-            done.code.map(|code| code.to_string())
-        } else if done.code == Some(0) {
-            done.stdout
-                .lines()
-                .last()
-                .map(|line| line.trim().to_string())
-        } else {
-            None
-        };
-        Ok(Ok(Ran {
-            value,
-            explanation: explain(&done, &dir),
-            stdout: done.stdout,
-        }))
+        let done = execute(&command(&self.backend.run), self.limit)?;
+        Ok(done.ok_or((Status::Timeout, "run".into())))
     }
 
     /// Runs every guest on up to `jobs` threads; rows come back sorted by unit.
@@ -703,51 +865,27 @@ impl Job<'_> {
         guests: &BTreeMap<String, PathBuf>,
         jobs: usize,
     ) -> Result<Vec<Row>, String> {
-        each(guests, jobs, |unit, guest| self.run_one(unit, guest))
+        let list: Vec<_> = guests.iter().collect();
+        let next = AtomicUsize::new(0);
+        let rows = Mutex::new(Vec::new());
+        std::thread::scope(|scope| {
+            for _ in 0..jobs.clamp(1, list.len().max(1)) {
+                scope.spawn(|| {
+                    while let Some((unit, guest)) = list.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        let row = self.run_one(unit, guest);
+                        rows.lock().unwrap_or_else(|e| e.into_inner()).push(row);
+                    }
+                });
+            }
+        });
+        let mut rows = rows
+            .into_inner()
+            .unwrap_or_else(|e| e.into_inner())
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.sort_by(|a, b| a.unit.cmp(&b.unit));
+        Ok(rows)
     }
-
-    /// The same for test programs.
-    pub fn run_programs(
-        &self,
-        programs: &BTreeMap<String, PathBuf>,
-        jobs: usize,
-    ) -> Result<Vec<Row>, String> {
-        each(programs, jobs, |name, path| self.run_program(name, path))
-    }
-}
-
-/// What a program did: the value of `main` if it ended well, and what it printed.
-struct Ran {
-    value: Option<String>,
-    explanation: String,
-    stdout: String,
-}
-
-fn each(
-    items: &BTreeMap<String, PathBuf>,
-    jobs: usize,
-    run: impl Fn(&str, &Path) -> Result<Row, String> + Sync,
-) -> Result<Vec<Row>, String> {
-    let list: Vec<_> = items.iter().collect();
-    let next = AtomicUsize::new(0);
-    let rows = Mutex::new(Vec::new());
-    std::thread::scope(|scope| {
-        for _ in 0..jobs.clamp(1, list.len().max(1)) {
-            scope.spawn(|| {
-                while let Some((unit, guest)) = list.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let row = run(unit, guest);
-                    rows.lock().unwrap_or_else(|e| e.into_inner()).push(row);
-                }
-            });
-        }
-    });
-    let mut rows = rows
-        .into_inner()
-        .unwrap_or_else(|e| e.into_inner())
-        .into_iter()
-        .collect::<Result<Vec<_>, _>>()?;
-    rows.sort_by(|a, b| a.unit.cmp(&b.unit));
-    Ok(rows)
 }
 
 pub fn render(rows: &[Row], revision: &str) -> String {
@@ -810,26 +948,9 @@ pub fn regressions(before: &BTreeMap<String, Row>, after: &BTreeMap<String, Row>
         .collect()
 }
 
-/// Recorded test programs that changed since they were run, or whose units did.
-pub fn stale_programs(root: &Path, rows: &BTreeMap<String, Row>) -> Result<Vec<String>, String> {
-    let programs = programs(root)?;
-    let mut out = Vec::new();
-    for row in rows.values() {
-        let Some(path) = programs.get(&row.unit) else {
-            out.push(format!("{}: the program no longer exists", row.unit));
-            continue;
-        };
-        let now = compose_program(root, path, Library::Staged)?;
-        if now.source != row.source || now.guest != row.guest {
-            out.push(format!("{}: changed since it was last run", row.unit));
-        }
-    }
-    Ok(out)
-}
-
 /// Recorded rows whose unit, imports or guest changed since they were run.
 pub fn stale(root: &Path, rows: &BTreeMap<String, Row>) -> Result<Vec<String>, String> {
-    let guests = guests(root)?;
+    let guests = runnable(root)?;
     let mut out = Vec::new();
     for row in rows.values() {
         let Some(guest) = guests.get(&row.unit) else {

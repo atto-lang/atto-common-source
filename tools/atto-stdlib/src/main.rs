@@ -1,4 +1,4 @@
-use atto_stdlib::{audit, process, profile, ratio, Mode};
+use atto_stdlib::{api, audit, process, profile, ratio, Mode};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -16,6 +16,9 @@ commands:
   audit [--revision REV] [--upstream DIR --upstream-ref REF]
         [--require-lock] [--minimum PERCENT] [--baseline REV]
                                        verify Git objects and report share per layer
+  api --upstream DIR --revision REV     list the public names of the library with their signatures
+  api-diff --upstream DIR --baseline REV --revision REV [--require-notes]
+                                       what a program must change when it takes a newer library
 
 --compiler defaults to the current directory.";
 
@@ -29,6 +32,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
     let mut list = 0usize;
     let mut upstream_ref = None;
     let mut require_lock = false;
+    let mut require_notes = false;
     let mut minimum = None;
     let mut command: Option<String> = None;
     let mut it = args.into_iter();
@@ -42,6 +46,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             "--baseline" => baseline = Some(value("--baseline")?),
             "--upstream-ref" => upstream_ref = Some(value("--upstream-ref")?),
             "--require-lock" => require_lock = true,
+            "--require-notes" => require_notes = true,
             "--minimum" => {
                 minimum = Some(
                     value("--minimum")?
@@ -72,11 +77,15 @@ fn run(args: Vec<String>) -> Result<(), String> {
         }
     }
     if command.as_deref() != Some("audit")
-        && (upstream_ref.is_some() || require_lock || minimum.is_some() || baseline.is_some())
+        && (upstream_ref.is_some() || require_lock || minimum.is_some())
     {
-        return Err(
-            "--upstream-ref, --require-lock, --minimum and --baseline are audit options".into(),
-        );
+        return Err("--upstream-ref, --require-lock and --minimum are audit options".into());
+    }
+    if baseline.is_some() && !matches!(command.as_deref(), Some("audit" | "api-diff")) {
+        return Err("--baseline is an audit and api-diff option".into());
+    }
+    if require_notes && command.as_deref() != Some("api-diff") {
+        return Err("--require-notes is an api-diff option".into());
     }
     if backend.is_some() && !matches!(command.as_deref(), Some("profile" | "check-profile")) {
         return Err("--backend is a profile option".into());
@@ -161,6 +170,25 @@ fn run(args: Vec<String>) -> Result<(), String> {
             )
             .map_err(|e| e.0)?;
             print!("{report}");
+        }
+        Some("api") => {
+            let (Some(up), Some(rev)) = (upstream, revision) else {
+                return Err("api requires --upstream and --revision".into());
+            };
+            print!("{}", api::list(&api::read(&up, &rev).map_err(|e| e.0)?));
+        }
+        Some("api-diff") => {
+            let (Some(up), Some(old), Some(new)) = (upstream, baseline, revision) else {
+                return Err("api-diff requires --upstream, --baseline and --revision".into());
+            };
+            let (text, missing) = api::run(&up, &old, &new).map_err(|e| e.0)?;
+            print!("{text}");
+            if require_notes && missing > 0 {
+                return Err(format!(
+                    "{missing} removed or changed names have no note; add a row to {}",
+                    api::NOTES
+                ));
+            }
         }
         _ => return Err(USAGE.into()),
     }

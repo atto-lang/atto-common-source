@@ -44,6 +44,7 @@ fn guest(name: &str) -> String {
 const FAKE: &str = r#"
 src="$2"
 if [ "$1" = check ]; then
+  if grep -q "REJECT NET" "$src"; then sed -n 's/^REJECT //p' "$src" >&2; exit 1; fi
   if grep -q REJECT "$src"; then echo "noise"; echo "$src:3:1: E_NOPE: not supported" >&2; exit 1; fi
   exit 0
 fi
@@ -52,29 +53,12 @@ sed -n 's/^PRINT //p' "$src"
 exit "$(sed -n 's/^EXIT //p' "$src")"
 "#;
 
-fn run(tree: &Tree, witness_is_exit: bool, limit: Duration) -> BTreeMap<String, Row> {
-    with_job(tree, witness_is_exit, limit, |job| {
-        job.run_all(&guests(&tree.0).unwrap(), 3).unwrap()
-    })
-}
-
-fn run_programs(tree: &Tree, witness_is_exit: bool) -> BTreeMap<String, Row> {
-    with_job(tree, witness_is_exit, LONG, |job| {
-        job.run_programs(&programs(&tree.0).unwrap(), 3).unwrap()
-    })
-}
-
-fn with_job(
-    tree: &Tree,
-    witness_is_exit: bool,
-    limit: Duration,
-    start: impl Fn(&Job) -> Vec<Row>,
-) -> BTreeMap<String, Row> {
+fn run(tree: &Tree, witness: Witness, limit: Duration) -> BTreeMap<String, Row> {
     tree.write("fake.sh", FAKE);
     let backend = Backend {
         compile: "{compiler} check {src}".into(),
         run: "{compiler} run {src}".into(),
-        witness_is_exit,
+        witness,
     };
     let compiler = [
         "sh".to_string(),
@@ -90,8 +74,8 @@ fn with_job(
         work: &work,
         library: Library::Staged,
     };
-    start(&job)
-        .into_iter()
+    let rows = job.run_all(&runnable(&tree.0).unwrap(), 3).unwrap();
+    rows.into_iter()
         .map(|row| (row.unit.clone(), row))
         .collect()
 }
@@ -116,7 +100,7 @@ fn every_outcome_is_told_apart() {
         files.push((unit.as_str(), "unit\n"));
         files.push((guest.as_str(), *text));
     }
-    let rows = run(&Tree::new(&files), true, LONG);
+    let rows = run(&Tree::new(&files), Witness::Exit, LONG);
     let got = |name: &str| {
         let row = &rows[&format!("core/{name}")];
         (row.status, row.detail.as_str())
@@ -142,7 +126,7 @@ fn a_printed_witness_needs_a_clean_exit() {
         (&guest("b"), "PRINT 42\nEXIT 3"),
         (&guest("c"), "PRINT 1007\nEXIT 0"),
     ];
-    let rows = run(&Tree::new(&files), false, LONG);
+    let rows = run(&Tree::new(&files), Witness::Stdout, LONG);
     assert_eq!(rows["core/a"].status, Status::Pass);
     assert_eq!(rows["core/b"].status, Status::Fail);
     assert_eq!(
@@ -152,11 +136,30 @@ fn a_printed_witness_needs_a_clean_exit() {
 }
 
 #[test]
+fn a_program_may_print_the_witness_or_exit_with_it() {
+    let files = [
+        ("stdlib/core/a.atto", ""),
+        ("stdlib/core/b.atto", ""),
+        ("stdlib/core/c.atto", ""),
+        ("stdlib/core/d.atto", ""),
+        (&guest("a"), "PRINT noise\nPRINT 42\nEXIT 0"),
+        (&guest("b"), "PRINT noise\nEXIT 42"),
+        (&guest("c"), "PRINT 42\nEXIT 3"),
+        (&guest("d"), "PRINT 42\nEXIT 1"),
+    ];
+    let rows = run(&Tree::new(&files), Witness::Either, LONG);
+    assert_eq!(rows["core/a"].status, Status::Pass);
+    assert_eq!(rows["core/b"].status, Status::Pass);
+    assert_eq!(rows["core/c"].detail, "returned 3");
+    assert_eq!(rows["core/d"].status, Status::Fail);
+}
+
+#[test]
 fn a_guest_that_hangs_is_stopped() {
     let tree = Tree::new(&[("stdlib/core/a.atto", ""), (&guest("a"), "HANG")]);
     let started = std::time::Instant::now();
     // The limit also covers the compile step, which is slow to start on a busy machine.
-    let rows = run(&tree, true, Duration::from_secs(3));
+    let rows = run(&tree, Witness::Exit, Duration::from_secs(3));
     assert_eq!(
         (rows["core/a"].status, rows["core/a"].detail.as_str()),
         (Status::Timeout, "run")
@@ -193,11 +196,11 @@ fn imports_are_staged_and_counted_in_the_digest() {
     let tree = Tree::new(&[
         (
             "stdlib/std/top.atto",
-            "import module mid from \"atto.alloc/mid\";\nimport module shown from \"atto.core/shown\";\nbody\n",
+            "import module mid from alloc.mid;\nimport module shown from \"atto.core/shown\";\nbody\n",
         ),
         (
             "stdlib/alloc/mid.atto",
-            "import module low from \"atto.core/a/low\";\ndefine module mid as\nend\n",
+            "import module low from \"core.a.low\";\ndefine module mid as\nend\n",
         ),
         ("stdlib/core/shown.atto", "define pub module shown as\nend\n"),
         // No declared module, so this one can only be imported as a namespace.
@@ -294,9 +297,9 @@ fn repository() -> PathBuf {
 fn committed_guests_and_results_match_this_repository() {
     let root = repository();
     let known = backends(&fs::read_to_string(root.join(BACKENDS)).unwrap()).unwrap();
-    let guests = guests(&root).unwrap();
+    let guests = runnable(&root).unwrap();
     assert!(!guests.is_empty());
-    for entry in fs::read_dir(root.join(RESULTS)).unwrap() {
+    for entry in fs::read_dir(root.join("contracts/stdlib-guests-v1/results")).unwrap() {
         let path = entry.unwrap().path();
         assert_eq!(path.extension().unwrap(), "tsv", "{}", path.display());
         let name = path.file_stem().unwrap().to_str().unwrap().to_string();
@@ -317,7 +320,7 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
         ("stdlib/core/low.atto", "define module low as\nend\n"),
         (
             "stdlib/alloc/top.atto",
-            "import module low from \"atto.core/low\";\ndefine pub module top as\n  pub fnc inner(): int { return 1; }\nend\n",
+            "import module low from core.low;\ndefine pub module top as\n  pub fnc inner(): int { return 1; }\nend\n",
         ),
         (
             "stdlib/std/plain.atto",
@@ -339,16 +342,110 @@ fn a_built_in_unit_is_imported_by_the_names_the_guest_uses() {
     };
     assert_eq!(
         main("alloc/top", "top"),
-        "import module low from \"atto.core/low\";\nimport module top from \"atto.alloc/top\";\n\ntop.inner low.x\n"
+        "import module low from core.low;\nimport module top from alloc.top;\n\ntop.inner low.x\n"
     );
     assert_eq!(
         main("core/members", "members"),
-        "import extension is_even from \"atto.core/members\";\n\n4.is_even()\n"
+        "import extension is_even from core.members;\n\n4.is_even()\n"
     );
     assert_eq!(
         main("std/plain", "plain"),
-        "import fnc used from \"atto.std/plain\";\nimport class Box from \"atto.std/plain\";\n\nused(1) hidden() Box\n"
+        "import fnc used from std.plain;\nimport class Box from std.plain;\n\nused(1) hidden() Box\n"
     );
+}
+
+#[test]
+fn a_unit_that_calls_the_host_always_comes_from_the_compiler() {
+    let unit = "define pub module std_env as\n  pub fnc has(String name): bool { return env.has(name); }\nend\n";
+    let tree = Tree::new(&[
+        ("stdlib/std/env.atto", unit),
+        ("stdlib/std/other.atto", unit),
+        (&guest("env"), "std_env.has(name)\n"),
+    ]);
+    let path = tree.0.join(guest("env"));
+    let main = |unit: &str, library| compose(&tree.0, unit, &path, library).unwrap().main;
+    let imported = "import module std_env from std.env;\n\nstd_env.has(name)\n";
+    assert_eq!(main("std/env", Library::Staged), imported);
+    assert_eq!(main("std/env", Library::BuiltIn), imported);
+    assert!(main("std/other", Library::Staged).starts_with("define pub module std_env as\n"));
+}
+
+#[test]
+fn a_refused_program_passes_only_for_the_named_reason() {
+    let file = |name: &str| format!("{MEMBERS}/refused/{name}.atto");
+    let tree = Tree::new(&[
+        (&format!("{MEMBERS}/works.atto"), "EXIT 42\n"),
+        (&file("right"), "// refused: E_NOPE\nREJECT\n"),
+        (&file("other"), "// refused: E_MOVED\nREJECT\n"),
+        (&file("renamed"), "// refused: E_MOVED\nREJECT NET_MOVED\n"),
+        (&file("accepted"), "// refused: E_MOVED\nEXIT 42\n"),
+    ]);
+    let rows = run(&tree, Witness::Exit, Duration::from_secs(20));
+    let found: Vec<_> = rows
+        .values()
+        .map(|row| (row.unit.as_str(), row.status, row.detail.as_str()))
+        .collect();
+    let why = "main.atto:3:1: E_NOPE: not supported";
+    assert_eq!(
+        found,
+        [
+            (
+                "members/refused/accepted",
+                Status::Fail,
+                "accepted, but E_MOVED was expected"
+            ),
+            ("members/refused/other", Status::Rejected, why),
+            ("members/refused/renamed", Status::Pass, ""),
+            ("members/refused/right", Status::Pass, ""),
+            ("members/works", Status::Pass, ""),
+        ]
+    );
+}
+
+#[test]
+fn a_refused_program_has_to_say_why() {
+    let name = format!("{MEMBERS}/refused/silent.atto");
+    let tree = Tree::new(&[(&name, "REJECT\n")]);
+    let result = std::panic::catch_unwind(|| run(&tree, Witness::Exit, Duration::from_secs(20)));
+    assert!(result.is_err(), "a program without a reason is a mistake");
+}
+
+#[test]
+fn a_whole_program_runs_with_its_own_imports() {
+    let program = "import module a from core.a;\npub fnc main(): int { return a.one(); }\n";
+    let tree = Tree::new(&[
+        (
+            "stdlib/core/a.atto",
+            "define module a as\n  pub fnc one(): int { return 1; }\nend\n",
+        ),
+        (&format!("{PROGRAMS}/laws.atto"), program),
+    ]);
+    assert!(
+        guests(&tree.0).unwrap().is_empty(),
+        "a program is no guest of a unit"
+    );
+    let all = runnable(&tree.0).unwrap();
+    assert_eq!(all.keys().collect::<Vec<_>>(), ["programs/laws"]);
+
+    let path = &all["programs/laws"];
+    let staged = compose(&tree.0, "programs/laws", path, Library::Staged).unwrap();
+    assert!(staged.main.contains("from \"./units/core__a.atto\""));
+    assert!(staged.imports.contains_key("core__a.atto"));
+    let built_in = compose(&tree.0, "programs/laws", path, Library::BuiltIn).unwrap();
+    assert_eq!(built_in.main, program);
+
+    // A change in an imported unit makes a recorded row out of date.
+    let row = Row {
+        unit: "programs/laws".into(),
+        status: Status::Pass,
+        detail: String::new(),
+        source: staged.source,
+        guest: staged.guest,
+    };
+    let rows = BTreeMap::from([(row.unit.clone(), row)]);
+    assert!(stale(&tree.0, &rows).unwrap().is_empty());
+    tree.write("stdlib/core/a.atto", "define module a as\nend\n");
+    assert_eq!(stale(&tree.0, &rows).unwrap().len(), 1);
 }
 
 /// A receipt with the given cases and a summary that agrees with them.
@@ -409,121 +506,99 @@ const FAILS: &str = "PRINT ORES_TEST|FAIL|s/a|no\n\
     PRINT ORES_TEST|SUMMARY|total=1|passed=0|failed=1|skipped=0|filtered=0\n";
 
 #[test]
-fn programs_pass_by_their_receipt_and_failing_ones_by_their_reason() {
-    let file = |text: &str, rest: &str| format!("{text}{rest}");
+fn suites_pass_by_their_receipt_and_failing_ones_by_their_reason() {
+    let good = |name: &str| format!("{SUITES}/{name}.atto");
+    let bad = |name: &str| format!("{SUITES}/failing/{name}.atto");
     let tree = Tree::new(&[
-        ("tests/programs/good_test.atto", &file(HOLDS, "EXIT 0\n")),
-        ("tests/programs/bad_test.atto", &file(FAILS, "EXIT 1\n")),
-        ("tests/programs/silent_test.atto", "EXIT 0\n"),
-        ("tests/programs/refused_test.atto", "REJECT\n"),
+        (&good("good"), &format!("{HOLDS}EXIT 0\n")),
+        (&good("bad"), &format!("{FAILS}EXIT 1\n")),
+        // 42 means nothing here.
+        (&good("silent"), "EXIT 42\n"),
+        (&good("refused"), "REJECT\n"),
         (
-            "tests/programs/failing/right.atto",
-            &file(
-                "// must fail: 1 of 1 cases failed; s/a: no\n",
-                &file(FAILS, "EXIT 1\n"),
-            ),
+            &bad("right"),
+            &format!("// must fail: 1 of 1 cases failed; s/a: no\n{FAILS}EXIT 1\n"),
         ),
         (
-            "tests/programs/failing/other_reason.atto",
-            &file("// must fail: no case ran\n", &file(FAILS, "EXIT 1\n")),
+            &bad("other_reason"),
+            &format!("// must fail: no case ran\n{FAILS}EXIT 1\n"),
         ),
         (
-            "tests/programs/failing/passes.atto",
-            &file("// must fail: no case ran\n", &file(HOLDS, "EXIT 0\n")),
+            &bad("passes"),
+            &format!("// must fail: no case ran\n{HOLDS}EXIT 0\n"),
         ),
         // Not compiling is not the failure that was asked for.
-        (
-            "tests/programs/failing/refused.atto",
-            "// must fail: no case ran\nREJECT\n",
-        ),
+        (&bad("refused"), "// must fail: no case ran\nREJECT\n"),
     ]);
-    let rows = run_programs(&tree, true);
-    let got = |name: &str| (rows[name].status, rows[name].detail.as_str());
-    assert_eq!(got("good_test"), (Status::Pass, ""));
+    let rows = run(&tree, Witness::Exit, LONG);
+    let found: Vec<_> = rows
+        .values()
+        .map(|row| (row.unit.as_str(), row.status, row.detail.as_str()))
+        .collect();
+    let no = "1 of 1 cases failed; s/a: no";
+    let refused = "E_NOPE: not supported";
     assert_eq!(
-        got("bad_test"),
-        (Status::Fail, "1 of 1 cases failed; s/a: no")
+        found,
+        [
+            ("suites/bad", Status::Fail, no),
+            ("suites/failing/other_reason", Status::Fail, no),
+            (
+                "suites/failing/passes",
+                Status::Fail,
+                "it passed, but must fail"
+            ),
+            (
+                "suites/failing/refused",
+                Status::Rejected,
+                &format!("main.atto:3:1: {refused}")
+            ),
+            ("suites/failing/right", Status::Pass, ""),
+            ("suites/good", Status::Pass, ""),
+            (
+                "suites/refused",
+                Status::Rejected,
+                &format!("main.atto:3:1: {refused}")
+            ),
+            (
+                "suites/silent",
+                Status::Fail,
+                "no summary: the suite did not finish; no output"
+            ),
+        ]
     );
-    assert_eq!(got("silent_test").0, Status::Fail);
-    assert!(got("silent_test").1.starts_with("no summary"));
-    assert_eq!(got("refused_test").0, Status::Rejected);
-    assert_eq!(got("failing/right"), (Status::Pass, ""));
-    assert_eq!(
-        got("failing/other_reason"),
-        (Status::Fail, "1 of 1 cases failed; s/a: no")
-    );
-    assert_eq!(
-        got("failing/passes"),
-        (Status::Fail, "it passed, but must fail")
-    );
-    assert_eq!(got("failing/refused").0, Status::Rejected);
 }
 
 #[test]
-fn the_printed_value_of_main_is_read_after_the_receipt() {
+fn every_kind_of_witness_gives_the_value_that_a_suite_returned() {
+    let file = |name: &str| format!("{SUITES}/{name}.atto");
     let tree = Tree::new(&[
-        (
-            "tests/programs/good_test.atto",
-            &format!("{HOLDS}PRINT 0\nEXIT 0\n"),
-        ),
-        (
-            "tests/programs/crash_test.atto",
-            &format!("{HOLDS}EXIT 1\n"),
-        ),
+        (&file("printed"), &format!("{HOLDS}PRINT 0\nEXIT 0\n")),
+        (&file("printed_one"), &format!("{HOLDS}PRINT 1\nEXIT 0\n")),
+        (&file("not_printed"), &format!("{HOLDS}EXIT 0\n")),
+        (&file("ended_badly"), &format!("{HOLDS}EXIT 1\n")),
     ]);
-    let rows = run_programs(&tree, false);
-    assert_eq!(rows["good_test"].status, Status::Pass);
-    assert_eq!(
-        rows["crash_test"].detail,
-        "every case passed, but the program crashed"
-    );
-}
-
-#[test]
-fn a_misnamed_or_unmarked_program_is_an_error() {
-    let misnamed = Tree::new(&[("tests/programs/bank.atto", "EXIT 0\n")]);
-    let why = programs(&misnamed.0).unwrap_err();
-    assert!(why.ends_with("name it bank_test.atto"), "{why}");
-    for (path, text) in [
-        ("tests/programs/failing/unmarked.atto", HOLDS),
-        ("tests/programs/marked_test.atto", "// must fail: x\n"),
+    let crashed = "every case passed, but the program crashed";
+    let one = "every case passed, but main returned 1";
+    // In the order of the names: ended_badly, not_printed, printed, printed_one.
+    for (witness, expected) in [
+        (Witness::Stdout, [crashed, crashed, "", one]),
+        (Witness::Either, [one, "", "", one]),
+        (Witness::Exit, [one, "", "", ""]),
     ] {
-        let tree = Tree::new(&[(path, text)]);
-        let why = with_error(&tree);
-        assert!(why.contains("need a"), "{why}");
+        let rows = run(&tree, witness, LONG);
+        let found: Vec<_> = rows.values().map(|row| row.detail.as_str()).collect();
+        assert_eq!(found, expected, "{witness:?}");
     }
-}
-
-fn with_error(tree: &Tree) -> String {
-    let failed = std::cell::RefCell::new(String::new());
-    with_job(tree, true, LONG, |job| {
-        let result = job.run_programs(&programs(&tree.0).unwrap(), 1);
-        failed.replace(result.unwrap_err());
-        Vec::new()
-    });
-    failed.into_inner()
 }
 
 #[test]
-fn committed_programs_and_results_match_this_repository() {
-    let root = repository();
-    let known = backends(&fs::read_to_string(root.join(BACKENDS)).unwrap()).unwrap();
-    let programs = programs(&root).unwrap();
-    for name in ["harness_test", "failing/stops_early"] {
-        assert!(programs.contains_key(name), "{name} is missing");
-    }
-    for (name, path) in &programs {
-        compose_program(&root, path, Library::Staged).unwrap_or_else(|e| panic!("{name}: {e}"));
-    }
-    for entry in fs::read_dir(root.join(PROGRAM_RESULTS)).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path.file_stem().unwrap().to_str().unwrap().to_string();
-        assert!(known.contains_key(&name), "{name}: no such backend");
-        for program in parse_results(&fs::read_to_string(&path).unwrap())
-            .unwrap()
-            .keys()
-        {
-            assert!(programs.contains_key(program), "{name}: no {program}");
-        }
+fn only_suites_that_must_fail_say_so() {
+    for (path, text) in [
+        ("failing/unmarked", HOLDS),
+        ("marked", "// must fail: x\nEXIT 0\n"),
+    ] {
+        let tree = Tree::new(&[(&format!("{SUITES}/{path}.atto"), text)]);
+        let result = std::panic::catch_unwind(|| run(&tree, Witness::Exit, LONG));
+        assert!(result.is_err(), "{path} is a mistake");
     }
 }

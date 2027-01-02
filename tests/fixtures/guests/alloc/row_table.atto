@@ -1,0 +1,86 @@
+// Guest for stdlib/alloc/row_table.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+define pub inverted class Particle as
+  pub let int x;
+  pub let String name;
+  pub constructor(int x, String name) { self.x = x; self.name = name; }
+  pub push_by(mut self)(int dx): void { self.x = self.x + dx; return; }
+end
+
+define inverted struct Link as
+  pub let int slot;
+  pub let int generation;
+end
+
+pub fnc main(): int {
+  const mut ps = new row_table.RowTable<Particle>(1);
+  if !ps.is_empty() || ps.size() != 0 do return 20; fi
+  const a = ps.add(new Particle(1, "a"));
+  const b = ps.add(new Particle(2, "b"));
+  const c = ps.add(new Particle(3, "c"));
+  if ps.size() != 3 || a.slot != 0 || a.generation != 1 || c.slot != 2 do return 2; fi
+  if ps.index_of(a) != 0 || ps.index_of(b) != 1 || ps.index_of(c) != 2 do return 3; fi
+  for (borrow! mut p of ps.rows) { p.push_by(10); }
+  // `c` moves into the place of `a`, and its handle follows it.
+  if !ps.remove(a) || ps.contains(a) || ps.remove(a) do return 4; fi
+  if ps.index_of(c) != 0 || ps.index_of(b) != 1 || ps.size() != 2 do return 5; fi
+  const int c_at = ps.index_of(c);
+  if ps.rows[c_at].name != "c" || ps.rows[c_at].x != 13 do return 6; fi
+  // A new row uses the slot again, and the old handle stays invalid.
+  const d = ps.add(new Particle(4, "d"));
+  if d.slot != a.slot || d.generation != 2 || ps.contains(a) || ps.index_of(d) != 2 do return 7; fi
+  // The same numbers from another table name nothing here.
+  const mut other = new row_table.RowTable<Particle>(2);
+  const o = other.add(new Particle(9, "o"));
+  if ps.contains(o) || other.contains(a) || other.contains(b) || !other.contains(o) do return 8; fi
+  // A row of another class keeps the handle in plain fields.
+  const mut links = new row_table.RowTable<Link>(1);
+  const l = links.add(Link { slot: b.slot, generation: b.generation });
+  const int l_at = links.index_of(l);
+  const int slot = links.rows[l_at].slot;
+  const int generation = links.rows[l_at].generation;
+  const again = row_table.RowHandle<Particle> { table: 1, slot: slot, generation: generation };
+  const int again_at = ps.index_of(again);
+  if again_at != 1 || ps.rows[again_at].name != "b" do return 9; fi
+  const forged = row_table.RowHandle<Particle> { table: 1, slot: 77, generation: 1 };
+  const below = row_table.RowHandle<Particle> { table: 1, slot: -1, generation: 1 };
+  if ps.contains(forged) || ps.contains(below) do return 10; fi
+  for (let int i = 0; i < ps.size(); i++) {
+    const h = ps.handle_of(i);
+    if ps.index_of(h) != i do return 11; fi
+  }
+  // The last row has nobody to move.
+  if !ps.remove(d) || ps.size() != 2 || ps.index_of(b) != 1 || ps.index_of(c) != 0 do return 12; fi
+  ps.clear();
+  if ps.size() != 0 || ps.rows.size != 0 || ps.contains(b) || ps.contains(c) do return 13; fi
+  // Many rows come and go. Every handle that is left still names its own row.
+  const mut live = new row_table.RowTable<Link>(1);
+  const mut xs = new row_table.RowTable<Particle>(3);
+  let int seed = 7;
+  for (let int i = 0; i < 400; i++) {
+    set seed <- Integer.rem(seed * 1103515245 + 12345, 2147483648);
+    if Integer.rem(seed, 3) != 0 || xs.size() == 0 do
+      const h = xs.add(new Particle(0, "x"));
+      const int at = xs.index_of(h);
+      xs.rows[at].x = h.slot * 1000000 + h.generation;
+      live.add(Link { slot: h.slot, generation: h.generation });
+    else
+      const int pick = Integer.rem(seed, live.size());
+      const int pick_slot = live.rows[pick].slot;
+      const int pick_generation = live.rows[pick].generation;
+      const gone = row_table.RowHandle<Particle> { table: 3, slot: pick_slot, generation: pick_generation };
+      const link = live.handle_of(pick);
+      if !xs.remove(gone) || !live.remove(link) || xs.contains(gone) do return 14; fi
+    fi
+  }
+  if live.size() != xs.size() do return 15; fi
+  for (let int i = 0; i < live.size(); i++) {
+    const int live_slot = live.rows[i].slot;
+    const int live_generation = live.rows[i].generation;
+    const h = row_table.RowHandle<Particle> { table: 3, slot: live_slot, generation: live_generation };
+    const int at = xs.index_of(h);
+    if at < 0 do return 16; fi
+    if xs.rows[at].x != live_slot * 1000000 + live_generation do return 17; fi
+  }
+  return 42;
+}

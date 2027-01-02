@@ -1,0 +1,27 @@
+fnc light_enough(int grams): Result<int, string> {
+  if grams > 2000 do return Err("too heavy"); fi
+  return Ok(grams);
+}
+
+// What a parcel costs to send, or why it cannot be sent.
+fnc postage(Option<int> grams): Result<int, string> {
+  return grams
+    .ok_or("no weight")
+    .and_then(light_enough)
+    .map(|int g| -> g <= 500 ? 3 : 7);
+}
+
+fnc reason(Result<int, string> outcome): string {
+  match outcome over
+    on Ok(_) -> { return ""; }
+    on Err(text) -> { return text; }
+  end
+}
+
+pub fnc main(): int {
+  if postage(Some(200)).unwrap_or(0) != 3 do return 10; fi
+  if postage(Some(1500)).unwrap_or(0) != 7 do return 11; fi
+  if reason(postage(Some(9000))) != "too heavy" do return 12; fi
+  if reason(postage(None)) != "no weight" do return 13; fi
+  return 42;
+}

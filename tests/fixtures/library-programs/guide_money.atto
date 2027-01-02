@@ -1,0 +1,18 @@
+import module decimal from alloc.decimal;
+
+// A price with tax, rounded to cents. None when one of the texts is not a number.
+fnc with_tax(String price, String rate): Option<String> {
+  val Result<decimal.Decimal, String> net = decimal.parse(price);
+  val Result<decimal.Decimal, String> part = decimal.parse(rate);
+  if net.is_err() || part.is_err() do return None; fi
+  val decimal.Decimal amount = net.unwrap();
+  val decimal.Decimal total = amount.add(amount.mul(part.unwrap()).unwrap()).unwrap();
+  return Some(total.with_scale(2, decimal.Rounding.HalfUp).unwrap().to_text());
+}
+
+pub fnc main(): int {
+  if with_tax("19.99", "0.19").unwrap() != "23.79" do return 10; fi
+  if with_tax("0.10", "0.20").unwrap() != "0.12" do return 11; fi
+  if with_tax("ten", "0.19").is_some() do return 12; fi
+  return 42;
+}

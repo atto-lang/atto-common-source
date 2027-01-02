@@ -5,8 +5,8 @@
   "sources": [
     {
       "path": "stdlib/alloc/byte_region.atto",
-      "sha256": "063a373f2d1a46c43b211ffc07173d50a07f2c8004226b759329d0eb8319654e",
-      "bytes": 3207
+      "sha256": "d24ad4e1ac102194962d9410100be4074c87bd3de07d57703ef7d1afe7c2d0b3",
+      "bytes": 3243
     },
     {
       "path": "stdlib/core/borrow_ranges.atto",
@@ -20,8 +20,8 @@
     },
     {
       "path": "stdlib/core/byte_ops.atto",
-      "sha256": "d193b5f242b9dd6240be2d656a20f41e30b42bfab30f6bfaba9e4c8610a0cb67",
-      "bytes": 511
+      "sha256": "0f5c2d1c61b8f5c4b85eb0379f7132439e7d37b3eff6f98f660e9b3963d0499e",
+      "bytes": 504
     },
     {
       "path": "stdlib/core/identity.atto",
@@ -50,8 +50,8 @@
     },
     {
       "path": "stdlib/std/buffer.atto",
-      "sha256": "d4e838b66f497989b50ebee6f4e79d147d50bf6aaa4a7fbc0dc36698d425c772",
-      "bytes": 4410
+      "sha256": "59778cc7095a270167e84938668e304b9e4fb98ae8ea82622a7103e1ff0c38e8",
+      "bytes": 4388
     }
   ],
   "targets": [
@@ -65,6 +65,10 @@
     },
     {
       "backend": "forge",
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "backend": "graal",
       "execution": "NOT_EXECUTED"
     },
     {

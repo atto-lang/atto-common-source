@@ -1,0 +1,63 @@
+// Guest for stdlib/std/stream_io.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc numbers(int count): Channel<int> {
+  val Channel<int> ch = Channel.new<int>(8);
+  for (let int i = 1; i <= count; set i <- i + 1) do
+    val written = try writech ch, i;
+  done
+  ch.close();
+  return ch;
+}
+
+// Gives two items and then fails for good.
+define class Broken implements async_io.Readable<int> as
+  val Channel<int> left;
+  constructor() { self.left = numbers(2); }
+  pub susp fnc read(): Result<Option<int>, int> {
+    try { return Ok(Some(readch self.left)); } catch (closed) { return Err(3000); }
+  }
+end
+
+fnc is_odd(int n): bool { return Integer.rem(n, 2) == 1; }
+fnc plus(int a, int b): int { return a + b; }
+
+fnc code_of(Result<Option<int>, int> outcome): int {
+  match outcome over
+    on Ok(item) -> { return item.unwrap_or(0); }
+    on Err(code) -> { return -code; }
+  end
+}
+
+pub susp fnc main(): int {
+  // A source with the operators of a stream.
+  val items = stream_io.from_readable<int>(new async_io.ChannelSource<int>(numbers(5)));
+  val odd = stream.filter<int>(take! items, is_odd);
+  if (await odd.fold<int>(0, plus)) != 9 do return 1; fi
+
+  // The end stays the end.
+  val none = stream_io.from_readable<int>(new async_io.ChannelSource<int>(numbers(0)));
+  val first = await none.next();
+  val second = await none.next();
+  if !first.ended || !second.ended do return 2; fi
+
+  // A failed read fails the stream, with the code in the message.
+  val broken = stream_io.from_readable<int>(new Broken());
+  let string reason = "";
+  try { val sum = await broken.fold<int>(0, plus); } catch (e) { set reason <- e.message; }
+  if reason != "E_READ: 3000" do return 3; fi
+
+  // A stream as a source, through the interface only.
+  val source = new stream_io.StreamSource<int>(stream.take<int>(stream.from_ch<int>(numbers(5)), 3));
+  val all = (await async_io.collect<int>(source, 10)).unwrap();
+  if all.size != 3 || all.get(0) != 1 || all.get(2) != 3 do return 4; fi
+  if code_of(await source.read()) != 0 do return 5; fi
+
+  // And back again: two items, then the failure on every read.
+  val again = new stream_io.StreamSource<int>(stream_io.from_readable<int>(new Broken()));
+  if code_of(await again.read()) != 1 do return 6; fi
+  if code_of(await again.read()) != 2 do return 7; fi
+  if code_of(await again.read()) != -3000 do return 8; fi
+  if code_of(await again.read()) != -3000 do return 9; fi
+  return 42;
+}

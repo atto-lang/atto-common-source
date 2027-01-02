@@ -2,7 +2,7 @@
 // Compilers pin and vendor it via vendor/atto-stdlib/lock.json; see docs/SHARED_STDLIB.md.
 // std/test: test suites for Atto programs, written in Atto. See docs/TESTING.md.
 //
-//   import module test from "atto.std/test";
+//   import module test from std.test;
 //
 //   fnc adds(): void {
 //     test.equal_int(4, 2 + 2);
@@ -17,7 +17,7 @@
 //
 // A failed check throws, which ends its case. The suite catches it, as it does
 // any other error of the program, and goes on with the next case.
-import module text_fmt from "atto.alloc/text_fmt";
+import module text_fmt from alloc.text_fmt;
 
 define module test as
   // ---- Checks. The expected value comes first. ----

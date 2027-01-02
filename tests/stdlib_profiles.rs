@@ -8,7 +8,7 @@
 //   * a module's layer disagrees with contracts/library-layers-v1.json;
 //   * a lexically detectable feature is used but not declared (or declared
 //     but not used), so the tags cannot silently drift from the sources;
-//   * a backend set differs from the 14 atto-source.* compilers;
+//   * a backend set differs from the 15 atto-source.* compilers;
 //   * an actor-free backend (mini) would ship an actor or hot-load module;
 //   * an actor-only feature is required outside the actor layer;
 //   * a shipped module imports a module the same backend does not ship;
@@ -20,8 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BACKENDS: [&str; 14] = [
-    "atto", "cranelift", "forge", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
+const BACKENDS: [&str; 15] = [
+    "atto", "cranelift", "forge", "graal", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
     "rust", "wasm", "wasmtime",
 ];
 const FEATURES: [&str; 12] = [
@@ -215,7 +215,7 @@ fn detected(src: &str) -> BTreeSet<&'static str> {
     }
     // A parameter that takes a function. It can be called, but a unit that only
     // does that keeps nothing, so `core` may have it.
-    if code.contains("(fnc(") || code.contains("Fnc<") {
+    if code.contains("(fnc(") || code.contains("<fnc(") || code.contains("Fnc<") {
         d.insert("function_values");
     }
     if code.contains("where self") {
@@ -538,6 +538,7 @@ fn mini_excludes_specialized_domains() {
     let missing: Vec<&String> = all.difference(&mini).collect();
     assert_eq!(missing, vec![
         "stdlib/actor/actor_heap.atto",
+        "stdlib/actor/actor_result_policy.atto",
         "stdlib/actor/code_lease.atto",
         "stdlib/actor/deployment.atto",
         "stdlib/actor/perf_ids.atto",
@@ -559,6 +560,7 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/measure.atto",
         "stdlib/core/shard_route.atto",
         "stdlib/core/strided_ranges.atto",
+        "stdlib/core/tensor.atto",
         "stdlib/core/time_index_aligned_layout.atto",
         "stdlib/core/time_index_fenwick_update.atto",
         "stdlib/core/time_index_partition.atto",
@@ -572,12 +574,24 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/timeseries_bounds.atto",
         "stdlib/core/zset_weights.atto",
         "stdlib/std/compute.atto",
+        "stdlib/std/distributed/transaction.atto",
     ]);
     for p in ["stdlib/core/num.atto", "stdlib/alloc/stats.atto", "stdlib/std/io.atto", "stdlib/core/net/udp.atto"] {
         assert!(mini.contains(p), "mini must retain general-purpose module {p}");
     }
     for p in missing {
         assert!(ship_set(&c, "llvm").contains(p), "full hosted profile lost {p}");
+    }
+}
+
+#[test]
+fn conditional_extension_imports_are_in_the_hosted_profile() {
+    let c = load();
+    for backend in ["net", "cranelift"] {
+        let selected = ship_set(&c, backend);
+        for path in ["stdlib/core/int_methods.atto", "stdlib/alloc/string_methods.atto"] {
+            assert!(selected.contains(path), "{backend} missing {path}");
+        }
     }
 }
 
@@ -677,7 +691,8 @@ fn scientific_strided_ranges_require_exact_integer_and_exclude_mini() {
 }
 
 // Shared sources import other shared units only as
-//   import module <unit> from "atto.<layer>/<unit>";
+//   import module <unit> from <layer>.<unit>;
+// or, when the unit declares no module, with `namespace` in place of `module`.
 // The rs, Java, LLVM and .NET registries all resolve atto.<layer>/<unit>
 // (atto-spec static-imports-v2 §1: a compatibility spelling of the dotted
 // canonical <layer>.<unit>, which Java/LLVM/.NET do not resolve yet). rs
@@ -689,28 +704,28 @@ fn import_clauses(src: &str) -> Vec<(String, String)> {
         .filter(|l| l.starts_with("import "))
         .map(|l| {
             let words: Vec<&str> = l.split_whitespace().collect();
-            let q = l.find('"').unwrap_or_else(|| panic!("import without a quoted selector: {l}"));
-            let rest = &l[q + 1..];
-            let end = rest.find('"').unwrap_or_else(|| panic!("unterminated selector: {l}"));
+            let last = words.last().copied().unwrap_or_default();
+            let selector = last.strip_suffix(';').unwrap_or_else(|| panic!("import without `;`: {l}"));
             // `module <unit> as <alias>` is only for a unit that declares a module
             // of the same name, such as std/policy/io importing core/io.
+            // A file without a module may have the name of the namespace that it imports,
+            // as alloc/reactive does.
             let renamed = words.len() == 7
                 && words[3] == "as"
                 && words[5] == "from"
-                && declared_module(src) == Some(words[2]);
+                && (words[1] == "namespace" || declared_module(src) == Some(words[2]));
             assert!(
-                words[1] == "module"
-                    && (words.len() == 5 && words[3] == "from" || renamed)
-                    && rest[end + 1..].trim() == ";",
-                "shared import must be `import module <unit> from \"atto.<layer>/<unit>\";`: {l}"
+                matches!(words[1], "module" | "namespace") && words.len() == 5 && words[3] == "from"
+                    || matches!(words[1], "module" | "namespace") && renamed,
+                "shared import must be `import module|namespace <unit> from <layer>.<unit>;`: {l}"
             );
-            (words[2].to_string(), rest[..end].to_string())
+            (words[2].to_string(), selector.to_string())
         })
         .collect()
 }
 
 fn selector_path(selector: &str) -> Option<(String, String)> {
-    let (layer, unit) = selector.strip_prefix("atto.")?.split_once('/')?;
+    let (layer, unit) = selector.split_once('.')?;
     let ok = LAYERS.contains(&layer)
         && !unit.is_empty()
         && unit.len() <= 64
@@ -726,7 +741,7 @@ fn shared_imports_use_unit_bound_compiler_selectors() {
         let mut resolved = Vec::new();
         for (binding, selector) in import_clauses(&read(&root().join(p))) {
             let (unit, path) = selector_path(&selector)
-                .unwrap_or_else(|| panic!("{p}: import {selector:?} is not atto.<layer>/<unit>"));
+                .unwrap_or_else(|| panic!("{p}: import {selector:?} is not <layer>.<unit>"));
             assert_eq!(binding, unit, "{p}: module binding must equal the unit name");
             assert!(c.modules.contains_key(&path), "{p}: imports {path}, not a shared stdlib unit");
             resolved.push(path);
@@ -739,22 +754,22 @@ fn shared_imports_use_unit_bound_compiler_selectors() {
 }
 
 #[test]
-fn selector_rule_rejects_paths_dotted_and_mismatched_forms() {
+fn selector_rule_wants_a_name_with_dots() {
     assert_eq!(
-        selector_path("atto.core/byte_bounds"),
+        selector_path("core.byte_bounds"),
         Some(("byte_bounds".into(), "stdlib/core/byte_bounds.atto".into()))
     );
     for bad in [
-        "stdlib/core/byte_bounds.atto", "./byte_bounds.atto", "core/byte_bounds", "core.byte_bounds",
-        "atto.kernel/x", "atto.core/", "atto.core/Byte", "atto.core/a/b", "atto.core/../x", "ores.core/x",
+        "stdlib/core/byte_bounds.atto", "./byte_bounds.atto", "core/byte_bounds", "atto.core/byte_bounds",
+        "\"core.byte_bounds\"", "kernel.x", "core.", "core.Byte", "core.a.b", "core..x", "ores.core.x",
     ] {
         assert_eq!(selector_path(bad), None, "accepted {bad}");
     }
     // A binding that differs from the unit is caught by the main test.
     for bad in [
-        "import module byte_bounds from \"atto.core/byte_bounds\"",
-        "import namespace byte_bounds from \"atto.core/byte_bounds\";",
-        "import module byte_bounds as b from \"atto.core/byte_bounds\";",
+        "import module byte_bounds from core.byte_bounds",
+        "import fnc byte_bounds from core.byte_bounds;",
+        "import module byte_bounds as b from core.byte_bounds;",
     ] {
         assert!(std::panic::catch_unwind(|| import_clauses(bad)).is_err(), "accepted {bad}");
     }
@@ -762,9 +777,9 @@ fn selector_rule_rejects_paths_dotted_and_mismatched_forms() {
 
 #[test]
 fn an_import_may_be_renamed_only_on_a_name_clash() {
-    let import = "import module io as core_io from \"atto.core/io\";\n";
+    let import = "import module io as core_io from core.io;\n";
     let clash = format!("{import}define module io as\nend\n");
-    assert_eq!(import_clauses(&clash), [("io".to_string(), "atto.core/io".to_string())]);
+    assert_eq!(import_clauses(&clash), [("io".to_string(), "core.io".to_string())]);
     let other = format!("{import}define module other as\nend\n");
     assert!(std::panic::catch_unwind(|| import_clauses(&other)).is_err());
 }

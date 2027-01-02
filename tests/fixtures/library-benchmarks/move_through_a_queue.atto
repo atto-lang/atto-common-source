@@ -1,0 +1,18 @@
+import module deque from alloc.deque;
+
+// 1,000 numbers go through a queue that holds 64.
+fnc work(int round): int {
+  let mut deque.Deque waiting = deque.new_deque(64);
+  let int sum = 0;
+  for (let int i = 0; i < 1000; set i <- i + 1) {
+    if waiting.is_full() do set sum <- sum + waiting.pop_front().unwrap_or(0); fi
+    waiting.push_back(i + round);
+  }
+  return sum;
+}
+
+pub fnc main(): int {
+  // The first 936 have left the queue.
+  if work(0) != 437580 || work(1) != 437580 + 936 do return 10; fi
+  return 42;
+}

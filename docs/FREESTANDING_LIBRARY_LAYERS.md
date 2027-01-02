@@ -13,10 +13,10 @@ Related normative specification: atto-lang/atto-spec PR #42. Integrated candidat
 | `alloc` | core, alloc, explicitly supplied allocator | std, OS, libc, host malloc |
 | `std` | core, alloc, hosted adapters | portability without per-target capability approval |
 
-All `stdlib/**/*.atto` files must have a manifest entry with the exact canonical path, layer, direct imports, capability requests and `NOT_EXECUTED` evidence state. A missing, duplicate or unclassified .atto source, undeclared import or upward dependency fails the structural gate. Import declarations are accepted only in the current conservative canonical forms `import module alias from "stdlib/layer/file.atto";` or `import "stdlib/layer/file.atto";`. Unknown forms are rejected pending an AST-aware resolver, not silently allowed.
+All `stdlib/**/*.atto` files must have a manifest entry with the exact canonical path, layer, direct imports, capability requests and `NOT_EXECUTED` evidence state. A missing, duplicate or unclassified .atto source, undeclared import or upward dependency fails the structural gate. Import declarations are accepted only in the current conservative canonical forms `import module name from layer.file;`, `import namespace file from layer.file;` for a file that declares no module, or `import "stdlib/layer/file.atto";`. Unknown forms are rejected pending an AST-aware resolver, not silently allowed.
 
 For shared production files, a quoted v1 built-in selector such as
-`import module mem from "atto.core/mem";` resolves to the same audited
+`import module mem from core.mem;` resolves to the same audited
 inventory path as `stdlib/core/mem.atto`. Hosted source using the `stdio`
 namespace declares `os.stdio`.
 

@@ -1,0 +1,109 @@
+// A small bank: objects that change, refused operations, and a sum that must never change.
+import module test from std.test;
+
+define pub class Account as
+  let String owner;
+  let mut int cents;
+
+  pub constructor(String owner, int cents) {
+    self.owner = owner;
+    self.cents = cents;
+  }
+  pub balance(): int { return self.cents; }
+
+  pub deposit(mut self)(int amount): void {
+    if amount <= 0; do throw! new Error("amount must be positive"); fi
+    self.cents = self.cents + amount;
+    return;
+  }
+
+  pub withdraw(mut self)(int amount): void {
+    if amount <= 0; do throw! new Error("amount must be positive"); fi
+    if amount > self.cents; do throw! new Error(self.owner + " has too little money"); fi
+    self.cents = self.cents - amount;
+    return;
+  }
+end
+
+define pub class Bank as
+  let mut Account left;
+  let mut Account right;
+
+  pub constructor() {
+    self.left = new Account("Ada", 1000);
+    self.right = new Account("Bo", 500);
+  }
+  pub total(): int { return self.left.balance() + self.right.balance(); }
+  pub ada(): int { return self.left.balance(); }
+
+  // Takes the money first, so a refused transfer changes nothing.
+  pub transfer(mut self)(bool to_right, int amount): void {
+    if to_right; do
+      self.left.withdraw(amount);
+      self.right.deposit(amount);
+    else
+      self.right.withdraw(amount);
+      self.left.deposit(amount);
+    fi
+    return;
+  }
+end
+
+fnc moves_money(): void {
+  let mut Bank bank = new Bank();
+  bank.transfer(true, 300);
+  test.equal_int(700, bank.ada());
+  bank.transfer(false, 800);
+  test.equal_int(1500, bank.ada());
+  test.equal_int(1500, bank.total());
+  return;
+}
+
+fnc refuses(): void {
+  test.throws("Ada has too little money", || -> {
+    let mut Bank bank = new Bank();
+    bank.transfer(true, 1001);
+    return;
+  });
+  test.throws("amount must be positive", || -> {
+    let mut Bank bank = new Bank();
+    bank.transfer(false, 0);
+    return;
+  });
+  return;
+}
+
+fnc refused_changes_nothing(): void {
+  let mut Bank bank = new Bank();
+  let bool refused = false;
+  try { bank.transfer(false, 501); } catch (e) { set refused <- true; }
+  test.is_true(refused, "a transfer of more than Bo has is refused");
+  test.equal_int(1000, bank.ada());
+  test.equal_int(1500, bank.total());
+  return;
+}
+
+// 500 transfers of changing sizes; some are refused. No money appears or is lost.
+fnc money_is_kept(): void {
+  let mut Bank bank = new Bank();
+  let int seed = 11;
+  let int refused = 0;
+  for (let int i = 0; i < 500; set i <- i + 1) do
+    set seed <- Integer.rem(seed * 1103 + 12345, 65536);
+    val int amount = 1 + Integer.rem(seed, 900);
+    try { bank.transfer(Integer.rem(i, 2) == 0, amount); } catch (e) { set refused <- refused + 1; }
+    test.equal_int(1500, bank.total());
+    test.is_true(bank.ada() >= 0 && bank.ada() <= 1500, "no balance below zero");
+  done
+  test.is_true(refused > 0 && refused < 500, "some transfers are refused, not all");
+  return;
+}
+
+pub fnc main(): int {
+  let mut test.Suite suite = test.suite("bank");
+  suite.run("transfers move money", moves_money);
+  suite.run("bad transfers are refused", refuses);
+  suite.run("a refused transfer changes nothing", refused_changes_nothing);
+  suite.run("500 transfers keep the total", money_is_kept);
+  return suite.finish();
+}

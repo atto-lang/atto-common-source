@@ -14,7 +14,7 @@
     {
       "id": "write_then_read",
       "source": "contracts/v1/actor-critical-modes/fixtures/write_then_read.ores",
-      "git_blob_sha": "4561ebec214f2e8f2ceb2c515348eb8ac2ff3650",
+      "git_blob_sha": "e442eebfd44fc9ca800339ca5a25597dc38cbbdb",
       "expected": "run_stdout",
       "stdout": "critical-modes-ok"
     },

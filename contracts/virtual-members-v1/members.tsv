@@ -1,9 +1,9 @@
 owner	member	signature	kind	body	note
 Array<T>	add	(T) => void	compiler	-	grows the storage
-Array<T>	filter	((fnc(T) => bool)) => Array<T>	atto	library/ores.core/collections.atto#filter_array	copyable elements only
+Array<T>	filter	((fnc(T) => bool)) => Array<T>	atto	stdlib/alloc/array_with.atto#filter	copyable elements only
 Array<T>	get	(int) => T	compiler	-	reads the storage
-Array<T>	map	((fnc(T) => U)) => Array<U>	atto	library/ores.core/collections.atto#map_array	copyable elements only
-Array<T>	reduce	(A, (fnc(A, T) => A)) => A	atto	library/ores.core/collections.atto#reduce_array	copyable elements only
+Array<T>	map	((fnc(T) => U)) => Array<U>	atto	stdlib/alloc/array_with.atto#map	-
+Array<T>	reduce	(A, (fnc(A, T) => A)) => A	atto	stdlib/alloc/array_with.atto#reduce	copyable total only
 Array<T>	set	(int, T) => void	compiler	-	writes the storage
 Array<T>	size	int	compiler	-	reads the storage
 Array<T>	sort	() => void	compiler	-	natural order depends on the element type
@@ -22,6 +22,10 @@ Function	do	(...) => R	syntax	-	the same as a direct call
 Function	partial	(slots) => Function	syntax	-	open slots are written $ or ::
 Function	ref	Function	syntax	-	selects without calling
 Function	signature	() => string	syntax	-	known at compile time
+Future	all	(Array<Future<T>>) => Future<Array<T>>	atto	stdlib/std/future_with.atto#all	List on a compiler that keeps List and Array apart
+Future	settle	(Future<T>) => Future<Result<T, Error>>	atto	stdlib/std/future_with.atto#settle	-
+Future<T>	flat_map	((fnc(T) => Future<U>)) => Future<U>	atto	stdlib/std/future_with.atto#flat_map	the callback is Sendable
+Future<T>	map	((fnc(T) => U)) => Future<U>	atto	stdlib/std/future_with.atto#map	the callback is Sendable
 Option<T>	and_then	((fnc(T) => Option<U>)) => Option<U>	atto	stdlib/alloc/option_with.atto#and_then	-
 Option<T>	expect	(string) => T	compiler	-	stops the program on None
 Option<T>	filter	((fnc(T) => bool)) => Option<T>	compiler	-	the callback must borrow a value that is kept

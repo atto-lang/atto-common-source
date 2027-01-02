@@ -14,9 +14,11 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
+pub mod api;
 pub mod audit;
 pub mod profile;
 
@@ -217,6 +219,98 @@ fn is_git_hash(s: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+/// Reads many blobs with one `git cat-file --batch`, in the order asked for.
+/// Starting one process per file made a sync of some 190 units take minutes
+/// on a busy machine.
+fn git_blobs(repository: &Path, oids: &[&str]) -> Result<Vec<Vec<u8>>> {
+    if oids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut child = Command::new("git")
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .arg("-C")
+        .arg(repository)
+        .args(["cat-file", "--batch"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| Error(format!("git: {e}")))?;
+    let mut stdin = child.stdin.take().expect("piped stdin");
+    let mut request = oids.join("\n");
+    request.push('\n');
+    // Git answers while it reads, so the request needs its own thread: with
+    // both pipes full, writing everything first would wait forever.
+    let writer = std::thread::spawn(move || stdin.write_all(request.as_bytes()));
+    let output = child
+        .wait_with_output()
+        .map_err(|e| Error(format!("git: {e}")))?;
+    let written = writer.join().expect("git request writer");
+    if !output.status.success() {
+        return fail(format!(
+            "git cat-file --batch failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    written.map_err(|e| Error(format!("git cat-file --batch: {e}")))?;
+    let mut rest = output.stdout.as_slice();
+    let mut blobs = Vec::with_capacity(oids.len());
+    for oid in oids {
+        let (blob, tail) = batch_blob(rest, oid)
+            .ok_or_else(|| Error(format!("git cat-file --batch: cannot read blob {oid}")))?;
+        blobs.push(blob.to_vec());
+        rest = tail;
+    }
+    if !rest.is_empty() {
+        return fail("git cat-file --batch: unexpected output");
+    }
+    Ok(blobs)
+}
+
+/// Splits `<oid> blob <size>\n<contents>\n` from the front of a batch answer.
+fn batch_blob<'a>(answer: &'a [u8], oid: &str) -> Option<(&'a [u8], &'a [u8])> {
+    let line = answer.iter().position(|b| *b == b'\n')?;
+    let header = std::str::from_utf8(&answer[..line]).ok()?;
+    let size: usize = header
+        .strip_prefix(oid)?
+        .strip_prefix(" blob ")?
+        .parse()
+        .ok()?;
+    let body = &answer[line + 1..];
+    (body.get(size) == Some(&b'\n')).then(|| (&body[..size], &body[size + 1..]))
+}
+
+/// The selected sources at the pinned commit. Only regular, non-executable
+/// blobs count; the working copy of the upstream checkout is never consulted.
+fn read_upstream_sources(
+    upstream: &Path,
+    commit: &str,
+    selected: &BTreeSet<&str>,
+) -> Result<BTreeMap<String, Vec<u8>>> {
+    let tree = git(upstream, &["ls-tree", "-r", "-z", commit, "--", "stdlib"])?;
+    let mut paths = Vec::new();
+    let mut oids = Vec::new();
+    for entry in tree.split(|b| *b == 0) {
+        let Ok(entry) = std::str::from_utf8(entry) else {
+            continue;
+        };
+        let Some((meta, path)) = entry.split_once('\t') else {
+            continue;
+        };
+        if let (Some(oid), true) = (meta.strip_prefix("100644 blob "), selected.contains(path)) {
+            paths.push(path.to_string());
+            oids.push(oid);
+        }
+    }
+    Ok(paths.into_iter().zip(git_blobs(upstream, &oids)?).collect())
+}
+
+fn not_a_source<T>(source: &str) -> Result<T> {
+    fail(format!(
+        "upstream library source must be a regular non-executable Git blob: {source}"
+    ))
+}
+
 /// Reads a regular, non-executable blob from the pinned commit; the working
 /// copy of the upstream checkout is never consulted.
 fn read_upstream_source(upstream: &Path, commit: &str, source: &str) -> Result<Vec<u8>> {
@@ -233,9 +327,7 @@ fn read_upstream_source(upstream: &Path, commit: &str, source: &str) -> Result<V
     });
     match ok {
         Some(blob) => git(upstream, &["cat-file", "blob", &blob]),
-        None => fail(format!(
-            "upstream library source must be a regular non-executable Git blob: {source}"
-        )),
+        None => not_a_source(source),
     }
 }
 
@@ -527,6 +619,14 @@ fn prepare(
         Mode::Check => None,
     };
     let pin = upstream_pin(lock, upstream, revision)?;
+    let upstream_sources = match upstream {
+        Some(up) => {
+            let units = lock["units"].as_array().unwrap();
+            let selected = units.iter().filter_map(|unit| unit["source"].as_str());
+            Some(read_upstream_sources(up, &pin.commit, &selected.collect())?)
+        }
+        None => None,
+    };
     let mut files = Vec::new();
     let mut units = Vec::new();
     let mut sources = BTreeSet::new();
@@ -556,8 +656,11 @@ fn prepare(
             ));
         }
         let copy_rel = format!("{UPSTREAM_COPIES}/{source}");
-        let original = match (upstream, mode) {
-            (Some(up), _) => read_upstream_source(up, &pin.commit, &source)?,
+        let original = match (&upstream_sources, mode) {
+            (Some(sources), _) => match sources.get(&source) {
+                Some(contents) => contents.clone(),
+                None => return not_a_source(&source),
+            },
             (None, Mode::Check) => read_input(&copy_rel)?,
             (None, Mode::Sync(_)) => unreachable!("sync requires upstream"),
         };
@@ -777,4 +880,23 @@ pub fn ratio(compiler: &Path) -> Result<Ratio> {
     r.local_files
         .sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     Ok(r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::batch_blob;
+
+    #[test]
+    fn batch_answers_are_split_by_size() {
+        // Contents may look like the next header, and may be empty.
+        let answer = b"aa blob 10\nbb blob 1\n\nbb blob 0\n\ncc missing\n";
+        let (first, rest) = batch_blob(answer, "aa").unwrap();
+        assert_eq!(first, b"bb blob 1\n");
+        let (second, rest) = batch_blob(rest, "bb").unwrap();
+        assert_eq!(second, b"");
+        assert!(batch_blob(rest, "cc").is_none());
+        assert!(batch_blob(b"aa blob 4\nabc\n", "aa").is_none());
+        assert!(batch_blob(b"aa tree 1\nx\n", "aa").is_none());
+        assert!(batch_blob(answer, "bb").is_none());
+    }
 }

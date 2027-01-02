@@ -1,0 +1,9 @@
+// Keeps the values for which the function says yes, in their order.
+pub fnc main(): int {
+  val Array<int> all = [5, 1, 7, 2];
+  val int limit = 2;
+  val Array<int> big = all.filter(|int n| -> n > limit);
+  if big.size != 2 || big[0] != 5 || big[1] != 7 || all.size != 4 do return 2; fi
+  if all.filter(|int n| -> n > 100).size != 0 do return 3; fi
+  return 42;
+}

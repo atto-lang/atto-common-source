@@ -1,0 +1,19 @@
+import module string_builder from alloc.string_builder;
+
+// Joins 50 numbers and words to one line.
+fnc line(int round): String {
+  let mut string_builder.StringBuilder made = string_builder.builder(64);
+  for (let int i = 0; i < 50; set i <- i + 1) {
+    if i > 0 do made.append(", "); fi
+    made.append("item ");
+    made.append_int(i + Integer.rem(round, 10));
+  }
+  return made.to_string();
+}
+
+fnc work(int round): int { return line(round).length; }
+
+pub fnc main(): int {
+  if work(0) != 438 || !line(3).starts_with("item 3, item 4, ") do return 10; fi
+  return 42;
+}

@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+pub mod compare;
+
 pub const CONTRACT: &str = include_str!("../../../contracts/v1/tool-hooks-v1.json");
 
 pub fn contract() -> Value {

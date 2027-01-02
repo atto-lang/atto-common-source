@@ -16,6 +16,7 @@ on:
       - 'src/canonical-stdlib-bytes.mjs'
       - 'tests/canonical-stdlib-bytes.test.mjs'
       - 'docs/CANONICAL_ATTO_STDLIB.md'
+      - 'docs/LIBRARY_GUIDE.md'
       - '.github/workflows/canonical-stdlib.yml'
       - 'contracts/stdlib-profiles-v1/**'
       - 'contracts/library-layers-v1.json'
@@ -29,7 +30,8 @@ on:
       - 'contracts/stdlib-guests-v1/**'
       - 'contracts/borrow-admission-v1/**'
       - 'tests/fixtures/guests/**'
-      - 'tests/programs/**'
+      - 'tests/fixtures/library-programs/**'
+      - 'tests/suites/**'
       - '.github/workflows/shared-stdlib-admission.yml'
   push:
     branches: [main]
@@ -110,7 +112,7 @@ jobs:
           cargo clippy --locked --manifest-path "$T" --all-targets -- -D warnings
           cargo test --locked --manifest-path "$T"
           # Raise the minimum when guests are added; it must not go down.
-          cargo run --locked --manifest-path "$T" -- coverage --min 178
+          cargo run --locked --manifest-path "$T" -- coverage --min 202
       - name: Shared C++20 allocator host test (NOT Atto guest)
         run: |
           cmake -S native -B /tmp/atto-common-native -DATTO_COMMON_SANITIZERS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo

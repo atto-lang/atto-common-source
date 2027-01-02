@@ -1,7 +1,14 @@
 # Supervisor boundary machine v1
 
-**Status: proposed runtime contract.** The table is model-checked. No backend is
-generated from it or tested against it yet.
+**Status: proposed runtime contract.** The table is model-checked. The actor tests
+of these compilers check the life of actors against it while they run
+(`docs/ACTOR_BOUNDARY_CHECK_V1.md` in each repository):
+
+| Compiler | Checked | Not checked |
+|---|---|---|
+| atto-source.llvm, and atto-source.cranelift, which uses its runtime | general actors, saved ones too. The runtime also keeps the life of an actor as states of this table | tenant actors |
+| atto-source.java, atto-source.graal | every actor of `ActorRuntime` | |
+| atto-source.net | general actors | saved actors, older actor runtimes |
 
 [`boundary-machine-v1.tsv`](boundary-machine-v1.tsv) defines what happens between
 a supervisor and one child. It covers start, crash, stop, restart and in-place
@@ -26,18 +33,31 @@ restarted.
 | Column | Meaning |
 |---|---|
 | `target` | next state; `=` stays put; `never` asserts this cannot happen |
-| `guard` | `budget`/`exhausted`: restarts left. `route_stale`: a promoted version is not installed and has not been refused |
+| `guard` | `admit`/`full`: room for one more open receive. `last`/`more`: whether the receive that ends is the only open one. `budget`/`exhausted`: restarts left. `route_stale`: a promoted version is not installed and has not been refused |
 | `emit` | notice to the supervisor, command to the child, or what happens to the mail |
 
 An upgrade remembers whether a turn was running or suspended
 (`live.upgrading.draining.turn` / `.suspended`), so a drain timeout returns to
 exactly that state.
 
+**Open receives.** An ordinary actor may take a message while an earlier receive waits,
+so `suspended` means that at least one receive is open and none is running. A `serial`
+actor is `full` with one. An upgrade waits until none is open.
+
+**Stop.** `stop` lets the child finish the mail it has accepted, which the table counts
+as owned work. A child that is told to stop while it starts still says whether the start
+worked (`stopping.starting`). `mail` is an offer of a message to this incarnation; mail
+that waits in the mailbox outlives it.
+
+**Withdrawn upgrades.** When the route goes back to the version that is running, the
+child need not switch: `upgrade_withdrawn`.
+
 ## What is checked
 
 `tools/supervisor-boundary` explores every interleaving of the two machines and
 their in-flight messages. The bounds are two restarts, three promotions among
-three versions, two stop requests and one duplicated notice. In every reachable
+three versions, two stop requests, one duplicated notice, and one or two open
+receives. In every reachable
 state:
 
 1. A replacement never starts while the old incarnation is still running.
@@ -60,6 +80,9 @@ by incarnation **and** sequence number.
 cargo run --release --manifest-path tools/supervisor-boundary/Cargo.toml -- \
   contracts/v1/supervisor-boundary/boundary-machine-v1.tsv
 ```
+
+With `--c` it prints the checked table as a header for C and C++, with `--java` as a class for
+the Java runtimes and with `--csharp` as one for .NET, with inheritance and initial substates resolved. A backend keeps that file and does not edit it.
 
 ## What a backend must supply
 

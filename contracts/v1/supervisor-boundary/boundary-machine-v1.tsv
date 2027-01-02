@@ -3,6 +3,9 @@
 # States are dot paths. A row on a composite applies to every leaf inside it;
 # the innermost row wins. `initial` rows name a composite's first substate.
 # target `=` stays put. emit `-` is none. `never` asserts the pair cannot occur.
+# Guards of a child: `admit` and `full`, room for one more open receive or none (a
+# serial actor has room for one); `last` and `more`, the receive that ends is the only
+# open one or not.
 initial	child	-	-	starting	-
 initial	child	live	-	live.serving	-
 initial	child	live.serving	-	live.serving.idle	-
@@ -14,29 +17,37 @@ child	starting	init_ok	-	live	ready
 child	starting	init_fail	-	failing	-
 child	starting	mail	-	=	defer
 child	starting	upgrade	-	never	-
-child	live	stop	-	stopping	-
+child	live	stop	-	stopping.settling	-
 child	live.serving.idle	mail	-	live.serving.turn	-
-child	live.serving.turn	turn_end	-	live.serving.idle	-
+child	live.serving.turn	turn_end	last	live.serving.idle	-
+child	live.serving.turn	turn_end	more	live.serving.suspended	-
 child	live.serving.turn	suspend	-	live.serving.suspended	-
 child	live.serving.turn	mail	-	=	defer
 child	live.serving.suspended	resume	-	live.serving.turn	-
-child	live.serving.suspended	mail	-	=	defer
+child	live.serving.suspended	mail	admit	live.serving.turn	-
+child	live.serving.suspended	mail	full	=	defer
 child	live.serving.idle	upgrade	-	live.upgrading.switching	-
 child	live.serving.turn	upgrade	-	live.upgrading.draining.turn	-
 child	live.serving.suspended	upgrade	-	live.upgrading.draining.suspended	-
 child	live.upgrading	mail	-	=	defer
 child	live.upgrading	upgrade	-	never	-
-child	live.upgrading.draining.turn	turn_end	-	live.upgrading.switching	-
+child	live.upgrading.draining.turn	turn_end	last	live.upgrading.switching	-
+child	live.upgrading.draining.turn	turn_end	more	live.upgrading.draining.suspended	-
 child	live.upgrading.draining.turn	suspend	-	live.upgrading.draining.suspended	-
 child	live.upgrading.draining.suspended	resume	-	live.upgrading.draining.turn	-
 child	live.upgrading.draining.turn	drain_timeout	-	live.serving.turn	upgrade_refused
 child	live.upgrading.draining.suspended	drain_timeout	-	live.serving.suspended	upgrade_refused
 child	live.upgrading.draining	drain_cancel	-	=	cancel_owned
+child	live.upgrading.draining.turn	upgrade_withdrawn	-	live.serving.turn	upgrade_refused
+child	live.upgrading.draining.suspended	upgrade_withdrawn	-	live.serving.suspended	upgrade_refused
+child	live.upgrading.switching	upgrade_withdrawn	-	live.serving.idle	upgrade_refused
 child	live.upgrading.switching	switch_ok	-	live.serving.idle	upgrade_ok
 child	live.upgrading.switching	switch_fail	-	live.serving.idle	upgrade_refused
-child	starting	stop	-	stopping	-
+child	starting	stop	-	stopping.starting	-
 child	starting	panic	-	failing	-
 child	live	panic	-	failing	-
+child	stopping.starting	init_ok	-	stopping.settling	ready
+child	stopping.starting	init_fail	-	failing	-
 child	stopping	owned_settled	-	done	stopped
 child	stopping	panic	-	failing	-
 child	stopping	stop	-	=	-

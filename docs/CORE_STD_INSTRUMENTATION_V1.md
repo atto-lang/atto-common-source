@@ -46,7 +46,7 @@ API examples below are **illustrative expected syntax**, NOT current executable 
 
 ~~~atto
 // Proposed, not compiler-verified. New module implemented primarily in .atto.
-import module telemetry from "std/telemetry";
+import namespace telemetry from std.telemetry;
 
 suspends fnc get_profile(String id): String {
   val span = telemetry.trace.start("profile.get", "INTERNAL");

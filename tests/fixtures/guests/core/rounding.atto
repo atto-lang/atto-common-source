@@ -1,0 +1,77 @@
+// Guest vectors for stdlib/core/rounding.atto, made with exact integers outside Atto.
+// main() gives 42, 43 + n when value n is wrong, and 30 to 34 for the other checks.
+
+// The four results, where `none` says that there is no int.
+fnc same(Option<int> got, int want, bool none): bool {
+  return match got over
+    on Some(v) -> !none && v == want,
+    on None -> none
+  end;
+}
+fnc all_four(double value, bool none, int trunc, int floor, int ceil, int round): bool {
+  return same(rounding.trunc(value), trunc, none) && same(rounding.floor(value), floor, none)
+    && same(rounding.ceil(value), ceil, none) && same(rounding.round(value), round, none)
+    && rounding.fits_int(value) != none;
+}
+fnc vectors(): int {
+  if !all_four(0.0, false, 0, 0, 0, 0) do return 43; fi
+  if !all_four(-0.0, false, 0, 0, 0, 0) do return 44; fi
+  if !all_four(0.25, false, 0, 0, 1, 0) do return 45; fi
+  if !all_four(0.5, false, 0, 0, 1, 1) do return 46; fi
+  if !all_four(0.75, false, 0, 0, 1, 1) do return 47; fi
+  if !all_four(-0.25, false, 0, -1, 0, 0) do return 48; fi
+  if !all_four(-0.5, false, 0, -1, 0, -1) do return 49; fi
+  if !all_four(-0.75, false, 0, -1, 0, -1) do return 50; fi
+  if !all_four(1.0, false, 1, 1, 1, 1) do return 51; fi
+  if !all_four(-1.0, false, -1, -1, -1, -1) do return 52; fi
+  if !all_four(1.5, false, 1, 1, 2, 2) do return 53; fi
+  if !all_four(-1.5, false, -1, -2, -1, -2) do return 54; fi
+  if !all_four(2.5, false, 2, 2, 3, 3) do return 55; fi
+  if !all_four(-2.5, false, -2, -3, -2, -3) do return 56; fi
+  if !all_four(-2.25, false, -2, -3, -2, -2) do return 57; fi
+  if !all_four(2.75, false, 2, 2, 3, 3) do return 58; fi
+  if !all_four(1023.5, false, 1023, 1023, 1024, 1024) do return 59; fi
+  if !all_four(1024.0, false, 1024, 1024, 1024, 1024) do return 60; fi
+  if !all_four(-1024.5, false, -1024, -1025, -1024, -1025) do return 61; fi
+  if !all_four(65535.75, false, 65535, 65535, 65536, 65536) do return 62; fi
+  if !all_four(-65536.25, false, -65536, -65537, -65536, -65536) do return 63; fi
+  if !all_four(1000000.5, false, 1000000, 1000000, 1000001, 1000001) do return 64; fi
+  if !all_four(4503599627370495.5, false, 4503599627370495, 4503599627370495, 4503599627370496, 4503599627370496) do return 65; fi
+  if !all_four(-4503599627370495.5, false, -4503599627370495, -4503599627370496, -4503599627370495, -4503599627370496) do return 66; fi
+  if !all_four(4503599627370496.0, false, 4503599627370496, 4503599627370496, 4503599627370496, 4503599627370496) do return 67; fi
+  if !all_four(9007199254740991.0, false, 9007199254740991, 9007199254740991, 9007199254740991, 9007199254740991) do return 68; fi
+  if !all_four(9007199254740992.0, false, 9007199254740992, 9007199254740992, 9007199254740992, 9007199254740992) do return 69; fi
+  if !all_four(9007199254740994.0, false, 9007199254740994, 9007199254740994, 9007199254740994, 9007199254740994) do return 70; fi
+  if !all_four(-9007199254740994.0, false, -9007199254740994, -9007199254740994, -9007199254740994, -9007199254740994) do return 71; fi
+  if !all_four(4611686018427387904.0, false, 4611686018427387904, 4611686018427387904, 4611686018427387904, 4611686018427387904) do return 72; fi
+  if !all_four(4611686018427386880.0, false, 4611686018427386880, 4611686018427386880, 4611686018427386880, 4611686018427386880) do return 73; fi
+  if !all_four(-4611686018427387904.0, false, -4611686018427387904, -4611686018427387904, -4611686018427387904, -4611686018427387904) do return 74; fi
+  if !all_four(9223372036854774784.0, false, 9223372036854774784, 9223372036854774784, 9223372036854774784, 9223372036854774784) do return 75; fi
+  if !all_four(-9223372036854774784.0, false, -9223372036854774784, -9223372036854774784, -9223372036854774784, -9223372036854774784) do return 76; fi
+  if !all_four(-9223372036854775808.0, false, -9223372036854775807 - 1, -9223372036854775807 - 1, -9223372036854775807 - 1, -9223372036854775807 - 1) do return 77; fi
+  if !all_four(9223372036854775808.0, true, 0, 0, 0, 0) do return 78; fi
+  if !all_four(-9223372036854777856.0, true, 0, 0, 0, 0) do return 79; fi
+  if !all_four(10000000000000000000.0, true, 0, 0, 0, 0) do return 80; fi
+  if !all_four(-10000000000000000000.0, true, 0, 0, 0, 0) do return 81; fi
+  return 42;
+}
+// Ints of every size below 2^51 come back, also with a quarter added or taken away.
+fnc back(): bool {
+  let int n = 1;
+  while n < 2251799813685248 do
+    val double x = n * 1.0;
+    if !all_four(x, false, n, n, n, n) || !all_four(0.0 - x, false, 0 - n, 0 - n, 0 - n, 0 - n) do return false; fi
+    if !all_four(x + 0.25, false, n, n, n + 1, n) || !all_four(x - 0.25, false, n - 1, n - 1, n, n) do return false; fi
+    if !all_four(0.25 - x, false, 1 - n, 0 - n, 1 - n, 0 - n) do return false; fi
+    set n <- n * 3 + 1;
+  done
+  return true;
+}
+pub fnc main(): int {
+  val double zero = 0.0;
+  if !all_four(zero / zero, true, 0, 0, 0, 0) do return 30; fi
+  if !all_four(1.0 / zero, true, 0, 0, 0, 0) do return 31; fi
+  if !all_four(-1.0 / zero, true, 0, 0, 0, 0) do return 32; fi
+  if !back() do return 33; fi
+  return vectors();
+}

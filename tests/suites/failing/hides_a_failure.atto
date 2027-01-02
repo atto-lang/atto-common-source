@@ -1,0 +1,9 @@
+// must fail: 1 of 1 cases failed, but main returned 0; hides a failure/wrong: expected 5, got 4
+import module test from std.test;
+
+pub fnc main(): int {
+  let mut test.Suite suite = test.suite("hides a failure");
+  suite.run("wrong", || -> { test.equal_int(5, 2 + 2); return; });
+  val int ignored = suite.finish();
+  return 0;
+}

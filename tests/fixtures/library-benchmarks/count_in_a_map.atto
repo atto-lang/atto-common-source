@@ -1,0 +1,20 @@
+import module map from alloc.map;
+
+// Counts 400 numbers of which many are equal, then reads every count.
+fnc work(int round): int {
+  let mut map.IntMap counts = map.new_map(128);
+  for (let int i = 0; i < 400; set i <- i + 1) {
+    val int key = Integer.rem(i * 37 + round, 101) * 7919;
+    val int before = counts.get_or(key, 0);
+    counts.try_insert(key, before + 1).unwrap();
+  }
+  let int sum = 0;
+  for (let int i = 0; i < 101; set i <- i + 1) { set sum <- sum + counts.get_or(i * 7919, 0) * (i + 1); }
+  return counts.len() * 100000 + sum;
+}
+
+pub fnc main(): int {
+  // Every number occurs three or four times, 400 times in all.
+  if Integer.div_trunc(work(0), 100000) != 101 || work(0) != work(101) do return 10; fi
+  return 42;
+}

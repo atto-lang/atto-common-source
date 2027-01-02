@@ -10,7 +10,7 @@ Effect clauses are optional, after parameters and return type, before
 the callable body or interface signature terminator:
 
 ~~~oreslang
-import class Error from "std/error";
+import class Error from std.error;
 
 pub fnc fetch(id: int) -> User
   throws(NetworkError, DecodeError)

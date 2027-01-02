@@ -1,0 +1,11 @@
+// Keeps the order and the array, and may give another type.
+pub fnc main(): int {
+  val Array<int> all = [1, 2, 3];
+  val Array<int> tens = all.map(|int n| -> n * 10);
+  if tens.size != 3 || tens[0] != 10 || tens[2] != 30 || all.size != 3 do return 2; fi
+  val Array<String> names = all.map(|int n| -> n == 1 ? "one" : "many");
+  if names[0] != "one" || names[1] != "many" do return 3; fi
+  val Array<int> none = new Array<int>();
+  if none.map(|int n| -> n + 1).size != 0 do return 4; fi
+  return 42;
+}

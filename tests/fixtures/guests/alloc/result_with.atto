@@ -9,6 +9,35 @@ fnc repair(int code): Result<int, bool> {
   return Err(false);
 }
 
+// an object in the result moves out of it whole
+define class Box as
+  pub val int size;
+  constructor(int size) { self.size = size; }
+end
+fnc boxed(int size): Result<Box, String> { if size < 0 do return Err("below zero"); fi return Ok(new Box(size)); }
+fnc size_of(Box box): int { return box.size; }
+fnc named(String why): String { return "error: " + why; }
+fnc box_after(String why): Box { return new Box(77); }
+fnc nine_after(String why): Result<Box, String> { return boxed(9); }
+fnc objects(): int {
+  val Result<Box, String> held = boxed(2);
+  val Box two = result_with.unwrap_or<Box, String>(take! held, new Box(0));
+  val Box after = result_with.unwrap_or_else<Box, String>(boxed(-1), box_after);
+  val int size = result_with.unwrap_or<int, String>(result_with.map<Box, int, String>(boxed(12), size_of), 0);
+  val Box nine = result_with.unwrap_or<Box, String>(
+    result_with.or_else<Box, String, String>(boxed(-1), nine_after), new Box(0));
+  if two.size != 2 || after.size != 77 || size != 12 || nine.size != 9 do return 1; fi
+  match result_with.map_err<Box, String, String>(boxed(-1), named) over
+    on Ok(box) -> { return 2; }
+    on Err(why) -> { if why != "error: below zero" do return 3; fi }
+  end
+  match result_with.ok<Box, String>(boxed(6)) over
+    on Some(box) -> { if box.size != 6 do return 4; fi }
+    on None -> { return 5; }
+  end
+  return 0;
+}
+
 pub fnc main(): int {
   // map leaves an error alone, map_err leaves a value alone
   if result_with.unwrap_or<int, int>(result_with.map<int, int, int>(Ok(20), add_one), 0) != 21 do return 2; fi
@@ -53,5 +82,6 @@ pub fnc main(): int {
     on Some(inner) -> { if result_with.unwrap_or_else<int, int>(take! inner, add_one) != 6 do return 23; fi }
     on None -> { return 24; }
   end
+  if objects() != 0 do return 90; fi
   return 42;
 }

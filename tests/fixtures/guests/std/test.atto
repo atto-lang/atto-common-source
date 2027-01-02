@@ -1,6 +1,6 @@
 // Guest for stdlib/std/test.atto. Append this file to the unit, compile, and call
 // main(): 42 is success, any other value names the failing check.
-// The unit is used by every program in tests/programs; harness_test.atto there checks it in full.
+// The unit is used by every program in tests/suites; harness_test.atto there checks it in full.
 
 fnc holds(): void { test.equal_int(4, 2 + 2); return; }
 fnc wrong(): void { test.equal_int(5, 2 + 2); return; }

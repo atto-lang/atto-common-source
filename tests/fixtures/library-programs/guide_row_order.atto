@@ -1,0 +1,32 @@
+define pub inverted struct Order as
+  pub let int id;
+  pub let int total;
+end
+
+// The ids of the two largest orders, the largest first.
+fnc two_largest(mut InvertedArray<Order> orders): Array<int> {
+  orders.sort_by_key(|o| -> 0 - o.total);
+  let mut Array<int> ids = new Array<int>();
+  for (let int i = 0; i < orders.size && i < 2; set i <- i + 1) { ids.add(orders[i].id); }
+  return take! ids;
+}
+
+pub fnc main(): int {
+  let mut InvertedArray<Order> orders = new InvertedArray<Order>();
+  orders.push(Order { id: 1, total: 20 });
+  orders.push(Order { id: 2, total: 90 });
+  orders.push(Order { id: 3, total: 50 });
+  val first = orders.snapshot(0);
+  val ids = two_largest(borrow! mut orders);
+  if ids.size != 2 || ids.get(0) != 2 || ids.get(1) != 3 do return 10; fi
+  // The copy from before the sort did not change.
+  if first.id != 1 || first.total != 20 do return 11; fi
+  // These two keep the order of the other rows.
+  orders.insert(1, Order { id: 4, total: 70 });
+  orders.remove_at(0);
+  if orders.size != 3 || orders[0].id != 4 || orders[1].id != 3 || orders[2].id != 1 do return 12; fi
+  // This one is faster: the last row takes the free place.
+  orders.erase_swap(0);
+  if orders.size != 2 || orders[0].id != 1 || orders[1].id != 3 do return 13; fi
+  return 42;
+}

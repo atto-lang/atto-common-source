@@ -52,9 +52,20 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/alloc/bitset.atto",
+      "path": "stdlib/alloc/bigint.atto",
       "layer": "alloc",
       "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/bitset.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -102,7 +113,9 @@
     {
       "path": "stdlib/alloc/map.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -265,6 +278,15 @@
     },
     {
       "path": "stdlib/core/atomic.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/backoff.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
@@ -489,6 +511,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/rounding.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/types.atto",
       "layer": "core",
       "imports": [],
@@ -535,6 +566,15 @@
     },
     {
       "path": "stdlib/core/ptr.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/property.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [
@@ -874,6 +914,16 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/distributed/transaction.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "os.fs"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/fs_api_policy.atto",
       "layer": "std",
       "imports": [],
@@ -916,6 +966,16 @@
       "imports": [],
       "capabilities": [
         "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/http.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "os.net"
       ],
       "execution": "NOT_EXECUTED"
     },
@@ -1096,6 +1156,16 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/future_with.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "host.scheduler"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/observable.atto",
       "layer": "std",
       "imports": [
@@ -1110,9 +1180,35 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/async_io.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/core/io.atto"
+      ],
+      "capabilities": [
+        "allocator",
+        "host.scheduler"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/stream.atto",
       "layer": "std",
       "imports": [],
+      "capabilities": [
+        "allocator",
+        "host.scheduler"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/stream_io.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/core/io.atto",
+        "stdlib/std/async_io.atto",
+        "stdlib/std/stream.atto"
+      ],
       "capabilities": [
         "allocator",
         "host.scheduler"
@@ -1159,6 +1255,7 @@
       "path": "stdlib/std/timer.atto",
       "layer": "std",
       "imports": [
+        "stdlib/core/backoff.atto",
         "stdlib/std/stream.atto",
         "stdlib/std/time.atto"
       ],
@@ -1180,7 +1277,9 @@
     {
       "path": "stdlib/std/zorde.atto",
       "layer": "std",
-      "imports": [],
+      "imports": [
+        "stdlib/core/io.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -1295,6 +1394,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/decimal.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/alloc/bigint.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/deque.atto",
       "layer": "alloc",
       "imports": [
@@ -1364,9 +1474,20 @@
       "execution": "NOT_EXECUTED"
     },
     {
-      "path": "stdlib/alloc/slab.atto",
+      "path": "stdlib/alloc/row_table.atto",
       "layer": "alloc",
       "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/slab.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -1523,6 +1644,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/array_with.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/option_with.atto",
       "layer": "alloc",
       "imports": [],
@@ -1590,6 +1720,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/data_pool.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/core/backoff.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/db_pool.atto",
       "layer": "alloc",
       "imports": [],
@@ -1607,6 +1748,15 @@
       "capabilities": [
         "allocator",
         "os.stdio"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/replay_stream.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
       ],
       "execution": "NOT_EXECUTED"
     },
@@ -1672,6 +1822,111 @@
       "imports": [],
       "capabilities": [
         "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/actor/actor_result_policy.atto",
+      "layer": "actor",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/text.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/layout_advice.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/policy/admission_deadline_policy.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/policy/cpu_budget_policy.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/policy/http_response_phase_policy.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/policy/region_policy.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/policy/task_parallel_policy.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/tensor.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/spans.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/alloc/string_builder.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/otlp.atto",
+      "layer": "std",
+      "imports": [
+        "stdlib/alloc/spans.atto",
+        "stdlib/alloc/string_builder.atto",
+        "stdlib/std/json_text_object.atto"
+      ],
+      "capabilities": [
+        "allocator"
       ],
       "execution": "NOT_EXECUTED"
     }

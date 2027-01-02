@@ -1,0 +1,94 @@
+// Guest for stdlib/alloc/spans.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc trace_id(): string { return "0af7651916cd43dd8448eb211c80319c"; }
+fnc span_id(): string { return "b7ad6b7169203331"; }
+
+fnc span(int start): spans.FinishedSpan {
+  return spans.finished_span(trace_id(), span_id(), "", "load", spans.kind_server(), start, start + 5, false);
+}
+
+fnc refused(string trace, string own, string parent, int kind, int start, int finish): bool {
+  try {
+    val spans.FinishedSpan made = spans.finished_span(trace, own, parent, "load", kind, start, finish, false);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc refused_header(string trace, string own): bool {
+  try {
+    return spans.write_traceparent(trace, own, true) == "";
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc refused_batch(int capacity): bool {
+  try {
+    val spans.SpanBatch made = spans.span_batch(capacity);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc refused_index(int index): bool {
+  let mut spans.SpanBatch batch = spans.span_batch(2);
+  val bool kept = batch.offer(span(10));
+  try {
+    val spans.FinishedSpan found = batch.at(index);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc bad_header(string header): bool { return spans.parse_traceparent(header).is_none(); }
+
+pub fnc main(): int {
+  // Ids: the exact length, lower case, not all zeros.
+  if !spans.is_trace_id(trace_id()) || !spans.is_span_id(span_id()) do return 1; fi
+  if spans.is_trace_id(span_id()) || spans.is_span_id(trace_id()) || spans.is_span_id("") || spans.is_trace_id("") do return 2; fi
+  if spans.is_span_id("0000000000000000") || spans.is_trace_id("00000000000000000000000000000000") do return 3; fi
+  if spans.is_span_id("B7AD6B7169203331") || spans.is_span_id("b7ad6b716920333g") || spans.is_span_id("b7ad6b716920333:") do return 4; fi
+  if !spans.is_span_id("0000000000000001") || !spans.is_span_id("abcdef0123456789") || spans.is_span_id("b7ad6b716920333é") do return 5; fi
+
+  // A header that was written is read back.
+  if spans.write_traceparent(trace_id(), span_id(), true) != "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" do return 6; fi
+  if spans.write_traceparent(trace_id(), span_id(), false) != "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00" do return 7; fi
+  if !refused_header("", span_id()) || !refused_header(trace_id(), "") || refused_header(trace_id(), span_id()) do return 8; fi
+  val spans.TraceParent parent = spans.parse_traceparent("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01").unwrap();
+  if parent.trace_id != trace_id() || parent.parent_id != span_id() || !parent.sampled do return 9; fi
+  // Only the lowest bit of the flags says "sampled".
+  if spans.parse_traceparent("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-fe").unwrap().sampled do return 10; fi
+  if !spans.parse_traceparent("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-ff").unwrap().sampled do return 11; fi
+
+  // Headers that are not valid.
+  if !bad_header("") || !bad_header("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-1") || !bad_header("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-011") do return 12; fi
+  if !bad_header("01-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01") || !bad_header("ff-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01") do return 13; fi
+  if !bad_header("00-00000000000000000000000000000000-b7ad6b7169203331-01") || !bad_header("00-0af7651916cd43dd8448eb211c80319c-0000000000000000-01") do return 14; fi
+  if !bad_header("00-0AF7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01") || !bad_header("00-0af7651916cd43dd8448eb211c80319c-b7ad6b716920333G-01") do return 15; fi
+  if !bad_header("00_0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01") || !bad_header("00-0af7651916cd43dd8448eb211c80319c_b7ad6b7169203331-01") || !bad_header("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331_01") do return 16; fi
+  if !bad_header("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-g1") || !bad_header("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-0g") do return 17; fi
+
+  // A finished span checks what it gets.
+  if refused(trace_id(), span_id(), "", 1, 1, 1) || refused(trace_id(), span_id(), span_id(), 5, 7, 9) do return 18; fi
+  if !refused("", span_id(), "", 1, 1, 1) || !refused(trace_id(), "", "", 1, 1, 1) || !refused(trace_id(), span_id(), "x", 1, 1, 1) do return 19; fi
+  if !refused(trace_id(), span_id(), "", 0, 1, 1) || !refused(trace_id(), span_id(), "", 6, 1, 1) || !refused(trace_id(), span_id(), "", 1, 0, 1) || !refused(trace_id(), span_id(), "", 1, 5, 4) do return 20; fi
+  if spans.kind_internal() != 1 || spans.kind_client() != 3 || spans.kind_producer() != 4 || spans.kind_consumer() != 5 do return 21; fi
+
+  // A full batch keeps the first spans and counts the others.
+  if !refused_batch(0) || !refused_batch(65537) || refused_batch(1) || refused_batch(65536) do return 22; fi
+  let mut spans.SpanBatch batch = spans.span_batch(2);
+  if !batch.offer(span(10)) || !batch.offer(span(20)) || batch.offer(span(30)) || batch.offer(span(40)) do return 23; fi
+  if batch.count() != 2 || batch.dropped_count() != 2 do return 24; fi
+  val spans.FinishedSpan second = batch.at(1);
+  if second.start_ns != 20 || second.end_ns != 25 || second.kind != 2 || second.name != "load" || second.failed || second.parent_id != "" do return 25; fi
+  if second.trace_id != trace_id() || second.span_id != span_id() || batch.at(0).start_ns != 10 do return 26; fi
+  batch.clear();
+  if batch.count() != 0 || batch.dropped_count() != 2 || !batch.offer(span(50)) || batch.at(0).start_ns != 50 do return 27; fi
+  if refused_index(0) || !refused_index(1) || !refused_index(-1) do return 28; fi
+  return 42;
+}

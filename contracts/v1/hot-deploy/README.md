@@ -93,7 +93,8 @@ a candidate that can go back.
 ## Waiting for the old code
 
 Chapter 27 of atto-spec, rules 10 to 13 and 19, and the owner decision of
-2026-12-31. `upgrade-wait-vectors-v1.txt` is normative for both functions.
+2026-12-31. `upgrade-wait-vectors-v1.txt` is normative for `upgrade_wait` and
+`upgrade_send`, and `upgrade-cleanup-vectors-v1.txt` for `upgrade_cleanup`.
 
 `upgrade_wait` decides when an upgrade may switch. Invocations that are running
 or suspended finish on the old code, and so does mail that was accepted before
@@ -103,8 +104,18 @@ has not ended and the message is not in the mailbox yet. One time limit covers
 both. When it runs out, the supervisor's policy decides:
 
 - **roll back:** the actor stays on the old version and keeps all of its mail;
-- **cancel:** the invocations are cancelled, and old mail that is left is a
+- **cancel:** the invocations are cancelled, and the old code handles no more mail.
+  `upgrade_cleanup` decides what follows.
+
+The cancelled invocations run their cleanup on the old code, and that gets the
+same time once more, counted from the cancel. So an upgrade waits at most twice
+its time limit, under either policy. Nothing is cancelled a second time.
+
+- When they have ended, the actor switches. Old mail that is left is then a
   counted, reported loss. Mail that the candidate can read is kept.
+- If the time runs out first, the actor stays on the old version after all and
+  keeps all of its mail. What was cancelled stays cancelled. The mail is also
+  kept if the migration fails (owner decision of 2027-01-01).
 
 `upgrade_send` decides about a message that is sent during the wait. It is
 admitted only if both versions can read it. `CLOSED` means that the candidate
@@ -117,6 +128,34 @@ candidate cannot read the request.
 `upgrade_mail` is `upgrade_wait` for mail alone under roll back. Hosts that
 require the same DATA protocol have no old mail and refuse no send for this
 reason.
+
+## Back to the state from before an upgrade
+
+Chapter 27 of atto-spec, rules 21 to 24. Until the new code has proven itself, an
+actor keeps the state that it had before, in the memory of the process. An
+ordinary rollback carries the present state back. The operator may ask for the
+kept state instead and say how many changes each actor may lose.
+`upgrade_restore` decides what one actor gets, and
+`upgrade-restore-vectors-v1.txt` is normative for it.
+
+- All actors of the type go back to the stable code, or none does: one that may
+  not go back, or that is changing its code and cannot be redirected, refuses the whole
+  request.
+- An actor without a kept state, such as one that started on the candidate, goes
+  back with its present state if there is a way.
+- It also works after an ordinary rollback and after the candidate was dropped, as
+  long as the state is kept.
+- The stable version stays the stable version.
+- Hosts that keep no such state, as for saved actors and tenants, refuse the request
+  with `INVALID_ARGUMENT`. A process says in its inventory that it knows it
+  (`restore 1`), and a tool does not send it to one that does not.
+
+```text
+restore COHORT NAMESPACE SEQUENCE EPOCH CHANGES        (fields separated by tabs)
+```
+
+The receipt has `restored` and `carried`, the number of actors with the results
+EXACT and CARRY. `CHANGES` is part of the request that a receipt compares.
 
 ## Automatic canary control
 
@@ -190,6 +229,14 @@ A controller that loses the reply to a deployment request can send it again.
   still blocks the ID (12), so it can never run twice.
 - An ID from another instance, for example before a process restart, returns
   13. Its outcome is unknown: inspect the current state, do not resend blindly.
+- One receipt survives a restart if the process keeps promoted versions: that of
+  the promotion it starts from. The record of the version names the operation,
+  `operation NAMESPACE:SEQUENCE KIND EPOCH` between tabs, where the kind is
+  `promote` or `canary-start`. Both are written in one step, so the receipt is
+  there exactly if the promotion is. `receipt` answers for it with
+  `before_restart 1`. The same `promote` sent again gets this answer and runs
+  nothing, another request under the ID returns 11, and a canary sent again
+  returns 13, because the record does not hold its steps.
 - Checking the ID, running the operation and recording the receipt happen
   under one lock.
 
@@ -253,6 +300,31 @@ What it stops, and what it does not:
 - **Not an old image.** One that was signed once stays valid while its key is
   trusted, also if a later version fixed a fault in it. There is no date.
 
+## The code of each actor type
+
+`atto deploy changed` and `plan` compare the code that a process runs with the code
+of a source file, and name the actor types that differ. For this a compiler prints
+one SHA-256 for each actor type and one for the code outside the actors
+(`print-actor-code-v1`), and a running process gives the same values in its
+`inspect` reply.
+
+- **What a value covers** is all code that an actor of this type can run: its own, and
+  that of the functions, methods and classes it uses. Comments, other names for
+  functions and code that it does not use do not count. Another actor type counts by
+  its name only, because it is deployed on its own.
+- **When in doubt, changed.** A value that changes without need deploys something
+  twice. A value that stays the same although the code changed leaves old code
+  running, so that is always a fault.
+- **Only for one compiler.** Two compilers, or two versions of one, give different
+  values for the same source. They must agree on which types an edit changes.
+- **Who depends on whom:** the lines `takes TYPE MESSAGE`, `sends FROM TO MESSAGE` and
+  `starts FROM TO` follow, with tabs between the parts. `-` is the code outside the
+  actors. They are the same for every compiler.
+
+`actor-code-vectors-v1.txt` is normative: edits of `actor-code-program-v1.atto`, and for
+each the types whose value must change or may change. Every compiler has limits of its
+own on top, for example for programs with several files, and tests them itself.
+
 ## Status codes (shared by every backend's native ABI)
 
 `0 OK, 1 INVALID_ARTIFACT, 2 INCOMPATIBLE, 3 STALE_EPOCH, 4 BUSY,
@@ -274,15 +346,20 @@ What it stops, and what it does not:
 - Runtimes: atto-source.llvm (#2908, also used by atto-source.cranelift),
   atto-source.net (#1481) and atto-source.java (#4321) check the same signature
   vectors, and their deploy tests cover refusals and restarts with other keys.
+- Any compiler: `ATTO_ACTOR_CODE="COMMAND print-actor-code-v1" node --test
+  tests/actor-code-vectors.test.mjs` runs every edit in `actor-code-vectors-v1.txt`
+  through it. atto-source.net and atto-source.cranelift pass all of them.
 - Host: `tests/deploy-upgrade.test.mjs` compares the field rules with a model of
-  whole schemas, and the wait and send rules with a simulation of whole upgrades.
+  whole schemas, and the wait, cleanup and send rules with a simulation of whole
+  upgrades, and the restore rule with the lives of single actors.
 - Compiled guest, LLVM: atto-source.llvm
   `scripts/test-atto-stdlib-deploy-upgrade-v1.sh` compiles `deploy_upgrade.atto`
   and compares it with that backend's runtime for actors with int state.
 - Running actors, LLVM: atto-source.llvm
   `tests/general_actor_upgrade_rules_v1.mjs` compiles `upgrade_wait` and
   `upgrade_send`, and compares them with what its live general actors do
-  while an upgrade waits.
+  while an upgrade waits. No backend's test reads
+  `upgrade-cleanup-vectors-v1.txt` or `upgrade-restore-vectors-v1.txt` yet.
 - No backend calls `deploy_upgrade.atto` at run time. Each still has its own
   copy of these rules.
 - `alloc` / `std` modules are structurally admitted only (NOT_EXECUTED);

@@ -127,29 +127,44 @@ function isBorrowedArrayParameter(t,i){
   }
   return t[open-1]?.kind==='word'&&at(t,open-2)==='fnc';
 }
+// The source after `from`: a string, or a library name with dots as in `core.io`.
+function importSource(t,i){
+  if(t[i]?.kind==='string')return {value:t[i].value,end:i};
+  let value='',end=i;
+  for(;t[end]?.kind==='word';end+=2){
+    value+=at(t,end);
+    if(at(t,end+1)!=='.')return {value,end};
+    value+='.';
+  }
+  return FAIL('E_LIBRARY_IMPORT','unrecognized import source');
+}
 export function inspectAtto(source,layer){
   if(!Object.hasOwn(PROFILES,layer))FAIL('E_LIBRARY_MANIFEST','unknown layer');
   const t=lexAtto(source), imports=[];
   for(let i=0;i<t.length;i++){
     const w=at(t,i),next=at(t,i+1),isWord=t[i].kind==='word';
     if(w==='import'&&isWord){
-      let p;
-      if(next==='module' && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
-          at(t,i+3)==='from' && t[i+3]?.kind==='word' && t[i+4]?.kind==='string'){
-        p=t[i+4].value;i+=4;
-      }else if(next==='module' && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
+      let p,from;
+      if(['module','namespace'].includes(next) && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
+          at(t,i+3)==='from' && t[i+3]?.kind==='word'){
+        from=importSource(t,i+4);
+      }else if(['module','namespace'].includes(next) && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
           at(t,i+3)==='as' && t[i+3]?.kind==='word' && t[i+4]?.kind==='word' &&
-          at(t,i+5)==='from' && t[i+5]?.kind==='word' && t[i+6]?.kind==='string'){
+          at(t,i+5)==='from' && t[i+5]?.kind==='word'){
         // An alias is only for a unit that declares a module of the same name,
-        // such as std/policy/io importing core/io.
+        // such as std/policy/io importing core/io. A file without a module may have
+        // the name of the namespace, as alloc/reactive does, and that is not seen here.
         const name=at(t,i+2);
-        if(!t.some((x,j)=>x.kind==='word'&&x.value==='module'&&at(t,j-1)==='define'&&at(t,j+1)===name))
+        if(next==='module' && !t.some((x,j)=>x.kind==='word'&&x.value==='module'&&at(t,j-1)==='define'&&at(t,j+1)===name))
           FAIL('E_LIBRARY_IMPORT','import alias without a name clash: '+name);
-        p=t[i+6].value;i+=6;
+        from=importSource(t,i+6);
       }else if(t[i+1]?.kind==='string'){p=t[i+1].value;i++;}
       else FAIL('E_LIBRARY_IMPORT','unrecognized import syntax');
+      if(from){p=from.value;i=from.end;}
       if(t[i].escaped)FAIL('E_LIBRARY_IMPORT','escaped library import: '+p);
-      const builtin=/^atto\.(core|alloc|std|actor)\/([a-z][a-z0-9_]{0,63})$/.exec(p);
+      // `core.io`, and the older spelling `atto.core/io`.
+      const builtin=/^(core|alloc|std|actor)\.([a-z][a-z0-9_]{0,63})$/.exec(p)
+        ??/^atto\.(core|alloc|std|actor)\/([a-z][a-z0-9_]{0,63})$/.exec(p);
       if(builtin) p=`stdlib/${builtin[1]}/${builtin[2]}.atto`;
       if(!canonical(p))FAIL('E_LIBRARY_IMPORT','import must use a canonical library selector or stdlib path: '+p);
       if(at(t,i+1)!==';' || t[i+1]?.kind!=='punct')FAIL('E_LIBRARY_IMPORT','import must end with semicolon');

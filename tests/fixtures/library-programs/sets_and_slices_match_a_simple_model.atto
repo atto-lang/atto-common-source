@@ -1,0 +1,158 @@
+// Random calls on the two sets of alloc/set and on core/slice and core/slice_edit, each
+// compared with the simplest way to get the same answer. main() returns 42 when every
+// answer was equal. Any other value names the part that was wrong.
+import module property from core.property;
+import module slice from core.slice;
+import module slice_edit from core.slice_edit;
+import namespace set as set_of from alloc.set;
+
+fnc draw(int sample, int part, int low, int high): int {
+  return property.between(20270104, sample, part, low, high).unwrap_or(low);
+}
+
+// A model of a set: place k is 1 when k is a member.
+fnc no_members(int count): Array<int> {
+  let mut Array<int> flags = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) { flags.add(0); }
+  return take! flags;
+}
+
+fnc members(Array<int> flags): int {
+  let int count = 0;
+  for (let int i = 0; i < flags.size; set i <- i + 1) { set count <- count + flags.get(i); }
+  return count;
+}
+
+// Keys from -5 to 14. Many calls remove a key and insert another, so that the set is
+// full of places that were used before.
+fnc hash_set_agrees(int sample): bool {
+  val int capacity = draw(sample, 0, 1, 12);
+  let mut set_of.IntHashSet real = set_of.int_hash_set(capacity);
+  let mut Array<int> model = no_members(20);
+  for (let int step = 1; step <= 80; set step <- step + 1) {
+    val int place = draw(sample, step * 2, 0, 19);
+    val bool present = model.get(place) == 1;
+    if draw(sample, step * 2 + 1, 0, 1) == 0 do
+      if real.remove(place - 5) != present do return false; fi
+      model.set(place, 0);
+    else
+      val bool added = !present && members(model) < capacity;
+      if real.insert(place - 5) != added do return false; fi
+      if added do model.set(place, 1); fi
+    fi
+    if real.len() != members(model) do return false; fi
+    for (let int i = 0; i < 20; set i <- i + 1) {
+      if real.contains(i - 5) != (model.get(i) == 1) do return false; fi
+    }
+  }
+  return true;
+}
+
+fnc random_members(int sample, int part, int count): Array<int> {
+  let mut Array<int> flags = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) { flags.add(draw(sample, part + i, 0, 1)); }
+  return take! flags;
+}
+
+fnc set_with(Array<int> flags): set_of.BoundedIntSet {
+  let mut set_of.BoundedIntSet made = set_of.bounded_int_set(flags.size);
+  for (let int i = 0; i < flags.size; set i <- i + 1) {
+    if flags.get(i) == 1 do made.insert(i); fi
+  }
+  return take! made;
+}
+
+fnc set_algebra_agrees(int sample): bool {
+  val int domain = draw(sample, 0, 1, 40);
+  val Array<int> a = random_members(sample, 100, domain);
+  val Array<int> b = random_members(sample, 200, domain);
+  val set_of.BoundedIntSet left = set_with(a);
+  val set_of.BoundedIntSet right = set_with(b);
+  val set_of.BoundedIntSet either = left.union(right);
+  val set_of.BoundedIntSet both = left.intersection(right);
+  val set_of.BoundedIntSet only_left = left.difference(right);
+  val set_of.BoundedIntSet one = left.symmetric_difference(right);
+  let int in_both = 0;
+  let bool inside = true;
+  for (let int i = 0; i < domain; set i <- i + 1) {
+    val bool x = a.get(i) == 1;
+    val bool y = b.get(i) == 1;
+    if x && y do set in_both <- in_both + 1; fi
+    if x && !y do set inside <- false; fi
+    if either.contains(i) != (x || y) || both.contains(i) != (x && y) do return false; fi
+    if only_left.contains(i) != (x && !y) || one.contains(i) != (x != y) do return false; fi
+  }
+  if both.len() != in_both || either.len() != members(a) + members(b) - in_both do return false; fi
+  if left.has_overlap(right) != (in_both > 0) do return false; fi
+  return left.is_subset_of(right) == inside;
+}
+
+fnc random_values(int sample, int count): Array<int> {
+  let mut Array<int> values = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) { values.add(draw(sample, 100 + i, -6, 6)); }
+  return take! values;
+}
+
+fnc count_of(Array<int> values, int start, int count, int wanted): int {
+  let int found = 0;
+  for (let int i = start; i < start + count; set i <- i + 1) {
+    if values.get(i) == wanted do set found <- found + 1; fi
+  }
+  return found;
+}
+
+// Sorting part of an array puts that part in order, keeps its values and leaves the rest.
+fnc sorting_agrees(int sample): bool {
+  val int size = draw(sample, 0, 1, 24);
+  val int start = draw(sample, 1, 0, size - 1);
+  val int count = draw(sample, 2, 0, size - start);
+  val Array<int> before = random_values(sample, size);
+  let mut Array<int> after = random_values(sample, size);
+  if !slice_edit.sort_int(borrow! after, start, count) do return false; fi
+  if !slice.is_sorted_int(after, start, count) do return false; fi
+  for (let int i = 0; i < size; set i <- i + 1) {
+    val bool outside = i < start || i >= start + count;
+    if outside && after.get(i) != before.get(i) do return false; fi
+    if !outside && i > start && after.get(i - 1) > after.get(i) do return false; fi
+  }
+  for (let int v = -7; v <= 7; set v <- v + 1) {
+    if count_of(after, start, count, v) != count_of(before, start, count, v) do return false; fi
+    // The first place with a value that is not below v.
+    let int smaller = 0;
+    for (let int w = -7; w < v; set w <- w + 1) {
+      set smaller <- smaller + count_of(before, start, count, w);
+    }
+    if slice.lower_bound_int(after, start, count, v).unwrap_or(-1) != smaller do return false; fi
+  }
+  return true;
+}
+
+// Moving a part over itself, and turning a part around.
+fnc editing_agrees(int sample): bool {
+  val int size = draw(sample, 0, 1, 16);
+  val int source = draw(sample, 1, 0, size);
+  val int target = draw(sample, 2, 0, size);
+  val int room = source > target ? size - source : size - target;
+  val int count = draw(sample, 3, 0, room);
+  val Array<int> before = random_values(sample, size);
+  let mut Array<int> moved = random_values(sample, size);
+  let mut Array<int> turned = random_values(sample, size);
+  if !slice_edit.copy_within_int(borrow! moved, source, target, count) do return false; fi
+  if !slice_edit.reverse_int(borrow! turned, target, count) do return false; fi
+  for (let int i = 0; i < size; set i <- i + 1) {
+    val bool inside = i >= target && i < target + count;
+    val int copied = inside ? source + i - target : i;
+    val int mirrored = inside ? target + target + count - 1 - i : i;
+    if moved.get(i) != before.get(copied) do return false; fi
+    if turned.get(i) != before.get(mirrored) do return false; fi
+  }
+  return true;
+}
+
+pub fnc main(): int {
+  if property.failing_sample(100, hash_set_agrees).is_some() do return 10; fi
+  if property.failing_sample(100, set_algebra_agrees).is_some() do return 11; fi
+  if property.failing_sample(200, sorting_agrees).is_some() do return 12; fi
+  if property.failing_sample(300, editing_agrees).is_some() do return 13; fi
+  return 42;
+}

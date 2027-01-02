@@ -2,7 +2,7 @@
 //
 // Host-only structural check; it does not compile Atto. It fails when a row names a shared
 // function that does not exist, when a function in a unit that holds only such bodies has no row,
-// or when rows are malformed, out of order or repeated.
+// when a member with a shared body has no program, or when rows are malformed, out of order or repeated.
 //
 // Run: rustc --edition=2021 --test -D warnings tests/virtual_members.rs \
 //        -o /tmp/virtual-members && /tmp/virtual-members
@@ -11,12 +11,15 @@ use std::fs;
 use std::path::PathBuf;
 
 const TABLE: &str = "contracts/virtual-members-v1/members.tsv";
+const PROGRAMS: &str = "contracts/virtual-members-v1/programs";
 const HEADER: &str = "owner\tmember\tsignature\tkind\tbody\tnote";
 // Every public function in these units is the body of a listed member.
-const BODY_UNITS: [&str; 3] = [
+const BODY_UNITS: [&str; 5] = [
+    "stdlib/alloc/array_with.atto",
     "stdlib/alloc/callable.atto",
     "stdlib/alloc/option_with.atto",
     "stdlib/alloc/result_with.atto",
+    "stdlib/std/future_with.atto",
 ];
 
 fn read(path: &str) -> String {
@@ -103,6 +106,21 @@ fn every_row_matches_the_shared_sources() {
     assert!(found.is_empty(), "{}", found.join("\n"));
     for unit in BODY_UNITS {
         assert!(!public_functions(&read(unit)).is_empty(), "{unit} has no public functions");
+    }
+}
+
+/// `Option<T>` and `unwrap_or` give `option_unwrap_or`.
+fn program_name(owner: &str, member: &str) -> String {
+    format!("{}_{member}", owner.split('<').next().unwrap_or(owner).to_lowercase())
+}
+
+#[test]
+fn every_shared_body_has_a_program_that_uses_it() {
+    for line in read(TABLE).lines().skip(1).filter(|line| line.contains("\tatto\t")) {
+        let cells: Vec<&str> = line.split('\t').collect();
+        let path = format!("{PROGRAMS}/{}.atto", program_name(cells[0], cells[1]));
+        let sign = if cells[0] == "Function" { "::" } else { "." };
+        assert!(read(&path).contains(&format!("{sign}{}", cells[1])), "{path} does not use {}", cells[1]);
     }
 }
 

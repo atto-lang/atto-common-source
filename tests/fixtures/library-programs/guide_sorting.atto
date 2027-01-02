@@ -1,0 +1,20 @@
+import module slice from core.slice;
+import module slice_edit from core.slice_edit;
+
+// Puts the numbers in order and gives the one in the middle.
+fnc median(mut Array<int> numbers): Option<int> {
+  val int count = numbers.size;
+  slice_edit.sort_int(borrow! numbers, 0, count);
+  return slice.get_int(numbers, 0, count, count >>> 1);
+}
+
+pub fnc main(): int {
+  let mut Array<int> numbers = new Array<int>();
+  if median(borrow! numbers).is_some() do return 10; fi
+  numbers.add(8);
+  numbers.add(-2);
+  numbers.add(5);
+  if median(borrow! numbers).unwrap_or(0) != 5 do return 11; fi
+  if numbers.get(0) != -2 || numbers.get(2) != 8 do return 12; fi
+  return 42;
+}

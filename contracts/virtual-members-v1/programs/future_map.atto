@@ -1,0 +1,17 @@
+fnc later(int ms, int value): Future<int> { return task { await sleep(ms); return value; }; }
+
+fnc failing(): Future<int> { return task { await sleep(1); throw! new Error("no luck"); }; }
+
+fnc less(int n): int {
+  if n < 0; do throw! new Error("negative"); fi
+  return n - 1;
+}
+
+pub susp fnc main(): int {
+  val text = await later(1, 6).map(|int n| -> if n == 6 then "six" else "other" fi);
+  if text != "six"; do return 2; fi
+  // A failure passes by the function, and a failure of the function is the result.
+  try { val never = await failing().map(less); return 3; } catch (e) { if e.message != "no luck"; do return 4; fi }
+  try { val never = await later(1, -7).map(less); return 5; } catch (e) { if e.message != "negative"; do return 6; fi }
+  return await later(5, 43).map(less);
+}

@@ -1,0 +1,6 @@
+pub fnc main(): int {
+  val Option<Option<int>> both = Some(Some(42));
+  val Option<Option<int>> inner = Some(None);
+  if inner.flatten().is_some() do return 2; fi
+  return both.flatten().unwrap();
+}

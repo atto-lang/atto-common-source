@@ -1,0 +1,44 @@
+import module async_io from std.async_io;
+
+// The sum of everything that `source` gives. It does not know where that comes from.
+susp fnc total(async_io.Readable<int> source): Result<int, int> {
+  let int sum = 0;
+  while true do
+    match await source.read() over
+      on Ok(item) -> {
+        if item.is_none() do return Ok(sum); fi
+        set sum <- sum + item.unwrap();
+      }
+      on Err(code) -> { return Err(code); }
+    end
+  done
+}
+
+// A source of its own: counts down to one.
+define class Countdown implements async_io.Readable<int> as
+  val Channel<int> left;
+  constructor(int start) {
+    self.left = Channel.new<int>(1);
+    val written = try writech self.left, start;
+  }
+  pub susp fnc read(): Result<Option<int>, int> {
+    val int now = readch self.left;
+    writech self.left, now > 0 ? now - 1 : 0;
+    return Ok(now > 0 ? Some(now) : None);
+  }
+end
+
+pub susp fnc main(): int {
+  if (await total(new Countdown(4))).unwrap_or(0) != 10 do return 10; fi
+
+  // A channel becomes a source, and another one a sink.
+  val Channel<int> first = Channel.new<int>(3);
+  val Channel<int> second = Channel.new<int>(3);
+  writech first, 20;
+  writech first, 22;
+  first.close();
+  val moved = await async_io.copy<int>(new async_io.ChannelSource<int>(first), new async_io.ChannelSink<int>(second), 10);
+  if moved.unwrap_or(0) != 2 do return 11; fi
+  second.close();
+  return (await total(new async_io.ChannelSource<int>(second))).unwrap_or(0);
+}

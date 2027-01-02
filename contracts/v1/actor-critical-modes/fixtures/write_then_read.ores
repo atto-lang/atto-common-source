@@ -9,7 +9,7 @@ define actor Probe as
     });
     self.handle_state(critical[read] |s| -> {
       if s.revision == 1; do
-        outcome = "critical-modes-ok";
+        set outcome <- "critical-modes-ok";
       fi
     });
     stdio.stdout.write(outcome);
