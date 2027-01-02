@@ -379,6 +379,26 @@ Since 2026-12-31 there is one shared version of each:
 
 Java uses all four. LLVM uses `bitset` and `aligned`.
 
+### Wave 5, first part: what Java and Graal still had twice (2027-01-02)
+
+Java and Graal each had their own copy of these files. They need nothing from a
+host, so they are shared now, and every compiler can use them:
+
+* `core/policy/`: `admission_deadline_policy`, `cpu_budget_policy`,
+  `http_response_phase_policy`, `region_policy`, `task_parallel_policy`.
+* `alloc/text` (checks for identifiers and URL route segments) and
+  `alloc/layout_advice` (both handle strings, so they are not in `core`).
+* `actor/actor_result_policy`.
+
+These stay in Java and Graal:
+
+* `otp/supervisor` and `trace`: shared `actor/policy` and
+  `alloc/perf_trace_buffer` do the same. Move their users, then delete them.
+* `channel`, `process` and `statechart`: they need generic channels, child
+  processes and `Symbol`, which the other compilers do not have yet.
+* `source_budget_policy` and `cooperation_policy`: limits of Java's own compiler
+  and interpreter.
+
 ### Measured effect of wave 1
 
 In December each compiler's tree was measured with the wave 1 files pinned at their

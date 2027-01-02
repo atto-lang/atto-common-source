@@ -1,0 +1,23 @@
+// Guest for stdlib/core/policy/admission_deadline_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !admission_deadline_policy.valid_timeout_ns(1) do return 2; fi
+  if admission_deadline_policy.valid_timeout_ns(0) do return 3; fi
+  if admission_deadline_policy.valid_timeout_ns(-1) do return 4; fi
+  if !admission_deadline_policy.valid_timeout_ns(300000000000) do return 5; fi
+  if admission_deadline_policy.valid_timeout_ns(300000000001) do return 6; fi
+  if !admission_deadline_policy.within_window(0, 1) do return 7; fi
+  if admission_deadline_policy.within_window(1, 1) do return 8; fi
+  if admission_deadline_policy.within_window(-1, 1) do return 9; fi
+  if !admission_deadline_policy.within_window(299999999999, 300000000000) do return 10; fi
+  if admission_deadline_policy.within_window(0, 0) do return 11; fi
+  if admission_deadline_policy.should_revoke(0, 1) do return 12; fi
+  if !admission_deadline_policy.should_revoke(1, 1) do return 13; fi
+  if !admission_deadline_policy.should_revoke(-1, 1) do return 14; fi
+  if !admission_deadline_policy.should_revoke(0, 300000000001) do return 15; fi
+  if !admission_deadline_policy.can_propose_publication(true, 0, 1) do return 16; fi
+  if admission_deadline_policy.can_propose_publication(false, 0, 1) do return 17; fi
+  if admission_deadline_policy.can_propose_publication(true, 1, 1) do return 18; fi
+  return 42;
+}

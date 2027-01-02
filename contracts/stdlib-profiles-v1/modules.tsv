@@ -1,5 +1,6 @@
 path	layer	requires	domains
 stdlib/actor/actor_heap.atto	actor	classes,mutable_receivers,collections_closures	actors
+stdlib/actor/actor_result_policy.atto	actor	-	actors
 stdlib/actor/code_lease.atto	actor	classes,mutable_receivers,hot_code_loading	hot_deployment
 stdlib/actor/deployment.atto	actor	classes,mutable_receivers,module_imports,hot_code_loading,actor_runtime	actors,hot_deployment
 stdlib/actor/perf_ids.atto	actor	-	actors
@@ -25,6 +26,7 @@ stdlib/alloc/drop.atto	alloc	classes,mutable_receivers,collections_closures	gene
 stdlib/alloc/heap.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/incremental/zset_int.atto	alloc	module_imports,int64_exact,collections_closures	advanced_compute
 stdlib/alloc/io_copy.atto	alloc	classes,mutable_receivers,module_imports	general
+stdlib/alloc/layout_advice.atto	alloc	int64_exact	general
 stdlib/alloc/layout_policy.atto	alloc	int64_exact	general
 stdlib/alloc/linked_list.atto	alloc	classes,mutable_receivers,module_imports,collections_closures	general
 stdlib/alloc/map.atto	alloc	classes,mutable_receivers,module_imports,collections_closures	general
@@ -49,6 +51,7 @@ stdlib/alloc/string.atto	alloc	classes,mutable_receivers,int64_exact,collections
 stdlib/alloc/string_builder.atto	alloc	classes,mutable_receivers,module_imports,int64_exact,collections_closures	general
 stdlib/alloc/string_methods.atto	alloc	extension_methods	general
 stdlib/alloc/task.atto	alloc	classes,mutable_receivers	general
+stdlib/alloc/text.atto	alloc	-	general
 stdlib/alloc/text_convert.atto	alloc	int64_exact	general
 stdlib/alloc/text_fmt.atto	alloc	int64_exact,collections_closures	general
 stdlib/alloc/vec.atto	alloc	-	general
@@ -105,9 +108,14 @@ stdlib/core/option.atto	core	-	general
 stdlib/core/ordering.atto	core	classes	general
 stdlib/core/perf_ids.atto	core	-	general
 stdlib/core/perf_policy.atto	core	-	general
+stdlib/core/policy/admission_deadline_policy.atto	core	int64_exact	general
 stdlib/core/policy/arena_limits.atto	core	-	general
+stdlib/core/policy/cpu_budget_policy.atto	core	int64_exact	general
+stdlib/core/policy/http_response_phase_policy.atto	core	-	general
 stdlib/core/policy/mem.atto	core	int64_exact	general
+stdlib/core/policy/region_policy.atto	core	-	general
 stdlib/core/policy/sync.atto	core	-	general
+stdlib/core/policy/task_parallel_policy.atto	core	-	general
 stdlib/core/policy/telemetry.atto	core	-	general
 stdlib/core/process_policy.atto	core	-	general
 stdlib/core/property.atto	core	int64_exact,function_values	general

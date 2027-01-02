@@ -1,0 +1,43 @@
+// Guest for stdlib/core/policy/cpu_budget_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if cpu_budget_policy.clamp_processors(8, 0, 0) != 8 do return 2; fi
+  if cpu_budget_policy.clamp_processors(8, 4, 0) != 4 do return 3; fi
+  if cpu_budget_policy.clamp_processors(8, 4, 2) != 2 do return 4; fi
+  if cpu_budget_policy.clamp_processors(8, 2, 4) != 2 do return 5; fi
+  if cpu_budget_policy.clamp_processors(2, 4, 8) != 2 do return 6; fi
+  if cpu_budget_policy.clamp_processors(0, 0, 0) != 1 do return 7; fi
+  if cpu_budget_policy.clamp_processors(-3, 5, 5) != 1 do return 8; fi
+  if cpu_budget_policy.clamp_processors(8, -1, -1) != 8 do return 9; fi
+  if cpu_budget_policy.quota_ceil(0, 100000) != 0 do return 10; fi
+  if cpu_budget_policy.quota_ceil(100000, 0) != 0 do return 11; fi
+  if cpu_budget_policy.quota_ceil(-1, 100000) != 0 do return 12; fi
+  if cpu_budget_policy.quota_ceil(1, 100000) != 1 do return 13; fi
+  if cpu_budget_policy.quota_ceil(100000, 100000) != 1 do return 14; fi
+  if cpu_budget_policy.quota_ceil(100001, 100000) != 2 do return 15; fi
+  if cpu_budget_policy.quota_ceil(250000, 100000) != 3 do return 16; fi
+  if cpu_budget_policy.quota_ceil(9223372036854775807, 1) != 2147483647 do return 17; fi
+  if cpu_budget_policy.quota_ceil(9223372036854775807, 9223372036854775807) != 1 do return 18; fi
+  if cpu_budget_policy.quota_ceil(9223372036854775807, 2) != 2147483647 do return 19; fi
+  if cpu_budget_policy.private_workers(0) != 1 do return 20; fi
+  if cpu_budget_policy.private_workers(-5) != 1 do return 21; fi
+  if cpu_budget_policy.private_workers(3) != 1 do return 22; fi
+  if cpu_budget_policy.private_workers(4) != 1 do return 23; fi
+  if cpu_budget_policy.private_workers(8) != 2 do return 24; fi
+  if cpu_budget_policy.private_workers(11) != 2 do return 25; fi
+  if cpu_budget_policy.private_workers(2147483647) != 536870911 do return 26; fi
+  if cpu_budget_policy.private_workers(2147483648) != -1 do return 27; fi
+  if cpu_budget_policy.shared_workers(0) != 1 do return 28; fi
+  if cpu_budget_policy.shared_workers(1) != 1 do return 29; fi
+  if cpu_budget_policy.shared_workers(2) != 1 do return 30; fi
+  if cpu_budget_policy.shared_workers(3) != 1 do return 31; fi
+  if cpu_budget_policy.shared_workers(4) != 2 do return 32; fi
+  if cpu_budget_policy.shared_workers(8) != 4 do return 33; fi
+  if cpu_budget_policy.shared_workers(11) != 7 do return 34; fi
+  if cpu_budget_policy.shared_workers(2147483647) != 1073741825 do return 35; fi
+  if cpu_budget_policy.shared_workers(2147483648) != -1 do return 36; fi
+  if cpu_budget_policy.untrusted_workers(16) != 4 do return 37; fi
+  if cpu_budget_policy.untrusted_workers(2147483648) != -1 do return 38; fi
+  return 42;
+}
