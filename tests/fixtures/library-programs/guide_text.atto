@@ -1,0 +1,31 @@
+import module string_builder from "atto.alloc/string_builder";
+import module text_convert from "atto.alloc/text_convert";
+
+// Joins numbers to one line: 1, 2, 3.
+fnc joined(Array<int> numbers): String {
+  let mut string_builder.StringBuilder line = string_builder.builder(64);
+  for (let int i = 0; i < numbers.size; set i <- i + 1) {
+    if i > 0 do line.append(", "); fi
+    line.append_int(numbers.get(i));
+  }
+  return line.to_string();
+}
+
+// The sum of two numbers that are written as text.
+fnc add_text(String left, String right): Result<int, String> {
+  val Result<int, String> a = text_convert.try_int_from_string(left);
+  val Result<int, String> b = text_convert.try_int_from_string(right);
+  if a.is_err() || b.is_err() do return Err("not a whole number"); fi
+  return Ok(a.unwrap() + b.unwrap());
+}
+
+pub fnc main(): int {
+  let mut Array<int> numbers = new Array<int>();
+  if joined(numbers) != "" do return 10; fi
+  numbers.add(1);
+  numbers.add(-20);
+  numbers.add(300);
+  if joined(numbers) != "1, -20, 300" do return 11; fi
+  if add_text("40", "2").unwrap() != 42 || add_text("7", "x").is_ok() do return 12; fi
+  return 42;
+}
