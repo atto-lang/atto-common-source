@@ -1,0 +1,30 @@
+// Calls a method on each of 500 rows of an inverted array, 20 times.
+define pub inverted class Account as
+  pub let int balance = 0;
+  pub let int changes = 0;
+  pub let String owner = "";
+  pub constructor(int balance, String owner) {
+    set self.balance <- balance;
+    set self.owner <- owner;
+  }
+  pub fnc deposit(mut self)(int amount): void {
+    set self.balance <- self.balance + amount;
+    set self.changes <- self.changes + 1;
+  }
+end
+
+fnc work(int round): int {
+  let mut InvertedArray<Account> accounts = new InvertedArray<Account>();
+  for (let int i = 0; i < 500; set i <- i + 1) { accounts.push(new Account(i, "owner")); }
+  for (let int pass = 0; pass < 20; set pass <- pass + 1) {
+    for (borrow! mut account of accounts) { account.deposit(round + pass); }
+  }
+  let int sum = 0;
+  for (const account of accounts) { set sum <- sum + account.balance + account.changes; }
+  return sum;
+}
+
+pub fnc main(): int {
+  if work(0) != 229750 || work(1) != 239750 do return 10; fi
+  return 42;
+}

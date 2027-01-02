@@ -1,0 +1,26 @@
+// Counts the rows of an inverted array by comparing their text, 20 times.
+define pub inverted class Order as
+  pub let String status = "";
+  pub let int total = 0;
+  pub constructor(String status, int total) {
+    set self.status <- status;
+    set self.total <- total;
+  }
+end
+
+fnc work(int round): int {
+  let mut InvertedArray<Order> orders = new InvertedArray<Order>();
+  for (let int i = 0; i < 500; set i <- i + 1) {
+    orders.push(new Order(Integer.rem(i, 5) == 0 ? "shipped" : "waiting", i + round));
+  }
+  let int sum = 0;
+  for (let int pass = 0; pass < 20; set pass <- pass + 1) {
+    for (const order of orders) { if order.status == "shipped" do set sum <- sum + order.total; fi }
+  }
+  return sum;
+}
+
+pub fnc main(): int {
+  if work(0) != 495000 || work(1) != 497000 do return 10; fi
+  return 42;
+}
