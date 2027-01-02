@@ -1,0 +1,13 @@
+import module hash from core.hash;
+
+// Hashes 1,000 bytes. This uses no memory, so it shows plain arithmetic and calls.
+fnc work(int round): int {
+  let int state = hash.initial_state();
+  for (let int i = 0; i < 1000; set i <- i + 1) { set state <- hash.step_byte(state, (i + round) & 255); }
+  return Integer.rem(state, 1000003);
+}
+
+pub fnc main(): int {
+  if work(0) != work(256) || work(0) == work(1) do return 10; fi
+  return 42;
+}

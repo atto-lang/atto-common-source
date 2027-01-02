@@ -111,6 +111,31 @@ For `rs` and `rs-nominal` add `--memory` to the runner
 module and not that of Node. Use the check for compilers to native code and WebAssembly. On the JVM
 and CoreCLR the collector and the JIT decide how large a process gets, so the numbers say little.
 
+## Measure how long library code takes
+
+The programs in `tests/fixtures/library-benchmarks` do a fixed amount of work with the library: sort
+numbers, count in a map, move numbers through a queue, build a line of text, check a JSON document,
+read the head of a request, and hash bytes. Each has a `fnc work(int round): int`, and a `main` that
+checks what `work` returns.
+
+```sh
+atto-guests bench --backend llvm-nominal --compiler '...' --out new.tsv
+atto-guests slower --baseline old.tsv --results new.tsv --percent 25
+```
+
+`bench` calls `work` as often as it takes to fill 0.4 seconds (`--goal`, in milliseconds), runs that
+program five times, and prints the time of one round in the fastest run. It reads the time of the
+processor, which other programs disturb less than the time on the clock, and subtracts what a run
+with one round takes. The percentage after each name says how much longer the slowest run took: if it
+is high, measure again on a quieter machine.
+
+`slower` fails if a benchmark takes over 25% longer than before, or has no result any more. Compare
+only results from the same machine. With a JIT, the time includes the slower first rounds, so use a
+larger `--goal` there.
+
+To add a benchmark, add a program with both functions. The answer of `work` has to depend on
+`round` and on everything that is measured, or the compiler may leave work out.
+
 ## Recorded results
 
 `results/<backend>.tsv` holds the last recorded run. Each row carries digests of the unit with its

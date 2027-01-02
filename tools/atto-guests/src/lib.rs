@@ -12,6 +12,7 @@
 //! ones in the folder `refused` below it must not compile; `// refused: E_CODE` on their first
 //! line says why.
 
+pub mod bench;
 pub mod memory;
 
 use sha2::{Digest, Sha256};
@@ -29,6 +30,7 @@ pub const PROGRAMS: &str = "tests/fixtures/library-programs";
 const PROGRAM: &str = "programs/";
 pub const MEMBERS: &str = "contracts/virtual-members-v1/programs";
 const MEMBER: &str = "members/";
+const BENCHMARK: &str = "benchmarks/";
 pub const REFUSED: &str = "members/refused/";
 const REFUSAL: &str = "// refused: ";
 pub const BACKENDS: &str = "contracts/stdlib-guests-v1/backends.tsv";
@@ -396,7 +398,9 @@ impl Program {
 /// Builds the program for one unit: its source, its guest, and its imports.
 pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
     // A whole program brings its own imports and has no unit text before it.
-    let whole = unit.starts_with(PROGRAM) || unit.starts_with(MEMBER);
+    let whole = [PROGRAM, MEMBER, BENCHMARK]
+        .iter()
+        .any(|group| unit.starts_with(group));
     let (source, guest) = if whole {
         (read(guest)?, String::new())
     } else {
@@ -512,9 +516,16 @@ fn execute(words: &[String], limit: Duration) -> Result<Option<Outcome>, String>
     Ok(execute_measured(words, limit)?.map(|(outcome, _)| outcome))
 }
 
-/// The child's exit code and its largest memory in bytes, once it has ended.
+/// What a process used: its largest memory in bytes, and the time of the processor.
+#[derive(Clone, Copy, Debug, Default)]
+struct Used {
+    peak: u64,
+    processor: Duration,
+}
+
+/// The child's exit code and what it used, once it has ended.
 #[cfg(unix)]
-fn ended(child: &mut Child) -> Result<Option<(Option<i32>, u64)>, String> {
+fn ended(child: &mut Child) -> Result<Option<(Option<i32>, Used)>, String> {
     let (mut status, mut usage) = (0, std::mem::MaybeUninit::<libc::rusage>::zeroed());
     // SAFETY: both pointers are valid for the call, and an all-zero rusage is valid. This is
     // the only place that waits for the child, so its process id cannot have been reused.
@@ -533,17 +544,22 @@ fn ended(child: &mut Child) -> Result<Option<(Option<i32>, u64)>, String> {
     // macOS counts bytes, Linux counts KiB.
     let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
     let code = libc::WIFEXITED(status).then(|| libc::WEXITSTATUS(status));
-    Ok((pid > 0).then_some((code, usage.ru_maxrss as u64 * unit)))
+    let time = |t: libc::timeval| Duration::new(t.tv_sec as u64, t.tv_usec as u32 * 1000);
+    let used = Used {
+        peak: usage.ru_maxrss as u64 * unit,
+        processor: time(usage.ru_utime) + time(usage.ru_stime),
+    };
+    Ok((pid > 0).then_some((code, used)))
 }
 
 #[cfg(not(unix))]
-fn ended(child: &mut Child) -> Result<Option<(Option<i32>, u64)>, String> {
+fn ended(child: &mut Child) -> Result<Option<(Option<i32>, Used)>, String> {
     let status = child.try_wait().map_err(|e| e.to_string())?;
-    Ok(status.map(|status| (status.code(), 0)))
+    Ok(status.map(|status| (status.code(), Used::default())))
 }
 
-/// `execute`, and the largest memory in bytes that the process used.
-fn execute_measured(words: &[String], limit: Duration) -> Result<Option<(Outcome, u64)>, String> {
+/// `execute`, and what the process used.
+fn execute_measured(words: &[String], limit: Duration) -> Result<Option<(Outcome, Used)>, String> {
     let (program, args) = words.split_first().ok_or("empty command")?;
     let mut child = Command::new(program)
         .args(args)
@@ -566,7 +582,7 @@ fn execute_measured(words: &[String], limit: Duration) -> Result<Option<(Outcome
         }
         std::thread::sleep(Duration::from_millis(10));
     };
-    let Some((code, peak)) = status else {
+    let Some((code, used)) = status else {
         return Ok(None);
     };
     let outcome = Outcome {
@@ -574,7 +590,7 @@ fn execute_measured(words: &[String], limit: Duration) -> Result<Option<(Outcome
         stdout: stdout.join().unwrap_or_default(),
         stderr: stderr.join().unwrap_or_default(),
     };
-    Ok(Some((outcome, peak)))
+    Ok(Some((outcome, used)))
 }
 
 /// Splits a command on spaces and fills in the placeholders. `{compiler}` and
