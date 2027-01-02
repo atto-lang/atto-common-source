@@ -18,6 +18,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
+pub mod api;
 pub mod audit;
 pub mod profile;
 
