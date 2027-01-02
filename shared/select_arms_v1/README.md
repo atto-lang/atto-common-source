@@ -17,7 +17,8 @@ one `E_SELECT_ARMS_<KIND>: message at line:column`. Change all five together.
 The compilers keep copies, because they build without this repository.
 
 The pass works out every winner while compiling. That is only sound because the
-program is closed: one `main`, local channels, writes that always happen. It is
+program is closed: one `main`, local channels, writes that always happen, and
+loops whose path it can work out from the program itself. It is
 not a channel runtime, and it refuses anything whose winner depends on timing.
 
 ## Checks
@@ -26,6 +27,7 @@ not a channel runtime, and it refuses anything whose winner depends on timing.
 node corpus.mjs                                  # recorded corpus is current
 node check-ports.mjs 1 5000                      # all five ports agree
 node check-live.mjs PATH/TO/atto-source.js 1     # same answers as live channels
+node check-loops.mjs PATH/TO/atto-source.js 1    # loops match a separate simulator
 node check-corpus.mjs COMMAND [ARGS...]          # one compiler, file path appended
 node sync.mjs ROOT [--check]                     # copy to the compilers, or verify
 ```
@@ -36,6 +38,9 @@ the contract. Use `node corpus.mjs --update` after adding a case, then `sync.mjs
 `check-live.mjs` is the independent check. It runs random programs on
 atto-source.js's `--live-select-v1` runtime, which registers real waits and
 commits at the write, and compares the answers.
+
+The live runtime has no loops. `check-loops.mjs` covers them with its own model of
+queues, arm limits and turns, and runs every accepted program on atto-source.js.
 
 The command given to `check-corpus.mjs` prints what `main` returned and exits 0.
 For a fault or a rejection it exits nonzero with the diagnostic on stderr.

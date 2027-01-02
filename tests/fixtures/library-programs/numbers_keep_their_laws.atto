@@ -1,0 +1,139 @@
+// Rules that have to hold for every number, tried with random ones from alloc/bigint and
+// alloc/decimal. main() returns 42 when all of them held. Any other value names the rule.
+import module property from "atto.core/property";
+import module bigint from "atto.alloc/bigint";
+import module decimal from "atto.alloc/decimal";
+
+fnc draw(int sample, int part, int low, int high): int {
+  return property.between(20270103, sample, part, low, high).unwrap_or(low);
+}
+
+// Up to 8 groups of 24 bits. Many groups are all zeros or all ones, because carries and
+// the corrections in a long division happen there.
+fnc random_big(int sample, int part): bigint.BigInt {
+  val bigint.BigInt step = bigint.from_int(16777216);
+  let bigint.BigInt value = bigint.from_int(0);
+  val int groups = draw(sample, part, 0, 8);
+  for (let int i = 1; i <= groups; set i <- i + 1) {
+    val int kind = draw(sample, part + i * 2, 0, 3);
+    val int random = draw(sample, part + i * 2 + 1, 0, 16777215);
+    val int group = kind == 0 ? 0 : kind == 1 ? 16777215 : random;
+    set value <- value.mul(step).unwrap().add(bigint.from_int(group)).unwrap();
+  }
+  if draw(sample, part + 1, 0, 1) == 1 do return value.neg(); fi
+  return value;
+}
+
+fnc big_sums(int sample): bool {
+  val bigint.BigInt a = random_big(sample, 0);
+  val bigint.BigInt b = random_big(sample, 100);
+  val bigint.BigInt sum = a.add(b).unwrap();
+  if !sum.equal(b.add(a).unwrap()) do return false; fi
+  if !sum.sub(b).unwrap().equal(a) do return false; fi
+  if a.compare(b) != -b.compare(a) do return false; fi
+  return a.sub(b).unwrap().signum() == a.compare(b);
+}
+
+fnc big_products(int sample): bool {
+  val bigint.BigInt a = random_big(sample, 0);
+  val bigint.BigInt b = random_big(sample, 100);
+  val bigint.BigInt c = random_big(sample, 200);
+  val bigint.BigInt whole = a.mul(b.add(c).unwrap()).unwrap();
+  val bigint.BigInt parts = a.mul(b).unwrap().add(a.mul(c).unwrap()).unwrap();
+  if !whole.equal(parts) do return false; fi
+  return a.mul(b).unwrap().equal(b.mul(a).unwrap());
+}
+
+fnc big_divisions(int sample): bool {
+  val bigint.BigInt a = random_big(sample, 0);
+  val bigint.BigInt b = random_big(sample, 100);
+  if b.signum() == 0 do return a.quot(b).is_err() && a.rem(b).is_err(); fi
+  val bigint.BigInt quotient = a.quot(b).unwrap();
+  val bigint.BigInt rest = a.rem(b).unwrap();
+  if !quotient.mul(b).unwrap().add(rest).unwrap().equal(a) do return false; fi
+  if rest.abs().compare(b.abs()) >= 0 do return false; fi
+  if rest.signum() != 0 && rest.signum() != a.signum() do return false; fi
+  // A product divided by one factor is the other factor, and nothing is left.
+  val bigint.BigInt product = a.mul(b).unwrap();
+  return product.quot(b).unwrap().equal(a) && product.rem(b).unwrap().signum() == 0;
+}
+
+fnc big_texts(int sample): bool {
+  val bigint.BigInt a = random_big(sample, 0);
+  return bigint.parse(a.to_text()).unwrap().equal(a);
+}
+
+// The same answers as int, where int can hold them.
+fnc big_as_int(int sample): bool {
+  val int x = draw(sample, 0, -2000000000, 2000000000);
+  val int y = draw(sample, 1, -100000, 100000);
+  val bigint.BigInt a = bigint.from_int(x);
+  val bigint.BigInt b = bigint.from_int(y);
+  if a.add(b).unwrap().to_i64_checked().unwrap() != x + y do return false; fi
+  if a.mul(b).unwrap().to_i64_checked().unwrap() != x * y do return false; fi
+  if y == 0 do return true; fi
+  if a.quot(b).unwrap().to_i64_checked().unwrap() != Integer.div_trunc(x, y) do return false; fi
+  return a.rem(b).unwrap().to_i64_checked().unwrap() == Integer.rem(x, y);
+}
+
+fnc random_decimal(int sample, int part): decimal.Decimal {
+  val int coefficient = draw(sample, part, -1000000000000, 1000000000000);
+  return decimal.from_parts(bigint.from_int(coefficient), draw(sample, part + 1, -3, 15)).unwrap();
+}
+
+fnc decimal_sums(int sample): bool {
+  val decimal.Decimal a = random_decimal(sample, 0);
+  val decimal.Decimal b = random_decimal(sample, 10);
+  if !a.add(b).unwrap().sub(b).unwrap().equal(a) do return false; fi
+  return a.sub(b).unwrap().signum() == a.compare(b);
+}
+
+fnc decimal_products(int sample): bool {
+  val decimal.Decimal a = random_decimal(sample, 0);
+  val decimal.Decimal b = random_decimal(sample, 10);
+  if b.signum() == 0 do return a.div_exact(b).is_err(); fi
+  return a.mul(b).unwrap().div_exact(b).unwrap().equal(a);
+}
+
+fnc decimal_texts(int sample): bool {
+  val decimal.Decimal a = random_decimal(sample, 0);
+  return decimal.parse(a.to_text()).unwrap().equal(a);
+}
+
+// A rounded number is at most half a unit of its last digit away, and a number that is
+// cut off is never further from zero than before.
+fnc decimal_rounding(int sample): bool {
+  val decimal.Decimal a = random_decimal(sample, 0);
+  val int scale = draw(sample, 2, 0, 12);
+  val decimal.Decimal unit = decimal.from_parts(bigint.from_int(1), scale).unwrap();
+  val decimal.Decimal near = a.with_scale(scale, decimal.Rounding.HalfEven).unwrap();
+  val decimal.Decimal error = a.sub(near).unwrap().abs();
+  if error.add(error).unwrap().compare(unit) > 0 do return false; fi
+  val decimal.Decimal cut = a.with_scale(scale, decimal.Rounding.Down).unwrap();
+  if cut.abs().compare(a.abs()) > 0 do return false; fi
+  return a.sub(cut).unwrap().abs().compare(unit) < 0;
+}
+
+// Exactly between two numbers, HalfEven takes the one with an even last digit.
+fnc decimal_ties(int sample): bool {
+  val int below = draw(sample, 0, -1000000, 1000000);
+  val int scale = draw(sample, 1, 0, 9);
+  val int even = Integer.rem(below, 2) == 0 ? below : below + 1;
+  val decimal.Decimal tie = decimal.from_parts(bigint.from_int(below * 10 + 5), scale + 1).unwrap();
+  val decimal.Decimal expected = decimal.from_parts(bigint.from_int(even), scale).unwrap();
+  return tie.with_scale(scale, decimal.Rounding.HalfEven).unwrap().equal(expected);
+}
+
+pub fnc main(): int {
+  if property.failing_sample(300, big_sums).is_some() do return 10; fi
+  if property.failing_sample(200, big_products).is_some() do return 11; fi
+  if property.failing_sample(300, big_divisions).is_some() do return 12; fi
+  if property.failing_sample(100, big_texts).is_some() do return 13; fi
+  if property.failing_sample(300, big_as_int).is_some() do return 14; fi
+  if property.failing_sample(200, decimal_sums).is_some() do return 20; fi
+  if property.failing_sample(100, decimal_products).is_some() do return 21; fi
+  if property.failing_sample(200, decimal_texts).is_some() do return 22; fi
+  if property.failing_sample(200, decimal_rounding).is_some() do return 23; fi
+  if property.failing_sample(200, decimal_ties).is_some() do return 24; fi
+  return 42;
+}
