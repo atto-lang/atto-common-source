@@ -40,7 +40,7 @@ The specification decides what each member does. If a row disagrees with it, the
    the way a program does, `option.map(f)`, and its `main` returns 42 when everything is right.
 
 The check fails when a member with a shared body has no program that uses it, when a listed function does not exist, when a function in `alloc/callable`,
-`alloc/array_with`, `alloc/option_with` or `alloc/result_with` has no row, or when rows are out of order or repeated.
+`alloc/array_with`, `alloc/option_with`, `alloc/result_with` or `std/future_with` has no row, or when rows are out of order or repeated.
 
 ```sh
 rustc --edition=2021 --test -D warnings tests/virtual_members.rs -o /tmp/virtual-members
@@ -64,4 +64,4 @@ A program in `programs/refused` must not compile. Its first line names the error
 A row does not say that a compiler supports the member. The recorded runs in
 `contracts/stdlib-guests-v1/results` show which compilers run the shared bodies. The list covers the
 members found in the Java, Cranelift and .NET compilers and the specification on 2026-12-31, except
-those of futures, streams, maps and actors, and most of those of strings.
+most of those of futures, and those of streams, maps and actors, and most of those of strings.

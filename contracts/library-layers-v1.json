@@ -1147,6 +1147,16 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/std/future_with.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "host.scheduler"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/observable.atto",
       "layer": "std",
       "imports": [

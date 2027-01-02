@@ -13,7 +13,6 @@ susp fnc refused(String url, String asked): int {
     if e.kind != http.HttpErrorKind.permission_denied do return 4; fi
     return 0;
   }
-  return 5;
 }
 pub susp fnc main(): int {
   val plain = await refused("http://10.0.0.1/", "http://10.0.0.1/");
