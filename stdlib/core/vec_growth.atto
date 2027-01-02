@@ -1,0 +1,22 @@
+// Pure geometric vector capacity policy over an inclusive element limit.
+// The caller supplies its positive minimum growth capacity and separately
+// admits allocation, byte size, ownership and physical backing storage.
+// -1 means invalid input or a request that cannot fit under the limit.
+define module vec_growth as
+  pub fnc next_capacity(int current, int needed, int limit, int minimum): int {
+    if current < 0 || needed < 0 || limit < 0 || minimum <= 0 do return -1; fi
+    if current > limit || needed > limit do return -1; fi
+    if needed <= current do return current; fi
+
+    // Here needed is positive. Clamping a positive initial capacity to the
+    // limit still leaves a positive capacity, so each doubling progresses.
+    let mut int capacity = current;
+    if capacity < minimum do set capacity <- minimum; fi
+    if capacity > limit do set capacity <- limit; fi
+    while capacity < needed do
+      if capacity > limit - capacity do return limit; fi
+      set capacity <- capacity + capacity;
+    done
+    return capacity;
+  }
+end

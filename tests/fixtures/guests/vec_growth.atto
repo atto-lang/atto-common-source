@@ -1,0 +1,42 @@
+// Guest for stdlib/core/vec_growth.atto. Append this file to the unit, compile,
+// and call main(): 42 is success, any other value names the failing check.
+// The small inputs make an unguarded widened-style oracle safe in int.
+fnc expected(int current, int needed, int limit, int minimum): int {
+  if current < 0 || needed < 0 || limit < 0 || minimum <= 0 do return -1; fi
+  if current > limit || needed > limit do return -1; fi
+  if needed <= current do return current; fi
+  let int capacity = current;
+  if capacity < minimum do set capacity <- minimum; fi
+  while capacity < needed do set capacity <- capacity * 2; done
+  if capacity > limit do return limit; fi
+  return capacity;
+}
+
+pub fnc main(): int {
+  for (let int current = -1; current <= 12; set current <- current + 1) do
+    for (let int needed = -1; needed <= 24; set needed <- needed + 1) do
+      for (let int limit = -1; limit <= 24; set limit <- limit + 1) do
+        for (let int minimum = -1; minimum <= 17; set minimum <- minimum + 1) do
+          if vec_growth.next_capacity(current, needed, limit, minimum) != expected(current, needed, limit, minimum) do return 2; fi
+        done
+      done
+    done
+  done
+  if vec_growth.next_capacity(0, 1, 64, 4) != 4 do return 3; fi
+  if vec_growth.next_capacity(0, 1, 64, 16) != 16 do return 3; fi
+  if vec_growth.next_capacity(8, 9, 64, 4) != 16 do return 4; fi
+  if vec_growth.next_capacity(8, 9, 64, 16) != 16 do return 4; fi
+  if vec_growth.next_capacity(0, 3, 3, 16) != 3 do return 5; fi
+  if vec_growth.next_capacity(32, 40, 40, 4) != 40 do return 5; fi
+  if vec_growth.next_capacity(32, 41, 40, 4) != -1 do return 6; fi
+  if vec_growth.next_capacity(0, 0, 0, 0) != -1 do return 6; fi
+  val int top = 9223372036854775807;
+  if vec_growth.next_capacity(1, top, top, 4) != top do return 7; fi
+  if vec_growth.next_capacity(0, 1, top, top) != top do return 7; fi
+  if vec_growth.next_capacity(4611686018427387903, 4611686018427387904, top, 4) != 9223372036854775806 do return 8; fi
+  if vec_growth.next_capacity(4611686018427387904, 4611686018427387905, top, 16) != top do return 9; fi
+  if vec_growth.next_capacity(top, top, top, 16) != top do return 10; fi
+  if vec_growth.next_capacity(top, top, top, 0) != -1 do return 10; fi
+  if vec_growth.next_capacity((-9223372036854775807 - 1), 1, top, 16) != -1 do return 11; fi
+  return 42;
+}

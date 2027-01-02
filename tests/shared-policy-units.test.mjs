@@ -61,6 +61,55 @@ test('capacity_plan growth stays between required and limit', () => {
     [[9, 10, 16], 10n]]) assert.equal(u.next_capacity(...args), want, String(args));
 });
 
+test('vec_growth preserves geometric capacity policy with a caller-selected minimum', () => {
+  const unit = load('stdlib/core/vec_growth.atto');
+  // Arbitrary-precision oracle: grow without a checked-i64 guard, then clamp.
+  // This also checks the result when the next doubling would overflow int.
+  const expected = (current, needed, limit, minimum) => {
+    if (current < 0n || needed < 0n || limit < 0n || minimum <= 0n || current > limit || needed > limit) return -1n;
+    if (needed <= current) return current;
+    let capacity = current < minimum ? minimum : current;
+    while (capacity < needed) capacity *= 2n;
+    return capacity > limit ? limit : capacity;
+  };
+  const edges = [...EDGES, 4n];
+  let checks = 0;
+  for (const args of tuples(4, edges)) {
+    same(unit.next_capacity(...args), expected(...args), args);
+    checks++;
+  }
+  assert.equal(checks, 104976);
+  assert.equal(unit.next_capacity(0, 1, 64, 4), 4n);
+  assert.equal(unit.next_capacity(0, 1, 64, 16), 16n);
+  assert.equal(unit.next_capacity(0, 3, 3, 16), 3n);
+  assert.equal(unit.next_capacity(1, MAX, MAX, 4), MAX);
+  assert.equal(unit.next_capacity(MAX, MAX, MAX, 0), -1n);
+  assert.equal(unit.next_capacity(MAX / 2n + 1n, MAX / 2n + 2n, MAX, 16), MAX);
+  assert.equal(unit.next_capacity(MAX / 2n, MAX / 2n + 1n, MAX, 4), MAX - 1n);
+  console.log(`VEC_GROWTH_SOURCE_ORACLE checks=${checks + 7}`);
+
+  // The evaluator admits scalar functions but has no generic ownership model.
+  // Project the exact canonical adapter declaration and import from Vec so
+  // its Option mapping and choice of minimum are still checked here.
+  const source = readFileSync(new URL('../stdlib/alloc/policy/vec.atto', import.meta.url), 'utf8');
+  const importLine = source.match(/^import module vec_growth from core\.vec_growth;$/m)?.[0];
+  const start = source.indexOf('  pub fnc next_capacity(');
+  const end = source.lastIndexOf('\nend');
+  assert.ok(importLine && start >= 0 && end > start);
+  const adapter = evaluate(`${importLine}\ndefine module alloc_vec as\n${source.slice(start, end)}\nend`,
+    {modules: {'core.vec_growth': unit}});
+  let adapterChecks = 0;
+  for (const args of tuples(3, edges)) {
+    const want = expected(...args, 4n);
+    const result = adapter.next_capacity(...args);
+    assert.equal(result.is_some(), want >= 0n);
+    same(result.unwrap_or(-1n), want, args);
+    adapterChecks++;
+  }
+  assert.equal(adapterChecks, 5832);
+  console.log(`VEC_GROWTH_SCALAR_ADAPTER_SOURCE_ORACLE cases=${adapterChecks}`);
+});
+
 test('budget_growth_v2 charges the old and new allocation together', () => {
   const u = load('stdlib/core/budget_growth_v2.atto');
   const values = [MIN, -1n, 0n, 1n, 2n, 8n, 9n, 16n, MAX / 2n + 1n, MAX - 1n, MAX];
