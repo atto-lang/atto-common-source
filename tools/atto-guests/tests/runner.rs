@@ -380,7 +380,7 @@ fn a_refused_program_passes_only_for_the_named_reason() {
         (&file("renamed"), "// refused: E_MOVED\nREJECT NET_MOVED\n"),
         (&file("accepted"), "// refused: E_MOVED\nEXIT 42\n"),
     ]);
-    let rows = run(&tree, true, Duration::from_secs(20));
+    let rows = run(&tree, Witness::Exit, Duration::from_secs(20));
     let found: Vec<_> = rows
         .values()
         .map(|row| (row.unit.as_str(), row.status, row.detail.as_str()))
@@ -406,7 +406,7 @@ fn a_refused_program_passes_only_for_the_named_reason() {
 fn a_refused_program_has_to_say_why() {
     let name = format!("{MEMBERS}/refused/silent.atto");
     let tree = Tree::new(&[(&name, "REJECT\n")]);
-    let result = std::panic::catch_unwind(|| run(&tree, true, Duration::from_secs(20)));
+    let result = std::panic::catch_unwind(|| run(&tree, Witness::Exit, Duration::from_secs(20)));
     assert!(result.is_err(), "a program without a reason is a mistake");
 }
 
