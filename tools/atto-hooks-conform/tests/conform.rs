@@ -218,8 +218,8 @@ fn llvm_manifest_declares_aot_coverage_without_error_hooks() {
 }
 
 #[test]
-fn net_manifest_declares_aot_coverage_without_error_hooks() {
-    // Real `--instrument-capabilities` output of atto-source.net (#1272, #1361, #1616).
+fn net_manifest_declares_aot_coverage_and_call_counts() {
+    // Real `--instrument-capabilities` output of atto-source.net (#1616, #1634, #1635).
     let m = json("net-capabilities.json");
     let (r, ok) = check_capabilities(&m);
     assert!(ok, "{r:#}");
@@ -227,7 +227,9 @@ fn net_manifest_declares_aot_coverage_without_error_hooks() {
     assert_eq!(m["hooks"]["stmt"], serde_json::json!({"*": "unsupported", "index": "partial", "coverage": "supported"}));
     assert_eq!(m["tools"]["coverage"]["modes"], serde_json::json!(["aot"]));
     assert_eq!(r["tools"]["coverage"]["manifest_supports"], "L1");
-    for t in ["profiler", "debugger", "tracer"] {
+    assert_eq!(m["tools"]["profiler"]["modes"], serde_json::json!(["aot"]));
+    assert_eq!(r["tools"]["profiler"]["manifest_supports"], "L1");
+    for t in ["debugger", "tracer"] {
         assert_eq!(r["tools"][t]["manifest_supports"], "L0", "{t}");
     }
 }
