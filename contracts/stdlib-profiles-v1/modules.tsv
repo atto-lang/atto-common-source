@@ -43,6 +43,7 @@ stdlib/alloc/reactive.atto	alloc	module_imports	general
 stdlib/alloc/region.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/replay_stream.atto	alloc	classes,mutable_receivers	general
 stdlib/alloc/result_with.atto	alloc	collections_closures,function_values	general
+stdlib/alloc/row_table.atto	alloc	classes,mutable_receivers,collections_closures	general
 stdlib/alloc/secure.atto	alloc	classes,mutable_receivers,collections_closures	general
 stdlib/alloc/set.atto	alloc	classes,mutable_receivers,collections_closures	general
 stdlib/alloc/slab.atto	alloc	classes,mutable_receivers,module_imports,collections_closures	general
