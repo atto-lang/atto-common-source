@@ -74,6 +74,10 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(classify(overflow, "error", "1", "rs"), "checked")
         self.assertEqual(classify(overflow, "error", "1", "llvm"), "unverified")
         self.assertEqual(classify(overflow, "error", "GuestOrdinaryThrow: ORES_I64_OVERFLOW", "java"), "unverified")
+        self.assertEqual(classify(overflow, "error",
+            "dev.oreslang.runtime.GuestOrdinaryThrow: ORES_I64_OVERFLOW", "java"), "checked")
+        self.assertEqual(classify(overflow, "error",
+            "dev.oreslang.runtime.GuestOrdinaryThrow: ORES_I64_DIVISION_BY_ZERO", "java"), "unverified")
         self.assertEqual(classify(programs["width-int32-above"], "reject", "unsupported"), "unverified")
 
     def test_missing_duplicate_and_unsupported(self):

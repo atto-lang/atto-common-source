@@ -26,9 +26,13 @@ def classify(case, value, diagnostic, backend=None):
         return "unverified" if value == "reject" else "failed"
     if case.expected == "overflow":
         # The browser compiler exports PANIC_OVERFLOW = 1 in src/wasm.rs.
+        # GuestErrorValue.ARITHMETIC_OVERFLOW uses a legacy ORES_I64_OVERFLOW
+        # diagnostic for every width. A 32-bit endpoint +/- 1 fits i64, so
+        # these guests cannot trigger it through carrier overflow alone.
         if value == "error" and (
             (backend == "rs" and diagnostic == "1") or
-            (backend == "java" and signed64 and diagnostic.endswith("GuestOrdinaryThrow: ORES_I64_OVERFLOW")) or
+            (backend == "java" and diagnostic.endswith(
+                "dev.oreslang.runtime.GuestOrdinaryThrow: ORES_I64_OVERFLOW")) or
             (backend == "net" and diagnostic == "OverflowException")
         ):
             return "checked"
