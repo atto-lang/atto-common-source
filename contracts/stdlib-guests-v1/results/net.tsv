@@ -1,9 +1,9 @@
-# compiler revision: 364a00f1af84ac6ae82cd67469951c536edc0853
+# compiler revision: ba11540497f1766ee5586c51e25d78f50b3a050a
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/actor_result_policy	pass		930a7a3f411ba339	d495a67cf23a31a9
 actor/code_lease	pass		a7ed3a19f552dd4a	f8e0b4407e80f659
-actor/deployment	pass		c91c664c3e7bdf77	46170696d6c3bc32
+actor/deployment	pass		4dd902e3ceeb4d71	46170696d6c3bc32
 actor/perf_ids	pass		1a13765868717adb	3da112ebf461b275
 actor/policy	pass		df47d0510ee38fbb	4167889977167d47
 alloc/allocator	pass		cc7a940f95141c18	89844d10e59462e9
@@ -40,7 +40,7 @@ alloc/perf_trace_buffer	pass		d6509af9dcc740cb	24cee99db5bf1a4f
 alloc/policy/arena_lifecycle	pass		e0b2941ef3158cd3	2ab2beffcbbdf695
 alloc/policy/vec	pass		a37f5a3566e767d0	01bbd0acbb96d528
 alloc/pool	pass		090373bd30aaa3a1	07a27b09ee702410
-alloc/reactive	pass		d57d1d8331384c0e	6aebdaf176dd1ccf
+alloc/reactive	pass		0c233adb5045b9c5	6aebdaf176dd1ccf
 alloc/region	pass		57d16911373c3f97	fde1ba4053b04d60
 alloc/replay_stream	pass		9ae935b1b1e23b91	3f5d8559e6780674
 alloc/result_with	pass		14f99d91ff6c2aca	a21a85e49361090a
@@ -48,9 +48,10 @@ alloc/secure	pass		e6e767c225fbe313	4500aac09f437909
 alloc/set	pass		b2732908cff80319	0a2f9032216b5a73
 alloc/slab	pass		2eb7e098a191b254	6ba25215812035f2
 alloc/small_ascii_builder	pass		97a74edcca35059b	e19e70d982e01712
+alloc/spans	pass		54fba24604a4e881	9299f091a7b4d876
 alloc/stats	pass		ed6e43c08225411b	07d6c184a04be571
 alloc/string	pass		c97976053f6393dc	9d8dfa106fbce942
-alloc/string_builder	pass		147e61594c0f94a2	efb3732a90b621ec
+alloc/string_builder	pass		9ece53f8e7145c2e	efb3732a90b621ec
 alloc/string_methods	pass		a2abe20b297a29c3	a2df2a87719266dc
 alloc/task	pass		4edfc9d313a5a953	6bb52d6f9dd309fd
 alloc/text	pass		c4c3213d1a5550be	9bd9a0d17663eb36
@@ -202,19 +203,19 @@ programs/guide_money	pass		5b33746f82124578	af5570f5a1810b7a
 programs/guide_options	pass		ec35bd872d4c143e	af5570f5a1810b7a
 programs/guide_random_checks	pass		8c068a849d9cf8af	af5570f5a1810b7a
 programs/guide_sorting	pass		6636fbb8f31901ab	af5570f5a1810b7a
-programs/guide_text	pass		fdadb037686b8ba2	af5570f5a1810b7a
+programs/guide_text	pass		80f41a6c4cce658e	af5570f5a1810b7a
 programs/guide_time	pass		5306c43d715dbd28	af5570f5a1810b7a
 programs/guide_waiting_sources	pass		2025ec7fa81e6e35	af5570f5a1810b7a
 programs/numbers_keep_their_laws	pass		f3420606971aecc6	af5570f5a1810b7a
-programs/sets_and_slices_match_a_simple_model	pass		f5bda5ae3e389f8d	af5570f5a1810b7a
+programs/sets_and_slices_match_a_simple_model	pass		310df6b204abd029	af5570f5a1810b7a
 std/assert	pass		897f38ce6d7c10ed	7ae871b15a5e3c33
 std/async_io	pass		04b91d8bb74a5476	a5712edd9ab1deef
-std/buffer	pass		1ce043de1c79db35	3feb8fadae9d8e82
+std/buffer	pass		848a227ae5938fb0	3feb8fadae9d8e82
 std/collections	pass		4095952cd5b8d22f	9c972be9a4d5c477
 std/compute	pass		f1f4c6f4701f8d42	305cc7e1292d9655
 std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
 std/crypto_envelope	pass		b0d3e72dc25941c0	59a2d8f662c66a23
-std/distributed/transaction	rejected	oresnet: NET_NOMINAL_NAME: 0/main.atto#transaction: unknown binding host_actors at offset 3638	7d8a58853767afe5	02e7dbd4f2a82e24
+std/distributed/transaction	pass		7d8a58853767afe5	134cb9b53e8d76cc
 std/env	pass		3511a7266cc6b713	4091b904f93af342
 std/fs	pass		6b2722a13fa89949	822da7e15f5472af
 std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
@@ -222,6 +223,7 @@ std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df
 std/fs_path_policy	pass		5a1eb3bbeee6916d	422bdbc682fee99f
 std/fs_text_policy	pass		d9cc2fd27eca7485	eae4691675719223
 std/future	pass		bf2ff443184300d4	08a27671ff5e8522
+std/http	rejected	oresnet: NET_NOMINAL_HTTP: 0/main.atto: unknown hosted HTTP client operation get at offset 218	ffda2311a560ac4c	2e56960fff99f784
 std/http_response_policy	pass		3f33c2314c9d4ac1	4acb727291d1b849
 std/http_wire	pass		31c6d7945d57103b	0e14565bcbb54ca1
 std/io	pass		85cd97dfdf59342e	691325aec1b6b1df
@@ -234,15 +236,16 @@ std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
 std/observable	pass		a5f084542fbb110b	3e935fb1c1be3f80
+std/otlp	pass		c88b5607cd11f56d	6a02b61cda435f29
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
 std/policy/io	pass		16096b5110379c49	15a9ef1f3fbaa980
 std/reactive	pass		9f22e07d721b4b72	0a6fe048a12e599a
 std/reflect	pass		f5b19228d541547a	37c12b81bc5cba78
-std/stream	pass		01bfdb9ac99440e2	2a8a5b3091281d99
+std/stream	pass		01bfdb9ac99440e2	c362c240ff6e6612
 std/stream_io	pass		1d46144af049070f	0075b23118597aae
-std/string_builder	pass		9270fd034f59bb72	0b61d0dc854e9f4e
+std/string_builder	pass		8e09081a3e00d7dd	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
 std/time	pass		ea9870d2d56c39f7	b60ce5253aa9ba99

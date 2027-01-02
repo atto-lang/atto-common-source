@@ -1,4 +1,4 @@
-# compiler revision: 345abf114f494a8c113c78ac27bd3d3e0f93e56e
+# compiler revision: 233f09564df4049fc82cd4cfc24a21193ce71b6f
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/actor_result_policy	pass		930a7a3f411ba339	d495a67cf23a31a9
@@ -215,7 +215,7 @@ std/collections	pass		4095952cd5b8d22f	9c972be9a4d5c477
 std/compute	pass		f1f4c6f4701f8d42	305cc7e1292d9655
 std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
 std/crypto_envelope	pass		b0d3e72dc25941c0	59a2d8f662c66a23
-std/distributed/transaction	rejected	orescranelift: E_NOMINAL_SOURCE: E_HOST_OPERATION: only atto.std/distributed/transaction can call host_actors.call, so import that file in callable call	7d8a58853767afe5	02e7dbd4f2a82e24
+std/distributed/transaction	pass		7d8a58853767afe5	134cb9b53e8d76cc
 std/env	pass		3511a7266cc6b713	4091b904f93af342
 std/fs	pass		6b2722a13fa89949	822da7e15f5472af
 std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
