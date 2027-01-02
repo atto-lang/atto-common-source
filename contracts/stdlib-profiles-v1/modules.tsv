@@ -130,6 +130,7 @@ stdlib/core/range.atto	core	int64_exact	general
 stdlib/core/reactive.atto	core	-	general
 stdlib/core/reconcile_policy.atto	core	int64_exact	general
 stdlib/core/result.atto	core	-	general
+stdlib/core/rounding.atto	core	int64_exact	general
 stdlib/core/shard_route.atto	core	int64_exact	actors,distributed
 stdlib/core/size_math.atto	core	-	general
 stdlib/core/slice.atto	core	-	general
