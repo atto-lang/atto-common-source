@@ -2,7 +2,8 @@
 
 One pass that checks a small `select` program and rewrites it as ordinary scalar
 Atto, in the language each compiler is written in. The contract is atto-spec
-`language/select-arms-portable-v1.md`.
+`language/select-arms-portable-v1.md`. To learn how to use select arms, read the
+[guide](GUIDE.md).
 
 | File | Used by |
 | --- | --- |
@@ -31,6 +32,7 @@ node check-loops.mjs PATH/TO/atto-source.js 1    # loops match a separate simula
 node check-corpus.mjs COMMAND [ARGS...]          # one compiler, file path appended
 node sync.mjs ROOT [--check]                     # copy to the compilers, or verify
 node check-copies.mjs                            # verify what the compilers published
+node check-guide.mjs --js PATH/TO/atto-source.js # the programs in GUIDE.md
 ```
 
 `corpus.txt` is generated from `corpus.mjs`. Its results are written by hand from
