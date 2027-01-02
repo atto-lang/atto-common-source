@@ -29,31 +29,46 @@ left out of the count.
 
 | Compiler | Shared | Files pinned |
 | --- | ---: | ---: |
+| cranelift | 98% | 171 |
 | wasm | 96% | 57 |
-| cranelift | 95% | 53 |
-| js | 93% | 42 |
+| rs | 95% | 174 |
+| net | 95% | 177 |
 | forge | 94% | 51 |
+| js | 93% | 42 |
+| llvm | 92% | 167 |
 | hdl | 91% | 36 |
-| rs | 86% | 63 |
-| llvm | 84% | 84 |
-| net | 73% | 60 |
-| java | 72% | 89 |
-| graal | 72% | 89 |
+| java | 80% | 173 |
+| graal | 80% | 173 |
 
-Every compiler is well above the 50% floor, and CI refuses a change that lowers
-a compiler's share (`compare_base`). The largest parts that are still local:
+Every compiler is at or above 80%, and CI refuses a change that lowers a
+compiler's share (`compare_base`, §6). The largest parts that are still local:
 
 | What | Where | What it needs |
 | --- | --- | --- |
 | `telemetry` (the rest) | Java, Graal, .NET | the rules are shared; the span classes and the header check are still local, and each differs |
-| `actor_event_sourcing`, `actor_persistence`, `testing`, `tensor`, `data_pool` | Java, Graal | review, then move the portable part |
-| `bigint`, `decimal`, `path` | .NET | review, then move the portable part |
-| `cell` | LLVM | its copy has other function names, and tests use them |
+| `testing`, `actor_event_sourcing`, `log`, `compute`, `tensor`, `actor_persistence`, `data_pool`, `replay_stream` | Java, Graal | review, then move the portable part; `std/log` and `std/log_buffer` already replace most of `log` |
+| `path` | .NET | review against the shared `std/path` units |
+| `slice`, `collections`, `arena`, `cell` | LLVM | its copies have other function names, and tests use them |
+| `quic`, `websocket`, `compute`, `aligned` | Rust | review against the shared files |
+| `sharded_counter` | Cranelift | review, then move it here |
 | `option`, `result` | all but Java and Graal | generic enums with methods on every compiler |
-| `iter` | Rust, .NET, LLVM | functions as parameters in imported modules |
-| `slice` | LLVM | its sealed profile refuses a module in which any function uses arrays or `Option`, even when nothing calls that function |
-| `slice`, `arena` | .NET | its module lane does not read plain `match` or array parameters |
-| `net/tcp_policy` | Java, Graal | the shared file has the same functions and gives the same results; Java and Graal still have to switch |
+
+### A pinned file is not always a usable file
+
+The share says where a file comes from. It does not say that a program can import
+it. `atto-guests run --library built-in` checks that: each guest program imports its
+unit from the library inside the compiler. Results of 2027-01-01, out of 178 guest
+programs:
+
+| Compiler | Runs the file's text | Runs it imported |
+| --- | ---: | ---: |
+| cranelift | 170 | 167 |
+| net | 177 | 174 |
+| rs | 112 | 109 |
+
+Files that most compilers still refuse: `std/env`, `std/fs`, `core/measure`,
+and on the native compilers `std/future`, `std/observable`, `std/stream` and
+`std/timer`. When a compiler pins a new file, its guest must also pass imported.
 
 ## 2. Layers, as in Rust
 
@@ -385,8 +400,8 @@ Both run in the reusable workflow `shared-stdlib-admission.yml`.
 **Ratchet:** with the workflow input `compare_base: true`, CI measures the pull
 request and its base with the same tool and refuses a pull request that lowers the
 shared part of `core`, `alloc`, `std` or `actor`. No number has to be kept up to
-date by hand. It is on in Cranelift, Forge, HDL, Java and JS. LLVM, Rust, .NET and
-Wasm turn it on with their next pin update.
+date by hand. It is on in Cranelift, Forge, Graal, HDL, Java, JS, LLVM, .NET and Rust.
+Wasm turns it on with its next pin update.
 
 **When a compiler refuses a shared file,** fix the compiler, or fix the shared file
 for everyone. Do not edit the pinned copy. If neither is possible yet, keep the old
