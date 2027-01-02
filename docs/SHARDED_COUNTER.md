@@ -116,3 +116,59 @@ preserve the layout and accumulated value. A successful grow preserves old
 cells and allows new workers to update the added cells. After joining, a
 shrink retains the full sum. The portable reduction calls `load_cell` on
 each retained index. The existing `load_shard` spelling remains supported.
+
+The [regrowth guest](../fixtures/sharded-counter/regrowth.atto) reuses an
+intermediate width after a shrink. It expects `7|18|42|8|0|1.75` across
+signed, unsigned and floating handles. The unsigned sum wraps at 2⁶⁴.
+
+## Running the same guests across backends
+
+Run [verify-sharded-counter.sh](../tools/verify-sharded-counter.sh) from the
+Common checkout. Each invocation takes the execution mode and the compiler
+command as separate arguments. These guests have a void main, so the check
+compares **all** stdout bytes with the fixture header, including any extra
+whitespace. It also checks the diagnostics for invalid widths, deltas and
+unsigned literals. A rejection must leave stdout empty and produce no artifact.
+
+The examples use absolute paths to existing builds. Set `JAVA_CP` and
+`GRAAL_CP` to the respective backend's classes and dependencies. The LLVM
+case needs a matching Clang. The Forge native case needs Rust with edition
+2024 support and the runtime archive from the same build as the emitter.
+
+```sh
+check=tools/verify-sharded-counter.sh
+"$check" cranelift "$CRANELIFT/target/debug/orescranelift"
+"$check" forge "$FORGE_BUILD/oresforge"
+COUNTER_RUNTIME="$FORGE_BUILD/libforge_counter_runtime.rlib" \
+  "$check" forge-native "$FORGE_BUILD/oresforge"
+COUNTER_RUNTIME="$LLVM_BUILD/libatto_hosted_counter.a" CXX="$CLANGXX" \
+  "$check" llvm "$LLVM_BUILD/oreslang-llvmc"
+"$check" java-jar java -cp "$JAVA_CP" dev.oreslang.launcher.OresMain
+"$check" graal java -cp "$GRAAL_CP" dev.oreslang.launcher.OresMain
+```
+
+The Java JARs execute with only `java.base` available. Use `java-native`
+with a Native Image toolchain to build an executable for each guest. Graal
+output conformance alone does not establish which code Truffle optimized.
+Forge's `forge` mode uses the interpreter. The separate `forge-native` mode
+compiles emitted Rust and executes the result. The harness defaults
+`ATTO_COUNTER_WORKERS` to two for backends that implement that setting.
+
+## Native storage under allocation failure
+
+The isolated allocation test starts a writer on a two-cell counter and
+attempts to grow to 32. It fails each of the four segment allocations in
+turn, checks that the old width still routes writes correctly, joins the
+writer and verifies a successful retry. Shrink and regrowth within the
+retained extent must make no further allocations.
+
+Run the two sanitizer configurations in separate build directories.
+
+```sh
+cmake -S native -B build/asan -DATTO_COMMON_SANITIZERS=ON
+cmake --build build/asan
+UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/asan --output-on-failure
+cmake -S native -B build/tsan -DATTO_COUNTER_TSAN=ON
+cmake --build build/tsan
+TSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/tsan -R sharded_counter --output-on-failure
+```
