@@ -5,8 +5,9 @@ Not every compiler ships the same standard library. `atto-source.mini` is
 actor-free (tasks + `await` only, no hot code loading), and
 `atto-source.hdl` is pure freestanding core. The C backend's initial
 shared-library distribution is a hosted policy-only profile with scalar C ABI
-units. The profile excludes actor-library and host-operation providers.
-Standalone C guest actor support is qualified separately.
+units. The selection excludes the actor layer. Hosted wrappers can be
+source candidates, with provider admission governed by compiler execution
+and permission gates. Standalone C guest actor support is qualified separately.
 
 - `modules.tsv`: one row per `stdlib/**/*.atto` file, with its layer and
   the language features it requires, and explicit feature domains.
