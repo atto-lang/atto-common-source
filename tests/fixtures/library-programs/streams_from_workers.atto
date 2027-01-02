@@ -1,0 +1,78 @@
+// stream.from_worker makes one call for each item and never holds up what it is
+// combined with. A version that breaks a rule gives another number or waits for ever.
+import module stream from std.stream;
+
+fnc digits(int acc, int x): int { return acc * 10 + x; }
+
+fnc refuse_two(int x): int {
+  if x == 2; do throw! new Error("two"); fi
+  return x;
+}
+
+susp fnc failures_of(rebind stream.Stream<int> s): int {
+  let mut int seen = 0;
+  let mut int failed = 0;
+  while failed < 3 {
+    try {
+      val step = await s.next();
+      if step.ended; do return digits(seen, 7); fi
+      set seen <- digits(seen, step.item.unwrap_or(8));
+    } catch (e) {
+      set failed <- failed + 1;
+      set seen <- digits(seen, if e.message == "two" then 9 else 8 fi);
+    }
+  }
+  return seen;
+}
+
+// The item of a step, 0 at the end, or -1 if the step came too late.
+fnc item_of(rebind stream.Step<int> step): int {
+  if step.late; do return 0 - 1; fi
+  return step.item.unwrap_or(0);
+}
+
+// One call for each item. 0 is the end, and the worker refuses 2.
+fnc answers_of(Channel<int> answers): stream.Stream<int> {
+  return stream.from_worker<int>(susp || : Option<int> -> {
+    val int x = refuse_two(readch answers);
+    return if x == 0 then None else Some(x) fi;
+  });
+}
+
+pub susp fnc main(): int {
+  // from_worker calls only when it is asked for an item, and not again after the end.
+  val Channel<int> answers = Channel.new<int>(8);
+  for (let int i = 3; i < 7; set i <- i + 1) { writech answers, i; }
+  val asked = answers_of(answers);
+  await sleep(5);
+  if (readch answers) != 3; do return 10; fi
+  if item_of(await asked.next()) != 4; do return 11; fi
+  await sleep(5);
+  if (readch answers) != 5; do return 12; fi
+  writech answers, 0;
+  writech answers, 9;
+  if await asked.fold<int>(0, digits) != 6 || item_of(await asked.next()) != 0 || (readch answers) != 9; do return 13; fi
+  // A call that is still at work when the due time comes goes on.
+  val patient = answers_of(answers);
+  if item_of(await patient.next_until(process.monotonic_ns() + 5000000)) != 0 - 1; do return 14; fi
+  writech answers, 7;
+  if item_of(await patient.next()) != 7; do return 15; fi
+  // While a call waits, a merge gives what the others have, and map_limit gives
+  // the results that it has.
+  val Channel<int> others = Channel.new<int>(1);
+  val waiting = stream.merge<int>([take! patient, stream.from_ch<int>(others)]);
+  val Future<int> other_feeder = task { await sleep(20); writech others, 1; others.close(); return 0; };
+  if item_of(await waiting.next()) != 1 || await other_feeder != 0; do return 16; fi
+  writech answers, 0;
+  if item_of(await waiting.next()) != 0; do return 17; fi
+  writech answers, 5;
+  val onward = stream.map_limit<int, int>(answers_of(answers), 3, susp |int x| : int -> {
+    await sleep(20);
+    return x + 1;
+  });
+  if item_of(await onward.next()) != 6; do return 18; fi
+  writech answers, 1;
+  writech answers, 2;
+  if await failures_of(take! onward) != 2999; do return 19; fi
+  return 42;
+}
