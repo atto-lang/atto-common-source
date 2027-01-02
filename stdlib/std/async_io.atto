@@ -10,7 +10,7 @@
 //
 // A loan that changes an object cannot cross a wait, so no method here takes
 // `mut self`. A class keeps what changes in something it shares, as a Channel.
-import module io from "atto.core/io";
+import module io from core.io;
 define module async_io as
   // Ok(Some(item))  the next item.
   // Ok(None)        the end. Every later read says the same.
