@@ -1,0 +1,133 @@
+// Shared AttoLang alloc source: stdlib/alloc/row_table.atto (atto-common-source).
+// Compilers pin and vendor it via vendor/atto-stdlib/lock.json; see docs/SHARED_STDLIB.md.
+//
+// An InvertedArray whose rows have handles. An index names a place: after `erase_swap`
+// another row may be there. A handle names one row for as long as that row exists, and
+// says so when it is gone.
+//
+//   const mut ps = new row_table.RowTable<Particle>(1);
+//   const h = ps.add(new Particle(1, 2));
+//   ps.rows[ps.index_of(h)].x = 5;
+define pub module row_table as
+  // Plain numbers, so that a row can keep the handle of another row in int fields.
+  pub define struct RowHandle<T> as
+    pub val int table;
+    pub val int slot;
+    pub val int generation;
+  end
+
+  // The place `i` has two independent parts. `row` and `generation` belong to handle slot `i`:
+  // the index of its row, or the next free slot. `owner` is the slot of the row with index `i`.
+  define inverted struct Place as
+    let int row;
+    let int generation;
+    let int owner;
+  end
+
+  pub define class RowTable<T> as
+    // Read and write the fields of a row through `rows[i]` and loops. Add and remove rows only
+    // with the methods below, and keep their order: a handle would name another row.
+    pub let mut InvertedArray<T> rows = new InvertedArray<T>();
+    let mut InvertedArray<Place> places = new InvertedArray<Place>();
+    let int table;
+    let int next_free = -1;
+    let int count = 0;
+
+    // Give each table of the same class its own number. It is part of every handle, and a handle
+    // with another number is refused.
+    pub constructor(int table) { self.table = table; }
+
+    pub size(): int { return self.count; }
+    pub is_empty(): bool { return self.count == 0; }
+
+    pub add(mut self)(rebind T row): RowHandle<T> {
+      self.check_rows();
+      const int at = self.count;
+      self.rows.push(take! row);
+      self.count = at + 1;
+      let int slot = self.next_free;
+      if slot < 0 do
+        set slot <- self.places.size;
+        self.places.push(at, 1, slot);
+      else
+        self.next_free = self.places[slot].row;
+        self.places[slot].row = at;
+      fi
+      self.places[at].owner = slot;
+      const int generation = self.places[slot].generation;
+      return RowHandle<T> { table: self.table, slot: slot, generation: generation };
+    }
+
+    // The index of the row now, or -1 when it was removed or belongs to another table.
+    // `rows[-1]` fails, so a handle that is not valid never reads another row.
+    pub index_of(RowHandle<T> handle): int {
+      const int slot = handle.slot;
+      if handle.table != self.table || slot < 0 || slot >= self.places.size do return -1; fi
+      if self.places[slot].generation != handle.generation do return -1; fi
+      const int at = self.places[slot].row;
+      // A free slot holds the next free slot, and its generation was never given out.
+      if at < 0 || at >= self.count do return -1; fi
+      if self.places[at].owner != slot do return -1; fi
+      return at;
+    }
+
+    pub contains(RowHandle<T> handle): bool { return self.index_of(handle) >= 0; }
+
+    // The handle of the row that has index `at` now.
+    pub handle_of(int at): RowHandle<T> {
+      if at < 0 || at >= self.count do throw! new Error("row_table: no row has this index"); fi
+      const int slot = self.places[at].owner;
+      const int generation = self.places[slot].generation;
+      return RowHandle<T> { table: self.table, slot: slot, generation: generation };
+    }
+
+    // Destroys the row and moves the last row into its place. False when there was no such row.
+    pub remove(mut self)(RowHandle<T> handle): bool {
+      self.check_rows();
+      const int at = self.index_of(handle);
+      if at < 0 do return false; fi
+      const int slot = handle.slot;
+      const int last = self.count - 1;
+      self.rows.erase_swap(at);
+      self.count = last;
+      const int moved = self.places[last].owner;
+      self.places[at].owner = moved;
+      self.places[moved].row = at;
+      self.retire(slot);
+      return true;
+    }
+
+    // Destroys every row. Handles from before stay invalid.
+    pub clear(mut self)(): void {
+      self.check_rows();
+      while self.count > 0 do
+        const int last = self.count - 1;
+        const int slot = self.places[last].owner;
+        self.rows.erase_swap(last);
+        self.count = last;
+        self.retire(slot);
+      done
+      return;
+    }
+
+    // A slot whose generation cannot grow any more is never used again.
+    retire(mut self)(int slot): void {
+      const int generation = self.places[slot].generation;
+      self.places[slot].generation = generation + 1;
+      if generation >= 2147483646 do
+        self.places[slot].row = -1;
+        return;
+      fi
+      self.places[slot].row = self.next_free;
+      self.next_free = slot;
+      return;
+    }
+
+    check_rows(): void {
+      if self.rows.size != self.count do
+        throw! new Error("row_table: rows were added or removed without the table");
+      fi
+      return;
+    }
+  end
+end
