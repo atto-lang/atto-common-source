@@ -30,6 +30,10 @@ simplest way to get the same one, or check a rule such as `(a + b) - b == a`. Th
 come from a fixed seed, so a run always does the same. Before you add one, make a deliberate mistake
 in the unit and see that the program notices it.
 
+The programs about members that the language supplies, such as `option.map(f)`, are in
+[`virtual-members-v1`](../virtual-members-v1/README.md). Their names for the tool are `members/<name>` and
+`members/refused/<name>`. `--unit members/` runs all of them.
+
 ## Run the guests
 
 ```sh

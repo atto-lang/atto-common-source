@@ -6,6 +6,11 @@
 //!
 //! A whole program that imports several units lives in
 //! `tests/fixtures/library-programs/<name>.atto` and is called `programs/<name>`.
+//!
+//! A program that uses members supplied by the language, such as `option.map(f)`, lives in
+//! `contracts/virtual-members-v1/programs/<name>.atto` and is called `members/<name>`. The
+//! ones in the folder `refused` below it must not compile; `// refused: E_CODE` on their first
+//! line says why.
 
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,6 +25,10 @@ pub const LAYERS: [&str; 4] = ["core", "alloc", "std", "actor"];
 pub const GUESTS: &str = "tests/fixtures/guests";
 pub const PROGRAMS: &str = "tests/fixtures/library-programs";
 const PROGRAM: &str = "programs/";
+pub const MEMBERS: &str = "contracts/virtual-members-v1/programs";
+const MEMBER: &str = "members/";
+const REFUSED: &str = "members/refused/";
+const REFUSAL: &str = "// refused: ";
 pub const BACKENDS: &str = "contracts/stdlib-guests-v1/backends.tsv";
 pub const HEADER: &str = "unit\tstatus\tdetail\tsource\tguest";
 const WITNESS: &str = "42";
@@ -98,24 +107,48 @@ pub fn units(root: &Path) -> Result<BTreeSet<String>, String> {
 
 /// The whole programs, as `programs/<name>`.
 pub fn programs(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    folder(&root.join(PROGRAMS), PROGRAM)
+}
+
+/// The programs about members, as `members/<name>` and `members/refused/<name>`.
+pub fn members(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut all = folder(&root.join(MEMBERS), MEMBER)?;
+    all.extend(folder(&root.join(MEMBERS).join("refused"), REFUSED)?);
+    Ok(all)
+}
+
+/// The error that a program which must not compile names on its first line.
+fn refusal<'a>(unit: &str, program: &'a str) -> Result<Option<&'a str>, String> {
+    if !unit.starts_with(REFUSED) {
+        return Ok(None);
+    }
+    let first = program.lines().next().unwrap_or_default();
+    let code = first.strip_prefix(REFUSAL).map(str::trim);
+    code.filter(|code| code.starts_with("E_"))
+        .map(Some)
+        .ok_or_else(|| format!("{unit}: the first line must be `{REFUSAL}E_CODE`"))
+}
+
+fn folder(dir: &Path, prefix: &str) -> Result<BTreeMap<String, PathBuf>, String> {
     let mut found = BTreeMap::new();
-    let Ok(entries) = fs::read_dir(root.join(PROGRAMS)) else {
+    let Ok(entries) = fs::read_dir(dir) else {
         return Ok(found);
     };
     for entry in entries {
         let path = entry.map_err(|e| e.to_string())?.path();
         if path.extension().is_some_and(|ext| ext == "atto") {
             let name = path.file_stem().unwrap_or_default().to_string_lossy();
-            found.insert(format!("{PROGRAM}{name}"), path.clone());
+            found.insert(format!("{prefix}{name}"), path.clone());
         }
     }
     Ok(found)
 }
 
-/// Everything that `run` can run: the guests and the whole programs.
+/// Everything that `run` can run: the guests, the whole programs and those about members.
 pub fn runnable(root: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
     let mut all = guests(root)?;
     all.extend(programs(root)?);
+    all.extend(members(root)?);
     Ok(all)
 }
 
@@ -333,7 +366,7 @@ const HOST_UNITS: [&str; 2] = ["std/env", "std/fs"];
 /// Builds the program for one unit: its source, its guest, and its imports.
 pub fn compose(root: &Path, unit: &str, guest: &Path, library: Library) -> Result<Program, String> {
     // A whole program brings its own imports and has no unit text before it.
-    let whole = unit.starts_with(PROGRAM);
+    let whole = unit.starts_with(PROGRAM) || unit.starts_with(MEMBER);
     let (source, guest) = if whole {
         (read(guest)?, String::new())
     } else {
@@ -509,6 +542,14 @@ fn explain(outcome: &Outcome, dir: &Path) -> String {
     line.chars().take(160).collect()
 }
 
+/// Whether a message has this error code. A compiler may put its own name in place of the `E`:
+/// the .NET compiler says `NET_NOMINAL_MOVED` for `E_MOVED`.
+fn names(message: &str, code: &str) -> bool {
+    message
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+        .any(|word| word == code || word.ends_with(code.trim_start_matches('E')))
+}
+
 pub struct Job<'a> {
     pub root: &'a Path,
     pub backend: &'a Backend,
@@ -533,13 +574,46 @@ impl Job<'_> {
         fs::write(dir.join(".atto.pkg.toml"), manifest).map_err(|e| e.to_string())?;
         let src = dir.join("main.atto");
         fs::write(&src, &program.main).map_err(|e| e.to_string())?;
-        let (status, detail) = self.judge(&dir, &src)?;
+        let (status, detail) = match refusal(unit, &program.main)? {
+            Some(code) => self.judge_refusal(&dir, &src, code)?,
+            None => self.judge(&dir, &src)?,
+        };
         Ok(Row {
             unit: unit.to_string(),
             status,
             detail,
             source: program.source,
             guest: program.guest,
+        })
+    }
+
+    /// A program that must not compile passes when the compiler refuses it for the named reason.
+    fn judge_refusal(
+        &self,
+        dir: &Path,
+        src: &Path,
+        code: &str,
+    ) -> Result<(Status, String), String> {
+        let (src, out) = (
+            src.display().to_string(),
+            dir.join("main.out").display().to_string(),
+        );
+        let command = expand(
+            &self.backend.compile,
+            self.compiler,
+            self.runner,
+            &src,
+            &out,
+        );
+        Ok(match execute(&command, self.limit)? {
+            None => (Status::Timeout, "compile".into()),
+            Some(done) if done.code == Some(0) => {
+                (Status::Fail, format!("accepted, but {code} was expected"))
+            }
+            Some(done) if names(&done.stderr, code) || names(&done.stdout, code) => {
+                (Status::Pass, String::new())
+            }
+            Some(done) => (Status::Rejected, explain(&done, dir)),
         })
     }
 

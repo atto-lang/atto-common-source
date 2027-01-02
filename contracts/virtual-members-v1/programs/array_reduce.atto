@@ -1,0 +1,7 @@
+// Goes from the first value to the last, and gives the start for an empty array.
+pub fnc main(): int {
+  val Array<int> digits = [4, 2];
+  if digits.reduce(0, |int sum, int n| -> sum * 10 + n) != 42 do return 2; fi
+  val Array<int> none = new Array<int>();
+  return none.reduce(42, |int sum, int n| -> 0);
+}

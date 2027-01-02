@@ -1,0 +1,7 @@
+pub fnc main(): int {
+  val Option<int> some = Some(7);
+  val Option<int> none = None;
+  if some.ok_or("none").unwrap() != 7 do return 2; fi
+  val Result<int, String> missing = none.ok_or("none");
+  return match missing over on Ok(n) -> 3, on Err(why) -> why == "none" ? 42 : 4 end;
+}
