@@ -16,6 +16,7 @@ on:
       - 'src/canonical-stdlib-bytes.mjs'
       - 'tests/canonical-stdlib-bytes.test.mjs'
       - 'docs/CANONICAL_ATTO_STDLIB.md'
+      - 'docs/LIBRARY_GUIDE.md'
       - '.github/workflows/canonical-stdlib.yml'
       - 'contracts/stdlib-profiles-v1/**'
       - 'contracts/library-layers-v1.json'
@@ -29,6 +30,7 @@ on:
       - 'contracts/stdlib-guests-v1/**'
       - 'contracts/borrow-admission-v1/**'
       - 'tests/fixtures/guests/**'
+      - 'tests/fixtures/library-programs/**'
       - '.github/workflows/shared-stdlib-admission.yml'
   push:
     branches: [main]

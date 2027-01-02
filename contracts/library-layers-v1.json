@@ -282,6 +282,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/backoff.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/borrow_admission.atto",
       "layer": "core",
       "imports": [],
@@ -1187,6 +1196,7 @@
       "path": "stdlib/std/timer.atto",
       "layer": "std",
       "imports": [
+        "stdlib/core/backoff.atto",
         "stdlib/std/stream.atto",
         "stdlib/std/time.atto"
       ],
@@ -1640,7 +1650,9 @@
     {
       "path": "stdlib/alloc/data_pool.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/backoff.atto"
+      ],
       "capabilities": [
         "allocator"
       ],

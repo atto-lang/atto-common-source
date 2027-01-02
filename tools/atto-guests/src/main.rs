@@ -12,7 +12,9 @@ const USAGE: &str = "usage:
                                                       the compiler, as a user's program does
   atto-guests gate --baseline FILE --results FILE     fail if a unit that passed no longer passes
   atto-guests coverage [--root DIR] [--min N]         units with and without a guest
-  atto-guests table [--root DIR]                      Markdown table of the recorded results";
+  atto-guests table [--root DIR]                      Markdown table of the recorded results
+
+  A program from tests/fixtures/library-programs is the unit programs/NAME.";
 
 #[derive(Default)]
 struct Options {
@@ -91,7 +93,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(other) => return Err(format!("--library {other}: use staged or built-in")),
     };
     let (revision, out) = (options.get("revision")?, options.get("out")?);
-    let mut guests = guests(&root)?;
+    let mut guests = runnable(&root)?;
     for unit in &options.units {
         if !guests.contains_key(unit) {
             return Err(format!("{unit} has no guest"));
@@ -181,7 +183,7 @@ fn table(args: &[String]) -> Result<(), String> {
         names.join(" | "),
         " --- |".repeat(names.len())
     );
-    for unit in guests(&root)?.keys() {
+    for unit in runnable(&root)?.keys() {
         let cells: Vec<_> = results
             .values()
             .map(|(rows, old)| match rows.get(unit) {

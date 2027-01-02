@@ -1,0 +1,18 @@
+// Guest for stdlib/core/backoff.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+pub fnc main(): int {
+  if backoff.wait_after(1, 5, 100) != 5 || backoff.wait_after(2, 5, 100) != 10 do return 1; fi
+  if backoff.wait_after(5, 5, 100) != 80 || backoff.wait_after(6, 5, 100) != 100 do return 2; fi
+  // It stays at the longest wait, and does not overflow on the way there.
+  if backoff.wait_after(1000000, 5, 9223372036854775807) != 9223372036854775807 do return 3; fi
+  if backoff.wait_after(9, 0, 100) != 0 || backoff.wait_after(3, 7, 7) != 7 do return 4; fi
+  if backoff.wait_after(0, 5, 100) != -1 || backoff.wait_after(1, -1, 100) != -1 do return 5; fi
+  if backoff.wait_after(1, 5, 4) != -1 do return 6; fi
+  if backoff.spread(100, 0) != 100 || backoff.spread(100, 50) != 50 || backoff.spread(100, 51) != 100 do return 7; fi
+  if backoff.spread(1, 9) != 1 || backoff.spread(0, 9) != 0 || backoff.spread(100, -1) != 100 do return 8; fi
+  for (let int pick = 0; pick < 200; set pick <- pick + 1) {
+    val int wait = backoff.spread(7, pick);
+    if wait < 4 || wait > 7 do return 9; fi
+  }
+  return 42;
+}
