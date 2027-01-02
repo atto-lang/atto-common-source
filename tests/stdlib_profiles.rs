@@ -8,7 +8,7 @@
 //   * a module's layer disagrees with contracts/library-layers-v1.json;
 //   * a lexically detectable feature is used but not declared (or declared
 //     but not used), so the tags cannot silently drift from the sources;
-//   * a backend set differs from the 15 atto-source.* compilers;
+//   * a backend set differs from the 15 reviewed compiler profiles;
 //   * an actor-free backend (mini) would ship an actor or hot-load module;
 //   * an actor-only feature is required outside the actor layer;
 //   * a shipped module imports a module the same backend does not ship;
@@ -498,7 +498,7 @@ fn backends_without_actors_ship_no_actor_domain() {
 }
 
 #[test]
-fn backends_are_exactly_the_compiler_repositories() {
+fn backends_match_reviewed_profile_inventory() {
     let c = load();
     let got: Vec<&str> = c.backends.keys().map(String::as_str).collect();
     assert_eq!(got, BACKENDS.to_vec());
