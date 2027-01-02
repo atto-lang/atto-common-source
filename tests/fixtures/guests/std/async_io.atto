@@ -24,9 +24,9 @@ end
 define class Adder implements async_io.Writable<int> as
   pub val Channel<int> total;
   val int room;
-  constructor(int room, rebind Channel<int> total) {
+  constructor(int room) {
     self.room = room;
-    self.total = take! total;
+    self.total = Channel.new<int>(1);
     val written = try writech self.total, 0;
   }
   pub susp fnc write(rebind int value): Result<bool, int> {
@@ -45,9 +45,6 @@ fnc one_item(int value): Channel<int> {
   return ch;
 }
 
-fnc source_of(Channel<int> ch): async_io.ChannelSource<int> { return new async_io.ChannelSource<int>(ch); }
-fnc sink_of(Channel<int> ch): async_io.ChannelSink<int> { return new async_io.ChannelSink<int>(ch); }
-
 fnc code_of(Result<int, int> outcome): int {
   match outcome over
     on Ok(n) -> { return n; }
@@ -61,27 +58,30 @@ pub susp fnc main(): int {
   for (let int i = 1; i <= 4; set i <- i + 1) do writech first, i; done
   first.close();
   val Channel<int> second = Channel.new<int>(4);
-  if code_of(await async_io.copy<int>(source_of(first), sink_of(second), 3)) != 3 do return 1; fi
-  if code_of(await async_io.copy<int>(source_of(first), sink_of(second), 3)) != 1 do return 2; fi
-  if code_of(await async_io.copy<int>(source_of(first), sink_of(second), 3)) != 0 do return 3; fi
-  val output = sink_of(second);
+  val input = new async_io.ChannelSource<int>(first);
+  val output = new async_io.ChannelSink<int>(second);
+  if code_of(await async_io.copy<int>(input, output, 3)) != 3 do return 1; fi
+  if code_of(await async_io.copy<int>(input, output, 3)) != 1 do return 2; fi
+  if code_of(await async_io.copy<int>(input, output, 3)) != 0 do return 3; fi
   output.close();
   if (await output.write(5)).unwrap() do return 4; fi
-  val back = source_of(second);
+  val back = new async_io.ChannelSource<int>(second);
   val all = (await async_io.collect<int>(back, 10)).unwrap();
   if all.size != 4 || all.get(0) != 1 || all.get(3) != 4 do return 5; fi
 
   // One item at a time, through the class itself.
-  val last = source_of(one_item(8));
+  val last = new async_io.ChannelSource<int>(one_item(8));
   if (await last.read()).unwrap().unwrap_or(0) != 8 do return 11; fi
   if (await last.read()).unwrap().is_some() do return 12; fi
 
   // Classes of this file take part in the same way.
-  val Channel<int> total = Channel.new<int>(1);
-  if code_of(await async_io.copy<int>(new Steps(false), new Adder(100, total), 10)) != 3 do return 6; fi
-  if (readch total) != 6 do return 7; fi
-  if code_of(await async_io.copy<int>(new Steps(false), new Adder(3, Channel.new<int>(1)), 10)) != 2 do return 8; fi
-  if code_of(await async_io.copy<int>(new Steps(true), new Adder(100, Channel.new<int>(1)), 10)) != -3000 do return 9; fi
-  if code_of(await async_io.copy<int>(new Steps(false), new Adder(100, Channel.new<int>(1)), -1)) != -1001 do return 10; fi
+  val steps = new Steps(false);
+  val adder = new Adder(100);
+  if code_of(await async_io.copy<int>(steps, adder, 10)) != 3 do return 6; fi
+  if (readch adder.total) != 6 do return 7; fi
+  val small = new Adder(3);
+  if code_of(await async_io.copy<int>(new Steps(false), small, 10)) != 2 do return 8; fi
+  if code_of(await async_io.copy<int>(new Steps(true), new Adder(100), 10)) != -3000 do return 9; fi
+  if code_of(await async_io.copy<int>(steps, adder, -1)) != -1001 do return 10; fi
   return 42;
 }
