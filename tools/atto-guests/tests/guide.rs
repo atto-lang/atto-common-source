@@ -1,9 +1,11 @@
-//! The examples of docs/LIBRARY_GUIDE.md are copies of programs that run on the
-//! compilers. This keeps both equal.
+//! The examples of the guides are copies of programs that run on the compilers.
+//! This keeps both equal.
 use atto_guests::{programs, runnable};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
+
+const GUIDES: [&str; 2] = ["docs/LIBRARY_GUIDE.md", "docs/INVERTED_ARRAYS_GUIDE.md"];
 
 /// Each `atto` block with the program that the comment above it names.
 fn examples(text: &str) -> Vec<(String, String)> {
@@ -28,10 +30,10 @@ fn examples(text: &str) -> Vec<(String, String)> {
 #[test]
 fn every_example_is_part_of_a_program_that_runs() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let guide = fs::read_to_string(root.join("docs/LIBRARY_GUIDE.md")).unwrap();
+    let guide = GUIDES.map(|path| fs::read_to_string(root.join(path)).unwrap());
     let all = runnable(&root).unwrap();
     let mut shown = BTreeSet::new();
-    for (name, body) in examples(&guide) {
+    for (name, body) in examples(&guide.join("\n")) {
         let path = all
             .get(&name)
             .unwrap_or_else(|| panic!("no program {name}"));

@@ -1,0 +1,32 @@
+define pub inverted class Particle as
+  pub let double x;
+  pub let double speed;
+  pub let String name;
+
+  pub constructor(double x, double speed, String name) {
+    self.x = x;
+    self.speed = speed;
+    self.name = name;
+  }
+
+  pub move_on(double seconds): void { self.x = self.x + self.speed * seconds; }
+  pub is_past(double line): bool { return self.x > line; }
+end
+
+// Moves every particle, and counts those that passed the line.
+fnc step(mut InvertedArray<Particle> particles, double seconds, double line): int {
+  for (borrow! mut p of particles) { p.move_on(seconds); }
+  let int past = 0;
+  for (const p of particles) { if p.is_past(line) do set past <- past + 1; fi }
+  return past;
+}
+
+pub fnc main(): int {
+  let mut InvertedArray<Particle> particles = new InvertedArray<Particle>();
+  particles.push(new Particle(0.0, 1.5, "slow"));
+  particles.push(new Particle(1.0, 4.0, "fast"));
+  if step(borrow! mut particles, 0.5, 2.0) != 1 do return 10; fi
+  if particles[0].x != 0.75 || particles[1].x != 3.0 || particles[1].name != "fast" do return 11; fi
+  if step(borrow! mut particles, 1.0, 2.0) != 2 do return 12; fi
+  return 42;
+}
