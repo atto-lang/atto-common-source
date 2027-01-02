@@ -153,6 +153,7 @@ members/arrays_of_objects	rejected	main.atto:1:1: error: [module: __root__] coll
 members/function_and_then	pass		48162364c541714e	af5570f5a1810b7a
 members/function_compose	pass		583606c7608e440a	af5570f5a1810b7a
 members/functions_of_every_kind	pass		971e2b947a854920	af5570f5a1810b7a
+members/nested_options_are_copied	pass		4793378938c42fb9	af5570f5a1810b7a
 members/option_and_then	pass		adccb2ae9b3dda3f	af5570f5a1810b7a
 members/option_chain	pass		9e7c1527f2e93ac7	af5570f5a1810b7a
 members/option_flatten	pass		c8043d69384b8538	af5570f5a1810b7a
@@ -163,6 +164,7 @@ members/option_or_else	pass		2171ea388f2505f0	af5570f5a1810b7a
 members/option_transpose	pass		a63f9b193f048d80	af5570f5a1810b7a
 members/option_unwrap_or	pass		71edd923b040b3f0	af5570f5a1810b7a
 members/option_unwrap_or_else	pass		66036e8be2f04914	af5570f5a1810b7a
+members/options_are_copied	pass		5d89a99d39e0bd7d	af5570f5a1810b7a
 members/options_of_objects	pass		481723e71fa46783	af5570f5a1810b7a
 members/own_member_wins	pass		0cb6d26a3552b5ac	af5570f5a1810b7a
 members/refused/compose_two_functions	pass		0ac776a06b6a7892	af5570f5a1810b7a
