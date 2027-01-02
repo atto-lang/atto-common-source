@@ -1,0 +1,27 @@
+// The runner lets a program reach no server, so every call is refused, and the errors say how.
+susp fnc refused(String url, String asked): int {
+  try {
+    val page = await http.get(url);
+    // Not reached without a server. A host with one checks these in its own tests.
+    val types = page.header_values("content-type");
+    val text = await page.text();
+    page.close();
+    return 6;
+  } catch (http.HttpError e) {
+    if e.url != asked do return 2; fi
+    if e.message != "get " + asked + ": permission_denied" do return 3; fi
+    if e.kind != http.HttpErrorKind.permission_denied do return 4; fi
+    return 0;
+  }
+  return 5;
+}
+pub susp fnc main(): int {
+  val plain = await refused("http://10.0.0.1/", "http://10.0.0.1/");
+  if plain != 0 do return 10 + plain; fi
+  // The part after # never leaves the program.
+  val part = await refused("http://10.0.0.1/a?b#c", "http://10.0.0.1/a?b");
+  if part != 0 do return 20 + part; fi
+  val trapped = trap! await http.get("http://10.0.0.1/");
+  if trapped.is_ok() do return 30; fi
+  return 42;
+}

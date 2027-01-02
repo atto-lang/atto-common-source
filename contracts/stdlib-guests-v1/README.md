@@ -47,9 +47,9 @@ compile. With `--library built-in` the program instead imports the unit from the
 (`import module map from alloc.map;`), as a user's program does. Use it to check that a unit
 can also be imported. The recorded results are made without this option.
 
-`std.env` and `std.fs` are always imported from the compiler, with or without the option. They call
-operations of the host (`env.get`, `host_fs.read_text`), and a compiler allows those calls only in
-its own copy of the file. For these two units a run therefore tests the copy that the compiler ships.
+`std.env`, `std.fs` and `std.http` are always imported from the compiler, with or without the option. They
+call operations of the host (`env.get`, `host_fs.read_text`, `host_http.get`), and a compiler allows those
+calls only in its own copy of the file. For these units a run therefore tests the copy that the compiler ships.
 
 ### Without an operating system
 
