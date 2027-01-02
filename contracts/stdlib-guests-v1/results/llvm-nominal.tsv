@@ -44,6 +44,7 @@ alloc/reactive	pass		0c233adb5045b9c5	6aebdaf176dd1ccf
 alloc/region	pass		57d16911373c3f97	fde1ba4053b04d60
 alloc/replay_stream	pass		9ae935b1b1e23b91	3f5d8559e6780674
 alloc/result_with	pass		14f99d91ff6c2aca	a21a85e49361090a
+alloc/row_table	pass		2dfcd36380dddf2b	7bca7d6199d37703
 alloc/secure	pass		e6e767c225fbe313	4500aac09f437909
 alloc/set	pass		b2732908cff80319	0a2f9032216b5a73
 alloc/slab	pass		2eb7e098a191b254	6ba25215812035f2
@@ -129,6 +130,7 @@ core/range	pass		5702d4bf8b9bf0f3	c99e0f0ca932a74a
 core/reactive	pass		f278b0ef9be02432	464455a02874c953
 core/reconcile_policy	pass		6077c9f8b99fa58b	da3a1ead43a88ee0
 core/result	pass		a894f48d410a674d	ee288e09a658f1dc
+core/rounding	pass		edbe4a8799c309fa	e22da4a28d13c6b7
 core/shard_route	pass		a9b2f0023af3bb2a	5dae66b686639e82
 core/size_math	pass		080d21b799b90282	c304b45a6764f211
 core/slice	pass		7825330861447049	b2f551408abd3a60
