@@ -222,6 +222,9 @@ fn select(
         if row[0] == "mini" && (row[1] != "hosted-std" || row[2] != "tasks_await") {
             return fail("unexpected Mini profile mode");
         }
+        if row[0] == "c" && (row[1] != "hosted-std" || row[2] != "none") {
+            return fail("unexpected C shared-library profile mode");
+        }
         if row[0] == backend {
             found = Some(
                 modules
@@ -236,7 +239,7 @@ fn select(
                             && m.requires.is_disjoint(&excluded)
                             && (row[2] == "actors"
                                 || !ACTOR_DOMAINS.iter().any(|d| m.domains.contains(*d)))
-                            && (backend != "mini"
+                            && (!matches!(backend, "mini" | "c")
                                 || (m.domains.len() == 1 && m.domains.contains("general")))
                     })
                     .map(|(p, _)| p.clone())
@@ -425,6 +428,16 @@ mod tests {
             BTreeSet::from(["stdlib/core/a.atto".into()])
         );
         assert!(select("unknown", backend, &modules).is_err());
+    }
+    #[test]
+    fn c_selects_only_general_supported_policy_units() {
+        let modules = catalog(&format!("{HEADER}stdlib/core/a.atto\tcore\t-\tgeneral\nstdlib/core/b.atto\tcore\t-\tscientific\nstdlib/alloc/c.atto\talloc\tclasses\tgeneral\nstdlib/std/d.atto\tstd\t-\tgeneral\n")).unwrap();
+        let backend = "backend\tlibrary_mode\tconcurrency\texcludes\toutcome\nc\thosted-std\tnone\tactor_runtime,hot_code_loading,classes\tNOT_EXECUTED\n";
+        assert_eq!(
+            select("c", backend, &modules).unwrap(),
+            BTreeSet::from(["stdlib/core/a.atto".into(), "stdlib/std/d.atto".into()])
+        );
+        assert!(select("c", &backend.replace("\tnone\t", "\tactors\t"), &modules).is_err());
     }
     #[test]
     fn dependency_closure_fails_closed() {

@@ -1,5 +1,6 @@
 backend	library_mode	concurrency	excludes	outcome
 atto	hosted-std	actors	extension_methods	NOT_EXECUTED
+c	hosted-std	none	classes,mutable_receivers,exceptions,module_imports,quantity_declarations,refinement_types,collections_closures,extension_methods,function_values,hot_code_loading,actor_runtime	NOT_EXECUTED
 cranelift	hosted-std	actors	extension_methods	NOT_EXECUTED
 forge	hosted-std	actors	extension_methods	NOT_EXECUTED
 hdl	freestanding-core	none	exceptions,classes,mutable_receivers,collections_closures,function_values,hot_code_loading,actor_runtime,extension_methods	NOT_EXECUTED
