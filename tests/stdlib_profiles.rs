@@ -583,6 +583,17 @@ fn mini_excludes_specialized_domains() {
 }
 
 #[test]
+fn conditional_extension_imports_are_in_the_hosted_profile() {
+    let c = load();
+    for backend in ["net", "cranelift"] {
+        let selected = ship_set(&c, backend);
+        for path in ["stdlib/core/int_methods.atto", "stdlib/alloc/string_methods.atto"] {
+            assert!(selected.contains(path), "{backend} missing {path}");
+        }
+    }
+}
+
+#[test]
 fn hdl_ships_only_pure_core() {
     let c = load();
     for p in ship_set(&c, "hdl") {
