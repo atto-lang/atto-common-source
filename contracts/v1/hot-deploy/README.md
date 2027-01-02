@@ -229,6 +229,14 @@ A controller that loses the reply to a deployment request can send it again.
   still blocks the ID (12), so it can never run twice.
 - An ID from another instance, for example before a process restart, returns
   13. Its outcome is unknown: inspect the current state, do not resend blindly.
+- One receipt survives a restart if the process keeps promoted versions: that of
+  the promotion it starts from. The record of the version names the operation,
+  `operation NAMESPACE:SEQUENCE KIND EPOCH` between tabs, where the kind is
+  `promote` or `canary-start`. Both are written in one step, so the receipt is
+  there exactly if the promotion is. `receipt` answers for it with
+  `before_restart 1`. The same `promote` sent again gets this answer and runs
+  nothing, another request under the ID returns 11, and a canary sent again
+  returns 13, because the record does not hold its steps.
 - Checking the ID, running the operation and recording the receipt happen
   under one lock.
 
