@@ -5,8 +5,8 @@
   "sources": [
     {
       "path": "stdlib/alloc/byte_region.atto",
-      "sha256": "b6d8f6dc4c082ab853d377f9e552aaf853661b3637e8d6ac83fa42061e528da7",
-      "bytes": 3200
+      "sha256": "d24ad4e1ac102194962d9410100be4074c87bd3de07d57703ef7d1afe7c2d0b3",
+      "bytes": 3243
     },
     {
       "path": "stdlib/core/borrow_ranges.atto",
