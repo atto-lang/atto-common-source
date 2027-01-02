@@ -106,12 +106,12 @@ impl Check<'_> {
         if built.code != Some(0) {
             return wrong(&built);
         }
-        let Some((ran, peak)) = execute_measured(&command(&self.backend.run), self.limit)? else {
+        let Some((ran, used)) = execute_measured(&command(&self.backend.run), self.limit)? else {
             return Ok(Err(format!("{rounds} rounds timed out")));
         };
         let _ = fs::remove_dir_all(&dir);
         match self.backend.witness(&ran) {
-            Some(value) if value == WITNESS => Ok(Ok(reported(&ran.stderr).unwrap_or(peak))),
+            Some(value) if value == WITNESS => Ok(Ok(reported(&ran.stderr).unwrap_or(used.peak))),
             Some(value) => Ok(Err(format!("returned {value}"))),
             None => wrong(&ran),
         }

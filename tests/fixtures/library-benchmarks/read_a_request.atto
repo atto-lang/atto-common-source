@@ -1,0 +1,19 @@
+import fnc (parse_request_line, header_field, parse_content_length, route_matches) from alloc.net.http;
+
+// What a server does with the head of a request.
+fnc work(int round): int {
+  val String id = to_string(Integer.rem(round, 1000));
+  if parse_request_line("GET /users/" + id + "/posts HTTP/1.1").is_err() do return -1; fi
+  if header_field("Accept", "text/html; level=" + id, 8192).is_err() do return -2; fi
+  if header_field("User-Agent", "Atto/1.0 (benchmark)", 8192).is_err() do return -3; fi
+  if !route_matches("/users/:id/posts", "/users/" + id + "/posts") do return -4; fi
+  match parse_content_length(id, 65536) over
+    on Ok(length) -> { return length; }
+    on Err(reason) -> { return -5; }
+  end
+}
+
+pub fnc main(): int {
+  if work(0) != 0 || work(1999) != 999 do return 10; fi
+  return 42;
+}

@@ -1,0 +1,22 @@
+import module slice_edit from core.slice_edit;
+
+// Makes 500 numbers in no order, sorts them, and gives the one in the middle.
+fnc work(int round): int {
+  let mut Array<int> numbers = new Array<int>();
+  let int next = Integer.rem(round, 1000) + 1;
+  for (let int i = 0; i < 500; set i <- i + 1) {
+    set next <- Integer.rem(next * 48271, 2147483647);
+    numbers.add(next);
+  }
+  val int count = numbers.size;
+  slice_edit.sort_int(borrow! numbers, 0, count);
+  for (let int i = 1; i < numbers.size; set i <- i + 1) {
+    if numbers.get(i - 1) > numbers.get(i) do return -1; fi
+  }
+  return numbers.get(250);
+}
+
+pub fnc main(): int {
+  if work(0) < 1 || work(0) != work(1000) || work(1) == work(2) do return 10; fi
+  return 42;
+}

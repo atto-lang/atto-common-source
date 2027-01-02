@@ -13,6 +13,11 @@ const USAGE: &str = "usage:
   atto-guests memory [the options of run, without --out] [--rounds N]
                                                       run each guest N and 10 N times in one
                                                       process; fail if the memory grows
+  atto-guests bench [the options of run but --revision and --jobs; --out is optional] [--goal MS]
+                                                      time of one round of each program in
+                                                      tests/fixtures/library-benchmarks
+  atto-guests slower --baseline FILE --results FILE [--percent N]
+                                                      fail if a benchmark takes N% longer (25)
   atto-guests gate --baseline FILE --results FILE     fail if a unit that passed no longer passes
   atto-guests coverage [--root DIR] [--min N]         units with and without a guest
   atto-guests table [--root DIR]                      Markdown table of the recorded results
@@ -92,7 +97,9 @@ const SETUP: [&str; 8] = [
     "backend", "compiler", "runner", "root", "unit", "jobs", "timeout", "library",
 ];
 
-fn set_up(args: &[String], more: &[&str]) -> Result<Setup, String> {
+type Listing = fn(&std::path::Path) -> Result<BTreeMap<String, PathBuf>, String>;
+
+fn set_up(args: &[String], more: &[&str], list: Listing) -> Result<Setup, String> {
     let options = Options::parse(args, &[&SETUP, more].concat())?;
     let root = options.root();
     let name = options.get("backend")?.to_string();
@@ -109,7 +116,7 @@ fn set_up(args: &[String], more: &[&str]) -> Result<Setup, String> {
         Some("built-in") => Library::BuiltIn,
         Some(other) => return Err(format!("--library {other}: use staged or built-in")),
     };
-    let mut guests = runnable(&root)?;
+    let mut guests = list(&root)?;
     let wanted = |unit: &String, wish: &String| {
         unit == wish || wish.ends_with('/') && unit.starts_with(wish.as_str())
     };
@@ -144,7 +151,7 @@ fn set_up(args: &[String], more: &[&str]) -> Result<Setup, String> {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    let setup = set_up(args, &["revision", "out"])?;
+    let setup = set_up(args, &["revision", "out"], runnable)?;
     let job = Job {
         root: &setup.root,
         backend: &setup.backend,
@@ -171,7 +178,7 @@ fn run(args: &[String]) -> Result<(), String> {
 }
 
 fn memory(args: &[String]) -> Result<(), String> {
-    let mut setup = set_up(args, &["rounds"])?;
+    let mut setup = set_up(args, &["rounds"], runnable)?;
     // Programs that must not compile use no memory.
     setup.guests.retain(|unit, _| !unit.starts_with(REFUSED));
     let rounds = setup.options.number("rounds", 1000);
@@ -220,6 +227,66 @@ fn memory(args: &[String]) -> Result<(), String> {
         return Err(format!("{growing} guests need more memory for more rounds"));
     }
     Ok(())
+}
+
+fn bench(args: &[String]) -> Result<(), String> {
+    let setup = set_up(args, &["out", "goal"], bench::benchmarks)?;
+    let goal = setup.options.number("goal", 400);
+    let timings = goal.and_then(|goal| {
+        let bench = bench::Bench {
+            root: &setup.root,
+            backend: &setup.backend,
+            compiler: &setup.compiler,
+            runner: &setup.runner,
+            limit: setup.limit,
+            work: &setup.work,
+            library: setup.library,
+            goal: Duration::from_millis(goal.max(1)),
+        };
+        let mut timings = BTreeMap::new();
+        for (name, file) in &setup.guests {
+            match bench.measure(name, file)? {
+                Ok(t) => {
+                    println!(
+                        "{:>12.1} ns  {name}  (+{}%)",
+                        t.ns_per_round, t.spread_percent
+                    );
+                    timings.insert(name.clone(), t);
+                }
+                Err(reason) => println!("{:>15}  {name}  {reason}", "not run"),
+            }
+        }
+        Ok(timings)
+    });
+    let _ = fs::remove_dir_all(&setup.work);
+    let timings = timings?;
+    if let Some(out) = setup.options.values.get("out") {
+        fs::write(out, bench::render(&timings)).map_err(|e| format!("{out}: {e}"))?;
+    }
+    println!(
+        "{}: {} of {} benchmarks ran",
+        setup.name,
+        timings.len(),
+        setup.guests.len()
+    );
+    Ok(())
+}
+
+fn slower(args: &[String]) -> Result<(), String> {
+    let options = Options::parse(args, &["baseline", "results", "percent"])?;
+    let before = bench::parse(&read(options.get("baseline")?)?)?;
+    let after = bench::parse(&read(options.get("results")?)?)?;
+    let percent = options.number("percent", 25)?;
+    let found = bench::slower(&before, &after, percent);
+    if found.is_empty() {
+        println!("none of {} benchmarks is {percent}% slower", before.len());
+        return Ok(());
+    }
+    Err(format!(
+        "{} are slower\n  {}",
+        found.len(),
+        found.join("\n  ")
+    ))
 }
 
 fn gate(args: &[String]) -> Result<(), String> {
@@ -298,6 +365,8 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("run") => run(&args[1..]),
         Some("memory") => memory(&args[1..]),
+        Some("bench") => bench(&args[1..]),
+        Some("slower") => slower(&args[1..]),
         Some("gate") => gate(&args[1..]),
         Some("coverage") => coverage(&args[1..]),
         Some("table") => table(&args[1..]),
