@@ -8,6 +8,7 @@ actor/policy	pass		df47d0510ee38fbb	4167889977167d47
 alloc/allocator	pass		cc7a940f95141c18	89844d10e59462e9
 alloc/arc	pass		48ca43ecc0b1f63b	3a3fc314be2c5a6e
 alloc/arena	pass		31aefbd0ccd9795f	1ee31b6ac2858321
+alloc/array_with	pass		c36d0c2961ef4375	b951175238a2f711
 alloc/bigint	pass		606ccd9b6a49ea6c	d783089f34c9454c
 alloc/bitset	pass		e03714d2d0dcc35b	ebfc866483ff90c8
 alloc/bounds	pass		ce7c526c96187170	85b75c556c38a1d1
