@@ -55,6 +55,7 @@ stdlib/alloc/vec.atto	alloc	-	general
 stdlib/alloc/weak.atto	alloc	classes	general
 stdlib/core/aligned.atto	core	int64_exact	general
 stdlib/core/arena_plan.atto	core	-	general
+stdlib/core/array_ranges.atto	core	-	general
 stdlib/core/ascii.atto	core	-	general
 stdlib/core/atomic.atto	core	-	general
 stdlib/core/bits.atto	core	int64_exact	general
