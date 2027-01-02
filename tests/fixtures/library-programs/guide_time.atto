@@ -1,4 +1,4 @@
-import module time from "atto.std/time";
+import module time from std.time;
 
 // How many tries fit before the deadline, when each one takes `step_ms`.
 fnc tries_before(int limit_ms, int step_ms): int {

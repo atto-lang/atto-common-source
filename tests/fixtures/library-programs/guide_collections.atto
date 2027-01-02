@@ -1,5 +1,5 @@
-import module deque from "atto.alloc/deque";
-import module map from "atto.alloc/map";
+import module deque from alloc.deque;
+import module map from alloc.map;
 
 // How often each number occurs.
 fnc count_each(Array<int> numbers): map.IntMap {

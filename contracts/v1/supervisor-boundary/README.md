@@ -75,8 +75,8 @@ cargo run --release --manifest-path tools/supervisor-boundary/Cargo.toml -- \
   contracts/v1/supervisor-boundary/boundary-machine-v1.tsv
 ```
 
-With `--c` it prints the checked table as a header for C and C++, with inheritance and
-initial substates resolved. A backend keeps that file and does not edit it.
+With `--c` it prints the checked table as a header for C and C++, and with `--java` as a class
+for the Java runtimes, with inheritance and initial substates resolved. A backend keeps that file and does not edit it.
 
 ## What a backend must supply
 
