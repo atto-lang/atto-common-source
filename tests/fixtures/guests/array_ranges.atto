@@ -1,0 +1,12 @@
+// Append to stdlib/core/array_ranges.atto. Success returns 42.
+pub fnc main(): int {
+  val a = [7,7,0,7,7];
+  if array_ranges.count_in(a,1,4,7) != 2 do return 1; fi
+  if array_ranges.count_in(a,-4,-1,7) != 2 do return 2; fi
+  if array_ranges.count_in(a,4,1,7) != 0 do return 3; fi
+  if array_ranges.count_in(a,5,5,7) != 0 do return 4; fi
+  if a[:2][1] != 7 do return 5; fi
+  if a[2:][0] != 0 do return 6; fi
+  if a[:].len() != 5 do return 7; fi
+  return 42;
+}

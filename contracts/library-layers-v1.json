@@ -277,6 +277,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/array_ranges.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/atomic.atto",
       "layer": "core",
       "imports": [],
@@ -1461,7 +1470,6 @@
       "layer": "std",
       "imports": [
         "stdlib/alloc/string_builder.atto",
-        "stdlib/core/io.atto",
         "stdlib/std/buffer.atto"
       ],
       "capabilities": [

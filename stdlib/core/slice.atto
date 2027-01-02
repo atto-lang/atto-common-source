@@ -28,7 +28,7 @@ define module slice as
   pub fnc get_int(Array<int> values, int offset, int count, int index): Option<int> {
     if !valid_range(offset, count, values.size) do return None; fi
     if !valid_index(index, count) do return None; fi
-    return Some(values.get(offset + index));
+    return Some(values[offset + index]);
   }
 
   pub fnc first_int(Array<int> values, int offset, int count): Option<int> {
@@ -44,7 +44,7 @@ define module slice as
   pub fnc find_int(Array<int> values, int offset, int count, int needle): Option<int> {
     if !valid_range(offset, count, values.size) do return None; fi
     for (let int i = 0; i < count; set i <- i + 1) do
-      if values.get(offset + i) == needle do return Some(i); fi
+      if values[offset + i] == needle do return Some(i); fi
     done
     return None;
   }
@@ -57,7 +57,7 @@ define module slice as
     if !valid_range(offset, count, values.size) do return None; fi
     let int found = 0;
     for (let int i = 0; i < count; set i <- i + 1) do
-      if values.get(offset + i) == needle do set found <- found + 1; fi
+      if values[offset + i] == needle do set found <- found + 1; fi
     done
     return Some(found);
   }
@@ -74,7 +74,7 @@ define module slice as
     if !valid_range(prefix_offset, prefix_count, prefix.size) do return false; fi
     if prefix_count > count do return false; fi
     for (let int i = 0; i < prefix_count; set i <- i + 1) do
-      if values.get(offset + i) != prefix.get(prefix_offset + i) do return false; fi
+      if values[offset + i] != prefix[prefix_offset + i] do return false; fi
     done
     return true;
   }
@@ -93,8 +93,8 @@ define module slice as
     if !valid_range(left_offset, left_count, left.size) do return None; fi
     if !valid_range(right_offset, right_count, right.size) do return None; fi
     for (let int i = 0; i < left_count && i < right_count; set i <- i + 1) do
-      val int a = left.get(left_offset + i);
-      val int b = right.get(right_offset + i);
+      val int a = left[left_offset + i];
+      val int b = right[right_offset + i];
       if a < b do return Some(-1); fi
       if a > b do return Some(1); fi
     done
@@ -107,7 +107,7 @@ define module slice as
   pub fnc is_sorted_int(Array<int> values, int offset, int count): bool {
     if !valid_range(offset, count, values.size) do return false; fi
     for (let int i = 1; i < count; set i <- i + 1) do
-      if values.get(offset + i - 1) > values.get(offset + i) do return false; fi
+      if values[offset + i - 1] > values[offset + i] do return false; fi
     done
     return true;
   }
@@ -120,7 +120,7 @@ define module slice as
     let int left = count;
     while left > 0 do
       val int half = left >>> 1;
-      if values.get(offset + low + half) < needle do
+      if values[offset + low + half] < needle do
         set low <- low + half + 1;
         set left <- left - half - 1;
       else

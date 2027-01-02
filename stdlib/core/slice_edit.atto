@@ -5,8 +5,8 @@ import module slice from core.slice;
 define module slice_edit as
   pub fnc swap_int(mut Array<int> values, int a, int b): bool {
     if a < 0 || b < 0 || a >= values.size || b >= values.size do return false; fi
-    val int kept = values.get(a);
-    values.set(a, values.get(b));
+    val int kept = values[a];
+    values.set(a, values[b]);
     values.set(b, kept);
     return true;
   }
@@ -24,8 +24,8 @@ define module slice_edit as
     let int low = offset;
     let int high = offset + count - 1;
     while low < high do
-      val int kept = values.get(low);
-      values.set(low, values.get(high));
+      val int kept = values[low];
+      values.set(low, values[high]);
       values.set(high, kept);
       set low <- low + 1;
       set high <- high - 1;
@@ -41,7 +41,7 @@ define module slice_edit as
       // Start at the end that the copy has not overwritten yet.
       let int at = i;
       if target > source do set at <- count - 1 - i; fi
-      values.set(target + at, values.get(source + at));
+      values.set(target + at, values[source + at]);
     done
     return true;
   }
@@ -57,8 +57,8 @@ define module slice_edit as
         set start <- start - 1;
       else
         set end_at <- end_at - 1;
-        val int top = values.get(offset);
-        values.set(offset, values.get(offset + end_at));
+        val int top = values[offset];
+        values.set(offset, values[offset + end_at]);
         values.set(offset + end_at, top);
       fi
       // Sink the value at `start` until both its children are smaller.
@@ -66,12 +66,12 @@ define module slice_edit as
       let bool sinking = true;
       while sinking do
         let int child = parent * 2 + 1;
-        if child + 1 < end_at && values.get(offset + child) < values.get(offset + child + 1) do
+        if child + 1 < end_at && values[offset + child] < values[offset + child + 1] do
           set child <- child + 1;
         fi
-        if child < end_at && values.get(offset + parent) < values.get(offset + child) do
-          val int moved = values.get(offset + parent);
-          values.set(offset + parent, values.get(offset + child));
+        if child < end_at && values[offset + parent] < values[offset + child] do
+          val int moved = values[offset + parent];
+          values.set(offset + parent, values[offset + child]);
           values.set(offset + child, moved);
           set parent <- child;
         else
