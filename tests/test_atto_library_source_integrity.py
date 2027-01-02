@@ -17,7 +17,9 @@ class CanonicalLibraryIdentityTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        # macOS may expose the system temporary directory through /var.
+        # Start from its physical path before creating any test symlinks.
+        self.root = Path(temp.name).resolve(strict=True)
         dest = self.root / "library/atto-library-source-v1.json"
         dest.parent.mkdir(parents=True)
         shutil.copy2(ROOT / "library/atto-library-source-v1.json", dest)

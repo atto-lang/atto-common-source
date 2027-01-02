@@ -1,7 +1,7 @@
 // Count matches in a half-open window without copying the input.
 // Negative endpoints count from the end. Reversed windows are empty.
 define module array_ranges as
-  pub fnc count_in(borrow Slice<int> values, int lo, int hi, int needle): int {
+  pub fnc count_in(Slice<int> values, int lo, int hi, int needle): int {
     val window = values[lo:hi];
     let int count = 0;
     let int i = 0;
