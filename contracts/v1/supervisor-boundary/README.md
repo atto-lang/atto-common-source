@@ -1,7 +1,8 @@
 # Supervisor boundary machine v1
 
-**Status: proposed runtime contract.** The table is model-checked. No backend is
-generated from it or tested against it yet.
+**Status: proposed runtime contract.** The table is model-checked. In atto-source.llvm the
+actor tests check the life of general actors against it while they run
+(`docs/ACTOR_BOUNDARY_CHECK_V1.md` there). No other backend is tested against it yet.
 
 [`boundary-machine-v1.tsv`](boundary-machine-v1.tsv) defines what happens between
 a supervisor and one child. It covers start, crash, stop, restart and in-place
