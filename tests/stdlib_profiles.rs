@@ -215,7 +215,7 @@ fn detected(src: &str) -> BTreeSet<&'static str> {
     }
     // A parameter that takes a function. It can be called, but a unit that only
     // does that keeps nothing, so `core` may have it.
-    if code.contains("(fnc(") || code.contains("Fnc<") {
+    if code.contains("(fnc(") || code.contains("<fnc(") || code.contains("Fnc<") {
         d.insert("function_values");
     }
     if code.contains("where self") {
