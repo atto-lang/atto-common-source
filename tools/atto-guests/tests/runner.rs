@@ -277,7 +277,7 @@ fn repository() -> PathBuf {
 fn committed_guests_and_results_match_this_repository() {
     let root = repository();
     let known = backends(&fs::read_to_string(root.join(BACKENDS)).unwrap()).unwrap();
-    let guests = guests(&root).unwrap();
+    let guests = runnable(&root).unwrap();
     assert!(!guests.is_empty());
     for entry in fs::read_dir(root.join("contracts/stdlib-guests-v1/results")).unwrap() {
         let path = entry.unwrap().path();
