@@ -32,7 +32,7 @@ define module iter as
     if !slice.valid_range(offset, count, values.size) do return None; fi
     let int total = seed;
     for (let int i = 0; i < count; set i <- i + 1) do
-      set total <- combine(total, values.get(offset + i));
+      set total <- combine(total, values[offset + i]);
     done
     return Some(total);
   }
@@ -42,7 +42,7 @@ define module iter as
                       (fnc(int) => bool) accepts): Option<int> {
     if !slice.valid_range(offset, count, values.size) do return None; fi
     for (let int i = 0; i < count; set i <- i + 1) do
-      if accepts(values.get(offset + i)) do return Some(i); fi
+      if accepts(values[offset + i]) do return Some(i); fi
     done
     return None;
   }
@@ -54,7 +54,7 @@ define module iter as
     let int i = count;
     while i > 0 do
       set i <- i - 1;
-      if accepts(values.get(offset + i)) do return Some(i); fi
+      if accepts(values[offset + i]) do return Some(i); fi
     done
     return None;
   }
@@ -65,7 +65,7 @@ define module iter as
                   (fnc(int) => bool) accepts): Option<bool> {
     if !slice.valid_range(offset, count, values.size) do return None; fi
     for (let int i = 0; i < count; set i <- i + 1) do
-      if accepts(values.get(offset + i)) do return Some(true); fi
+      if accepts(values[offset + i]) do return Some(true); fi
     done
     return Some(false);
   }
@@ -74,7 +74,7 @@ define module iter as
                   (fnc(int) => bool) accepts): Option<bool> {
     if !slice.valid_range(offset, count, values.size) do return None; fi
     for (let int i = 0; i < count; set i <- i + 1) do
-      if !accepts(values.get(offset + i)) do return Some(false); fi
+      if !accepts(values[offset + i]) do return Some(false); fi
     done
     return Some(true);
   }
@@ -84,7 +84,7 @@ define module iter as
     if !slice.valid_range(offset, count, values.size) do return None; fi
     let int found = 0;
     for (let int i = 0; i < count; set i <- i + 1) do
-      if accepts(values.get(offset + i)) do set found <- found + 1; fi
+      if accepts(values[offset + i]) do set found <- found + 1; fi
     done
     return Some(found);
   }
@@ -94,7 +94,7 @@ define module iter as
                   (fnc(int) => int) change): bool {
     if !slice.valid_range(offset, count, values.size) do return false; fi
     for (let int i = 0; i < count; set i <- i + 1) do
-      values.set(offset + i, change(values.get(offset + i)));
+      values.set(offset + i, change(values[offset + i]));
     done
     return true;
   }

@@ -45,6 +45,6 @@ pub fnc main(): int {
 
   // Only the range changes, and a wrong one changes nothing.
   if !iter.map_int(borrow! data, 1, 2, double_it) || iter.map_int(borrow! data, 5, 2, double_it) do return 23; fi
-  if data.get(0) != 9 || data.get(1) != 8 || data.get(2) != 6 || data.get(3) != 7 || data.get(5) != 4 do return 24; fi
+  if data[0] != 9 || data[1] != 8 || data[2] != 6 || data[3] != 7 || data[5] != 4 do return 24; fi
   return 42;
 }

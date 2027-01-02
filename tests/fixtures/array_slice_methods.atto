@@ -1,0 +1,9 @@
+// Stored slices use parent-relative bounds, even with optional reads.
+// The last lookup must miss although the backing array has another element.
+pub fnc main(): int {
+  val Array<int> a = [1,10,25,99];
+  val int lo = 1;
+  val middle = a[lo:3];
+  val tail = middle[1:];
+  return middle.first().unwrap_or(0) + tail[0] + tail.get(1).unwrap_or(7);
+}
