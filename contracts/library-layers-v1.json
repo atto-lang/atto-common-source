@@ -52,6 +52,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/bigint.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/bitset.atto",
       "layer": "alloc",
       "imports": [],
@@ -543,6 +552,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/property.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/random_philox.atto",
       "layer": "core",
       "imports": [],
@@ -897,6 +915,16 @@
       "imports": [],
       "capabilities": [
         "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/std/fs.atto",
+      "layer": "std",
+      "imports": [],
+      "capabilities": [
+        "allocator",
+        "os.fs"
       ],
       "execution": "NOT_EXECUTED"
     },
@@ -1294,6 +1322,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/decimal.atto",
+      "layer": "alloc",
+      "imports": [
+        "stdlib/alloc/bigint.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/deque.atto",
       "layer": "alloc",
       "imports": [
@@ -1589,7 +1628,25 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/alloc/data_pool.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/alloc/db_pool.atto",
+      "layer": "alloc",
+      "imports": [],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/alloc/replay_stream.atto",
       "layer": "alloc",
       "imports": [],
       "capabilities": [

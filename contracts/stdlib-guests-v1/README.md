@@ -19,6 +19,17 @@ instead, for example `tests/fixtures/guests/core/reactive.atto`.
 - Do not use `/` on integers. `int / int` gives a double
   ([atto-spec#1206](https://github.com/atto-lang/atto-spec/pull/1206)).
 
+## Write a whole program
+
+A rule that needs several units goes into `tests/fixtures/library-programs/<name>.atto`. Such a
+program imports what it needs, as a user would, and its `main` also returns 42. Its name for the
+tool is `programs/<name>`.
+
+Most of these programs make random calls with `core/property` and compare every answer with the
+simplest way to get the same one, or check a rule such as `(a + b) - b == a`. The random numbers
+come from a fixed seed, so a run always does the same. Before you add one, make a deliberate mistake
+in the unit and see that the program notices it.
+
 ## Run the guests
 
 ```sh

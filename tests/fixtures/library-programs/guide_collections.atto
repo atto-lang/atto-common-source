@@ -1,0 +1,43 @@
+import module deque from "atto.alloc/deque";
+import module map from "atto.alloc/map";
+
+// How often each number occurs.
+fnc count_each(Array<int> numbers): map.IntMap {
+  let mut map.IntMap counts = map.new_map(100);
+  for (let int i = 0; i < numbers.size; set i <- i + 1) {
+    val int number = numbers.get(i);
+    val int before = counts.get_or(number, 0);
+    counts.try_insert(number, before + 1).unwrap();
+  }
+  return take! counts;
+}
+
+// The largest sum of `width` numbers in a row.
+fnc best_window(Array<int> numbers, int width): int {
+  let mut deque.Deque recent = deque.new_deque(width);
+  let int sum = 0;
+  let int best = 0;
+  for (let int i = 0; i < numbers.size; set i <- i + 1) {
+    if recent.is_full() do set sum <- sum - recent.pop_front().unwrap_or(0); fi
+    recent.push_back(numbers.get(i));
+    set sum <- sum + numbers.get(i);
+    if sum > best do set best <- sum; fi
+  }
+  return best;
+}
+
+pub fnc main(): int {
+  let mut Array<int> numbers = new Array<int>();
+  numbers.add(3);
+  numbers.add(9);
+  numbers.add(3);
+  numbers.add(1);
+  val map.IntMap counts = count_each(numbers);
+  if counts.get_or(3, 0) != 2 || counts.get_or(9, 0) != 1 || counts.len() != 3 do return 10; fi
+  if best_window(numbers, 2) != 12 || best_window(numbers, 3) != 15 do return 11; fi
+  // A full map refuses a new key and keeps what it has.
+  let mut map.IntMap small = map.new_map(1);
+  if small.try_insert(1, 10).is_err() || small.try_insert(2, 20).is_ok() do return 12; fi
+  if small.get_or(1, 0) != 10 || small.contains_key(2) do return 13; fi
+  return 42;
+}

@@ -35,7 +35,7 @@
     "free":                 {"site": "statement",  "required_for": ["profiler"]},
     "actor.spawn":          {"site": "statement",  "required_for": ["index", "debugger"], "runtime_v1_kind": "supervisor"},
     "actor.send":           {"site": "statement",  "required_for": ["index", "profiler", "debugger", "tracer"], "runtime_v1_kind": "message_send"},
-    "actor.receive":        {"site": "statement",  "required_for": ["index", "profiler", "debugger", "tracer"], "runtime_v1_kind": "message_receive"},
+    "actor.receive":        {"site": "function",   "required_for": ["index", "profiler", "debugger", "tracer"], "runtime_v1_kind": "message_receive"},
     "actor.exit":           {"site": "function",   "required_for": ["debugger"], "runtime_v1_kind": "supervisor"},
     "actor.restart":        {"site": "function",   "required_for": ["debugger"], "runtime_v1_kind": "supervisor"},
     "task.suspend":         {"site": "statement",  "required_for": ["profiler", "debugger", "tracer"], "runtime_v1_kind": "suspend"},

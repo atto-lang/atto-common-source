@@ -1,0 +1,139 @@
+// Guest for stdlib/alloc/decimal.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc num(String text): decimal.Decimal { return decimal.parse(text).unwrap(); }
+
+// A result as text, also when it is an error.
+fnc shown(Result<decimal.Decimal, String> result): String {
+  match result over
+    on Ok(value) -> { return value.to_text(); }
+    on Err(reason) -> { return reason; }
+  end
+}
+
+fnc two(String operation, String left, String right): String {
+  val decimal.Decimal a = num(left);
+  val decimal.Decimal b = num(right);
+  if operation == "add" do return shown(a.add(b)); fi
+  if operation == "sub" do return shown(a.sub(b)); fi
+  if operation == "mul" do return shown(a.mul(b)); fi
+  return shown(a.div_exact(b));
+}
+
+fnc by(String left, String right, int precision, decimal.Rounding mode): String {
+  return shown(num(left).div(num(right), precision, mode));
+}
+
+fnc near(String operand, int precision, decimal.Rounding mode): String {
+  return shown(num(operand).round(precision, mode));
+}
+
+fnc scaled(String operand, int scale, decimal.Rounding mode): String {
+  return shown(num(operand).with_scale(scale, mode));
+}
+
+// The cases of contracts/library/v1/decimal-precision.json without conversions to double.
+fnc contract_cases(): int {
+  if two("add", "0.1", "0.2") != "0.3" do return 1; fi
+  if two("sub", "1000000000000000000000000000000.1", "1000000000000000000000000000000.0") != "0.1" do return 2; fi
+  if two("mul", "0.1", "0.2") != "0.02" do return 3; fi
+  if two("div", "1", "4") != "0.25" do return 4; fi
+  if two("div", "1", "3") != "NONTERMINATING_REQUIRES_CONTEXT" do return 5; fi
+  if two("div", "1", "0") != "DIVISOR_ZERO" do return 6; fi
+  if by("1", "3", 10, decimal.Rounding.HalfEven) != "0.3333333333" do return 7; fi
+  if near("2.5", 1, decimal.Rounding.HalfEven) != "2" do return 8; fi
+  if near("3.5", 1, decimal.Rounding.HalfEven) != "4" do return 9; fi
+  if near("-2.5", 1, decimal.Rounding.HalfEven) != "-2" do return 10; fi
+  if near("12345", 2, decimal.Rounding.HalfEven) != "12000" do return 11; fi
+  if near("1250", 2, decimal.Rounding.HalfEven) != "1200" do return 12; fi
+  if near("1350", 2, decimal.Rounding.HalfEven) != "1400" do return 13; fi
+  if by("10", "3", 3, decimal.Rounding.HalfEven) != "3.33" do return 14; fi
+  return 0;
+}
+
+// Each way to round, for a tie, less than a half and more than a half, in both signs.
+fnc rounding(): int {
+  if scaled("2.675", 2, decimal.Rounding.HalfUp) != "2.68" || scaled("-2.675", 2, decimal.Rounding.HalfUp) != "-2.68" do return 20; fi
+  if scaled("2.675", 2, decimal.Rounding.HalfDown) != "2.67" || scaled("2.6751", 2, decimal.Rounding.HalfDown) != "2.68" do return 21; fi
+  if scaled("2.665", 2, decimal.Rounding.HalfEven) != "2.66" || scaled("2.6649", 2, decimal.Rounding.HalfEven) != "2.66" do return 22; fi
+  if scaled("2.001", 2, decimal.Rounding.Up) != "2.01" || scaled("-2.001", 2, decimal.Rounding.Up) != "-2.01" do return 23; fi
+  if scaled("2.009", 2, decimal.Rounding.Down) != "2.00" || scaled("-2.009", 2, decimal.Rounding.Down) != "-2.00" do return 24; fi
+  if scaled("2.001", 2, decimal.Rounding.Ceiling) != "2.01" || scaled("-2.009", 2, decimal.Rounding.Ceiling) != "-2.00" do return 25; fi
+  if scaled("2.009", 2, decimal.Rounding.Floor) != "2.00" || scaled("-2.001", 2, decimal.Rounding.Floor) != "-2.01" do return 26; fi
+  if scaled("2.500", 1, decimal.Rounding.Unnecessary) != "2.5" || scaled("2.501", 1, decimal.Rounding.Unnecessary) != "INEXACT" do return 27; fi
+  if scaled("2.5", 3, decimal.Rounding.Unnecessary) != "2.500" || scaled("0.4", 0, decimal.Rounding.Up) != "1" do return 28; fi
+  if scaled("1234", -2, decimal.Rounding.Down) != "1200" || scaled("0.04", 1, decimal.Rounding.HalfUp) != "0.0" do return 29; fi
+  // A carry through every digit.
+  if near("99.96", 3, decimal.Rounding.HalfUp) != "100" || near("999", 1, decimal.Rounding.Up) != "1000" do return 30; fi
+  if near("0.0999", 2, decimal.Rounding.HalfUp) != "0.10" || near("1.50", 5, decimal.Rounding.Down) != "1.50" do return 31; fi
+  return 0;
+}
+
+fnc quotients(): int {
+  if two("div", "1", "8") != "0.125" || two("div", "-7.5", "2.5") != "-3" do return 40; fi
+  if two("div", "0", "-3.00") != "0" || two("div", "100", "0.25") != "400" do return 41; fi
+  // The divisor shares a 3 and a 7 with the dividend.
+  if two("div", "21", "42") != "0.5" || two("div", "2.1", "0.0084") != "250" do return 42; fi
+  if two("div", "1", "1208925819614629174706176") != "0.00000000000000000000000082718061255302767487140869206996285356581211090087890625" do return 43; fi
+  if by("2", "3", 5, decimal.Rounding.HalfEven) != "0.66667" || by("-2", "3", 5, decimal.Rounding.Ceiling) != "-0.66666" do return 44; fi
+  if by("2", "-3", 5, decimal.Rounding.Floor) != "-0.66667" || by("1", "4", 10, decimal.Rounding.Up) != "0.25" do return 45; fi
+  if by("1", "8", 2, decimal.Rounding.HalfEven) != "0.12" || by("2000000", "3", 2, decimal.Rounding.Down) != "660000" do return 46; fi
+  if by("1", "0", 5, decimal.Rounding.Down) != "DIVISOR_ZERO" || by("1", "3", 0, decimal.Rounding.Down) != "InvalidPrecision" do return 47; fi
+  if by("1", "3", 5, decimal.Rounding.Unnecessary) != "INEXACT" || by("299999", "3", 1, decimal.Rounding.Up) != "100000" do return 48; fi
+  return 0;
+}
+
+fnc order_and_text(): int {
+  if !num("1.5").equal(num("1.50")) || num("1.5").compare(num("1.51")) != -1 do return 60; fi
+  if num("-1").compare(num("0.001")) != -1 || num("12").compare(num("11.999")) != 1 do return 61; fi
+  if num("-2.5").compare(num("-2.49")) != -1 || num("0.00").compare(num("0")) != 0 do return 62; fi
+  if two("add", "1.50", "1") != "2.50" || two("mul", "-1.5", "1.5") != "-2.25" do return 63; fi
+  if num("-0.05").to_text() != "-0.05" || num("007.10").to_text() != "7.10" || num("-0.0").to_text() != "0.0" do return 64; fi
+  if num("-0.05").abs().to_text() != "0.05" || num("0.05").neg().to_text() != "-0.05" do return 65; fi
+  if num("1.50").scale() != 2 || num("1.50").precision() != 3 || num("0").precision() != 1 || num("-0.5").signum() != -1 do return 66; fi
+  if decimal.from_int(-42).to_text() != "-42" || shown(decimal.from_parts(bigint.from_int(1999), 2)) != "19.99" do return 67; fi
+  if shown(decimal.from_parts(bigint.from_int(12), -3)) != "12000" || shown(decimal.from_parts(bigint.from_int(0), -3)) != "0" do return 68; fi
+  if shown(decimal.parse("")) != "InvalidDecimal" || shown(decimal.parse(".5")) != "InvalidDecimal" do return 69; fi
+  if shown(decimal.parse("5.")) != "InvalidDecimal" || shown(decimal.parse("-.5")) != "InvalidDecimal" do return 70; fi
+  if shown(decimal.parse("1.2.3")) != "InvalidDecimal" || shown(decimal.parse("1e5")) != "InvalidDecimal" do return 71; fi
+  if shown(decimal.parse("1.-5")) != "InvalidDecimal" || shown(decimal.parse(".")) != "InvalidDecimal" do return 72; fi
+  return 0;
+}
+
+// The largest coefficient has 2048 digits, and the scale ends at 2048.
+fnc limits(): int {
+  let String nines = "9";
+  for (let int size = 1; size < 2048; set size <- size + size) do set nines <- nines + nines; done
+  val decimal.Decimal most = num(nines);
+  if most.precision() != 2048 || shown(decimal.parse(nines + "9")) != "LimitExceeded" do return 80; fi
+  val decimal.Decimal one = decimal.from_int(1);
+  if shown(most.add(one)) != "LimitExceeded" || shown(most.mul(num("10"))) != "LimitExceeded" do return 81; fi
+  if !most.sub(most).unwrap().equal(decimal.from_int(0)) || !most.div_exact(most).unwrap().equal(one) do return 82; fi
+  val decimal.Decimal least = decimal.from_parts(bigint.from_int(1), 2048).unwrap();
+  if most.compare(least) != 1 || shown(most.add(least)) != "LimitExceeded" do return 83; fi
+  if shown(least.mul(num("0.1"))) != "LimitExceeded" || shown(least.div_exact(decimal.from_int(2))) != "LimitExceeded" do return 84; fi
+  // Scale -2048 is allowed, but the same number without zeros at the end is too long.
+  val decimal.Decimal huge = most.div_exact(least).unwrap();
+  if huge.scale() != -2048 || shown(huge.with_scale(0, decimal.Rounding.Down)) != "LimitExceeded" do return 85; fi
+  if shown(huge.mul(num("10"))) != "LimitExceeded" || huge.compare(most) != 1 do return 89; fi
+  if shown(decimal.from_parts(bigint.from_int(1), 2049)) != "LimitExceeded" || shown(decimal.from_parts(bigint.from_int(1), -2049)) != "LimitExceeded" do return 86; fi
+  // 2048 digits of a quotient that never ends.
+  val decimal.Decimal third = one.div(decimal.from_int(3), 2048, decimal.Rounding.Down).unwrap();
+  if third.precision() != 2048 || third.scale() != 2048 do return 87; fi
+  if !one.sub(third.mul(decimal.from_int(3)).unwrap()).unwrap().equal(least) do return 88; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  val int exact = contract_cases();
+  if exact != 0 do return exact; fi
+  val int mode = rounding();
+  if mode != 0 do return mode; fi
+  val int quotient = quotients();
+  if quotient != 0 do return quotient; fi
+  val int order = order_and_text();
+  if order != 0 do return order; fi
+  val int limit = limits();
+  if limit != 0 do return limit; fi
+  return 42;
+}

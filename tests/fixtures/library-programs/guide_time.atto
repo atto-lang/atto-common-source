@@ -1,0 +1,19 @@
+import module time from "atto.std/time";
+
+// How many tries fit before the deadline, when each one takes `step_ms`.
+fnc tries_before(int limit_ms, int step_ms): int {
+  let mut time.ManualClock clock = time.manual_clock(1, 0);
+  val time.Deadline end_at = time.deadline_after(clock.now(), time.milliseconds(limit_ms).unwrap()).unwrap();
+  let int tries = 0;
+  while !end_at.expired(clock.now()).unwrap() do
+    set tries <- tries + 1;
+    clock.advance(time.milliseconds(step_ms).unwrap()).unwrap();
+  done
+  return tries;
+}
+
+pub fnc main(): int {
+  if tries_before(100, 30) != 4 do return 10; fi
+  if tries_before(0, 30) != 0 do return 11; fi
+  return 42;
+}
