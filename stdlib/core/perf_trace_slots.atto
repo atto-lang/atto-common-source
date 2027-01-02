@@ -1,0 +1,20 @@
+// Admission accounting for a caller-owned, preallocated trace ring.
+// The caller supplies storage and timing authority. This policy only computes
+// scalar decisions and makes no allocation, scheduling or WCET claims.
+define module perf_trace_slots as
+  pub fnc valid_capacity(int capacity): bool {
+    return capacity >= 1 && capacity <= 65536;
+  }
+
+  pub fnc can_record(bool enabled, int occupied, int capacity): bool {
+    if !enabled || capacity < 1 || capacity > 65536 do return false; fi
+    return occupied >= 0 && occupied < capacity;
+  }
+
+  pub fnc next_dropped(int dropped, bool should_drop): int {
+    if dropped < 0 do return 0; fi
+    if dropped >= 2147483647 do return 2147483647; fi
+    if !should_drop do return dropped; fi
+    return dropped + 1;
+  }
+end

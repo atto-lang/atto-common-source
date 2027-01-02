@@ -104,6 +104,7 @@ stdlib/core/option.atto	core	-	general
 stdlib/core/ordering.atto	core	classes	general
 stdlib/core/perf_ids.atto	core	-	general
 stdlib/core/perf_policy.atto	core	-	general
+stdlib/core/perf_trace_slots.atto	core	-	general
 stdlib/core/policy/arena_limits.atto	core	-	general
 stdlib/core/policy/mem.atto	core	int64_exact	general
 stdlib/core/policy/sync.atto	core	-	general

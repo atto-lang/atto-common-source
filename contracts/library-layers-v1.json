@@ -471,6 +471,15 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/core/perf_trace_slots.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/core/policy/sync.atto",
       "layer": "core",
       "imports": [],
