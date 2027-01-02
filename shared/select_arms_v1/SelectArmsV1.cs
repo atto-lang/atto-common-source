@@ -376,11 +376,14 @@ internal sealed class SelectArmsV1
         if (Now.Line != tokens[at - 1].Line) throw Fail("SYNTAX", "do after else belongs on the same line");
         at++;
     }
+    // The last `;` of a body, which is optional before `else`, `fi` or `}`.
+    private void LastSemicolon() { if (!Any("else", "fi", "}")) Need(";"); }
+    private void EndIf() { Need("fi"); Eat(";"); }
     private Expr Block()
     {
         Enter();
         Expr e;
-        if (Eat("return") || Eat("^")) { e = ParseExpr(); Need(";"); }
+        if (Eat("return") || Eat("^")) { e = ParseExpr(); LastSemicolon(); }
         else if (Is("if") || Prefixed())
         {
             bool prefixed = Eat("do");
@@ -392,13 +395,13 @@ internal sealed class SelectArmsV1
             Restore(saved);
             bool hasElse = Eat("else");
             if (hasElse) ElseDo(marked);
-            else Need("fi");
+            else EndIf();
             saved = Assume(c, false);
             int from = at;
             var b = Block();
             Restore(saved);
             ExpectType(from, TypeOf(b), TypeOf(a));
-            if (hasElse) Need("fi");
+            if (hasElse) EndIf();
             e = new(Op.If, A: a, B: b, C: c);
         }
         else throw Fail("SYNTAX", "arm block must end every path with ^ value or return value");
@@ -920,12 +923,13 @@ internal sealed class SelectArmsV1
         return exit != Exit.Break;
     }
     // `break;` or `continue;`, when this pass takes it.
-    private Exit Leave(bool taken)
+    private Exit Leave(bool taken, bool inIf = false)
     {
         var exit = Is("break") ? Exit.Break : Exit.Continue;
         if (loops.Count == 0) throw Fail("SYNTAX", Now.Text + " outside a loop");
         at++;
-        Need(";");
+        if (inIf) LastSemicolon();
+        else Need(";");
         Settled(loops[^1].From);
         return taken && !dry ? exit : Exit.None;
     }
@@ -944,7 +948,7 @@ internal sealed class SelectArmsV1
             string close = Eat("{") ? "}" : "fi";
             if (close == "fi") Opener(prefixed);
             if (!Any("break", "continue")) throw Fail("UNSUPPORTED", "a statement if can only break or continue in this profile");
-            var exit = Leave(Decide(from, c) != 0);
+            var exit = Leave(Decide(from, c) != 0, true);
             Need(close);
             Eat(";");
             return exit;
