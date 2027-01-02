@@ -1,0 +1,7 @@
+// Standalone. Each read contributes to the expected result of 42.
+pub fnc main(): int {
+  val Array<int> a = [2,10,7];
+  val int lo = 1;
+  return a[0] + a[lo:2][0] + a[:2].get(1) + a[lo:][1]
+       + a[:].len() + a.slice(-2,3)[1] + a.len();
+}
