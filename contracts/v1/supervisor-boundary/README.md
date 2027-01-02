@@ -1,7 +1,7 @@
 # Supervisor boundary machine v1
 
-**Status: proposed runtime contract.** The table is model-checked. The LLVM runtime is
-the first to be tested against it; no backend runs from it yet.
+**Status: proposed runtime contract.** The table is model-checked. No backend is
+generated from it or tested against it yet.
 
 [`boundary-machine-v1.tsv`](boundary-machine-v1.tsv) defines what happens between
 a supervisor and one child. It covers start, crash, stop, restart and in-place
