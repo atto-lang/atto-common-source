@@ -9,6 +9,8 @@ import test from 'node:test';
 const FILE = new URL('../contracts/v1/hot-deploy/upgrade-vectors-v1.txt', import.meta.url);
 // A file of its own: backends refuse a rule name they do not know.
 const WAIT_FILE = new URL('../contracts/v1/hot-deploy/upgrade-wait-vectors-v1.txt', import.meta.url);
+// Again its own file, because LLVM's test compares the whole file above.
+const CLEANUP_FILE = new URL('../contracts/v1/hot-deploy/upgrade-cleanup-vectors-v1.txt', import.meta.url);
 const CARRY = 0, INITIALIZE = 1, UNSOURCED = 2, REMOVED = 3, RETYPED = 4;
 const REFUSED = 0, KEEP_HEAP = 1, UPGRADE = 2, DOWNGRADE = 3, DERIVED = 4;
 const SWITCH = 0, WAIT = 1, STAY = 2, CANCEL = 3;
@@ -85,9 +87,19 @@ const waitRows = [
   ...product([-1, 0, 1, 2], [-1, 0, 1, 2], [-1, 0, 1, 4, 5], [-1, 0, 1, 5], BIT).map(v => ['wait', ...v, waitRule(v)]),
   ...product(BIT, BIT).map(v => ['send', ...v, sendRule(v)])];
 
+const CLEANUP_HEADER = `# Atto hot-upgrade cleanup vectors v1 (stdlib/core/deploy_upgrade.atto).
+# cleanup running elapsed limit result
+#   result: 0 SWITCH, 1 WAIT, 2 STAY
+# Every Atto backend must match exactly.
+`;
+const cleanupRule = ([running, elapsed, limit]) =>
+  first([[Math.min(running, elapsed, limit) < 0, STAY], [running === 0, SWITCH], [elapsed < limit, WAIT]], STAY);
+const cleanupRows = product([-1, 0, 1, 2], [-1, 0, 1, 4, 5], [-1, 0, 1, 5]).map(v => ['cleanup', ...v, cleanupRule(v)]);
+
 if (process.argv.includes('--write')) {
   writeFileSync(FILE, render());
   writeFileSync(WAIT_FILE, text(WAIT_HEADER, waitRows));
+  writeFileSync(CLEANUP_FILE, text(CLEANUP_HEADER, cleanupRows));
 }
 
 test('vectors match the rule table and reach every result', () => {
@@ -101,6 +113,8 @@ test('vectors match the rule table and reach every result', () => {
   const results = name => [...new Set(waitRows.filter(r => r[0] === name).map(r => r.at(-1)))].sort();
   assert.deepEqual(results('wait'), [SWITCH, WAIT, STAY, CANCEL]);
   assert.deepEqual(results('send'), [ADMIT, FULL, CLOSED]);
+  assert.equal(readFileSync(CLEANUP_FILE, 'utf8'), text(CLEANUP_HEADER, cleanupRows));
+  assert.deepEqual([...new Set(cleanupRows.map(r => r.at(-1)))].sort(), [SWITCH, WAIT, STAY]);
 });
 
 test('waiting for mail alone under roll back is the mail rule', () => {
@@ -110,7 +124,7 @@ test('waiting for mail alone under roll back is the mail rule', () => {
 // The guest walks the same rows in the same order.
 test('the guest expects the checksum of the published results', () => {
   const guest = readFileSync(new URL('./fixtures/guests/deploy_upgrade.atto', import.meta.url), 'utf8');
-  for (const [name, list] of [['vectors', rows], ['wait_vectors', waitRows]]) {
+  for (const [name, list] of [['vectors', rows], ['wait_vectors', waitRows], ['cleanup_vectors', cleanupRows]]) {
     const sum = list.reduce((s, r) => (s * 31 + r.at(-1) + 1) % 1000003, 0);
     assert.match(guest, new RegExp(` ${name}\\(\\) != ${sum} `), `${name} checksum is ${sum}`);
   }
@@ -183,18 +197,20 @@ test('old mail finishes on the old code, or the old version stays', () => {
 
 // A whole upgrade, with one send after each step. `o` is readable by the old
 // version only, `n` by the new one only, `b` by both. One invocation is still
-// running for `busy` steps, and needs a step to end once it is cancelled.
+// running for `busy` steps. Once it is cancelled it needs `cleanup` steps to end.
 const reads = {o: [1, 0], n: [0, 1], b: [1, 1]};
-function wholeUpgrade({mailbox, sends, busy, limit, cancel}, wait, send) {
-  let queue = [...mailbox], lost = [], at = 0;
+function wholeUpgrade({mailbox, sends, busy, limit, cancel, cleanup}, wait, send, clean) {
+  let queue = [...mailbox], lost = [], at = 0, cancelled = -1;
   const accepted = [...mailbox], log = [], answers = [];
   for (let asked = 0; asked < 40; ++asked) {
-    const step = wait([queue.filter(m => m === 'o').length, Number(busy > 0), at, limit, cancel]);
-    if (step === SWITCH || step === STAY) return {version: step === SWITCH ? 1 : 0, queue, lost, log, accepted, answers, busy};
-    if (step === CANCEL) {
+    const old = queue.filter(m => m === 'o').length, running = Number(busy > 0);
+    const step = cancelled < 0 ? wait([old, running, at, limit, cancel]) : clean([running, at - cancelled, limit]);
+    if (step === SWITCH || step === STAY) return {version: step === SWITCH ? 1 : 0, queue, lost, log, accepted, answers, busy, waited: at};
+    if (step === CANCEL && cancelled < 0) {
+      cancelled = at;
       lost.push(...queue.filter(m => m === 'o'));
       queue = queue.filter(m => m !== 'o');
-      busy = Math.min(busy, 1);
+      busy = busy && cleanup;
     } else if (queue.includes('o')) log.push(queue.shift());
     busy = Math.max(0, busy - 1);
     if (at < sends.length) {
@@ -207,21 +223,24 @@ function wholeUpgrade({mailbox, sends, busy, limit, cancel}, wait, send) {
   return null;
 }
 const upgrades = product(
-  [0, 1, 2, 3].flatMap(n => product(...Array(n).fill(['o', 'b']))), product(['o', 'n', 'b'], ['o', 'n', 'b']), [0, 1, 3], [0, 1, 2, 4], BIT)
-  .map(([mailbox, sends, busy, limit, cancel]) => ({mailbox, sends, busy, limit, cancel}));
+  [0, 1, 2, 3].flatMap(n => product(...Array(n).fill(['o', 'b']))), product(['o', 'n', 'b'], ['o', 'n', 'b']), [0, 1, 3], [0, 1, 2, 4], BIT, [1, 2, 4, 9])
+  .map(([mailbox, sends, busy, limit, cancel, cleanup]) => ({mailbox, sends, busy, limit, cancel, cleanup}));
 const count = list => String(['o', 'n', 'b'].map(m => list.filter(x => x === m).length));
-function waitProblem(wait, send) {
+function waitProblem(wait, send, clean = cleanupRule) {
   for (const u of upgrades) {
-    const end = wholeUpgrade(u, wait, send);
+    const end = wholeUpgrade(u, wait, send, clean);
     if (!end) return 'never ends';
-    const {version, queue, lost, log, accepted, answers, busy} = end;
+    const {version, queue, lost, log, accepted, answers, busy, waited} = end;
     if (count([...log, ...queue, ...lost]) !== count(accepted)) return 'mail vanished';
     if (!lost.length && String([...log, ...queue]) !== String(accepted)) return 'reordered';
     if (lost.length && !u.cancel) return 'roll back lost mail';
     if (log.some(m => !reads[m][0]) || queue.some(m => !reads[m][version])) return 'mail reached a version that cannot read it';
     if (version === 1 && busy) return 'both versions ran at once';
     const inTime = Math.max(u.mailbox.lastIndexOf('o') + 1, u.busy) <= u.limit;
-    if (version !== Number(inTime || u.cancel === 1)) return 'wrong version at the limit';
+    // Being finished counts even when the time is over, and a cleanup takes at least a step.
+    const cleaned = u.busy <= u.limit || u.cleanup <= Math.max(1, u.limit);
+    if (version !== Number(inTime || (u.cancel === 1 && cleaned))) return 'wrong version at the limit';
+    if (waited > Math.max(2 * u.limit, u.limit + 1)) return 'waited more than twice the limit';
     if (inTime && lost.length) return 'cancelled before the limit';
     for (const [m, answer] of answers) {
       if (m === 'b' && answer !== ADMIT) return 'refused mail that both can read';
@@ -233,7 +252,7 @@ function waitProblem(wait, send) {
 
 test('a whole upgrade ends, and mail only reaches a version that can read it', () => {
   assert.equal(waitProblem(waitRule, sendRule), null);
-  const ends = upgrades.map(u => wholeUpgrade(u, waitRule, sendRule));
+  const ends = upgrades.map(u => wholeUpgrade(u, waitRule, sendRule, cleanupRule));
   assert.ok(ends.some(e => e.version === 0) && ends.some(e => e.version === 1) && ends.some(e => e.lost.length));
   const brokenWait = {
     'ignores running invocations': v => waitRule([v[0], 0, ...v.slice(2)]),
@@ -245,6 +264,16 @@ test('a whole upgrade ends, and mail only reaches a version that can read it', (
     'limit beats being finished': v => v[2] >= v[3] && !v[4] ? STAY : waitRule(v),
   };
   for (const [name, rule] of Object.entries(brokenWait)) assert.notEqual(waitProblem(rule, sendRule), null, name);
+  const brokenCleanup = {
+    'ignores running invocations': ([, e, l]) => cleanupRule([0, e, l]),
+    'no limit': ([r, e]) => cleanupRule([r, e, 99]),
+    'no time at all': ([r, e]) => cleanupRule([r, e, 0]),
+    'one tick short': ([r, e, l]) => cleanupRule([r, e + 1, l]),
+    'counts from the start of the upgrade': ([r, e, l]) => cleanupRule([r, e + l, l]),
+    'limit beats being finished': v => v[1] >= v[2] ? STAY : cleanupRule(v),
+    'asks upgrade_wait again': v => waitRule([0, ...v, 1]),
+  };
+  for (const [name, rule] of Object.entries(brokenCleanup)) assert.notEqual(waitProblem(waitRule, sendRule, rule), null, name);
   const brokenSend = {
     'admits everything': () => ADMIT,
     'admits what the old version reads': v => v[0] ? ADMIT : sendRule(v),
