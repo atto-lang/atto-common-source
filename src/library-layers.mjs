@@ -149,7 +149,7 @@ export function inspectAtto(source,layer){
     const w=at(t,i),next=at(t,i+1),isWord=t[i].kind==='word';
     if(w==='import'&&isWord){
       let p,from;
-      if(next==='module' && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
+      if(['module','namespace'].includes(next) && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
           at(t,i+3)==='from' && t[i+3]?.kind==='word'){
         from=importSource(t,i+4);
       }else if(next==='module' && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&

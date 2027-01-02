@@ -50,8 +50,8 @@
     },
     {
       "path": "stdlib/std/buffer.atto",
-      "sha256": "ebcfb72178fd742bba4838c03117527821035abdfea01af64ddc2d3445b0c23a",
-      "bytes": 4382
+      "sha256": "59778cc7095a270167e84938668e304b9e4fb98ae8ea82622a7103e1ff0c38e8",
+      "bytes": 4388
     }
   ],
   "targets": [

@@ -27,8 +27,8 @@ test('ten canonical .atto modules are SHA-pinned, never a .ores alias',()=>{
  assert.equal(endian.byteLength,944);
  assert.equal(createHash('sha256').update(endian).digest('hex'), '68c318400ae3d94689ae81d0fd6bf0e29f54990def2ddd859732a2fd9825090c');
  const bufferSource=readFileSync(new URL('../stdlib/std/buffer.atto',import.meta.url));
- assert.equal(bufferSource.byteLength,4382);
- assert.equal(createHash('sha256').update(bufferSource).digest('hex'),'ebcfb72178fd742bba4838c03117527821035abdfea01af64ddc2d3445b0c23a');
+ assert.equal(bufferSource.byteLength,4388);
+ assert.equal(createHash('sha256').update(bufferSource).digest('hex'),'59778cc7095a270167e84938668e304b9e4fb98ae8ea82622a7103e1ff0c38e8');
  assert.equal(source.byteLength,55);
  assert.equal(manifest.sources.find(s=>s.path===filename).sha256,'bed9da0b8cc8c9bee0e6e7fe302df1a1b2734699fd220f59af8a52ac67c18688');
  assert.equal(readFileSync(new URL('../stdlib/core/identity.atto',import.meta.url),'utf8'),

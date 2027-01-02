@@ -691,7 +691,8 @@ fn scientific_strided_ranges_require_exact_integer_and_exclude_mini() {
 }
 
 // Shared sources import other shared units only as
-//   import module <unit> from "atto.<layer>/<unit>";
+//   import module <unit> from <layer>.<unit>;
+// or, when the unit declares no module, with `namespace` in place of `module`.
 // The rs, Java, LLVM and .NET registries all resolve atto.<layer>/<unit>
 // (atto-spec static-imports-v2 §1: a compatibility spelling of the dotted
 // canonical <layer>.<unit>, which Java/LLVM/.NET do not resolve yet). rs
@@ -712,9 +713,9 @@ fn import_clauses(src: &str) -> Vec<(String, String)> {
                 && words[5] == "from"
                 && declared_module(src) == Some(words[2]);
             assert!(
-                words[1] == "module"
-                    && (words.len() == 5 && words[3] == "from" || renamed),
-                "shared import must be `import module <unit> from <layer>.<unit>;`: {l}"
+                matches!(words[1], "module" | "namespace") && words.len() == 5 && words[3] == "from"
+                    || words[1] == "module" && renamed,
+                "shared import must be `import module|namespace <unit> from <layer>.<unit>;`: {l}"
             );
             (words[2].to_string(), selector.to_string())
         })
@@ -765,7 +766,7 @@ fn selector_rule_wants_a_name_with_dots() {
     // A binding that differs from the unit is caught by the main test.
     for bad in [
         "import module byte_bounds from core.byte_bounds",
-        "import namespace byte_bounds from core.byte_bounds;",
+        "import namespace byte_bounds as b from core.byte_bounds;",
         "import module byte_bounds as b from core.byte_bounds;",
     ] {
         assert!(std::panic::catch_unwind(|| import_clauses(bad)).is_err(), "accepted {bad}");

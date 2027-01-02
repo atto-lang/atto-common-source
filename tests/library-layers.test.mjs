@@ -289,7 +289,8 @@ test('import admission requires actual keyword and punctuation tokens and litera
     'import module identity "from" "stdlib/core/identity.atto";',
     'import "stdlib/core/identi\\ty.atto";'
   ]) denied('E_LIBRARY_IMPORT',()=>inspectAtto(bad,'core'));
-  assert.deepEqual(inspectAtto('import module identity from "stdlib/core/identity.atto";','core'),[id]);
+  for(const kind of ['module','namespace'])
+    assert.deepEqual(inspectAtto(`import ${kind} identity from "stdlib/core/identity.atto";`,'core'),[id]);
 });
 
 test('inventory rejects hidden, symbol and accessor source entries without invoking getters',()=>{

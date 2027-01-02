@@ -4,7 +4,7 @@
 import module property from core.property;
 import module slice from core.slice;
 import module slice_edit from core.slice_edit;
-import module set_of from alloc.set;
+import namespace set as set_of from alloc.set;
 
 fnc draw(int sample, int part, int low, int high): int {
   return property.between(20270104, sample, part, low, high).unwrap_or(low);
