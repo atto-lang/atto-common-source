@@ -165,7 +165,7 @@ stdlib/std/collections.atto	std	collections_closures	general
 stdlib/std/compute.atto	std	int64_exact	advanced_compute
 stdlib/std/crypto.atto	std	-	general
 stdlib/std/crypto_envelope.atto	std	-	general
-stdlib/std/distributed/transaction.atto	std	classes	distributed
+stdlib/std/distributed/transaction.atto	std	classes,function_values	distributed
 stdlib/std/env.atto	std	-	general
 stdlib/std/fs.atto	std	classes	general
 stdlib/std/fs_api_policy.atto	std	-	general

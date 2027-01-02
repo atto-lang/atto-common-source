@@ -1,6 +1,7 @@
 // Guest for stdlib/std/distributed/transaction.atto. main(): 42 is success, any other number
 // says which check failed. The runner has no actors, so no command is stored: no
 // actor can be reached, or, when the runtime itself fails, the outcome is unknown.
+fnc length_of(String text): int { return text.length; }
 fnc not_stored(transaction.CommitResult result): bool {
   return match result over
     on Unavailable { reason } -> reason.length > 0,
@@ -20,5 +21,19 @@ pub susp fnc main(): int {
   if !not_stored(sent) do return 4; fi
   const committed = await transaction.commit("op-2", [new transaction.ActorCommand("x")]);
   if !not_stored(committed) do return 5; fi
+  if transaction.number("0") != 0 || transaction.number("-1") != -1 do return 6; fi
+  if transaction.number("9223372036854775807") != 9223372036854775807 do return 7; fi
+  if transaction.number("-9223372036854775808") + 9223372036854775807 != -1 do return 8; fi
+  const parts = transaction.items("0:3:Zoë4:a:\n\"");
+  if parts.size != 3 do return 9; fi
+  if parts.get(0) != "" || parts.get(1) != "Zoë" || parts.get(2) != "a:\n\"" do return 10; fi
+  if transaction.items("").size != 0 do return 11; fi
+  const seen = await transaction.read([new transaction.ActorState<int>("x", length_of)]);
+  const found = match seen over
+    on Read { states } -> states.size + 1,
+    on Fault { reason } -> 0,
+    on Unavailable { reason } -> if reason.length > 0 then 0 else 1 fi
+  end;
+  if found != 0 do return 12; fi
   return 42;
 }
