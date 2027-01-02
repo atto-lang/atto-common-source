@@ -1,0 +1,14 @@
+import module property from "atto.core/property";
+
+fnc absolute(int value): int { return value < 0 ? -value : value; }
+
+fnc never_negative(int value): bool { return absolute(value) >= 0; }
+fnc below_a_hundred(int value): bool { return value < 100; }
+
+pub fnc main(): int {
+  // 200 random values from -5000 to 5000. None means that the rule held for all.
+  if property.failing_int(1, 200, -5000, 5000, never_negative).is_some() do return 10; fi
+  // For a broken rule you get the value closest to zero that still breaks it.
+  if property.failing_int(1, 200, -5000, 5000, below_a_hundred).unwrap_or(0) != 100 do return 11; fi
+  return 42;
+}

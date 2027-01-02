@@ -30,10 +30,19 @@ node check-live.mjs PATH/TO/atto-source.js 1     # same answers as live channels
 node check-loops.mjs PATH/TO/atto-source.js 1    # loops match a separate simulator
 node check-corpus.mjs COMMAND [ARGS...]          # one compiler, file path appended
 node sync.mjs ROOT [--check]                     # copy to the compilers, or verify
+node check-copies.mjs                            # verify what the compilers published
 ```
 
 `corpus.txt` is generated from `corpus.mjs`. Its results are written by hand from
 the contract. Use `node corpus.mjs --update` after adding a case, then `sync.mjs`.
+
+`copies.mjs` lists which compiler keeps which file. `check-copies.mjs` compares
+those copies on each compiler's main branch with the files here. CI runs it daily
+and fails if one differs or is missing. On a pull request it only warns, because a
+change here always reaches the compilers later.
+
+CI also runs `check-ports.mjs` daily on 50,000 programs with a new seed. The seed
+is on the first line of the output; pass it back to repeat a failure.
 
 `check-live.mjs` is the independent check. It runs random programs on
 atto-source.js's `--live-select-v1` runtime, which registers real waits and

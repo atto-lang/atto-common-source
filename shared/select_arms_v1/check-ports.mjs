@@ -12,7 +12,8 @@ import {cases} from './corpus.mjs';
 import {lowerSelectArmsV1} from './select-arms-v1.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-let seed = Number(process.argv[2] ?? 1);
+const start = Number(process.argv[2] ?? 1);
+let seed = start;
 const count = Number(process.argv[3] ?? 5000);
 const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor((seed >>> 8) / 16777216 * n); };
 const pick = list => list[rnd(list.length)];
@@ -197,7 +198,7 @@ const want = programs.map(p => {
 });
 const kinds = {};
 for (const w of want) { const k = /^E_SELECT_ARMS_(\w+)/.exec(w)?.[1] ?? (w.startsWith('CRASH') ? 'CRASH' : 'lowered'); kinds[k] = (kinds[k] ?? 0) + 1; }
-console.log(`${programs.length} programs on the JS port`, kinds);
+console.log(`seed ${start}: ${programs.length} programs on the JS port`, kinds);
 let bad = kinds.CRASH ? 1 : 0;
 try {
   await Promise.all(Object.entries(ports).map(async ([name, port]) => {
