@@ -370,7 +370,7 @@ Object.assign(reject, {
   'loop-conditional-write': ['UNSUPPORTED', pass('if i == 1 then a << 1; fi')],
   'loop-counted-for': ['UNSUPPORTED', loop('  for let i = 0; i < 2; set i++ { }\n')],
   'loop-trailing-while': ['UNSUPPORTED', loop('  loop { break; } while (total < 3);\n')],
-  'loop-unclosed': ['SYNTAX', 'pub susp fnc main(): int {\n  loop { '],
+  'loop-unclosed': ['SYNTAX', 'pub susp fnc main(): int {\n  loop {\n'],
   'loop-reserved-name': ['SYNTAX', main('  const int loop = 1;\n')],
 });
 
@@ -387,6 +387,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const file = new URL('corpus.txt', import.meta.url);
   let text = '';
   for (const [name, {source, expect}] of Object.entries(cases)) {
+    assert(source.endsWith('\n'), `${name}: the record format needs a final newline`);
     let output, rejected = false;
     try { output = lowerSelectArmsV1(source); }
     catch (e) { if (!(e instanceof SelectArmsError)) throw e; output = e.message + '\n'; rejected = true; }

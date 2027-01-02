@@ -3020,8 +3020,9 @@ E_SELECT_ARMS_UNSUPPORTED: loop with a trailing while is not in this profile, en
 === reject-loop-unclosed
 --- reject SYNTAX
 pub susp fnc main(): int {
-  loop { --- output
-E_SELECT_ARMS_SYNTAX: expected a declaration, write, await or return at 2:10
+  loop {
+--- output
+E_SELECT_ARMS_SYNTAX: expected a declaration, write, await or return at 3:1
 === reject-loop-reserved-name
 --- reject SYNTAX
 pub susp fnc main(): int {
