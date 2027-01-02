@@ -139,7 +139,8 @@ kept state instead and say how many changes each actor may lose.
 `upgrade-restore-vectors-v1.txt` is normative for it.
 
 - All actors of the type go back to the stable code, or none does: one that may
-  not go back or is changing its code refuses the whole request.
+  not go back, or that is changing its code and cannot be redirected, refuses the whole
+  request.
 - An actor without a kept state, such as one that started on the candidate, goes
   back with its present state if there is a way.
 - It also works after an ordinary rollback and after the candidate was dropped, as

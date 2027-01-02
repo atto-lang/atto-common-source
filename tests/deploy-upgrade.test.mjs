@@ -105,8 +105,8 @@ const RESTORE_HEADER = `# Atto hot-upgrade restore vectors v1 (stdlib/core/deplo
 # Every Atto backend must match exactly.
 `;
 const restoreRule = ([kept, changes, lose, switching, onStable, canReturn]) => first([
-  [Math.min(changes, lose) < 0, REFUSE], [onStable && !(kept && changes), 0], [kept && changes > lose, REFUSE],
-  [kept, EXACT], [switching, BUSY], [canReturn, CARRIED]], REFUSE);
+  [Math.min(changes, lose) < 0, REFUSE], [switching, BUSY], [onStable && !(kept && changes), 0], [kept && changes > lose, REFUSE],
+  [kept, EXACT], [canReturn, CARRIED]], REFUSE);
 const restoreRows = product(BIT, [-1, 0, 1, 2], [-1, 0, 1, 2], BIT, BIT, BIT).map(v => ['restore', ...v, restoreRule(v)]);
 
 if (process.argv.includes('--write')) {
@@ -308,19 +308,19 @@ test('a whole upgrade ends, and mail only reaches a version that can read it', (
 });
 
 // One actor: what it has done on each code, and where its state is. 'x' is a change.
-const lives = product([0, 1, 2], BIT, BIT, BIT, BIT).map(([changes, proven, back, switching, canReturn]) => ({changes, proven, back, switching, canReturn}))
-  .filter(a => !(a.back && a.switching));
+const lives = product([0, 1, 2], BIT, BIT, BIT, BIT).map(([changes, proven, back, switching, canReturn]) => ({changes, proven, back, switching, canReturn}));
 function restoreProblem(rule) {
   for (const a of lives) for (const lose of [0, 1, 2]) {
     const before = ['old'], now = [...before, ...Array(a.changes).fill('x')];
     const got = rule([Number(!a.proven), a.changes, lose, a.switching, a.back, a.canReturn]);
     if (![0, EXACT, CARRIED, REFUSE, BUSY].includes(got)) return 'no such result';
     if (got === REFUSE || got === BUSY) {
-      if (!a.proven && a.changes <= lose) return 'refused an allowed loss';
-      if (a.proven && a.back) return 'refused with nothing to do';
-      if (got === BUSY && !a.switching) return 'busy for no reason';
+      if ((got === BUSY) !== Boolean(a.switching)) return 'busy for no reason, or the wrong one';
+      if (got === REFUSE && !a.proven && a.changes <= lose) return 'refused an allowed loss';
+      if (got === REFUSE && a.proven && a.back) return 'refused with nothing to do';
       continue;
     }
+    if (a.switching) return 'changed an actor in the middle of a switch';
     const state = got === EXACT ? before : now, lost = now.length - state.length;
     if (got === EXACT && a.proven) return 'restored a state that is gone';
     if (got === CARRIED && !a.canReturn) return 'carried without a way back';
@@ -338,7 +338,7 @@ test('a restore loses no more than allowed, and only an actor without an earlier
     'always carries': ([, ...rest]) => restoreRule([0, ...rest]),
     'always exact': ([, ...rest]) => restoreRule([1, ...rest]),
     'leaves a carried state': v => v[4] ? 0 : restoreRule(v),
-    'waits before it looks': v => v[3] ? BUSY : restoreRule(v),
+    'does not wait': v => restoreRule([...v.slice(0, 3), 0, ...v.slice(4)]),
     'ignores the way back': v => restoreRule([...v.slice(0, 5), 1]),
   };
   for (const [name, rule] of Object.entries(broken)) assert.notEqual(restoreProblem(rule), null, name);
