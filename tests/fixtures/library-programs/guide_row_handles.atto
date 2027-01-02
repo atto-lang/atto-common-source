@@ -1,0 +1,22 @@
+import module row_table from alloc.row_table;
+
+define pub inverted class Enemy as
+  pub let int health;
+  pub constructor(int health) { self.health = health; }
+  pub hit(int points): void { self.health = self.health - points; }
+end
+
+pub fnc main(): int {
+  const mut enemies = new row_table.RowTable<Enemy>(1);
+  const first = enemies.add(new Enemy(10));
+  const second = enemies.add(new Enemy(30));
+  enemies.remove(first);
+  // `second` has another index now. Its handle still finds it.
+  const int at = enemies.index_of(second);
+  enemies.rows[at].hit(5);
+  if at != 0 || enemies.rows[at].health != 25 do return 10; fi
+  // The handle of a removed row says so, also when a new row takes its place.
+  const third = enemies.add(new Enemy(50));
+  if enemies.contains(first) || !enemies.contains(third) do return 11; fi
+  return 42;
+}
