@@ -134,8 +134,8 @@ pub susp fnc main(): int {
   south << 12;
   const int reading = await select<int> {
     when<any>(north >> val n, south >> val s) -> {
-      if selected(n) then ^ n; fi
-      if selected(s) then ^ s; fi
+      if selected(n) do ^ n; fi
+      if selected(s) do ^ s; fi
       ^ 0;
     };
   };
@@ -165,7 +165,7 @@ pub susp fnc main(): int {
       case jobs >> val n -> n;
       upon stop >> _ -> -1;
     };
-    if job == -1 then break; fi
+    if job == -1 do break; fi
     set total += job;
   }
   return total;
