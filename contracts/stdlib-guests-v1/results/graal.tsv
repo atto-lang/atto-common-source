@@ -151,7 +151,7 @@ std/collections	pass		4095952cd5b8d22f	9c972be9a4d5c477
 std/compute	pass		f1f4c6f4701f8d42	305cc7e1292d9655
 std/crypto	pass		f278e656faff2b74	a5c5782d42330e96
 std/crypto_envelope	pass		b0d3e72dc25941c0	59a2d8f662c66a23
-std/env	pass		a3ba24f3c749a122	4091b904f93af342
+std/env	pass		3511a7266cc6b713	4091b904f93af342
 std/fs	rejected	main.atto:59:14: error: expected ')' after catch binding	aef9ea521fbe5343	822da7e15f5472af
 std/fs_api_policy	pass		6857ab2cff28e170	2351c672a8cb0788
 std/fs_io_policy	pass		ac1eca00700804e9	62da5d20a368c2df

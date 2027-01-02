@@ -1,7 +1,7 @@
 # AttoLang native collection combinators v1 — staged, not parity-certified
 
 Canonical implementation: \`library/ores.core/collections.atto\`.
-Git blob (all staged backend copies): \`c5d6659dda078736cb170d5c1d59fc04e700d023\`.
+Git blob (all staged backend copies): \`a2e6d5f953ba51fd874ac8d67a2200ae2cee2f25\`.
 
 ## Scope
 

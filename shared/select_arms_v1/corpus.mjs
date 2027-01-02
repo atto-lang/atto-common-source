@@ -234,6 +234,146 @@ value['group-of-sixteen'] = [136, main(
   `  return await select<int> { when<all>(${wide.map(i => `c${i} >> val v${i}`).join(', ')}) ->\n    (if v0 == 1 then v0 else 0 fi) + ${wide.slice(1).map(i => `v${i}`).join(' + ')}; };\n`,
   wide.map(i => `  val Channel<int> c${i} = Channel.new<int>(1);\n`).join(''))];
 
+// Loops. An arm's limit and a select's turn belong to the nearest loop activation.
+const loop = (body, before = '', after = '') => main(`${before}  let total = 0;\n${body}${after}  return total;\n`);
+const fill = '  a << 1; a << 2; a << 3; b << 10; b << 20; b << 30;\n';
+const both = policy => `select<int>${policy} { case a >> val n -> n; case b >> val n -> n; }`;
+value['loop-for-range'] = [6, loop('  for i in 0..3 { a << i + 1; set total += await select<int> { case a >> val n -> n; }; }\n')];
+value['loop-for-inclusive'] = [10, loop('  for i in 1..=4 { a << i; set total += await select<int> { case a >> val n -> n; }; }\n')];
+value['loop-for-empty'] = [5, loop('  for i in 3..3 { a << i; set total += await select<int> { case a >> val n -> n; }; }\n  set total <- 5;\n')];
+value['loop-while'] = [3, loop('  while total < 3 { a << 1; set total += await select<int> { case a >> val n -> n; }; }\n')];
+value['loop-until-break'] = [6, loop(`  loop {
+    const int n = await select<int> first { case a >> val n -> n; upon ok >> _ -> -1; };
+    if n == -1 then break; fi
+    set total += n;
+  }
+`, '  a << 1; a << 2; a << 3; ok << true;\n')];
+value['loop-continue'] = [4, loop(`  for i in 0..3 {
+    a << i + 1;
+    const int n = await select<int> { case a >> val n -> n; };
+    if n == 2 { continue; }
+    set total += n;
+  }
+`)];
+value['loop-do-end'] = [3, loop('  for i in 0..3 do a << 1; set total += await select<int> { case a >> val n -> n; }; end\n')];
+value['loop-do-done'] = [2, loop('  while total < 2 do a << 1; set total += await select<int> { case a >> val n -> n; }; done;\n')];
+value['loop-do-if'] = [1, loop('  loop do { a << 1; set total += await select<int> { case a >> val n -> n; }; do if total == 1 then break; fi; }\n')];
+value['loop-set-forms'] = [18, loop(`  set total++; set ++total; set total--; set --total;
+  set total <- 5; set total -= 2; set total *= 6;
+  const int r = await select<int> { default: -> 0; };
+  set total += r;
+`)];
+value['loop-set-keeps-capture'] = [1, loop(`  set total <- 1;
+  const Future<int> f = select<int> { case a >> _ -> total; };
+  set total <- 9;
+  a << 5;
+  set total <- await f;
+`)];
+// a 1, b 10, a 2, b 20: fair continues after the last winner. First restarts at the top.
+value['loop-fair-alternates'] = [33, loop(`  for i in 0..4 { set total += await ${both('')}; }\n`, fill)];
+value['loop-fair-written'] = [33, loop(`  for i in 0..4 { set total += await ${both(' fair')}; }\n`, fill)];
+value['loop-first-restarts'] = [16, loop(`  for i in 0..4 { set total += await ${both(' first')}; }\n`, fill)];
+value['loop-default-keeps-turn'] = [31, loop(`  for i in 0..3 {
+    if i == 2 then break; fi
+    set total += await select<int> { case a >> val n -> n; case b >> val n -> n; default: -> 100; };
+  }
+  for i in 0..2 {
+    const int r = await select<int> { case a >> val n -> n; case b >> val n -> n; default: -> 10; };
+    set total += r;
+  }
+`, '  a << 1; b << 10;\n')];
+// once wins on the first pass only, then the other arm takes what is left.
+value['loop-once'] = [121, loop(`  for i in 0..3 {
+    set total *= 10;
+    set total += await select<int> first { once a >> val n -> n; case b >> val n -> n; };
+  }
+`, '  a << 1; a << 9; b << 2; b << 1;\n')];
+value['loop-once-count'] = [112, loop(`  for i in 0..3 {
+    set total *= 10;
+    set total += await select<int> first { once<count=2> a >> _ -> 1; case<limit=1> b >> _ -> 2; };
+  }
+`, '  a << 1; a << 1; a << 1; b << 2;\n')];
+value['loop-once-group'] = [15, loop(`  for i in 0..2 {
+    set total += await select<int> first { once<all>(a >> val x, b >> val y) -> x + y; case a >> val n -> n; };
+  }
+`, '  a << 1; a << 4; b << 10; b << 10;\n')];
+// The inner once is fresh on every outer pass: 1 + 5, then 1 + 5.
+value['loop-nested-once-resets'] = [12, loop(`  for i in 0..2 {
+    for j in 0..2 {
+      set total += await select<int> first { once a >> _ -> 1; default: -> 5; };
+    }
+  }
+`, '  a << 1; a << 1; a << 1; a << 1;\n')];
+value['loop-outer-once-spans-inner'] = [16, loop(`  for i in 0..2 {
+    for j in 0..2 { set total += 2; }
+    set total += await select<int> first { once a >> _ -> 1; default: -> 7; };
+  }
+`, '  a << 1; a << 1;\n')];
+value['loop-pending-in-pass'] = [6, loop(`  for i in 1..=3 {
+    const Future<int> f = select<int> { case a >> val n -> n; };
+    a << i;
+    set total += await f;
+  }
+`)];
+value['loop-future-from-outside'] = [6, loop(`  const Future<int> f = select<int> { case a >> val n -> n; };
+  for i in 1..=2 { a << i * 2; }
+  set total += await f;
+  set total += await select<int> { case a >> val n -> n; };
+`)];
+value['loop-local-channel'] = [3, loop(`  for i in 0..3 {
+    val Channel<int> c = Channel.new<int>(1);
+    c << 1;
+    set total += await select<int> { case c >> val n -> n; };
+  }
+`)];
+value['loop-break-inner-only'] = [3, loop(`  for i in 0..3 {
+    loop { if i >= 0 then break; fi }
+    a << 1;
+    set total += await select<int> { case a >> val n -> n; };
+  }
+`)];
+value['loop-range-limits'] = [1, loop(`  for i in 9223372036854775807..=9223372036854775807 { set total++; }
+  for i in 0..-9223372036854775808 { set total++; }
+  await select<int> { default: -> 0; };
+`)];
+value['loop-names-free-after'] = [42, loop('  for i in 0..1 { const int x = 1; a << x; }\n  const int i = 20; const int x = 21;\n  set total <- await select<int> { case a >> val n -> n + i + x; };\n')];
+value['loop-select-never-run'] = [0, loop('  while false { await select<int> { case a >> val n -> n; }; }\n')];
+fault['loop-overflow'] = loop('  for i in 0..2 { set total += 9223372036854775807; await select<int> { default: -> 0; }; }\n');
+
+const pass = body => loop(`  for i in 0..2 { ${body} }\n`, '  a << 1; a << 2;\n');
+Object.assign(reject, {
+  'loop-once-exhausted': ['EXHAUSTED', pass('set total += await select<int> { once a >> val n -> n; };')],
+  'loop-limits-exhausted': ['EXHAUSTED', loop('  for i in 0..3 { set total += await select<int> { once a >> val n -> n; case<limit=1> b >> val n -> n; }; }\n', fill)],
+  'loop-never-ready': ['NEVER_READY', pass('set total += await select<int> { case b >> val n -> n; };')],
+  'loop-runs-dry': ['NEVER_READY', loop('  loop { set total += await select<int> { case a >> val n -> n; }; }\n', '  a << 1;\n')],
+  'loop-would-block': ['WOULD_BLOCK', loop('  for i in 0..5 { a << i; }\n  await select<int> { case a >> val n -> n; };\n')],
+  'loop-endless': ['LIMIT', loop('  loop { }\n  await select<int> { default: -> 0; };\n')],
+  'loop-too-long': ['LIMIT', loop('  for i in 0..1000000 { set total++; }\n  await select<int> { default: -> 0; };\n')],
+  'loop-rate': ['UNSUPPORTED', pass('set total += await select<int> { ready<rl=3, per=1s> a >> val n -> n; };')],
+  'loop-cooldown': ['UNSUPPORTED', pass('set total += await select<int> { case<cooldown=1s> a >> val n -> n; };')],
+  'loop-await-outer': ['SCOPE', loop('  const Future<int> f = select<int> { case a >> val n -> n; };\n  for i in 0..1 { set total += await f; }\n', '  a << 1;\n')],
+  'loop-unused-future': ['UNUSED_FUTURE', pass('const Future<int> f = select<int> { case a >> val n -> n; };')],
+  'loop-break-drops-future': ['UNUSED_FUTURE', pass('const Future<int> f = select<int> { case a >> val n -> n; }; if i == 1 then break; fi set total += await f;')],
+  'loop-checks-skipped-code': ['TYPE', loop('  while false { set total <- true; }\n  await select<int> { default: -> 0; };\n')],
+  'loop-checks-after-break': ['SCOPE', pass('if true then break; fi set total += missing; await select<int> { default: -> 0; };')],
+  'loop-name-escapes': ['SCOPE', loop('  for i in 0..1 { }\n  set total <- i;\n')],
+  'loop-variable-fixed': ['TYPE', pass('set i++;')],
+  'loop-set-const': ['TYPE', loop('  const int x = 1;\n  set x <- 2;\n')],
+  'loop-set-val': ['TYPE', loop('  val int x = 1;\n  set x++;\n')],
+  'loop-set-equals': ['SYNTAX', loop('  set total = 2;\n')],
+  'loop-set-bool-add': ['TYPE', loop('  let t = true;\n  set t += 1;\n')],
+  'loop-condition-int': ['TYPE', loop('  while total { }\n')],
+  'loop-range-bool': ['TYPE', loop('  for i in 0..true { }\n')],
+  'loop-condition-overflows': ['UNSUPPORTED', loop('  while 9223372036854775807 + 1 > 0 { }\n')],
+  'loop-break-outside': ['SYNTAX', loop('  break;\n')],
+  'loop-return-inside': ['UNSUPPORTED', pass('return 1;')],
+  'loop-conditional-write': ['UNSUPPORTED', pass('if i == 1 then a << 1; fi')],
+  'loop-counted-for': ['UNSUPPORTED', loop('  for let i = 0; i < 2; set i++ { }\n')],
+  'loop-trailing-while': ['UNSUPPORTED', loop('  loop { break; } while (total < 3);\n')],
+  'loop-unclosed': ['SYNTAX', 'pub susp fnc main(): int {\n  loop {\n'],
+  'loop-reserved-name': ['SYNTAX', main('  const int loop = 1;\n')],
+});
+
 export const cases = {};
 for (const [name, [result, source]] of Object.entries(value)) cases[name] = {source, expect: {result}};
 for (const [name, source] of Object.entries(fault)) cases[name] = {source, expect: {fault: 'overflow'}};
@@ -247,6 +387,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const file = new URL('corpus.txt', import.meta.url);
   let text = '';
   for (const [name, {source, expect}] of Object.entries(cases)) {
+    assert(source.endsWith('\n'), `${name}: the record format needs a final newline`);
     let output, rejected = false;
     try { output = lowerSelectArmsV1(source); }
     catch (e) { if (!(e instanceof SelectArmsError)) throw e; output = e.message + '\n'; rejected = true; }

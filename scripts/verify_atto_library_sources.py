@@ -13,7 +13,7 @@ STATUS = "SOURCE_ONLY_NOT_COMPILED"
 # Independent v1 pin: updating only the manifest and source must not silently pass.
 PINNED_GIT_BLOBS = {
     "library/ores.core/numeric.atto": "5ced991f1d49b3c2a60fdd72b9003c0a4d18cd72",
-    "library/ores.core/collections.atto": "c5d6659dda078736cb170d5c1d59fc04e700d023",
+    "library/ores.core/collections.atto": "a2e6d5f953ba51fd874ac8d67a2200ae2cee2f25",
     "library/ores.core/future.atto": "9ad46f0b0fe026d25826c4ae1eec23eb15af33d8",
     "library/ores.core/protocols.atto": "7aee9ad151e784c8852aff277b6337df230a1498",
     "library/ores.std/actor_persistence.atto": "1d83a4be09c62d79689f103df1eff14ac1fae6ff",
