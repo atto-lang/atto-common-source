@@ -425,15 +425,14 @@ value['guard-default-keeps-turn'] = [312, loop(`  for i in 0..3 {
     b << 1;
   }
 `)];
-// At most two jobs are open: start, start, finish, start, finish.
-value['guard-open-jobs'] = [11212, loop(`  let open = 0;
-  for i in 0..5 {
-    const int change = await select<int> first { case<guard=open < 2> a >> _ -> 1; case b >> _ -> -1; };
+// One job is open at a time. A start is 3 and a finish is 1: start, finish, start.
+value['guard-open-jobs'] = [313, loop(`  let open = 0;
+  for i in 0..3 {
+    const int change = await select<int> first { case<guard=open < 1> a >> _ -> 1; case b >> _ -> -1; };
     set open += change;
-    set total *= 10;
-    set total += if change == 1 then 1 else 2 fi;
+    set total <- total * 10 + change + 2;
   }
-`, '  a << 1; a << 1; a << 1; b << 1; b << 1;\n')];
+`, '  a << 1; a << 1; b << 1;\n')];
 Object.assign(reject, {
   'guard-int': ['TYPE', arm('case<guard=1> a >> val n -> n;')],
   'guard-bare-greater': ['TYPE', arm('case<guard=1 > 0> a >> val n -> n;')],
