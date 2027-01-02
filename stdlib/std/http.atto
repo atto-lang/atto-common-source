@@ -101,14 +101,10 @@ define pub module http as
     for (let int i = 1; i < parts.size; i++) {
       val part = parts.get(i);
       val bool last = i == parts.size - 1;
-      if part == ".." {
-        if kept.size > 0 do kept.pop(); fi
-        if last do kept.add(""); fi
-      } else if part == "." {
-        if last do kept.add(""); fi
-      } else {
-        kept.add(part);
-      }
+      val bool dots = part == "." || part == "..";
+      if part == ".." && kept.size > 0 do kept.pop(); fi
+      if !dots do kept.add(part); fi
+      if dots && last do kept.add(""); fi
     }
     let String out = "";
     for (const part of kept) { set out <- out + "/" + part; }
@@ -159,7 +155,7 @@ define pub module http as
           val int status = status_of(parts.get(0));
           let mut Array<HttpHeader> headers = [];
           let String location = "";
-          for (let int i = 2; i + 1 < parts.size; i += 2) {
+          for (let int i = 2; i + 1 < parts.size; set i <- i + 2) {
             val name = parts.get(i);
             val value = parts.get(i + 1);
             if location == "" && same_name(name, "location") do set location <- value; fi
