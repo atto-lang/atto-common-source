@@ -12,7 +12,8 @@ import {cases} from './corpus.mjs';
 import {lowerSelectArmsV1} from './select-arms-v1.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-let seed = Number(process.argv[2] ?? 1);
+const start = Number(process.argv[2] ?? 1);
+let seed = start;
 const count = Number(process.argv[3] ?? 5000);
 const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor((seed >>> 8) / 16777216 * n); };
 const pick = list => list[rnd(list.length)];
@@ -38,12 +39,15 @@ function program() {
   let text = 'pub susp fnc main(): int {\n', next = 0, names = [];
   const word = () => pick(['when', 'case', 'upon', 'ready', 'once']);
   for (const [c, type] of channels) text += `  val Channel<${type}> ${c} = Channel.new<${type}>(${1 + rnd(3)});\n`;
+  // Often a bare `>`, which ends the guard early in every port.
+  const guard = before => rnd(3) ? '' : `${before}guard=${pick([() => expr('bool', names, 2), () => `(${expr('bool', names, 2)})`])()}`;
   const select = type => {
     let out = 'select' + (rnd(3) ? `<${type}>` : '') + pick(['', '', ' fair', ' first']) + ' {\n';
     for (let i = 1 + rnd(3); i; i--) {
       if (!rnd(2)) {
         const [c, payload] = pick(channels), name = 'x' + next++;
-        const intro = pick([word, word, () => `once<count=${1 + rnd(3)}>`, () => `case<limit=${1 + rnd(3)}>`, () => rnd(4) ? word() : 'ready<rl=2>'])();
+        const intro = pick([word, word, () => `once<count=${1 + rnd(3)}${guard(', ')}>`, () => `case<limit=${1 + rnd(3)}${guard(', ')}>`,
+          () => `${word()}<guard=${expr('bool', names, 2)}>`, () => rnd(4) ? word() : 'ready<rl=2>'])();
         out += `    ${intro} ${c} >> val ${name} -> ${expr(type, [...names, {name, type: payload}], 3)};\n`;
         continue;
       }
@@ -58,7 +62,7 @@ function program() {
         body = `{ if selected(${proven.name}) ${rnd(2) ? '&& ' + expr('bool', [...names, ...known], 1) : ''} then ^ ` +
           `${expr(type, [...names, ...known], 2)}; fi ^ ${expr(type, [...names, ...env.filter(e => e.name !== proven.name)], 2)}; }`;
       } else body = expr(type, [...names, ...env], 3);
-      out += `    ${word()}<${mode}>(${bound.map(b => `${b.c} >> val ${b.name}`).join(', ')}) -> ${body};\n`;
+      out += `    ${word()}<${mode}${guard(', ')}>(${bound.map(b => `${b.c} >> val ${b.name}`).join(', ')}) -> ${body};\n`;
     }
     if (rnd(4) === 0) out += `    default: -> ${expr(type, names, 2)};\n`;
     return out + '  }';
@@ -197,7 +201,7 @@ const want = programs.map(p => {
 });
 const kinds = {};
 for (const w of want) { const k = /^E_SELECT_ARMS_(\w+)/.exec(w)?.[1] ?? (w.startsWith('CRASH') ? 'CRASH' : 'lowered'); kinds[k] = (kinds[k] ?? 0) + 1; }
-console.log(`${programs.length} programs on the JS port`, kinds);
+console.log(`seed ${start}: ${programs.length} programs on the JS port`, kinds);
 let bad = kinds.CRASH ? 1 : 0;
 try {
   await Promise.all(Object.entries(ports).map(async ([name, port]) => {

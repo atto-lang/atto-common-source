@@ -73,7 +73,7 @@ jobs:
             tee -a "$GITHUB_STEP_SUMMARY"
           if [[ -n "$PROFILE_BACKEND" ]]; then
             case "$PROFILE_BACKEND" in
-              atto|cranelift|forge|hdl|java|js|llvm|mini|net|realtime|rs|rust|wasm|wasmtime) ;;
+              atto|cranelift|forge|graal|hdl|java|js|llvm|mini|net|realtime|rs|rust|wasm|wasmtime) ;;
               *) echo "Unknown declared library backend profile" >&2; exit 1 ;;
             esac
             if [[ "$REQUIRE_LOCK" != "true" ]]; then

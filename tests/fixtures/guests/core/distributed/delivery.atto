@@ -89,6 +89,15 @@ pub fnc main(): int {
   if delivery.session(0, 1) != 1 || delivery.session(5, 5) != 0 || delivery.session(5, 6) != 1 do return 17; fi
   if delivery.session(5, 4) != 2 || delivery.session(0, 0) != 2 do return 18; fi
 
+  // Rejected calls must leave the earlier session and its answer intact.
+  if delivery.call_session(7, 8, 1, false) != 3 || delivery.call_session(7, 8, 0, true) != 2 do return 40; fi
+  if delivery.call_session(7, 7, 1, true) != 0 || delivery.call_session(7, 8, 1, true) != 1 do return 41; fi
+  if delivery.call_session(7, 6, 1, false) != 2 || delivery.call_session(-1, 1, 1, true) != 2 do return 43; fi
+  if delivery.same_owner(7, 1, 8, 1) || delivery.same_owner(7, 1, 7, 2) do return 44; fi
+  if !delivery.same_owner(top, 1, top, 1) || delivery.same_owner(0, 0, 0, 0) do return 45; fi
+  if delivery.route_accepts(0, 1, 1, 1) || delivery.route_accepts(1, 0, 2, 1) do return 46; fi
+  if delivery.route_accepts(-1, -1, 2, 1) || delivery.session(-1, 1) != 2 do return 47; fi
+
   // All 3^6 ways in which six tries can go wrong, in each of the five cases. It
   // never runs twice. If the sender believes that it was processed, it ran once.
   // If the sender believes that it was refused or never ran, it did not run.

@@ -8,7 +8,7 @@
 //   * a module's layer disagrees with contracts/library-layers-v1.json;
 //   * a lexically detectable feature is used but not declared (or declared
 //     but not used), so the tags cannot silently drift from the sources;
-//   * a backend set differs from the 14 atto-source.* compilers;
+//   * a backend set differs from the 15 atto-source.* compilers;
 //   * an actor-free backend (mini) would ship an actor or hot-load module;
 //   * an actor-only feature is required outside the actor layer;
 //   * a shipped module imports a module the same backend does not ship;
@@ -20,8 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BACKENDS: [&str; 14] = [
-    "atto", "cranelift", "forge", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
+const BACKENDS: [&str; 15] = [
+    "atto", "cranelift", "forge", "graal", "hdl", "java", "js", "llvm", "mini", "net", "realtime", "rs",
     "rust", "wasm", "wasmtime",
 ];
 const FEATURES: [&str; 12] = [
@@ -572,12 +572,24 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/timeseries_bounds.atto",
         "stdlib/core/zset_weights.atto",
         "stdlib/std/compute.atto",
+        "stdlib/std/distributed/transaction.atto",
     ]);
     for p in ["stdlib/core/num.atto", "stdlib/alloc/stats.atto", "stdlib/std/io.atto", "stdlib/core/net/udp.atto"] {
         assert!(mini.contains(p), "mini must retain general-purpose module {p}");
     }
     for p in missing {
         assert!(ship_set(&c, "llvm").contains(p), "full hosted profile lost {p}");
+    }
+}
+
+#[test]
+fn conditional_extension_imports_are_in_the_hosted_profile() {
+    let c = load();
+    for backend in ["net", "cranelift"] {
+        let selected = ship_set(&c, backend);
+        for path in ["stdlib/core/int_methods.atto", "stdlib/alloc/string_methods.atto"] {
+            assert!(selected.contains(path), "{backend} missing {path}");
+        }
     }
 }
 
