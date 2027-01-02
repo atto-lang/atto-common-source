@@ -44,6 +44,7 @@ fn guest(name: &str) -> String {
 const FAKE: &str = r#"
 src="$2"
 if [ "$1" = check ]; then
+  if grep -q "REJECT NET" "$src"; then sed -n 's/^REJECT //p' "$src" >&2; exit 1; fi
   if grep -q REJECT "$src"; then echo "noise"; echo "$src:3:1: E_NOPE: not supported" >&2; exit 1; fi
   exit 0
 fi
@@ -73,7 +74,7 @@ fn run(tree: &Tree, witness: Witness, limit: Duration) -> BTreeMap<String, Row> 
         work: &work,
         library: Library::Staged,
     };
-    let rows = job.run_all(&guests(&tree.0).unwrap(), 3).unwrap();
+    let rows = job.run_all(&runnable(&tree.0).unwrap(), 3).unwrap();
     rows.into_iter()
         .map(|row| (row.unit.clone(), row))
         .collect()
@@ -367,6 +368,46 @@ fn a_unit_that_calls_the_host_always_comes_from_the_compiler() {
     assert_eq!(main("std/env", Library::Staged), imported);
     assert_eq!(main("std/env", Library::BuiltIn), imported);
     assert!(main("std/other", Library::Staged).starts_with("define pub module std_env as\n"));
+}
+
+#[test]
+fn a_refused_program_passes_only_for_the_named_reason() {
+    let file = |name: &str| format!("{MEMBERS}/refused/{name}.atto");
+    let tree = Tree::new(&[
+        (&format!("{MEMBERS}/works.atto"), "EXIT 42\n"),
+        (&file("right"), "// refused: E_NOPE\nREJECT\n"),
+        (&file("other"), "// refused: E_MOVED\nREJECT\n"),
+        (&file("renamed"), "// refused: E_MOVED\nREJECT NET_MOVED\n"),
+        (&file("accepted"), "// refused: E_MOVED\nEXIT 42\n"),
+    ]);
+    let rows = run(&tree, Witness::Exit, Duration::from_secs(20));
+    let found: Vec<_> = rows
+        .values()
+        .map(|row| (row.unit.as_str(), row.status, row.detail.as_str()))
+        .collect();
+    let why = "main.atto:3:1: E_NOPE: not supported";
+    assert_eq!(
+        found,
+        [
+            (
+                "members/refused/accepted",
+                Status::Fail,
+                "accepted, but E_MOVED was expected"
+            ),
+            ("members/refused/other", Status::Rejected, why),
+            ("members/refused/renamed", Status::Pass, ""),
+            ("members/refused/right", Status::Pass, ""),
+            ("members/works", Status::Pass, ""),
+        ]
+    );
+}
+
+#[test]
+fn a_refused_program_has_to_say_why() {
+    let name = format!("{MEMBERS}/refused/silent.atto");
+    let tree = Tree::new(&[(&name, "REJECT\n")]);
+    let result = std::panic::catch_unwind(|| run(&tree, Witness::Exit, Duration::from_secs(20)));
+    assert!(result.is_err(), "a program without a reason is a mistake");
 }
 
 #[test]

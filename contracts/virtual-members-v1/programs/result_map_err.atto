@@ -1,0 +1,7 @@
+pub fnc main(): int {
+  val Result<int, String> good = Ok(7);
+  val Result<int, String> bad = Err("no");
+  if good.map_err(|String why| -> 2).unwrap() != 7 do return 2; fi
+  val Result<int, int> code = bad.map_err(|String why| -> why == "no" ? 42 : 3);
+  return match code over on Ok(n) -> 4, on Err(number) -> number end;
+}

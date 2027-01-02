@@ -14,7 +14,9 @@ const USAGE: &str = "usage:
   atto-guests coverage [--root DIR] [--min N]         units with and without a guest
   atto-guests table [--root DIR]                      Markdown table of the recorded results
 
-  A program from tests/fixtures/library-programs is the unit programs/NAME.";
+  A program from tests/fixtures/library-programs is the unit programs/NAME.
+  One from contracts/virtual-members-v1/programs is members/NAME or members/refused/NAME.
+  --unit members/ runs all of those: a name that ends in / is a whole group.";
 
 #[derive(Default)]
 struct Options {
@@ -94,13 +96,16 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     let (revision, out) = (options.get("revision")?, options.get("out")?);
     let mut guests = runnable(&root)?;
-    for unit in &options.units {
-        if !guests.contains_key(unit) {
-            return Err(format!("{unit} has no guest"));
+    let wanted = |unit: &String, wish: &String| {
+        unit == wish || wish.ends_with('/') && unit.starts_with(wish.as_str())
+    };
+    for wish in &options.units {
+        if !guests.keys().any(|unit| wanted(unit, wish)) {
+            return Err(format!("{wish} has no guest"));
         }
     }
     if !options.units.is_empty() {
-        guests.retain(|unit, _| options.units.contains(unit));
+        guests.retain(|unit, _| options.units.iter().any(|wish| wanted(unit, wish)));
     }
     if guests.is_empty() {
         return Err("no guests to run".into());
