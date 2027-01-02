@@ -1,0 +1,34 @@
+// Guest for stdlib/alloc/text.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !text.is_identifier("a") do return 2; fi
+  if !text.is_identifier("_") do return 3; fi
+  if !text.is_identifier("user_id9") do return 4; fi
+  if !text.is_identifier("Zz") do return 5; fi
+  if text.is_identifier("") do return 6; fi
+  if text.is_identifier("9a") do return 7; fi
+  if text.is_identifier("a-b") do return 8; fi
+  if text.is_identifier("a b") do return 9; fi
+  if text.is_identifier("é") do return 10; fi
+  if text.is_identifier("aé") do return 11; fi
+  if text.is_identifier("@") do return 12; fi
+  if text.is_identifier("[") do return 13; fi
+  if !text.is_route_segment("users") do return 14; fi
+  if !text.is_route_segment("user-list_2") do return 15; fi
+  if !text.is_route_segment("9") do return 16; fi
+  if !text.is_route_segment("-") do return 17; fi
+  if text.is_route_segment("") do return 18; fi
+  if text.is_route_segment("a/b") do return 19; fi
+  if text.is_route_segment("..") do return 20; fi
+  if !text.is_route_segment("[id]") do return 21; fi
+  if !text.is_route_segment("[_x1]") do return 22; fi
+  if text.is_route_segment("[]") do return 23; fi
+  if text.is_route_segment("[1x]") do return 24; fi
+  if text.is_route_segment("[a-b]") do return 25; fi
+  if text.is_route_segment("[id") do return 26; fi
+  if text.is_route_segment("id]") do return 27; fi
+  if text.is_route_segment("[") do return 28; fi
+  if text.is_route_segment("naïve") do return 29; fi
+  return 42;
+}

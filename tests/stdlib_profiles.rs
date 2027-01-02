@@ -538,6 +538,7 @@ fn mini_excludes_specialized_domains() {
     let missing: Vec<&String> = all.difference(&mini).collect();
     assert_eq!(missing, vec![
         "stdlib/actor/actor_heap.atto",
+        "stdlib/actor/actor_result_policy.atto",
         "stdlib/actor/code_lease.atto",
         "stdlib/actor/deployment.atto",
         "stdlib/actor/perf_ids.atto",
