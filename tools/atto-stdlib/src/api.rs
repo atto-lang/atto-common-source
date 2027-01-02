@@ -319,20 +319,23 @@ impl Reader<'_> {
                 kind = k;
                 break;
             }
+            // A method may have this name too.
+            let inverted = word == "inverted" && matches!(self.text(i + 1), "struct" | "class");
             if CALLABLE.contains(&word)
-                || !matches!(
-                    word,
-                    "pub"
-                        | "define"
-                        | "final"
-                        | "isolated"
-                        | "static"
-                        | "abstract"
-                        | "sealed"
-                        | "async"
-                        | "susp"
-                        | "extension"
-                )
+                || !inverted
+                    && !matches!(
+                        word,
+                        "pub"
+                            | "define"
+                            | "final"
+                            | "isolated"
+                            | "static"
+                            | "abstract"
+                            | "sealed"
+                            | "async"
+                            | "susp"
+                            | "extension"
+                    )
             {
                 break;
             }
@@ -374,7 +377,9 @@ impl Reader<'_> {
         let public = public || kind == "module";
         let visible = public && self.open();
         let full = self.qualified(&name);
-        let text = print(&self.tokens[i..header]);
+        // The rows of an inverted struct are not objects, so the word is part of what users rely on.
+        let from = i - usize::from(i > start && self.text(i - 1) == "inverted");
+        let text = print(&self.tokens[from..header]);
         let mut interface = None;
         if kind == "enum" {
             // Its cases are its signature: a `match` must name all of them.
