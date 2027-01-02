@@ -226,6 +226,9 @@ fn memory(args: &[String]) -> Result<(), String> {
     if growing > 0 {
         return Err(format!("{growing} guests need more memory for more rounds"));
     }
+    if steady == 0 {
+        return Err("no guest ran, so this shows nothing".into());
+    }
     Ok(())
 }
 
@@ -269,6 +272,9 @@ fn bench(args: &[String]) -> Result<(), String> {
         timings.len(),
         setup.guests.len()
     );
+    if timings.is_empty() {
+        return Err("no benchmark ran, so this shows nothing".into());
+    }
     Ok(())
 }
 
