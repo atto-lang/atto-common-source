@@ -11,10 +11,6 @@ import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {copies} from './copies.mjs';
 
-// Compilers whose first copy is still in review. Having no copies at all is
-// reported, not failed. Remove a name once its copies are on the main branch.
-const unmerged = new Set(['java', 'graal', 'net']);
-
 const base = process.argv[2] ?? 'https://github.com/atto-lang';
 const run = promisify(execFile);
 const blob = file => {
@@ -42,22 +38,19 @@ try {
     const {found, head} = await published(name, files.map(([, to]) => to), dir);
     const bad = files.filter(([from, to]) => found.get(to) !== blob(from))
       .map(([, to]) => `${found.has(to) ? 'differs' : 'missing'} ${to}`);
-    return {name, head, total: files.length, bad, waiting: unmerged.has(name) && found.size === 0};
+    return {name, head, total: files.length, bad};
   }));
   const broken = settled.filter(r => r.status === 'rejected').map(r => r.reason);
   for (const e of broken) console.error((e.stderr || e.message).trim());
   const results = settled.filter(r => r.status === 'fulfilled').map(r => r.value);
-  let checked = 0, stale = 0, waiting = 0;
+  let checked = 0, stale = 0;
   for (const r of results) {
-    const state = r.waiting ? 'not merged yet' : r.bad.length ? 'STALE' : 'ok';
-    console.log(`${r.name} ${r.head}: ${state}`);
-    if (r.waiting) { waiting++; continue; }
+    console.log(`${r.name} ${r.head}: ${r.bad.length ? 'STALE' : 'ok'}`);
     checked += r.total;
     stale += r.bad.length;
     for (const line of r.bad) console.log(`  ${line}`);
-    if (unmerged.has(r.name)) console.log(`  now has copies: remove '${r.name}' from unmerged in check-copies.mjs`);
   }
-  console.log(`${checked} copies checked, ${stale} stale, ${waiting} compilers not merged yet`);
+  console.log(`${checked} copies checked, ${stale} stale`);
   if (broken.length) console.log(`${broken.length} compilers could not be read`);
   process.exitCode = broken.length ? 1 : stale ? 3 : 0;
 } finally {
