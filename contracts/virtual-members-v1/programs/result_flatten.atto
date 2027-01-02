@@ -1,0 +1,6 @@
+pub fnc main(): int {
+  val Result<Result<int, String>, String> both = Ok(Ok(42));
+  val Result<Result<int, String>, String> outer = Err("no");
+  if outer.flatten().is_ok() do return 2; fi
+  return both.flatten().unwrap();
+}

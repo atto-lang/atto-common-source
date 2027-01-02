@@ -1,0 +1,9 @@
+// f::and_then g runs f first.
+fnc inc(int n): int { return n + 1; }
+fnc twice(int n): int { return n * 2; }
+pub fnc main(): int {
+  val joined = twice::and_then inc;
+  if joined(5) != 11 do return 2; fi
+  val other = inc::and_then twice;
+  return other(20);
+}

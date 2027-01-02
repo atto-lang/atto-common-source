@@ -1,0 +1,8 @@
+pub fnc main(): int {
+  val Option<Result<int, String>> good = Some(Ok(42));
+  val Option<Result<int, String>> bad = Some(Err("no"));
+  val Option<Result<int, String>> none = None;
+  if bad.transpose().is_ok() do return 2; fi
+  if none.transpose().unwrap().is_some() do return 3; fi
+  return good.transpose().unwrap().unwrap();
+}
