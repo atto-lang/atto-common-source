@@ -1,0 +1,9 @@
+fnc next(int n): Option<int> { if n > 41 do return None; fi return Some(n + 1); }
+pub fnc main(): int {
+  val Option<int> some = Some(41);
+  val Option<int> none = None;
+  if none.and_then(next).is_some() do return 2; fi
+  val Option<int> last = Some(42);
+  if last.and_then(next).is_some() do return 3; fi
+  return some.and_then(next).unwrap();
+}

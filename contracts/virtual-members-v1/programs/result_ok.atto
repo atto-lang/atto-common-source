@@ -1,0 +1,6 @@
+pub fnc main(): int {
+  val Result<int, String> good = Ok(42);
+  val Result<int, String> bad = Err("no");
+  if bad.ok().is_some() do return 2; fi
+  return good.ok().unwrap();
+}
