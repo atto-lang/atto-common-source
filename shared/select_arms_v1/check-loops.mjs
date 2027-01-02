@@ -22,11 +22,11 @@ let world, serial;
 const tick = () => { if (++world.steps > 256) throw new Stop('LIMIT'); };
 function offer(wait) {
   if (wait.done) return;
-  const {node, home} = wait, n = node.arms.length;
+  const {node, home, off} = wait, n = node.arms.length;
   for (let k = 0; k < n; k++) {
     const i = ((node.first ? 0 : home.turn) + k) % n, arm = node.arms[i];
     const ready = arm.from.filter(c => world.queues[c].length).slice(0, arm.take);
-    if (home.wins[i] >= arm.limit || ready.length < arm.take) continue;
+    if (off[i] || home.wins[i] >= arm.limit || ready.length < arm.take) continue;
     home.wins[i]++;
     home.turn = i + 1;
     const got = Object.fromEntries(ready.map(c => [c, world.queues[c].shift()]));
@@ -37,7 +37,7 @@ function offer(wait) {
 }
 function start(node, vars, home) {
   if (!home.has(node)) home.set(node, {turn: 0, wins: node.arms.map(() => 0)});
-  const wait = {node, home: home.get(node), vars: {...vars}, done: null, fresh: true};
+  const wait = {node, home: home.get(node), vars: {...vars}, off: node.arms.map(arm => !arm.on(vars)), done: null, fresh: true};
   offer(wait);
   wait.fresh = false;
   world.waits.push(wait);
@@ -45,7 +45,7 @@ function start(node, vars, home) {
 }
 function settle(wait) {
   if (wait.done) return wait.done.value;
-  throw new Stop(wait.node.arms.every((arm, i) => wait.home.wins[i] >= arm.limit) ? 'EXHAUSTED' : 'NEVER_READY');
+  throw new Stop(wait.node.arms.every((arm, i) => wait.off[i] || wait.home.wins[i] >= arm.limit) ? 'EXHAUSTED' : 'NEVER_READY');
 }
 
 const names = ['a', 'b', 'c'];
@@ -53,21 +53,29 @@ function value(vars) {
   const k = rand(5), v = pick(vars);
   return chance(3) ? {text: String(k), run: () => k} : {text: `${v} + ${k}`, run: env => env[v] + k};
 }
+// A guard: its text, and whether it holds for the values at the select.
+function guard(vars) {
+  const v = pick(vars), k = rand(12);
+  return pick([{text: `${v} < ${k}`, on: env => env[v] < k}, {text: `(${v} > ${k})`, on: env => env[v] > k},
+    {text: `${v} != ${k}`, on: env => env[v] !== k}, {text: `!(${v} >= ${k})`, on: env => !(env[v] >= k)}]);
+}
 function select(vars) {
   const arms = Array.from({length: 1 + rand(3)}, () => {
     const size = chance(3) ? 2 + rand(2) : 1, word = pick(['case', 'when', 'upon', 'ready', 'once']);
     const from = [...names].sort(() => rand(2) - 0.5).slice(0, size), x = from.map(() => 'x' + serial++);
     const key = word === 'once' ? 'count' : 'limit', bound = chance(3) ? 1 + rand(3) : 0;
     const limit = bound || (word === 'once' ? 1 : Infinity), policy = bound ? [`${key}=${bound}`] : [];
+    const g = chance(4) ? guard(vars) : null, on = g ? g.on : () => true;
+    if (g) policy.push(`guard=${g.text}`);
     const list = from.map((c, i) => `${c} >> val ${x[i]}`).join(', '), extra = value(vars);
     const wrap = () => policy.length ? `<${policy.join(', ')}>` : '';
-    if (size === 1) return {from, take: 1, limit, text: `${word}${wrap()} ${list} -> ${x[0]} + ${extra.text}`,
+    if (size === 1) return {from, take: 1, limit, on, text: `${word}${wrap()} ${list} -> ${x[0]} + ${extra.text}`,
       value: (got, env) => got[from[0]] + extra.run(env)};
     const mode = pick(['all', 'any', 'quorum=2']), take = mode === 'all' ? size : mode === 'any' ? 1 : 2;
     policy.splice(rand(policy.length + 1), 0, mode);
-    if (take === size) return {from, take, limit, text: `${word}${wrap()}(${list}) -> ${x.join(' + ')}`,
+    if (take === size) return {from, take, limit, on, text: `${word}${wrap()}(${list}) -> ${x.join(' + ')}`,
       value: got => from.reduce((n, c) => n + got[c], 0)};
-    return {from, take, limit, text: `${word}${wrap()}(${list}) -> { ${x.map((n, i) => `if selected(${n}) then ^ ${n} + ${i}; fi`).join(' ')} ^ 99; }`,
+    return {from, take, limit, on, text: `${word}${wrap()}(${list}) -> { ${x.map((n, i) => `if selected(${n}) then ^ ${n} + ${i}; fi`).join(' ')} ^ 99; }`,
       value: got => { const i = from.findIndex(c => c in got); return got[from[i]] + i; }};
   });
   const policy = pick(['', '', ' fair', ' first']), fallback = chance(2) ? 50 + rand(9) : null;

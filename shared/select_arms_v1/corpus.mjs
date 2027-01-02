@@ -212,7 +212,6 @@ Object.assign(reject, {
   'never-ready': ['NEVER_READY', arm('case b >> val n -> n;')],
   'never-ready-quorum': ['NEVER_READY', arm('when<quorum=2>(a >> val n, b >> val m) -> 1;')],
   'unsupported-write-arm': ['UNSUPPORTED', arm('case a << 1 -> 1;')],
-  'unsupported-guard': ['UNSUPPORTED', arm('when<guard=true> a >> val n -> n;')],
   'unsupported-counted': ['UNSUPPORTED', main('  return await select(2) { case a >> val n -> n; };\n')],
   'unsupported-dynamic': ['UNSUPPORTED', main('  return await select live from plan;\n')],
   'unsupported-try': ['UNSUPPORTED', main('  const int r = try select<int> { case a >> val n -> n; };\n  return r;\n')],
@@ -372,6 +371,86 @@ Object.assign(reject, {
   'loop-trailing-while': ['UNSUPPORTED', loop('  loop { break; } while (total < 3);\n')],
   'loop-unclosed': ['SYNTAX', 'pub susp fnc main(): int {\n  loop {\n'],
   'loop-reserved-name': ['SYNTAX', main('  const int loop = 1;\n')],
+});
+
+// Guards. A false guard turns its arm off for one select.
+for (const word of ['case', 'when', 'upon', 'ready', 'once'])
+  value['guard-' + word] = [42, pick('  a << 1; b << 42;\n',
+    '    ' + word + '<guard=false> a >> val n -> n;\n    ' + word + '<guard=true> b >> val n -> n;\n')];
+value['guard-off-keeps-message'] = [42, pick('  a << 40; b << 2;\n',
+  '    case<guard=false> a >> val n -> n;\n    case b >> val n -> n;\n',
+  '  const int q = await select<int> { case a >> val n -> n; };\n  return r + q;\n')];
+value['guard-off-default'] = [42, pick('  a << 1;\n', '    case<guard=false> a >> val n -> n;\n    default: -> 42;\n')];
+value['guard-expressions'] = [1111, main(`  const int open = 2;
+  a << 1; a << 10; a << 100; a << 1000;
+  const int w = await select<int> { case<guard=open < 3 && open <= 2> a >> val n -> n; };
+  const int x = await select<int> { case<guard=open >= 2> a >> val n -> n; };
+  const int y = await select<int> { case<guard=(open > 1) and !(open == 5)> a >> val n -> n; };
+  const int z = await select<int> { case<guard=if (open > 1) then true else false fi> a >> val n -> n; };
+  return w + x + y + z;
+`)];
+value['guard-received-value'] = [7, pick('  a << 5; b << 7;\n  const int k = await select<int> { case a >> val n -> n; };\n',
+  '    case<guard=k != 5> b >> _ -> 0;\n    case<guard=k == 5> b >> val n -> n;\n')];
+// The guard is read at the select. Changing its name later does nothing.
+value['guard-read-at-select'] = [42, main(`  let on = true;
+  const Future<int> f = select<int> { case<guard=on> a >> val n -> n; };
+  set on <- false;
+  const Future<int> g = select<int> { case<guard=on> a >> _ -> 0; case b >> val n -> n; };
+  set on <- true;
+  a << 40; a << 9; b << 2;
+  const int x = await f;
+  const int y = await g;
+  return x + y;
+`)];
+value['guard-group'] = [15, pick('  a << 5; b << 10;\n',
+  '    when<all, guard=false>(a >> val x, b >> val y) -> 0;\n    when<guard=true, quorum=2>(a >> val x, b >> val y) -> x + y;\n')];
+value['guard-limit'] = [42, pick('  a << 42;\n', '    case<guard=true, limit=1> a >> val n -> n;\n')];
+// Off on pass 0, so the one win is still there on pass 1.
+value['guard-keeps-once'] = [212, loop(`  for i in 0..3 {
+    set total *= 10;
+    set total += await select<int> first { once<guard=(i > 0)> a >> _ -> 1; case b >> _ -> 2; };
+  }
+`, '  a << 1; a << 1; b << 1; b << 1;\n')];
+// Pass 1 would be b's turn. It is off, a wins again, and pass 2 is b's turn.
+value['guard-keeps-turn'] = [1122, loop(`  for i in 0..4 {
+    set total *= 10;
+    set total += await select<int> { case a >> _ -> 1; case<guard=i != 1> b >> _ -> 2; };
+  }
+`, '  a << 1; a << 1; b << 1; b << 1;\n')];
+// On pass 0 the first arm is off and default wins. Pass 1 is still the first arm's turn.
+value['guard-default-keeps-turn'] = [312, loop(`  for i in 0..3 {
+    set total *= 10;
+    set total += await select<int> { case<guard=i != 0> a >> _ -> 1; case b >> _ -> 2; default: -> 3; };
+    a << 1;
+    b << 1;
+  }
+`)];
+// At most two jobs are open: start, start, finish, start, finish.
+value['guard-open-jobs'] = [11212, loop(`  let open = 0;
+  for i in 0..5 {
+    const int change = await select<int> first { case<guard=open < 2> a >> _ -> 1; case b >> _ -> -1; };
+    set open += change;
+    set total *= 10;
+    set total += if change == 1 then 1 else 2 fi;
+  }
+`, '  a << 1; a << 1; a << 1; b << 1; b << 1;\n')];
+Object.assign(reject, {
+  'guard-int': ['TYPE', arm('case<guard=1> a >> val n -> n;')],
+  'guard-bare-greater': ['TYPE', arm('case<guard=1 > 0> a >> val n -> n;')],
+  'guard-no-value': ['SYNTAX', arm('case<guard> a >> val n -> n;')],
+  'guard-empty': ['SYNTAX', arm('case<guard=> a >> val n -> n;')],
+  'guard-chained': ['SYNTAX', arm('case<guard=1 < 2 < 3> a >> val n -> n;')],
+  'guard-on-default': ['SYNTAX', arm('default<guard=true>: -> 1;')],
+  'guard-twice': ['POLICY', arm('case<guard=true, guard=true> a >> val n -> n;')],
+  'guard-unknown-name': ['SCOPE', arm('case<guard=ready> a >> val n -> n;')],
+  'guard-own-value': ['SCOPE', arm('case<guard=n == 1> a >> val n -> n;')],
+  'guard-selected': ['UNPROVEN', arm('when<any, guard=selected(n)>(a >> val n, b >> _) -> 1;')],
+  'guard-await': ['UNSUPPORTED', arm('case<guard=await f> a >> val n -> n;')],
+  'guard-overflows': ['UNSUPPORTED', arm('case<guard=9223372036854775807 + 1 < 0> a >> val n -> n;')],
+  'guard-all-off': ['EXHAUSTED', arm('case<guard=false> a >> val n -> n;')],
+  'guard-off-or-spent': ['EXHAUSTED', loop('  for i in 0..2 { set total += await select<int> { once a >> val n -> n; case<guard=false> b >> val n -> n; }; }\n', '  a << 1; a << 1; b << 1;\n')],
+  'guard-off-other-empty': ['NEVER_READY', arm('case<guard=false> a >> val n -> n; case b >> val n -> n;')],
+  'guard-checked-unrun': ['TYPE', loop('  while false { set total += await select<int> { case<guard=1> a >> val n -> n; }; }\n')],
 });
 
 export const cases = {};
