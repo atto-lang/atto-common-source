@@ -5,9 +5,12 @@ Status: **source declarations added; executable backend conformance remains unve
 ## Which contract to use
 
 `stdlib/core/io.atto` holds the contracts for calls that never wait: `Reader`, `Writer`, `Readable<T>`,
-`Writable<T>`, `Flusher`, `Closer` and the byte views. They run on Java (with atto-source.java #4103) and are the ones shared units
-implement. The traits on this page describe the waiting forms, which return a `Future`. Their names stay
-reserved here until compilers accept suspending interface members.
+`Writable<T>`, `Flusher`, `Closer` and the byte views. They are the ones shared units implement.
+
+`stdlib/std/async_io.atto` holds `Readable<T>` and `Writable<T>` for calls that wait, with channels as
+either. `stdlib/std/stream_io.atto` turns a waiting source into a stream and back. Java, Graal and .NET
+run both. The traits on this page are an older description of the waiting forms, which return a
+`Future`. New code does not use them.
 
 `stdlib/core/collection.atto` holds what collections share: `Sized`, `Bounded`, `Clearable`, `Indexed<T>`,
 `Front<T>` and `Back<T>`. `stdlib/core/ordering.atto` holds rule objects that compare or hash a `T`:
