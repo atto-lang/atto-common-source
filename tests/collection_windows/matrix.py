@@ -44,13 +44,17 @@ def main():
     programs = list(cases())
     if len({c.name for c in programs}) != len(programs):
         raise ValueError("duplicate case id")
+    if len({c.source for c in programs}) != len(programs):
+        raise ValueError("duplicate guest source")
     if not args.report:
         root.mkdir(parents=True, exist_ok=True)
         for case in programs:
             (root / (case.name + ".atto")).write_bytes(case.source.encode())
         print(len(programs), "programs")
-        return
+        return 0
 
+    if {p.stem for p in root.glob("*.atto")} != {case.name for case in programs}:
+        raise ValueError("unexpected or missing guest")
     revisions = {}
     results = {}
     for case in programs:
@@ -61,6 +65,8 @@ def main():
     failed = False
     for backend in BACKENDS:
         revisions[backend] = (root / (backend + ".revision")).read_text().splitlines()
+        if not revisions[backend]:
+            raise ValueError("missing revision for " + backend)
         counts = {}
         for line in (root / (backend + ".tsv")).read_text().splitlines():
             name, value, *extra = line.split("\t", 2)
