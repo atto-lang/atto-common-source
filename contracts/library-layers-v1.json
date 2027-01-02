@@ -1192,6 +1192,17 @@
       "execution": "NOT_EXECUTED"
     },
     {
+      "path": "stdlib/actor/request.atto",
+      "layer": "actor",
+      "imports": [
+        "stdlib/alloc/result_with.atto"
+      ],
+      "capabilities": [
+        "allocator"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
       "path": "stdlib/std/stream.atto",
       "layer": "std",
       "imports": [],
