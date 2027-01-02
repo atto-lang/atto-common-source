@@ -238,6 +238,42 @@ The second `100` stays in `bonus`, because that arm has had its one win.
 The count is for one run of the nearest loop. If that loop is inside another loop, it
 starts again each time the inner loop starts.
 
+### Switch an arm off
+
+A guard decides whether an arm takes part. This worker starts a job only while fewer
+than two are open:
+
+```atto
+pub susp fnc main(): int {
+  val Channel<int> jobs = Channel.new<int>(4);
+  val Channel<int> finished = Channel.new<int>(4);
+  jobs << 1;
+  jobs << 2;
+  jobs << 3;
+  finished << 1;
+  let open = 0;
+  for i in 0..4 {
+    set open += await select<int> first {
+      case<guard=open < 2> jobs >> _ -> 1;
+      case finished >> _ -> -1;
+    };
+  }
+  return open;
+}
+```
+
+Returns `2`.
+
+Two jobs start. Then the first arm is off, so the worker takes `finished`, and after
+that the third job can start.
+
+- An arm that is off reads nothing and does not use up its limit.
+- The guard is read once, when the `select` starts. It cannot use the value that the
+  arm receives.
+- Put a comparison with `>` in parentheses: `case<guard=(open > 0)>`. A bare `>` ends
+  the guard.
+- Combine it with other settings by a comma: `when<all, guard=ready_to_pay>(a, b)`.
+
 ## What the compiler tells you
 
 Every winner is worked out while compiling. A wait that can never end is therefore
@@ -264,7 +300,7 @@ All messages start with `E_SELECT_ARMS_`, and all compilers give the same text.
 | `WOULD_BLOCK` | The channel is full and nothing reads it. Make it larger, or read first |
 | `UNPROVEN` | Check `selected(name)` before you use the value |
 | `UNUSED_FUTURE` | Await the select |
-| `EXHAUSTED` | Every arm in the loop has reached its limit. Leave the loop earlier, raise a limit or add a `default` arm |
+| `EXHAUSTED` | Every arm is switched off or has reached its limit. Leave the loop earlier, raise a limit or add a `default` arm |
 | `GROUP` | List at least two different channels, and a quorum no larger than the list |
 | `POLICY` | Correct the words between `<` and `>` after the arm word |
 | `LIMIT` | The program is too large. Loops may run 256 statements in total |
@@ -278,7 +314,8 @@ The compiler must be able to work out everything in advance. So a program is one
 Refused for now:
 
 - servers that run forever, actors, and other tasks that write
-- arms that write, arms that `await`, timeouts, and guards (an arm with an extra condition)
+- arms that write, arms that `await`, and timeouts
+- guards that look at the value an arm receives
 - `rl` (rate limit) and `cooldown` inside a loop, because they depend on real time
 - `return` inside a loop, and a write inside an `if`
 - channels without a capacity
