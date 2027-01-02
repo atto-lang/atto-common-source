@@ -1,4 +1,4 @@
-# compiler revision: e334c919165b3624dad79238b5cfc2057f1ac555
+# compiler revision: 14b02ce739ec51c9b7d4edef1f361dee76a34fb0
 unit	status	detail	source	guest
 actor/actor_heap	pass		8902724ee75be758	4d1e7b1455eccfd4
 actor/code_lease	pass		a7ed3a19f552dd4a	f8e0b4407e80f659
@@ -9,7 +9,7 @@ alloc/allocator	pass		cc7a940f95141c18	89844d10e59462e9
 alloc/arc	pass		48ca43ecc0b1f63b	3a3fc314be2c5a6e
 alloc/arena	pass		31aefbd0ccd9795f	1ee31b6ac2858321
 alloc/bigint	pass		606ccd9b6a49ea6c	d783089f34c9454c
-alloc/bitset	pass		13f986a88b1f7c22	4bc73baa714c0f43
+alloc/bitset	pass		e03714d2d0dcc35b	ebfc866483ff90c8
 alloc/bounds	pass		ce7c526c96187170	85b75c556c38a1d1
 alloc/box	rejected	main.atto:33:22: error: external receiver must be a non-generic nominal actor	a6445627d6e5deb4	5f999c6c88a2717c
 alloc/byte_array	pass		6bf6c5597f8f94b9	1b34f323f0622c0e
@@ -28,7 +28,7 @@ alloc/incremental/zset_int	pass		9eb1d14c8542c495	3ed2eeff1dc35379
 alloc/io_copy	pass		27ebe3960878b83c	f82d1a447a33d256
 alloc/layout_policy	pass		d69e0af626a69a2f	65d6fe74f84dcef0
 alloc/linked_list	pass		090f8cd5ee7a8207	bb42d8c9964eec2f
-alloc/map	pass		85d87a503ec93d7a	d32f07008dd1f03b
+alloc/map	pass		378167c748620771	8b1eadea17d83b36
 alloc/net/http	pass		d26c28c21d4fe014	58ef81782bef4084
 alloc/net/udp_stream_budget	pass		f49b16b3793eb26b	fc07f919cd1f98e3
 alloc/option_with	pass		712b3dbbfa48423f	6bcd7c70a84ba731
@@ -43,7 +43,7 @@ alloc/replay_stream	pass		9ae935b1b1e23b91	3f5d8559e6780674
 alloc/result_with	pass		9c35a137a96f8abf	dbbef7482a511282
 alloc/secure	pass		e6e767c225fbe313	4500aac09f437909
 alloc/set	pass		b2732908cff80319	0a2f9032216b5a73
-alloc/slab	pass		e4351f9c6db48199	479375ee2e202578
+alloc/slab	pass		2eb7e098a191b254	6ba25215812035f2
 alloc/small_ascii_builder	pass		97a74edcca35059b	e19e70d982e01712
 alloc/stats	pass		ed6e43c08225411b	07d6c184a04be571
 alloc/string	pass		c97976053f6393dc	9d8dfa106fbce942
@@ -145,8 +145,8 @@ core/utf8_width_v1	pass		f4f054c5d63628c7	4332cfed900702c6
 core/websocket	pass		41ffd2af62befdfe	3ff66bb5627594cd
 core/zorde	pass		b5321401a10fdb19	de6f0187a2717cd8
 core/zset_weights	pass		cf977fbbe7f25413	c178fa1afc6a1ddc
-programs/collections_match_a_simple_model	pass		1f17a309a0364aa3	af5570f5a1810b7a
-programs/guide_collections	pass		c42da43cbb510fdc	af5570f5a1810b7a
+programs/collections_match_a_simple_model	pass		f020167d46471822	af5570f5a1810b7a
+programs/guide_collections	pass		6e04778f4df83955	af5570f5a1810b7a
 programs/guide_money	pass		5b33746f82124578	af5570f5a1810b7a
 programs/guide_random_checks	pass		8c068a849d9cf8af	af5570f5a1810b7a
 programs/guide_sorting	pass		6636fbb8f31901ab	af5570f5a1810b7a
@@ -179,7 +179,7 @@ std/metrics	pass		91bafbc51405372a	1856f5595643aba3
 std/net/http3_frames	pass		ebf2e915bc602f49	a61457bc7e62a607
 std/net/http_policy	pass		cb997c948bcba497	7ab87e9626373092
 std/net/quic_varint	pass		656354551b1984ad	ce1bdb5e69ef7982
-std/observable	rejected	units/std__timer.atto:1:1: error: Atto ownership error: E_LOAN_SUSPEND: cannot call potentially runtime-parking tried_again while an ordinary borrow is live; en	57cb16c626312a14	3e935fb1c1be3f80
+std/observable	pass		57cb16c626312a14	3e935fb1c1be3f80
 std/path_posix	pass		1a6f95df7c56a21e	e4d841031b53d08a
 std/path_windows	pass		f4d4d8b296a2bc61	031b38c41bcfe215
 std/perf	pass		8d3179b9ece46b4b	c4f528d47c45d760
@@ -191,5 +191,5 @@ std/string_builder	pass		9270fd034f59bb72	0b61d0dc854e9f4e
 std/test_assert	pass		cbe9c5e91053c17b	de8d3de1d5891f7f
 std/thread	pass		076b13b3f7fb4a8b	e4f04602646aaba5
 std/time	pass		ea9870d2d56c39f7	b60ce5253aa9ba99
-std/timer	rejected	main.atto:1:1: error: Atto ownership error: E_MOVED: use of moved value 'overdue'	62469857ce8cbba4	8f11a0661996b92e
-std/zorde	pass		778ff48576cfd63c	02c6683437c43fd8
+std/timer	pass		62469857ce8cbba4	8f11a0661996b92e
+std/zorde	pass		302f4f9cd3f9de48	7a7efa428abe360b

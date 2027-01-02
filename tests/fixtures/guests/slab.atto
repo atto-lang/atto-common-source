@@ -1,6 +1,10 @@
 // Guest for stdlib/alloc/slab.atto. Append this file to the unit, compile, and call
 // main(): 42 is success, any other value names the failing check.
 
+// These know only the shared interfaces.
+fnc room(collection.Bounded items): int { return items.capacity() - items.len(); }
+fnc wipe(mut collection.Clearable items): void { items.clear(); }
+
 pub fnc main(): int {
   let mut slab.Slab slots = slab.new_slab(17, 2);
   if slots.capacity() != 2 || slots.size() != 0 || slots.slots_created() != 0 do return 1; fi
@@ -29,7 +33,9 @@ pub fnc main(): int {
   val Shared<slab.OwnerToken> stranger = share! new slab.OwnerToken();
   if forged.matches_owner(borrow! stranger) do return 15; fi
   if twin.read(borrow! twin_first).unwrap() != 3 || slots.read(borrow! other).unwrap() != 12 do return 16; fi
-  slots.clear();
+  if room(slots) != 0 || slots.is_empty() do return 24; fi
+  wipe(borrow! slots);
+  if room(slots) != 2 || !slots.is_empty() do return 25; fi
   if slots.size() != 0 || slots.contains(borrow! again) || slots.contains(borrow! other) do return 17; fi
   // Both slots are free again, with newer generations.
   let slab.Handle third = slots.insert(5).unwrap();
