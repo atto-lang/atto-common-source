@@ -35,7 +35,7 @@ An equivalent type-checker surface should be built from `TestNode`, `TestBody<T>
 ### Default: pure tests with no hooks
 
 ```atto
-import module test from "std.test";
+import namespace test from "std.test";
 
 val suite = test.suite("arithmetic", [
     test.case("addition", || -> test.expect_equal(2 + 2, 4)),

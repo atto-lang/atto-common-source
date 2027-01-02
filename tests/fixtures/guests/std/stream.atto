@@ -409,5 +409,12 @@ pub susp fnc main(): int {
   if await failures_of(take! bad_source) != 1999; do return 68; fi
   // A source that always waits for its item works too.
   if await stream.map_limit<int, int>(by_task(numbers(3)), 2, |int x| -> x + 1).fold<int>(0, digits) != 234; do return 69; fi
+  // put never waits. It drops a value that the channel has no room for.
+  val Channel<int> narrow = Channel.new<int>(1);
+  stream.put<int>(narrow, 7);
+  stream.put<int>(narrow, 8);
+  narrow.close();
+  stream.put<int>(narrow, 9);
+  if await stream.from_ch<int>(narrow).fold<int>(0, digits) != 7; do return 72; fi
   return 42;
 }

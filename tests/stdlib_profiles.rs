@@ -215,7 +215,7 @@ fn detected(src: &str) -> BTreeSet<&'static str> {
     }
     // A parameter that takes a function. It can be called, but a unit that only
     // does that keeps nothing, so `core` may have it.
-    if code.contains("(fnc(") || code.contains("Fnc<") {
+    if code.contains("(fnc(") || code.contains("<fnc(") || code.contains("Fnc<") {
         d.insert("function_values");
     }
     if code.contains("where self") {
@@ -691,7 +691,8 @@ fn scientific_strided_ranges_require_exact_integer_and_exclude_mini() {
 }
 
 // Shared sources import other shared units only as
-//   import module <unit> from "atto.<layer>/<unit>";
+//   import module <unit> from <layer>.<unit>;
+// or, when the unit declares no module, with `namespace` in place of `module`.
 // The rs, Java, LLVM and .NET registries all resolve atto.<layer>/<unit>
 // (atto-spec static-imports-v2 §1: a compatibility spelling of the dotted
 // canonical <layer>.<unit>, which Java/LLVM/.NET do not resolve yet). rs
@@ -707,14 +708,16 @@ fn import_clauses(src: &str) -> Vec<(String, String)> {
             let selector = last.strip_suffix(';').unwrap_or_else(|| panic!("import without `;`: {l}"));
             // `module <unit> as <alias>` is only for a unit that declares a module
             // of the same name, such as std/policy/io importing core/io.
+            // A file without a module may have the name of the namespace that it imports,
+            // as alloc/reactive does.
             let renamed = words.len() == 7
                 && words[3] == "as"
                 && words[5] == "from"
-                && declared_module(src) == Some(words[2]);
+                && (words[1] == "namespace" || declared_module(src) == Some(words[2]));
             assert!(
-                words[1] == "module"
-                    && (words.len() == 5 && words[3] == "from" || renamed),
-                "shared import must be `import module <unit> from <layer>.<unit>;`: {l}"
+                matches!(words[1], "module" | "namespace") && words.len() == 5 && words[3] == "from"
+                    || matches!(words[1], "module" | "namespace") && renamed,
+                "shared import must be `import module|namespace <unit> from <layer>.<unit>;`: {l}"
             );
             (words[2].to_string(), selector.to_string())
         })
@@ -765,7 +768,7 @@ fn selector_rule_wants_a_name_with_dots() {
     // A binding that differs from the unit is caught by the main test.
     for bad in [
         "import module byte_bounds from core.byte_bounds",
-        "import namespace byte_bounds from core.byte_bounds;",
+        "import fnc byte_bounds from core.byte_bounds;",
         "import module byte_bounds as b from core.byte_bounds;",
     ] {
         assert!(std::panic::catch_unwind(|| import_clauses(bad)).is_err(), "accepted {bad}");
