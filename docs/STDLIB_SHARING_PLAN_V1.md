@@ -29,16 +29,16 @@ left out of the count.
 
 | Compiler | Shared | Files pinned |
 | --- | ---: | ---: |
-| cranelift | 98% | 171 |
+| cranelift | 98% | 178 |
 | wasm | 96% | 57 |
 | rs | 95% | 174 |
-| net | 95% | 177 |
+| net | 95% | 181 |
 | forge | 94% | 51 |
 | js | 93% | 42 |
-| llvm | 92% | 167 |
+| llvm | 92% | 169 |
 | hdl | 91% | 36 |
-| java | 80% | 173 |
-| graal | 80% | 173 |
+| java | 81% | 176 |
+| graal | 81% | 176 |
 
 Every compiler is at or above 80%, and CI refuses a change that lowers a
 compiler's share (`compare_base`, §6). The largest parts that are still local:
@@ -46,7 +46,7 @@ compiler's share (`compare_base`, §6). The largest parts that are still local:
 | What | Where | What it needs |
 | --- | --- | --- |
 | `telemetry` (the rest) | Java, Graal, .NET | the rules are shared; the span classes and the header check are still local, and each differs |
-| `testing`, `actor_event_sourcing`, `log`, `compute`, `tensor`, `actor_persistence`, `data_pool`, `replay_stream` | Java, Graal | review, then move the portable part; `std/log` and `std/log_buffer` already replace most of `log` |
+| `testing`, `actor_event_sourcing`, `log`, `compute`, `tensor`, `actor_persistence` | Java, Graal | review, then move the portable part; `std/log` and `std/log_buffer` already replace most of `log` |
 | `path` | .NET | review against the shared `std/path` units |
 | `slice`, `collections`, `arena`, `cell` | LLVM | its copies have other function names, and tests use them |
 | `quic`, `websocket`, `compute`, `aligned` | Rust | review against the shared files |
@@ -55,20 +55,26 @@ compiler's share (`compare_base`, §6). The largest parts that are still local:
 
 ### A pinned file is not always a usable file
 
-The share says where a file comes from. It does not say that a program can import
-it. `atto-guests run --library built-in` checks that: each guest program imports its
-unit from the library inside the compiler. Results of 2027-01-01, out of 178 guest
-programs:
+The share says where a file comes from. It does not say that the compiler can run it.
+For that, every file has a small guest program, and nine whole programs import several
+files at once. `atto-guests table` prints the recorded results for each file. On
+2027-01-01, out of 191:
 
-| Compiler | Runs the file's text | Runs it imported |
-| --- | ---: | ---: |
-| cranelift | 170 | 167 |
-| net | 177 | 174 |
-| rs | 112 | 109 |
+| Compiler | Pass |
+| --- | ---: |
+| net | 188 |
+| cranelift | 185 |
+| llvm (nominal) | 181 |
+| rs (nominal) | 181 |
+| java, graal | 181 |
+| rs (`attoc`) | 114 |
 
-Files that most compilers still refuse: `std/env`, `std/fs`, `core/measure`,
-and on the native compilers `std/future`, `std/observable`, `std/stream` and
-`std/timer`. When a compiler pins a new file, its guest must also pass imported.
+Files that most compilers still refuse: `std/fs` and `core/measure`, and on the native
+compilers `std/env`, `std/future`, `std/observable`, `std/stream` and `std/timer`.
+
+These runs use the text of this repository. `atto-guests run --library built-in` imports
+each file from the library inside the compiler instead, as a user's program does. When a
+compiler pins a new file, its guest must also pass that way.
 
 ## 2. Layers, as in Rust
 
