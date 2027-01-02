@@ -1829,6 +1829,15 @@
         "pure"
       ],
       "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/tensor.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
     }
   ],
   "proof": {
