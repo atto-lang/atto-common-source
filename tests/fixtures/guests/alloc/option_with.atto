@@ -7,6 +7,34 @@ fnc half(int x): Option<int> {
 fnc seven(): int { return 7; }
 fnc some_seven(): Option<int> { return Some(7); }
 
+// an object in the option moves out of it whole
+define class Box as
+  pub val int size;
+  constructor(int size) { self.size = size; }
+end
+fnc boxed(int size): Option<Box> { if size < 0 do return None; fi return Some(new Box(size)); }
+fnc size_of(Box box): int { return box.size; }
+fnc bigger(Box box): Box { return new Box(box.size + 1); }
+fnc zero(): Box { return new Box(0); }
+fnc boxed_nine(): Option<Box> { return boxed(9); }
+fnc objects(): int {
+  val Option<Box> held = boxed(3);
+  val Box three = option_with.unwrap_or<Box>(take! held, new Box(0));
+  val Box four = option_with.unwrap_or<Box>(boxed(-1), new Box(4));
+  val int five = option_with.unwrap_or<int>(option_with.map<Box, int>(boxed(5), size_of), 0);
+  val Box six = option_with.unwrap_or_else<Box>(option_with.map<Box, Box>(boxed(5), bigger), zero);
+  val Box nine = option_with.unwrap_or_else<Box>(option_with.or_else<Box>(boxed(-1), boxed_nine), zero);
+  val Box one = option_with.unwrap_or_else<Box>(option_with.or_else<Box>(boxed(1), boxed_nine), zero);
+  val Box eight = option_with.unwrap_or<Box>(option_with.flatten<Box>(Some(boxed(8))), new Box(0));
+  if three.size != 3 || four.size != 4 || five != 5 || six.size != 6 do return 1; fi
+  if nine.size != 9 || one.size != 1 || eight.size != 8 do return 2; fi
+  match option_with.ok_or<Box, String>(boxed(2), "none") over
+    on Ok(box) -> { if box.size != 2 do return 3; fi }
+    on Err(why) -> { return 4; }
+  end
+  return 0;
+}
+
 pub fnc main(): int {
   // map changes the value, and may change its type
   if option_with.unwrap_or<int>(option_with.map<int, int>(Some(20), add_one), 0) != 21 do return 2; fi
@@ -49,5 +77,6 @@ pub fnc main(): int {
     on Ok(inner) -> { if option_with.unwrap_or<int>(take! inner, 3) != 3 do return 24; fi }
     on Err(code) -> { return 25; }
   end
+  if objects() != 0 do return 90; fi
   return 42;
 }
