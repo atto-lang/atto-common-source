@@ -93,7 +93,8 @@ a candidate that can go back.
 ## Waiting for the old code
 
 Chapter 27 of atto-spec, rules 10 to 13 and 19, and the owner decision of
-2026-12-31. `upgrade-wait-vectors-v1.txt` is normative for both functions.
+2026-12-31. `upgrade-wait-vectors-v1.txt` is normative for `upgrade_wait` and
+`upgrade_send`, and `upgrade-cleanup-vectors-v1.txt` for `upgrade_cleanup`.
 
 `upgrade_wait` decides when an upgrade may switch. Invocations that are running
 or suspended finish on the old code, and so does mail that was accepted before
@@ -103,8 +104,18 @@ has not ended and the message is not in the mailbox yet. One time limit covers
 both. When it runs out, the supervisor's policy decides:
 
 - **roll back:** the actor stays on the old version and keeps all of its mail;
-- **cancel:** the invocations are cancelled, and old mail that is left is a
+- **cancel:** the invocations are cancelled, and the old code handles no more mail.
+  `upgrade_cleanup` decides what follows.
+
+The cancelled invocations run their cleanup on the old code, and that gets the
+same time once more, counted from the cancel. So an upgrade waits at most twice
+its time limit, under either policy. Nothing is cancelled a second time.
+
+- When they have ended, the actor switches. Old mail that is left is then a
   counted, reported loss. Mail that the candidate can read is kept.
+- If the time runs out first, the actor stays on the old version after all and
+  keeps all of its mail. What was cancelled stays cancelled. The mail is also
+  kept if the migration fails (owner decision of 2027-01-01).
 
 `upgrade_send` decides about a message that is sent during the wait. It is
 admitted only if both versions can read it. `CLOSED` means that the candidate
@@ -275,14 +286,16 @@ What it stops, and what it does not:
   atto-source.net (#1481) and atto-source.java (#4321) check the same signature
   vectors, and their deploy tests cover refusals and restarts with other keys.
 - Host: `tests/deploy-upgrade.test.mjs` compares the field rules with a model of
-  whole schemas, and the wait and send rules with a simulation of whole upgrades.
+  whole schemas, and the wait, cleanup and send rules with a simulation of whole
+  upgrades.
 - Compiled guest, LLVM: atto-source.llvm
   `scripts/test-atto-stdlib-deploy-upgrade-v1.sh` compiles `deploy_upgrade.atto`
   and compares it with that backend's runtime for actors with int state.
 - Running actors, LLVM: atto-source.llvm
   `tests/general_actor_upgrade_rules_v1.mjs` compiles `upgrade_wait` and
   `upgrade_send`, and compares them with what its live general actors do
-  while an upgrade waits.
+  while an upgrade waits. No backend's test reads
+  `upgrade-cleanup-vectors-v1.txt` yet.
 - No backend calls `deploy_upgrade.atto` at run time. Each still has its own
   copy of these rules.
 - `alloc` / `std` modules are structurally admitted only (NOT_EXECUTED);
