@@ -135,6 +135,7 @@ stdlib/core/slice_edit.atto	core	module_imports	general
 stdlib/core/stream_watermarks.atto	core	-	general
 stdlib/core/strided_ranges.atto	core	int64_exact	scientific
 stdlib/core/string_growth.atto	core	int64_exact	general
+stdlib/core/tensor.atto	core	classes,int64_exact	scientific
 stdlib/core/time_index_aligned_layout.atto	core	int64_exact	time_series
 stdlib/core/time_index_fenwick_update.atto	core	int64_exact	time_series
 stdlib/core/time_index_partition.atto	core	-	time_series

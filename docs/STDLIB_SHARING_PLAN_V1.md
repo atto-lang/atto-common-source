@@ -389,6 +389,7 @@ host, so they are shared now, and every compiler can use them:
 * `alloc/text` (checks for identifiers and URL route segments) and
   `alloc/layout_advice` (both handle strings, so they are not in `core`).
 * `actor/actor_result_policy`.
+* `core/tensor` (checks for descriptions of vectors and matrices).
 
 These stay in Java and Graal:
 

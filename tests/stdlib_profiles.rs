@@ -560,6 +560,7 @@ fn mini_excludes_specialized_domains() {
         "stdlib/core/measure.atto",
         "stdlib/core/shard_route.atto",
         "stdlib/core/strided_ranges.atto",
+        "stdlib/core/tensor.atto",
         "stdlib/core/time_index_aligned_layout.atto",
         "stdlib/core/time_index_fenwick_update.atto",
         "stdlib/core/time_index_partition.atto",
