@@ -170,6 +170,7 @@ stdlib/std/fs_io_policy.atto	std	-	general
 stdlib/std/fs_path_policy.atto	std	-	general
 stdlib/std/fs_text_policy.atto	std	-	general
 stdlib/std/future.atto	std	collections_closures	general
+stdlib/std/future_with.atto	std	collections_closures,function_values	general
 stdlib/std/http_response_policy.atto	std	-	general
 stdlib/std/http_wire.atto	std	classes,collections_closures	general
 stdlib/std/io.atto	std	-	general

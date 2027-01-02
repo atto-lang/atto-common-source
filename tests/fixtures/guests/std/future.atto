@@ -68,7 +68,7 @@ susp fnc stage_checks(): int {
   val Channel<int> raw = Channel.new<int>(1);
   val Channel<int> doubled = Channel.new<int>(1);
   val Channel<string> texts = Channel.new<string>(1);
-  val Future<void> producer = task { fill(raw, 1, 6); raw.close(); return; };
+  val Future<void> producer = task { await fill(raw, 1, 6); raw.close(); return; };
   val Future<int> one = future.map_limit<int, int>(raw, 3, susp |int ms| : int -> timed(log, 7 - ms), doubled);
   val Future<int> two = future.map_limit<int, string>(doubled, 2, text_of, texts);
   let mut int want = 6;
@@ -204,7 +204,7 @@ pub susp fnc main(): int {
   val steps = await future.parallel_limit([late_two, || -> three], 2);
   if steps.length != 2 || steps[0] != 2 || steps[1] != 3; do return 23; fi
 
-  val int stage = stage_checks();
+  val int stage = await stage_checks();
   if stage != 0; do return stage; fi
   return 42;
 }
