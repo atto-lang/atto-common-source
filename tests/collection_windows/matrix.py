@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 from cases import cases
-from widths import width_cases
+from widths import caught_cases, width_cases
 
 BACKENDS = ("java", "net", "rs", "llvm", "cranelift")
 
@@ -66,10 +66,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--report", action="store_true")
-    parser.add_argument("--widths", action="store_true", help="use the separate integer width corpus")
+    corpus = parser.add_mutually_exclusive_group()
+    corpus.add_argument("--caught", action="store_true", help="require guest-side overflow recovery")
+    corpus.add_argument("--widths", action="store_true", help="use the separate integer width corpus")
     args = parser.parse_args()
     root = args.directory
-    programs = list(width_cases() if args.widths else cases())
+    programs = list(caught_cases() if args.caught else width_cases() if args.widths else cases())
     if len({c.name for c in programs}) != len(programs):
         raise ValueError("duplicate case id")
     if len({c.source for c in programs}) != len(programs):

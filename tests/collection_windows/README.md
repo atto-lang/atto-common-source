@@ -49,3 +49,10 @@ overflow whose final mathematical result would fit. A negative result
 requires both endpoint controls and the mutable sum to succeed for that
 spelling. Generic traps, unrelated exceptions and rejected type names
 remain unverified. Exit status 42 is the success sentinel for positives.
+
+To identify the guest error independently, use a third directory and
+replace `--widths` with `--caught` during generation and reporting.
+These 54 programs repeat each arithmetic failure inside a guest handler.
+Only a caught error with message `integer overflow` or `ORES_I64_OVERFLOW` returns 42. A runtime
+trap, a different message or unsupported exception handling fails this
+additional check. The original width results stay separate.

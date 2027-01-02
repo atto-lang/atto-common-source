@@ -24,3 +24,16 @@ def width_cases():
                 yield guest("overflow", f"let {name} x = {hi}; set x <- x + 1; if x == 0 {{ return 1; }} return 2;", "overflow")
                 yield guest("underflow", f"let {name} x = {lo}; set x <- x - 1; if x == 0 {{ return 1; }} return 2;", "overflow")
                 yield guest("intermediate", f"val {name} x = {hi}; if x + 1 - 1 == x {{ return 1; }} return 2;", "overflow")
+
+
+def caught_cases():
+    """Use the same arithmetic in a handler that checks the guest error."""
+    prefix = "pub fnc main(): int { "
+    for case in width_cases():
+        if case.expected != "overflow":
+            continue
+        if not case.source.startswith(prefix) or not case.source.endswith(" }\n"):
+            raise ValueError("unexpected overflow guest format")
+        body = case.source[len(prefix):-3]
+        yield Case("caught-" + case.name, prefix + "try { " + body +
+                   ' } catch (err) { if err.message == "integer overflow" || err.message == "ORES_I64_OVERFLOW" { return 42; } } return 3; }\n', 42)

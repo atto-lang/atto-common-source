@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from cases import cases
-from widths import width_cases
+from widths import caught_cases, width_cases
 from matrix import BACKENDS, classify, main
 
 
@@ -42,6 +42,17 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(classify(self.programs["resize-live"], "reject", "syntax error"), "unverified")
         self.assertEqual(classify(self.programs["bounds-empty"], "error", "compiler exception"), "failed")
         self.assertEqual(classify(self.programs["bounds-empty"], "reject", "unsupported"), "failed")
+
+    def test_caught_overflow(self):
+        self.root = self.root / "caught"
+        self.assertEqual(self.invoke("--caught"), 0)
+        programs = list(caught_cases())
+        self.assertEqual(len(programs), 54)
+        for case in programs:
+            self.assertIn('err.message == "integer overflow"', case.source)
+            self.assertEqual(classify(case, "bounds", ""), "failed")
+            self.assertEqual(classify(case, "3", ""), "failed")
+            self.assertEqual(classify(case, "42", ""), "executed")
 
     def test_width_controls(self):
         self.root = self.root / "widths"
