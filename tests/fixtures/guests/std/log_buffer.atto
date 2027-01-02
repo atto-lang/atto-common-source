@@ -36,16 +36,16 @@ pub fnc main(): int {
   let mut int next = 0;
   while next < 1000 do
     if busy.offer(log_buffer.entry(30, "guest", "busy", next, 1, 1, 1)) == 1 do
-      next = next + 1;
+      set next <- next + 1;
     else
       if busy.peek().timestamp_ns != written do return 19; fi
       if !busy.ack_one() do return 20; fi
-      written = written + 1;
+      set written <- written + 1;
     fi
   done
   while busy.has_next() do
     if busy.peek().timestamp_ns != written || !busy.ack_one() do return 21; fi
-    written = written + 1;
+    set written <- written + 1;
   done
   if written != 1000 do return 22; fi
   return 42;
