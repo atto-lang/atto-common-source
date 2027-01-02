@@ -6,7 +6,7 @@ import {compareCanonicalStdlibBytes as compare} from '../src/canonical-stdlib-by
 const manifest=JSON.parse(readFileSync(new URL('../contracts/canonical-stdlib-v1.json',import.meta.url)));
 const filename='stdlib/core/identity.atto';
 const source=readFileSync(new URL('../stdlib/core/identity.atto',import.meta.url));
-const targetNames=["atto","cranelift","forge","hdl","java","js","llvm","net","realtime","rs","wasm"];
+const targetNames=["atto","cranelift","forge","graal","hdl","java","js","llvm","net","realtime","rs","wasm"];
 const canonical=()=>Object.fromEntries(manifest.sources.map(s=>[s.path,readFileSync(new URL('../'+s.path,import.meta.url))]));
 const replicas=()=>Object.fromEntries(targetNames.map(b=>[b,canonical()]));
 const denied=f=>assert.throws(f,/E_STDLIB_/);
@@ -99,4 +99,15 @@ test('portable library statements use do and explicit set arrows', async () => {
     assert.doesNotMatch(code, /(?:^|[;{}]|\b(?:do|else)\b)\s*[a-zA-Z_]\w*\s*(?:=(?![=>])|[-+*/]=)/m, file);
     assert.doesNotMatch(code, /(?:^|[;{}]|\belse\b)\s*(?:if|elif|unless|ifnot)\b[^;{}]*?\bthen\b/m, file);
   }
+});
+
+test('direct Java and Graal require separate complete byte inventories',()=>{
+ for(const target of ['java','graal']){
+   const missing=replicas();
+   delete missing[target];
+   denied(()=>compare(manifest,canonical(),missing));
+   const changed=replicas();
+   changed[target][filename]=Buffer.concat([source,Buffer.from(' ')]);
+   denied(()=>compare(manifest,canonical(),changed));
+ }
 });
