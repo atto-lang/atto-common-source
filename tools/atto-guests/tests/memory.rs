@@ -1,6 +1,6 @@
 //! Drives the memory check with a stand-in compiler: no AttoLang compiler is needed.
 use atto_guests::memory::{judge, repeat, Check, Measured, Verdict, NOISE};
-use atto_guests::{guests, Backend, Library, GUESTS};
+use atto_guests::{guests, Backend, Library, Witness, GUESTS};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -64,7 +64,7 @@ fn growth_is_found_from_the_process_and_from_the_runner() {
     let backend = Backend {
         compile: "{compiler} check {src}".into(),
         run: "{compiler} run {src}".into(),
-        witness_is_exit: false,
+        witness: Witness::Stdout,
     };
     let compiler = ["sh".to_string(), root.join("fake.sh").display().to_string()];
     let work: PathBuf = root.join("work");

@@ -129,6 +129,34 @@ candidate cannot read the request.
 require the same DATA protocol have no old mail and refuse no send for this
 reason.
 
+## Back to the state from before an upgrade
+
+Chapter 27 of atto-spec, rules 21 to 24. Until the new code has proven itself, an
+actor keeps the state that it had before, in the memory of the process. An
+ordinary rollback carries the present state back. The operator may ask for the
+kept state instead and say how many changes each actor may lose.
+`upgrade_restore` decides what one actor gets, and
+`upgrade-restore-vectors-v1.txt` is normative for it.
+
+- All actors of the type go back to the stable code, or none does: one that may
+  not go back, or that is changing its code and cannot be redirected, refuses the whole
+  request.
+- An actor without a kept state, such as one that started on the candidate, goes
+  back with its present state if there is a way.
+- It also works after an ordinary rollback and after the candidate was dropped, as
+  long as the state is kept.
+- The stable version stays the stable version.
+- Hosts that keep no such state, as for saved actors and tenants, refuse the request
+  with `INVALID_ARGUMENT`. A process says in its inventory that it knows it
+  (`restore 1`), and a tool does not send it to one that does not.
+
+```text
+restore COHORT NAMESPACE SEQUENCE EPOCH CHANGES        (fields separated by tabs)
+```
+
+The receipt has `restored` and `carried`, the number of actors with the results
+EXACT and CARRY. `CHANGES` is part of the request that a receipt compares.
+
 ## Automatic canary control
 
 `stdlib/core/canary_control.atto` decides; the backend gathers evidence and
@@ -201,6 +229,14 @@ A controller that loses the reply to a deployment request can send it again.
   still blocks the ID (12), so it can never run twice.
 - An ID from another instance, for example before a process restart, returns
   13. Its outcome is unknown: inspect the current state, do not resend blindly.
+- One receipt survives a restart if the process keeps promoted versions: that of
+  the promotion it starts from. The record of the version names the operation,
+  `operation NAMESPACE:SEQUENCE KIND EPOCH` between tabs, where the kind is
+  `promote` or `canary-start`. Both are written in one step, so the receipt is
+  there exactly if the promotion is. `receipt` answers for it with
+  `before_restart 1`. The same `promote` sent again gets this answer and runs
+  nothing, another request under the ID returns 11, and a canary sent again
+  returns 13, because the record does not hold its steps.
 - Checking the ID, running the operation and recording the receipt happen
   under one lock.
 
@@ -315,7 +351,7 @@ own on top, for example for programs with several files, and tests them itself.
   through it. atto-source.net and atto-source.cranelift pass all of them.
 - Host: `tests/deploy-upgrade.test.mjs` compares the field rules with a model of
   whole schemas, and the wait, cleanup and send rules with a simulation of whole
-  upgrades.
+  upgrades, and the restore rule with the lives of single actors.
 - Compiled guest, LLVM: atto-source.llvm
   `scripts/test-atto-stdlib-deploy-upgrade-v1.sh` compiles `deploy_upgrade.atto`
   and compares it with that backend's runtime for actors with int state.
@@ -323,7 +359,7 @@ own on top, for example for programs with several files, and tests them itself.
   `tests/general_actor_upgrade_rules_v1.mjs` compiles `upgrade_wait` and
   `upgrade_send`, and compares them with what its live general actors do
   while an upgrade waits. No backend's test reads
-  `upgrade-cleanup-vectors-v1.txt` yet.
+  `upgrade-cleanup-vectors-v1.txt` or `upgrade-restore-vectors-v1.txt` yet.
 - No backend calls `deploy_upgrade.atto` at run time. Each still has its own
   copy of these rules.
 - `alloc` / `std` modules are structurally admitted only (NOT_EXECUTED);
