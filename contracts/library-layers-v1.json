@@ -63,7 +63,9 @@
     {
       "path": "stdlib/alloc/bitset.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -111,7 +113,9 @@
     {
       "path": "stdlib/alloc/map.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -1218,7 +1222,9 @@
     {
       "path": "stdlib/std/zorde.atto",
       "layer": "std",
-      "imports": [],
+      "imports": [
+        "stdlib/core/io.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -1424,7 +1430,9 @@
     {
       "path": "stdlib/alloc/slab.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/collection.atto"
+      ],
       "capabilities": [
         "allocator"
       ],

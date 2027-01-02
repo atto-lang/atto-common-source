@@ -71,6 +71,9 @@ fnc model(): int {
   return 0;
 }
 
+// This knows only the shared interface.
+fnc bits_in(collection.Sized items): int { return items.len(); }
+
 pub fnc main(): int {
   val int modelled = model();
   if modelled != 0 do return modelled + 100; fi
@@ -88,6 +91,7 @@ pub fnc main(): int {
   let bitset.BitSet other = bitset.new_bitset(126);
   if total(a.try_union_with(other)) != -1 || total(a.try_intersect_with(other)) != -1 || a.count_ones() != 1 do return 7; fi
   let bitset.BitSet none = bitset.new_bitset(0);
+  if bits_in(none) != 0 || bits_in(other) != 126 do return 11; fi
   if !none.is_empty() || none.count_ones() != 0 || at(none.first_set()) != -1 || bit(none.get(0)) != -1 do return 8; fi
   match bitset.try_new_bitset(1048577) over
     on Ok(made) -> { return 9; }

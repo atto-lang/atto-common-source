@@ -116,7 +116,21 @@ fnc compare(): int {
   return 0;
 }
 
+// These know only the shared interfaces.
+fnc room(collection.Bounded items): int { return items.capacity() - items.len(); }
+fnc wipe(mut collection.Clearable items): void { items.clear(); }
+
+fnc through_interfaces(): bool {
+  let mut map.IntMap items = map.new_map(4);
+  put(borrow! items, 5, 50);
+  put(borrow! items, 9, 90);
+  if room(items) != 2 do return false; fi
+  wipe(borrow! items);
+  return items.is_empty() && room(items) == 4 && items.get(5).is_none();
+}
+
 pub fnc main(): int {
+  if !through_interfaces() do return 50; fi
   val int modelled = model();
   if modelled != 0 do return modelled + 100; fi
   val int limited = limits();
