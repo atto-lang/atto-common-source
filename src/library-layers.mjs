@@ -152,13 +152,14 @@ export function inspectAtto(source,layer){
       if(['module','namespace'].includes(next) && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
           at(t,i+3)==='from' && t[i+3]?.kind==='word'){
         from=importSource(t,i+4);
-      }else if(next==='module' && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
+      }else if(['module','namespace'].includes(next) && t[i+1]?.kind==='word' && t[i+2]?.kind==='word' &&
           at(t,i+3)==='as' && t[i+3]?.kind==='word' && t[i+4]?.kind==='word' &&
           at(t,i+5)==='from' && t[i+5]?.kind==='word'){
         // An alias is only for a unit that declares a module of the same name,
-        // such as std/policy/io importing core/io.
+        // such as std/policy/io importing core/io. A file without a module may have
+        // the name of the namespace, as alloc/reactive does, and that is not seen here.
         const name=at(t,i+2);
-        if(!t.some((x,j)=>x.kind==='word'&&x.value==='module'&&at(t,j-1)==='define'&&at(t,j+1)===name))
+        if(next==='module' && !t.some((x,j)=>x.kind==='word'&&x.value==='module'&&at(t,j-1)==='define'&&at(t,j+1)===name))
           FAIL('E_LIBRARY_IMPORT','import alias without a name clash: '+name);
         from=importSource(t,i+6);
       }else if(t[i+1]?.kind==='string'){p=t[i+1].value;i++;}

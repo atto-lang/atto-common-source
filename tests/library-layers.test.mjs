@@ -289,6 +289,7 @@ test('import admission requires actual keyword and punctuation tokens and litera
     'import module identity "from" "stdlib/core/identity.atto";',
     'import "stdlib/core/identi\\ty.atto";'
   ]) denied('E_LIBRARY_IMPORT',()=>inspectAtto(bad,'core'));
+  assert.deepEqual(inspectAtto('import namespace io as core_io from core.io;','std'),['stdlib/core/io.atto']);
   for(const kind of ['module','namespace'])
     assert.deepEqual(inspectAtto(`import ${kind} identity from "stdlib/core/identity.atto";`,'core'),[id]);
 });
