@@ -172,7 +172,8 @@ class ProgramParser {
     if (consumers.contains(name.text) || forwarders.contains(name.text) || name.text=="match" || name.text==ir.graph.name.text || name.text=="take" || name.text=="rt")
       reject("DUPLICATE_BINDING",name.offset);
     p.expect("(");
-    transfer_prefix();
+    // This profile always consumes the result in the helper body.
+    if (!p.take("rebind")) reject("SIGNATURE",p.start);
     const auto arg=p.identifier();
     p.expect(":");
     const auto input=annotation(p);

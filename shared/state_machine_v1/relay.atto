@@ -9,7 +9,7 @@ define state_machine Order as
     transition pay: Pending -> Paid where receipt neq 0 fails PaymentError.Declined(reason, amount);
     transition cancel: Pending -> Cancelled;
 end
-fnc relay(take! value:TransitionResult<Order<Paid>, Order<Pending>, PaymentError>)
+fnc relay(rebind value:TransitionResult<Order<Paid>, Order<Pending>, PaymentError>)
     :TransitionResult<Order<Paid>, Order<Pending>, PaymentError> {
     return take! value;
 }
