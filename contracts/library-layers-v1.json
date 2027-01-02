@@ -160,7 +160,9 @@
     {
       "path": "stdlib/alloc/policy/vec.atto",
       "layer": "alloc",
-      "imports": [],
+      "imports": [
+        "stdlib/core/vec_growth.atto"
+      ],
       "capabilities": [
         "allocator"
       ],
@@ -764,6 +766,15 @@
     },
     {
       "path": "stdlib/core/capacity_plan.atto",
+      "layer": "core",
+      "imports": [],
+      "capabilities": [
+        "pure"
+      ],
+      "execution": "NOT_EXECUTED"
+    },
+    {
+      "path": "stdlib/core/vec_growth.atto",
       "layer": "core",
       "imports": [],
       "capabilities": [

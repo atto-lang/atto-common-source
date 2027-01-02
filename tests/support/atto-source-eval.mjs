@@ -139,6 +139,11 @@ class Parser {
       this.need('fi');
       return {k: 'if', arms, other};
     }
+    if (this.opt('while')) {
+      const test = this.expr(); this.need('do');
+      const body = this.until('done'); this.need('done');
+      return {k: 'while', test, body};
+    }
     if (this.opt('loop')) return {k: 'while', test: {k: 'lit', v: true}, body: this.block()};
     if (this.opt('for')) {
       this.need('(');

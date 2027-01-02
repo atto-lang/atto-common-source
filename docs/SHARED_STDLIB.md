@@ -183,6 +183,26 @@ requiring a named module should pin the reference and retain their module as
 a declared variant. Keep the same six signatures and run the 64 cases in
 `atto-platform-conformance/contracts/atto-core-borrow-ranges-v1.json`.
 
+## Geometric vector growth policy
+
+`stdlib/core/vec_growth.atto` calculates the next vector element capacity
+with a caller-selected positive minimum and an inclusive element limit. It
+returns `-1` for invalid state or an unsatisfiable request. A satisfied request
+keeps the current capacity. Otherwise growth starts at the larger of the
+current capacity and the requested minimum, clamps to the limit, and doubles
+until sufficient. Subtraction guards every doubling, including requests near
+the maximum signed integer. A minimum greater than the limit is allowed and
+clamped. The result is a pure numeric plan; byte-size, live storage, destructor
+and allocator admission belong to the consuming backend.
+
+The canonical `stdlib/alloc/policy/vec.atto` delegates to this core policy
+with minimum 4 and converts its scalar sentinel to `Option<int>`. Legacy
+JavaScript and .NET compatibility vectors use minimum 16. They may delegate
+to the same policy with that value while retaining their locally qualified
+ownership interfaces. Both settings are exercised by the shared guest fixture.
+The existing `core/capacity_plan` and transient-budget growth policy have
+separate public contracts.
+
 ## Profile-filtered adoption (candidate)
 
 The existing Rust tool can emit a deterministic eligible-source manifest from an
