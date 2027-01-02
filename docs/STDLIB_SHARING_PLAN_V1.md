@@ -22,30 +22,32 @@ not a ceiling to fight against: a backend can go higher. It is roughly where
 legitimate backend-specific code (§3.2) starts to dominate what is left, so
 contorting code to share past that point is not a goal.
 
-### Where each compiler stands (2027-01-01)
+### Where each compiler stands (2027-01-02)
 
 Measured with `atto-stdlib ratio` on each compiler's `main`. Test programs are
 left out of the count.
 
 | Compiler | Shared | Files pinned |
 | --- | ---: | ---: |
-| cranelift | 98% | 178 |
+| cranelift | 99% | 200 |
 | wasm | 96% | 57 |
-| rs | 95% | 174 |
-| net | 95% | 181 |
-| forge | 94% | 51 |
-| js | 93% | 42 |
-| llvm | 92% | 169 |
+| rs | 96% | 195 |
+| net | 95% | 197 |
+| llvm | 94% | 189 |
+| forge | 94% | 54 |
+| js | 93% | 45 |
 | hdl | 91% | 36 |
-| java | 81% | 176 |
-| graal | 81% | 176 |
+| java | 88% | 196 |
+| graal | 88% | 195 |
 
-Every compiler is at or above 80%, and CI refuses a change that lowers a
+The shares of wasm, forge, js and hdl are from 2027-01-01.
+
+Every compiler is above the 80% goal, and CI refuses a change that lowers a
 compiler's share (`compare_base`, §6). The largest parts that are still local:
 
 | What | Where | What it needs |
 | --- | --- | --- |
-| `telemetry` (the rest) | Java, Graal, .NET | the rules are in `core/policy/telemetry`, and finished spans, the trace header and the OTLP JSON in `alloc/spans` and `std/otlp`; move the users of the local copies, then delete those. Java keeps its `span` object, which its compiler knows |
+| `telemetry` (the rest) | .NET | the rules are in `core/policy/telemetry`, and finished spans, the trace header and the OTLP JSON in `alloc/spans` and `std/otlp`; a source check still reads the local copy. Java and Graal use the shared files since 2027-01-02, and keep only the `span` object that their compiler knows |
 | `testing`, `actor_event_sourcing`, `log`, `compute`, `tensor`, `actor_persistence` | Java, Graal | review, then move the portable part; `std/log` and `std/log_buffer` already replace most of `log` |
 | `path` | .NET | the same functions are in `alloc/path_lexical`, and no program can import the local file; move its source checks, then delete it |
 | `slice`, `collections`, `arena`, `cell` | LLVM | its copies have other function names, and tests use them |
@@ -58,19 +60,33 @@ compiler's share (`compare_base`, §6). The largest parts that are still local:
 The share says where a file comes from. It does not say that the compiler can run it.
 For that, every file but one has a small guest program, and nine whole programs import several
 files at once. `atto-guests table` prints the recorded results for each file. On
-2027-01-01, out of 191:
+2027-01-02, out of 251:
 
 | Compiler | Pass |
 | --- | ---: |
-| net | 188 |
-| cranelift | 185 |
-| llvm (nominal) | 181 |
-| rs (nominal) | 181 |
-| java, graal | 181 |
-| rs (`attoc`) | 114 |
+| cranelift | 250 |
+| net | 249 |
+| java | 246 |
+| graal | 245 |
+| llvm (nominal) | 239 |
+| rs (`attoc`) | 123 |
 
-Files that most compilers still refuse: `std/fs` and `core/measure`, and on the native
-compilers `std/env`, `std/future`, `std/observable`, `std/stream` and `std/timer`.
+The nominal compiler in atto-source.rs was last recorded on an older set of guests: 183
+of 194.
+
+What is still refused on the first four:
+
+| File | Where | What it needs |
+| --- | --- | --- |
+| `core/measure` | Java, Graal, .NET | units of measure (`dimension`); Cranelift has them only in programs without classes |
+| `std/http` | all | a web client in every host; on Cranelift it works only in a TenantVM |
+| `alloc/box`, `alloc/policy/vec` | Java, Graal | a type parameter that is known to be copyable (`T: Copy`), for `copy!` and `get_copy` |
+| `members/arrays_of_objects` | Java, Graal | `map`, `filter` and `reduce` on an array of objects |
+| `std/distributed/transaction` | Graal | the host operation that Java already has |
+
+LLVM does not pin `std/async_io`, `std/future`, `std/observable`, `std/stream`, `std/stream_io` and
+`std/timer` yet, and Rust not `std/async_io` and `std/stream_io`. Both wait for a newer copy of
+Cranelift's front end. Rust also lacks the host operation of `std/distributed/transaction`.
 
 These runs use the text of this repository. `atto-guests run --library built-in` imports
 each file from the library inside the compiler instead, as a user's program does. When a
