@@ -1,0 +1,55 @@
+// Guest for stdlib/core/policy/telemetry.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// How many of the 256 flag bytes mean "sampled"?
+fnc sampled_bytes(): int {
+  let int flags = 0;
+  let int found = 0;
+  while flags <= 255 do
+    if telemetry.sampled_flag(flags) do set found <- found + 1; fi
+    set flags <- flags + 1;
+  done
+  return found;
+}
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  if !telemetry.traceparent_v00_fields_valid(0, 0, 1, 1, 0) do return 2; fi
+  if !telemetry.traceparent_v00_fields_valid(0, 1, 0, -1, 255) do return 3; fi
+  if telemetry.traceparent_v00_fields_valid(1, 1, 1, 1, 0) do return 4; fi
+  if telemetry.traceparent_v00_fields_valid(0, 0, 0, 1, 0) do return 5; fi
+  if telemetry.traceparent_v00_fields_valid(0, 1, 1, 0, 0) do return 6; fi
+  if telemetry.traceparent_v00_fields_valid(0, 1, 1, 1, -1) do return 7; fi
+  if telemetry.traceparent_v00_fields_valid(0, 1, 1, 1, 256) do return 8; fi
+
+  if sampled_bytes() != 128 || !telemetry.sampled_flag(1) || telemetry.sampled_flag(2) do return 9; fi
+  if telemetry.sampled_flag(-1) || telemetry.sampled_flag(257) do return 10; fi
+
+  if telemetry.sampling_decision(1, false) != 1 || telemetry.sampling_decision(1, true) != 1 do return 11; fi
+  if telemetry.sampling_decision(2, false) != 2 || telemetry.sampling_decision(3, true) != 2 do return 12; fi
+  if telemetry.sampling_decision(3, false) != 0 || telemetry.sampling_decision(0, true) != 0 do return 13; fi
+  if telemetry.sampling_decision(4, true) != 0 do return 14; fi
+  if telemetry.decision_is_recording(0) || !telemetry.decision_is_recording(1) do return 15; fi
+  if !telemetry.decision_is_recording(2) || telemetry.decision_is_recording(3) do return 16; fi
+  if telemetry.decision_is_sampled(1) || !telemetry.decision_is_sampled(2) || telemetry.decision_is_sampled(3) do return 17; fi
+
+  if !telemetry.span_window_valid(0, 0) || !telemetry.span_window_valid(5, top) do return 18; fi
+  if telemetry.span_window_valid(5, 4) || telemetry.span_window_valid(-1, 4) do return 19; fi
+  if telemetry.span_window_valid(-2, -1) do return 20; fi
+
+  if !telemetry.dormant_probe_admissible(3, 3, true) || !telemetry.dormant_probe_admissible(1, 1, true) do return 21; fi
+  if telemetry.dormant_probe_admissible(3, 3, false) || telemetry.dormant_probe_admissible(2, 3, true) do return 22; fi
+  if telemetry.dormant_probe_admissible(4, 1, true) || telemetry.dormant_probe_admissible(0, 0, true) do return 23; fi
+  if telemetry.dormant_probe_admissible(3, 0, true) do return 24; fi
+
+  if !telemetry.queue_admissible(0, 1, 0, 0) || !telemetry.queue_admissible(65535, 65536, 9, 9) do return 25; fi
+  if telemetry.queue_admissible(1, 1, 0, 9) || telemetry.queue_admissible(-1, 1, 0, 9) do return 26; fi
+  if telemetry.queue_admissible(0, 0, 0, 9) || telemetry.queue_admissible(0, 65537, 0, 9) do return 27; fi
+  if telemetry.queue_admissible(0, 1, 10, 9) || telemetry.queue_admissible(0, 1, -1, 9) do return 28; fi
+  if telemetry.queue_admissible(0, 1, 0, -1) do return 29; fi
+
+  if telemetry.drop_increment(0) != 1 || telemetry.drop_increment(2147483646) != 2147483647 do return 30; fi
+  if telemetry.drop_increment(2147483647) != 2147483647 || telemetry.drop_increment(top) != 2147483647 do return 31; fi
+  if telemetry.drop_increment(-1) != -1 do return 32; fi
+  return 42;
+}

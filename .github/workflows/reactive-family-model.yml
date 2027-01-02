@@ -14,6 +14,11 @@ on:
       - '.github/workflows/reactive-family-model.yml'
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: reactive-family-model-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   protocol-model:
     runs-on: ubuntu-latest

@@ -1,0 +1,6 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/cmp","module":"cmp","abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"between","symbol":"atto_core_cmp_between","params":["value","lower","upper"],"param_types":["int64","int64","int64"],"return_type":"bool"},
+{"function":"compare","symbol":"atto_core_cmp_compare","params":["a","b"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"max3","symbol":"atto_core_cmp_max3","params":["a","b","c"],"param_types":["int64","int64","int64"],"return_type":"int64"},
+{"function":"min3","symbol":"atto_core_cmp_min3","params":["a","b","c"],"param_types":["int64","int64","int64"],"return_type":"int64"}
+]}

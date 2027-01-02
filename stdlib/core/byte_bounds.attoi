@@ -1,0 +1,7 @@
+{"format":"atto-semantic-interface-scalar-v1","unit":"core/byte_bounds","module":null,"capabilities":[],"not_covered":["package_identity","body_dependencies","trap_conditions"],"functions":[
+{"name":"byte_range_valid","generics":[],"params":[{"name":"length","type":"int","ownership":"copy","default":null},{"name":"offset","type":"int","ownership":"copy","default":null},{"name":"width","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"byte_u16_valid","generics":[],"params":[{"name":"value","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"byte_u32_valid","generics":[],"params":[{"name":"value","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"byte_u8_valid","generics":[],"params":[{"name":"value","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true}
+],
+"api_sha256":"c501459649e4d59fa5d231c500ed461fab27f064e4560f133b76cdf64a48b123"}

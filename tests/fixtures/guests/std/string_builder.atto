@@ -1,0 +1,37 @@
+// Guest for stdlib/std/string_builder.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc write_refused(string_builder.StringBuilder b, mut buffer.ByteBuffer dest, int offset): bool {
+  try {
+    let int count = text_buffer.write_buffer(b, borrow! dest, offset);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc append_refused(mut string_builder.StringBuilder b, buffer.ByteBuffer source, int offset, int count): bool {
+  try {
+    text_buffer.append_buffer(borrow! b, source, offset, count);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+pub fnc main(): int {
+  let mut string_builder.StringBuilder b = string_builder.builder(0);
+  b.append("né");
+  let mut buffer.ByteBuffer packet = new buffer.ByteBuffer(6);
+  // A length prefix, then the text.
+  packet.write_u16_be(0, b.byte_len());
+  if text_buffer.write_buffer(b, borrow! packet, 2) != 3 do return 2; fi
+  if packet.read_u8(1) != 3 || packet.read_u8(2) != 110 || packet.read_u16_be(3) != 50089 || packet.read_u8(5) != 0 do return 3; fi
+  if !write_refused(b, borrow! packet, 4) || !write_refused(b, borrow! packet, -1) || packet.read_u8(4) != 169 do return 4; fi
+  text_buffer.append_buffer(borrow! b, packet, 2, 3);
+  if !(b.to_string() eq "néné") do return 5; fi
+  // Outside the buffer, and in the middle of a character.
+  if !append_refused(borrow! b, packet, 4, 3) || !append_refused(borrow! b, packet, 2, 2) || !append_refused(borrow! b, packet, 4, 1) do return 6; fi
+  if !(b.to_string() eq "néné") do return 7; fi
+  return 42;
+}

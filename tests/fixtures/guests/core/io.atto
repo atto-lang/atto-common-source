@@ -1,0 +1,164 @@
+// Guest for stdlib/core/io.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Eight bytes in one word, so that the core unit is tested without a heap.
+define pub class Word implements io.ByteBlock as
+  let mut int low = 0;
+  pub byte_len(): int { return 8; }
+  pub byte_at(int offset): int {
+    if !io.range_valid(8, offset, 1) do return -1; fi
+    let mut int rest = self.low;
+    for (let int i = 0; i < offset; set i <- i + 1) do set rest <- Integer.div_trunc(rest, 16); done
+    return rest - Integer.div_trunc(rest, 16) * 16;
+  }
+  // Holds 0..15, which is enough here.
+  pub set_byte(mut self)(int offset, int value): bool {
+    if !io.range_valid(8, offset, 1) || value < 0 || value > 15 do return false; fi
+    let mut int unit = 1;
+    for (let int i = 0; i < offset; set i <- i + 1) do set unit <- unit * 16; done
+    self.low = self.low + (value - self.byte_at(offset)) * unit;
+    return true;
+  }
+end
+
+// Yields 1, 2, 3, ... up to `last`, at most `most` per call, then `after`:
+// 0 is the end of input, any other value is an error code.
+define pub class Count implements io.Reader, io.Readable<int> as
+  let mut int next = 1;
+  let int last;
+  let int most;
+  let int after;
+  pub constructor(int last, int most, int after) { self.last = last; self.most = most; self.after = after; }
+  pub read(mut self)(mut io.ByteTarget dest, int offset, int count): Result<Option<int>, int> {
+    if count == 0 do return Ok(Some(0)); fi
+    if self.next > self.last do
+      if self.after == 0 do return Ok(None); fi
+      return Err(self.after);
+    fi
+    let mut int n = 0;
+    while n < count && n < self.most && self.next <= self.last do
+      if !dest.set_byte(offset + n, self.next) do return Err(io.io_failure()); fi
+      self.next = self.next + 1;
+      set n <- n + 1;
+    done
+    return Ok(Some(n));
+  }
+  pub try_read(mut self)(): Result<Option<int>, int> {
+    if self.next > self.last do
+      if self.after == 0 do return Ok(None); fi
+      return Err(self.after);
+    fi
+    self.next = self.next + 1;
+    return Ok(Some(self.next - 1));
+  }
+end
+
+// Takes `room` bytes, at most `most` per call, and then answers `after`.
+define pub class Tally implements io.Writer, io.Flusher, io.Closer, io.Writable<int> as
+  let mut int digits = 0;
+  let mut int calls = 0;
+  let mut int room;
+  let int most;
+  let int after;
+  let mut bool shut = false;
+  pub constructor(int room, int most, int after) { self.room = room; self.most = most; self.after = after; }
+  pub write(mut self)(io.ByteSource source, int offset, int count): Result<int, int> {
+    self.calls = self.calls + 1;
+    if self.room == 0 do
+      if self.after == 0 do return Ok(0); fi
+      return Err(self.after);
+    fi
+    let mut int n = 0;
+    while n < count && n < self.most && self.room > 0 do
+      self.digits = self.digits * 10 + source.byte_at(offset + n);
+      self.room = self.room - 1;
+      set n <- n + 1;
+    done
+    return Ok(n);
+  }
+  pub flush(mut self)(): Result<int, int> { return Ok(0); }
+  pub close(mut self)(): bool { if self.shut do return false; fi self.shut = true; return true; }
+  pub try_write(mut self)(int value): Result<bool, int> {
+    if self.room == 0 do return Err(self.after); fi
+    self.digits = self.digits * 10 + value;
+    self.room = self.room - 1;
+    return Ok(true);
+  }
+  pub seen(): int { return self.digits; }
+  pub count_calls(): int { return self.calls; }
+end
+
+// n for Ok(Some(n)), -1 for the end, -code for an error.
+fnc got(Result<Option<int>, int> r): int {
+  match r over
+    on Ok(some) -> { match some over on Some(n) -> { return n; } on None -> { return -1; } end }
+    on Err(code) -> { return -code; }
+  end
+}
+
+fnc sent(Result<int, int> r): int {
+  match r over on Ok(n) -> { return n; } on Err(code) -> { return -code; } end
+}
+
+fnc close_it(mut io.Closer c): bool { return c.close(); }
+fnc flush_it(mut io.Flusher f): int { return sent(f.flush()); }
+
+// Moves single items and returns the code that ended the copy, or 0 at the end.
+fnc items(mut io.Readable<int> input, mut io.Writable<int> output): int {
+  while true do
+    match input.try_read() over
+      on Ok(item) -> {
+        match item over
+          on Some(v) -> {
+            match output.try_write(v) over on Ok(done_it) -> { if !done_it do return 1; fi } on Err(code) -> { return code; } end
+          }
+          on None -> { return 0; }
+        end
+      }
+      on Err(code) -> { return code; }
+    end
+  done
+  return 1;
+}
+
+pub fnc main(): int {
+  let mut Word w = new Word();
+  // Three reads of at most two bytes fill five; the rest of the word stays 0.
+  let mut Count five = new Count(5, 2, 0);
+  if got(io.read_available(borrow! five, borrow! w, 1, 7)) != 5 do return 2; fi
+  if w.byte_at(0) != 0 || w.byte_at(1) != 1 || w.byte_at(5) != 5 || w.byte_at(6) != 0 do return 3; fi
+  if got(io.read_available(borrow! five, borrow! w, 1, 7)) != -1 do return 4; fi
+  // An error after progress is reported by the next call.
+  let mut Count stuck = new Count(3, 8, io.would_block());
+  if got(io.read_available(borrow! stuck, borrow! w, 0, 8)) != 3 do return 5; fi
+  if got(io.read_available(borrow! stuck, borrow! w, 0, 8)) != -5003 do return 6; fi
+  // An empty request reads nothing and does not claim the end.
+  if got(io.read_available(borrow! five, borrow! w, 8, 0)) != 0 do return 7; fi
+  if got(io.read_available(borrow! stuck, borrow! w, 5, 4)) != -1001 do return 8; fi
+
+  // w is 1 2 3 3 4 5 0 0. The writer takes two bytes per call.
+  let mut Tally all = new Tally(9, 2, 0);
+  if sent(io.write_available(borrow! all, w, 0, 5)) != 5 || all.seen() != 12334 || all.count_calls() != 3 do return 9; fi
+  // Four bytes fit. The fifth is refused, first as a short count, then as a code.
+  let mut Tally small = new Tally(4, 3, io.closed());
+  if sent(io.write_available(borrow! small, w, 0, 6)) != 4 || small.seen() != 1233 do return 10; fi
+  if sent(io.write_available(borrow! small, w, 4, 2)) != -2004 || small.seen() != 1233 do return 11; fi
+  // A writer that accepts nothing must not loop forever.
+  let mut Tally idle = new Tally(0, 1, 0);
+  if sent(io.write_available(borrow! idle, w, 0, 3)) != -3000 || idle.count_calls() != 1 do return 12; fi
+  if sent(io.write_available(borrow! idle, w, 3, 0)) != 0 || idle.count_calls() != 1 do return 13; fi
+  if sent(io.write_available(borrow! idle, w, -1, 1)) != -1001 || sent(io.write_available(borrow! idle, w, 7, 2)) != -1001 do return 14; fi
+
+  if !close_it(borrow! all) || close_it(borrow! all) || flush_it(borrow! all) != 0 do return 15; fi
+  let mut Tally list = new Tally(9, 1, 0);
+  let mut Count three = new Count(3, 1, 0);
+  if items(borrow! three, borrow! list) != 0 || list.seen() != 123 do return 16; fi
+  let mut Count more = new Count(9, 1, 0);
+  if items(borrow! more, borrow! small) != 2004 || small.seen() != 1233 do return 17; fi
+
+  if !io.range_valid(0, 0, 0) || !io.range_valid(8, 8, 0) || io.range_valid(8, 8, 1) do return 18; fi
+  if io.range_valid(8, 9223372036854775807, 9223372036854775807) || io.range_valid(8, 1, 9223372036854775807) do return 19; fi
+  if io.range_valid(-1, 0, 0) || io.range_valid(8, 0, -1) do return 20; fi
+  if io.end_of_input() != 3007 || io.invalid_argument() != 1001 do return 21; fi
+  return 42;
+}

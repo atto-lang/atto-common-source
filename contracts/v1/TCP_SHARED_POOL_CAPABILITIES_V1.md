@@ -126,15 +126,15 @@ entered by actors. LLVM's per-manager FD watch exclusion is not a pool.
 ```ores
 const pool = tcp.pool(config)  // supervisor-issued shared pool capability
 let lease = await pool.acquire_async(authority, #exclusive)
-let response = await lease.exchange_async(rt share frozen_request)
+let response = await lease.exchange_async(share! frozen_request)
 await lease.release_async() // clean only if protocol reached a safe boundary
 
 // Multiplex requires a registered protocol codec and per-stream identity:
 let stream = await pool.open_stream_async(authority, #http2)
-await stream.write_async(rt share frozen_chunk)
+await stream.write_async(share! frozen_chunk)
 ```
 
-`rt share` conveys immutable/frozen data in an admitted shared domain; it
+`share!` conveys immutable/frozen data in an admitted shared domain; it
 does not turn a socket into shared mutable memory. These examples express
 intended behavior, not established language signatures.
 

@@ -100,14 +100,14 @@ define module test as
   // This is a pure results collector. An external reporter decides whether
   // and how to print the result, and tests do not acquire stdout implicitly.
   // Actual input body purity and capture isolation require compiler checks.
-  pub fnc run_suite(borrow TestSuite suite, borrow TestOptions options): RunSummary {
+  pub fnc run_suite(TestSuite suite, TestOptions options): RunSummary {
     let int total = 0;
     let int passed_count = 0;
     let int failed_count = 0;
     let int skipped_count = 0;
     let int filtered_count = 0;
     let String first_failure = "";
-    let String suite_name = suite.name;
+    let String suite_name = copy! suite.name;
     let List<TestCase> cases = suite.tests;
     let String only = options.only;
     let bool fail_fast = options.fail_fast;

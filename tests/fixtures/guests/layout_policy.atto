@@ -1,0 +1,85 @@
+// Guest vectors for stdlib/alloc/layout_policy.atto, checked against an independent
+// arbitrary-precision reference. Append this file to the unit, compile, and
+// call main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for Err. No unit result is negative.
+fnc opt(Result<int, String> value): int {
+  return match value over
+    on Ok(v) -> v,
+    on Err(e) -> -7
+  end;
+}
+
+pub fnc main(): int {
+  if layout_policy.valid_shape(1, 0, 1, 1, 1, 1) != true do return 43; fi
+  if layout_policy.valid_shape(0, 1, 1, 1, 1, 1) != false do return 44; fi
+  if layout_policy.valid_shape(4, 1, 1, 1, 1, 1) != false do return 45; fi
+  if layout_policy.valid_shape(1, -1, 1, 1, 1, 1) != false do return 46; fi
+  if layout_policy.valid_shape(1, 1000001, 1, 1, 1, 1) != false do return 47; fi
+  if layout_policy.valid_shape(1, 1000000, 1024, 256, 4096, 1) != true do return 48; fi
+  if layout_policy.valid_shape(1, 1, 0, 1, 1, 1) != false do return 49; fi
+  if layout_policy.valid_shape(1, 1, 1025, 1, 1, 1) != false do return 50; fi
+  if layout_policy.valid_shape(1, 1, 1, 3, 4, 1) != false do return 51; fi
+  if layout_policy.valid_shape(1, 1, 1, 512, 512, 1) != false do return 52; fi
+  if layout_policy.valid_shape(1, 1, 1, 8, 4, 1) != false do return 53; fi
+  if layout_policy.valid_shape(1, 1, 1, 8, 12, 1) != false do return 54; fi
+  if layout_policy.valid_shape(1, 1, 1, 8, 8192, 1) != false do return 55; fi
+  if layout_policy.valid_shape(1, 1, 1, 8, 8, 2) != false do return 56; fi
+  if layout_policy.valid_shape(3, 1, 1, 8, 8, 2) != true do return 57; fi
+  if layout_policy.valid_shape(3, 1, 1, 8, 8, 3) != false do return 58; fi
+  if layout_policy.valid_shape(3, 1, 1, 8, 8, 1024) != true do return 59; fi
+  if layout_policy.valid_shape(3, 1, 1, 8, 8, 2048) != false do return 60; fi
+  if layout_policy.valid_shape(3, 1, 1, 8, 8, 0) != false do return 61; fi
+  if opt(layout_policy.byte_length(1, 0, 3, 8, 8, 1)) != 0 do return 62; fi
+  if opt(layout_policy.byte_length(1, 5, 3, 4, 16, 1)) != 80 do return 63; fi
+  if opt(layout_policy.byte_length(2, 5, 3, 4, 16, 1)) != 96 do return 64; fi
+  if opt(layout_policy.byte_length(3, 5, 3, 4, 16, 4)) != 96 do return 65; fi
+  if opt(layout_policy.byte_length(3, 8, 3, 4, 16, 4)) != 96 do return 66; fi
+  if opt(layout_policy.byte_length(3, 9, 3, 4, 16, 4)) != 144 do return 67; fi
+  if opt(layout_policy.byte_length(3, 0, 3, 4, 16, 4)) != 0 do return 68; fi
+  if opt(layout_policy.byte_length(1, 1000000, 1024, 256, 4096, 1)) != 262144000000 do return 69; fi
+  if opt(layout_policy.byte_length(2, 1000000, 1024, 256, 4096, 1)) != 262144000000 do return 70; fi
+  if opt(layout_policy.byte_length(3, 1000000, 1024, 256, 4096, 1024)) != 262261440512 do return 71; fi
+  if opt(layout_policy.byte_length(1, 5, 3, 4, 16, 2)) != -7 do return 72; fi
+  if opt(layout_policy.byte_length(5, 5, 3, 4, 16, 1)) != -7 do return 73; fi
+  if opt(layout_policy.byte_length(1, 52, 40, 4, 4, 1)) != 8320 do return 74; fi
+  if opt(layout_policy.byte_length(1, 345, 34, 2, 16, 1)) != 27600 do return 75; fi
+  if opt(layout_policy.byte_length(2, 3520, 15, 4, 16, 1)) != 211200 do return 76; fi
+  if opt(layout_policy.byte_length(3, 768, 32, 8, 16, 8)) != 196608 do return 77; fi
+  if opt(layout_policy.byte_length(3, 2090, 30, 1, 2, 8)) != 62880 do return 78; fi
+  if opt(layout_policy.byte_length(1, 828, 22, 2, 4, 1)) != 36432 do return 79; fi
+  if opt(layout_policy.byte_length(2, 1121, 15, 2, 2, 1)) != 33630 do return 80; fi
+  if opt(layout_policy.byte_length(3, 2830, 18, 4, 32, 2)) != 226400 do return 81; fi
+  if opt(layout_policy.byte_length(3, 131, 33, 16, 64, 4)) != 69696 do return 82; fi
+  if opt(layout_policy.byte_length(1, 2540, 35, 2, 16, 1)) != 203200 do return 83; fi
+  if opt(layout_policy.byte_length(1, 554, 39, 8, 16, 1)) != 177280 do return 84; fi
+  if opt(layout_policy.byte_length(3, 4753, 21, 4, 32, 2)) != 456384 do return 85; fi
+  if opt(layout_policy.byte_offset(1, 5, 3, 4, 16, 1, 4, 2)) != 72 do return 86; fi
+  if opt(layout_policy.byte_offset(2, 5, 3, 4, 16, 1, 4, 2)) != 80 do return 87; fi
+  if opt(layout_policy.byte_offset(3, 9, 3, 4, 16, 4, 8, 2)) != 128 do return 88; fi
+  if opt(layout_policy.byte_offset(3, 9, 3, 4, 16, 4, 7, 1)) != 76 do return 89; fi
+  if opt(layout_policy.byte_offset(3, 9, 3, 4, 16, 4, 0, 0)) != 0 do return 90; fi
+  if opt(layout_policy.byte_offset(1, 5, 3, 4, 16, 1, 5, 0)) != -7 do return 91; fi
+  if opt(layout_policy.byte_offset(1, 5, 3, 4, 16, 1, 0, 3)) != -7 do return 92; fi
+  if opt(layout_policy.byte_offset(1, 5, 3, 4, 16, 1, -1, 0)) != -7 do return 93; fi
+  if opt(layout_policy.byte_offset(1, 5, 3, 4, 16, 1, 0, -1)) != -7 do return 94; fi
+  if opt(layout_policy.byte_offset(3, 1000000, 1024, 256, 4096, 1024, 999999, 1023)) != 262261325568 do return 95; fi
+  if opt(layout_policy.byte_offset(1, 0, 3, 4, 16, 1, 0, 0)) != -7 do return 96; fi
+  if opt(layout_policy.byte_offset(2, 4800, 20, 16, 128, 1, 2875, 5)) != 430000 do return 97; fi
+  if opt(layout_policy.byte_offset(1, 4467, 8, 1, 8, 1, 1949, 3)) != 15595 do return 98; fi
+  if opt(layout_policy.byte_offset(2, 4085, 28, 4, 16, 1, 3908, 22)) != 375376 do return 99; fi
+  if opt(layout_policy.byte_offset(1, 3219, 25, 4, 16, 1, 3165, 15)) != 354540 do return 100; fi
+  if opt(layout_policy.byte_offset(2, 104, 1, 2, 16, 1, 22, 0)) != 44 do return 101; fi
+  if opt(layout_policy.byte_offset(3, 4568, 15, 16, 16, 2, 163, 0)) != 38896 do return 102; fi
+  if opt(layout_policy.byte_offset(2, 778, 32, 4, 4, 1, 19, 21)) != 65428 do return 103; fi
+  if opt(layout_policy.byte_offset(3, 1908, 15, 16, 128, 8, 144, 7)) != 35456 do return 104; fi
+  if opt(layout_policy.byte_offset(2, 3711, 3, 16, 128, 1, 3490, 2)) != 174624 do return 105; fi
+  if opt(layout_policy.byte_offset(3, 2616, 12, 2, 8, 16, 409, 8)) != 9874 do return 106; fi
+  if opt(layout_policy.byte_offset(1, 4961, 38, 2, 8, 1, 2296, 24)) != 183728 do return 107; fi
+  if opt(layout_policy.byte_offset(3, 4308, 3, 1, 2, 1, 1469, 0)) != 5876 do return 108; fi
+  if opt(layout_policy.byte_offset(3, 1915, 6, 2, 2, 8, 715, 1)) != 8566 do return 109; fi
+  if opt(layout_policy.byte_offset(1, 3055, 15, 8, 64, 1, 1750, 9)) != 224072 do return 110; fi
+  if opt(layout_policy.byte_offset(3, 2571, 21, 4, 8, 16, 1365, 2)) != 114388 do return 111; fi
+  if opt(layout_policy.byte_offset(3, 972, 24, 8, 8, 32, 891, 16)) != 170200 do return 112; fi
+  return 42;
+}

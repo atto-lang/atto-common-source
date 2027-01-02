@@ -1,0 +1,5 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/byte_budget","module":null,"abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"bytes_left","symbol":"atto_core_byte_budget_bytes_left","params":["used_bytes","max_bytes"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"can_fit_bytes","symbol":"atto_core_byte_budget_can_fit_bytes","params":["used_bytes","extra_bytes","max_bytes"],"param_types":["int64","int64","int64"],"return_type":"bool"},
+{"function":"can_replace_bytes","symbol":"atto_core_byte_budget_can_replace_bytes","params":["used_bytes","old_bytes","new_bytes","max_bytes"],"param_types":["int64","int64","int64","int64"],"return_type":"bool"}
+]}

@@ -1,0 +1,18 @@
+// Guest for stdlib/core/utf8_width_v1.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if utf8_width_v1.scalar_width(-1) != -1 || utf8_width_v1.scalar_width((-9223372036854775807 - 1)) != -1 || utf8_width_v1.scalar_width(0) != 1 || utf8_width_v1.scalar_width(127) != 1 do return 2; fi
+  if utf8_width_v1.scalar_width(128) != 2 || utf8_width_v1.scalar_width(2047) != 2 || utf8_width_v1.scalar_width(2048) != 3 || utf8_width_v1.scalar_width(65535) != 3 do return 3; fi
+  if utf8_width_v1.scalar_width(65536) != 4 || utf8_width_v1.scalar_width(1114111) != 4 || utf8_width_v1.scalar_width(1114112) != -1 || utf8_width_v1.scalar_width(9223372036854775807) != -1 do return 4; fi
+  if utf8_width_v1.scalar_width(55295) != 3 || utf8_width_v1.scalar_width(55296) != -1 || utf8_width_v1.scalar_width(57343) != -1 || utf8_width_v1.scalar_width(57344) != 3 do return 5; fi
+  // A scalar takes one more byte each time its value outgrows 7, 11 and 16 bits.
+  for (let int scalar = 0; scalar < 4096; set scalar <- scalar + 1) do
+    let int width = 1;
+    if scalar >>> 7 != 0 do set width <- 2; fi
+    if scalar >>> 11 != 0 do set width <- 3; fi
+    if utf8_width_v1.scalar_width(scalar) != width do return 6; fi
+  done
+  if utf8_width_v1.is_octet(-1) || !utf8_width_v1.is_octet(0) || !utf8_width_v1.is_octet(255) || utf8_width_v1.is_octet(256) do return 7; fi
+  return 42;
+}

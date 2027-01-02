@@ -1,0 +1,18 @@
+// Guest for stdlib/std/compute.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !compute_alignment_valid(1) || !compute_alignment_valid(2) || compute_alignment_valid(3) || !compute_alignment_valid(1048576) || compute_alignment_valid(2097152) || compute_alignment_valid(1048575) || compute_alignment_valid(0) || compute_alignment_valid(-4) || compute_alignment_valid(96) do return 2; fi
+  // element size, element count, alignment, byte length
+  if !compute_exact_buffer_layout(4, 10, 16, 40) || compute_exact_buffer_layout(4, 10, 16, 41) || compute_exact_buffer_layout(4, 10, 3, 40) || !compute_exact_buffer_layout(4, 0, 16, 0) || compute_exact_buffer_layout(4, 0, 16, 4) || compute_exact_buffer_layout(0, 1, 16, 0) || compute_exact_buffer_layout(4, -1, 16, 0) do return 3; fi
+  if compute_exact_buffer_layout(4611686018427387904, 4, 16, 0) || !compute_exact_buffer_layout(1, 9223372036854775807, 1, 9223372036854775807) || !compute_exact_buffer_layout(3074457345618258602, 3, 1, 9223372036854775806) || compute_exact_buffer_layout(3074457345618258603, 3, 1, 9223372036854775807) do return 4; fi
+  if !compute_buffer_range_fits(4, 6, 10) || compute_buffer_range_fits(4, 7, 10) || compute_buffer_range_fits(11, 0, 10) || compute_buffer_range_fits(1, 9223372036854775807, 9223372036854775807) || compute_buffer_range_fits(-1, 0, 10) do return 5; fi
+  if !compute_workgroup_valid(8, 8, 4, 256) || compute_workgroup_valid(8, 8, 4, 255) || compute_workgroup_valid(0, 1, 1, 256) || compute_workgroup_valid(1, 1, 1, 0) || compute_workgroup_valid(257, 1, 1, 256) || !compute_workgroup_valid(3, 5, 17, 255) do return 6; fi
+  if compute_workgroup_valid(3037000500, 3037000500, 3037000500, 9223372036854775807) do return 7; fi
+  if compute_groups_for_axis(10, 4) != 3 || compute_groups_for_axis(8, 4) != 2 || compute_groups_for_axis(1, 4) != 1 || compute_groups_for_axis(0, 4) != -1 || compute_groups_for_axis(4, 0) != -1 || compute_groups_for_axis(9223372036854775807, 2) != 4611686018427387904 || compute_groups_for_axis(9223372036854775807, 1) != 9223372036854775807 do return 8; fi
+  if !compute_dispatch_valid(5, 5, 5, 4, 4, 1, 16) || compute_dispatch_valid(0, 5, 5, 4, 4, 1, 16) || compute_dispatch_valid(5, 5, 5, 4, 4, 2, 16) do return 9; fi
+  if !compute_simd_lanes_supported(1, 1) || !compute_simd_lanes_supported(64, 64) || compute_simd_lanes_supported(3, 64) || compute_simd_lanes_supported(8, 4) || compute_simd_lanes_supported(128, 128) || compute_simd_lanes_supported(0, 4) do return 10; fi
+  if !compute_capabilities_satisfy(64, 64, true, true, false, false) || compute_capabilities_satisfy(64, 32, true, true, false, false) || compute_capabilities_satisfy(16, 16, true, false, false, false) || compute_capabilities_satisfy(32, 32, false, true, false, false) || compute_capabilities_satisfy(32, 32, false, false, false, true) || !compute_capabilities_satisfy(32, 32, false, false, true, true) do return 11; fi
+  if !compute_upload_admit(0, 4, 4, true, true) || compute_upload_admit(0, 5, 4, true, true) || compute_upload_admit(0, 4, 4, false, true) || compute_upload_admit(0, 4, 4, true, false) do return 12; fi
+  return 42;
+}

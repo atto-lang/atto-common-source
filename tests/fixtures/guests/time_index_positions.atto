@@ -1,0 +1,63 @@
+// Guest for stdlib/core/time_index_positions.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  for (let int length = -1; length <= 6; set length <- length + 1) do
+    for (let int at = -1; at <= 7; set at <- at + 1) do
+      if at >= 1 && at <= length do
+        if !some(time_floor_position(length, at), at - 1) do return 2; fi
+      else
+        if !none(time_floor_position(length, at)) do return 3; fi
+      fi
+      if at >= 0 && at < length do
+        if !some(time_ceil_position(length, at), at) do return 4; fi
+      else
+        if !none(time_ceil_position(length, at)) do return 5; fi
+      fi
+      for (let int other = -1; other <= 7; set other <- other + 1) do
+        if length >= 0 && at >= 0 && other >= at && other <= length do
+          if !some(time_range_count(length, at, other), other - at) do return 6; fi
+        else
+          if !none(time_range_count(length, at, other)) do return 7; fi
+        fi
+        // Items at or after an insertion move up one; items after a deletion move down one.
+        for (let int capacity = -1; capacity <= 7; set capacity <- capacity + 1) do
+          if length >= 0 && length < capacity && at >= 0 && at <= length && other >= 0 && other < length do
+            let int moved = other;
+            if other >= at do set moved <- other + 1; fi
+            if !some(time_insert_destination(capacity, length, at, other), moved) do return 8; fi
+          else
+            if !none(time_insert_destination(capacity, length, at, other)) do return 9; fi
+          fi
+        done
+        if at >= 0 && at < length && other >= 0 && other < length && other != at do
+          let int kept = other;
+          if other > at do set kept <- other - 1; fi
+          if !some(time_delete_destination(length, at, other), kept) do return 10; fi
+        else
+          if !none(time_delete_destination(length, at, other)) do return 11; fi
+        fi
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  if !some(time_floor_position(top, top), top - 1) || !some(time_range_count(top, 0, top), top) do return 12; fi
+  if !none(time_insert_destination(top, top, 0, 0)) || !some(time_insert_destination(top, top - 1, 0, top - 2), top - 1) do return 13; fi
+  return 42;
+}

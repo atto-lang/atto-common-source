@@ -1,0 +1,32 @@
+// Guest for stdlib/core/index_bounds.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The definition: every selected index is inside the array.
+fnc strided(int offset, int stride, int count, int length): bool {
+  if offset > length do return false; fi
+  for (let int i = 0; i < count; set i <- i + 1) do
+    if offset + i * stride >= length do return false; fi
+  done
+  return true;
+}
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  if valid_index(-1, 3) || !valid_index(0, 3) || !valid_index(2, 3) || valid_index(3, 3) || valid_index(0, 0) do return 2; fi
+  if !valid_slice(0, 0, 0) || !valid_slice(1, 2, 3) || valid_slice(2, 2, 3) || !valid_slice(3, 0, 3) do return 3; fi
+  if valid_slice(4, 0, 3) || valid_slice(-1, 1, 3) || valid_slice(1, -1, 3) || valid_slice(0, 0, -1) do return 4; fi
+  if valid_slice(top, 1, top) || !valid_slice(1, top - 1, top) || valid_slice(1, top, top) do return 5; fi
+  for (let int offset = 0; offset <= 8; set offset <- offset + 1) do
+    for (let int stride = 1; stride <= 8; set stride <- stride + 1) do
+      for (let int count = 0; count <= 8; set count <- count + 1) do
+        if valid_strided_slice(offset, stride, count, 7) != strided(offset, stride, count, 7) do return 6; fi
+      done
+    done
+  done
+  if valid_strided_slice(0, 0, 1, 3) || valid_strided_slice(0, -1, 1, 3) || valid_strided_slice(0, 1, -1, 3) do return 7; fi
+  // Near the largest integer, a rounded division would give the wrong answer.
+  if !valid_strided_slice(0, 1, top, top) || valid_strided_slice(1, 1, top, top) do return 8; fi
+  if !valid_strided_slice(0, 2, 4611686018427387904, top) || valid_strided_slice(1, 2, 4611686018427387904, top) do return 9; fi
+  if !valid_strided_slice(0, top - 1, 2, top) || valid_strided_slice(0, top, 2, top) do return 10; fi
+  return 42;
+}

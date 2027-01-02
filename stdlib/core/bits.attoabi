@@ -1,0 +1,11 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/bits","module":"bits","abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"bit_length","symbol":"atto_core_bits_bit_length","params":["x"],"param_types":["int64"],"return_type":"int64"},
+{"function":"count_ones","symbol":"atto_core_bits_count_ones","params":["x"],"param_types":["int64"],"return_type":"int64"},
+{"function":"leading_zeros","symbol":"atto_core_bits_leading_zeros","params":["x"],"param_types":["int64"],"return_type":"int64"},
+{"function":"low_mask","symbol":"atto_core_bits_low_mask","params":["count"],"param_types":["int64"],"return_type":"int64"},
+{"function":"power_of_two","symbol":"atto_core_bits_power_of_two","params":["index"],"param_types":["int64"],"return_type":"int64"},
+{"function":"rotate_left_u32","symbol":"atto_core_bits_rotate_left_u32","params":["x","count"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"rotate_right_u32","symbol":"atto_core_bits_rotate_right_u32","params":["x","count"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"test_bit","symbol":"atto_core_bits_test_bit","params":["x","index"],"param_types":["int64","int64"],"return_type":"bool"},
+{"function":"trailing_zeros","symbol":"atto_core_bits_trailing_zeros","params":["x"],"param_types":["int64"],"return_type":"int64"}
+]}

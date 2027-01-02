@@ -1,0 +1,19 @@
+// Guest for stdlib/core/byte_bounds.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  for (let int length = -2; length <= 6; set length <- length + 1) do
+    for (let int offset = -2; offset <= 8; set offset <- offset + 1) do
+      for (let int width = -2; width <= 8; set width <- width + 1) do
+        val bool expected = length >= 0 && offset >= 0 && width >= 0 && offset + width <= length;
+        if byte_range_valid(length, offset, width) != expected do return 2; fi
+      done
+    done
+  done
+  if byte_range_valid(10, 9223372036854775807, 1) || byte_range_valid(10, 1, 9223372036854775807) || byte_range_valid(9223372036854775807, 9223372036854775807, 1) do return 3; fi
+  if !byte_range_valid(9223372036854775807, 9223372036854775807, 0) || !byte_range_valid(9223372036854775807, 9223372036854775806, 1) do return 4; fi
+  if byte_u8_valid(-1) || !byte_u8_valid(0) || !byte_u8_valid(255) || byte_u8_valid(256) do return 5; fi
+  if byte_u16_valid(-1) || !byte_u16_valid(0) || !byte_u16_valid(65535) || byte_u16_valid(65536) do return 6; fi
+  if byte_u32_valid(-1) || !byte_u32_valid(0) || !byte_u32_valid(4294967295) || byte_u32_valid(4294967296) do return 7; fi
+  return 42;
+}

@@ -1,0 +1,33 @@
+// Guest for stdlib/alloc/box.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+pub fnc main(): int {
+  let mut alloc_box.OwnedBox<int> held = alloc_box.boxed_copy<int>(5);
+  if !held.is_full() || held.is_empty() do return 2; fi
+  // Each replacement hands back the value that was there before.
+  if !some(held.replace_copy(6), 5) || !some(held.replace(7), 6) || !held.is_full() do return 3; fi
+  if !some(held.take_value(), 7) || !held.is_empty() || !none(held.take_value()) do return 4; fi
+  if !none(held.replace_copy(8)) || !some(held.take_value(), 8) do return 5; fi
+  let mut alloc_box.OwnedBox<int> blank = alloc_box.empty<int>();
+  if !blank.is_empty() || blank.is_full() || !none(blank.take_value()) do return 6; fi
+  let mut alloc_box.OwnedBox<int> moved = alloc_box.boxed<int>(9);
+  if !some(moved.take_value(), 9) || moved.is_full() do return 7; fi
+  if !alloc_box.valid_layout(0, 1, 0) || !alloc_box.valid_layout(8, 8, 8) || alloc_box.valid_layout(9, 8, 8) || alloc_box.valid_layout(-1, 8, 8) || alloc_box.valid_layout(8, 8, -1) do return 8; fi
+  if alloc_box.valid_layout(8, 0, 8) || alloc_box.valid_layout(8, -8, 8) || alloc_box.valid_layout(8, 3, 8) || alloc_box.valid_layout(8, 12, 8) || !alloc_box.valid_layout(8, 4611686018427387904, 8) do return 9; fi
+  return 42;
+}

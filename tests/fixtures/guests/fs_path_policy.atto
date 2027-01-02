@@ -1,0 +1,34 @@
+// Guest for stdlib/std/fs_path_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// A path of this many 'a' letters.
+fnc letters(int count): String {
+  let String made = "";
+  for (let int i = 0; i < count; set i <- i + 1) do set made <- made + "a"; done
+  return made;
+}
+
+fnc ok(String path): bool { return fs_path_admissible(path, 1000, false); }
+
+pub fnc main(): int {
+  if !ok("a") || !ok("a/b/c.txt") || !ok(".gitignore") || !ok("a/.hidden/b") || !ok("...x") || !ok("a b") || !ok("é/ü") do return 2; fi
+  // The root is admitted only on request.
+  if ok(".") || !fs_path_admissible(".", 10, true) || fs_path_admissible("./", 10, true) || fs_path_admissible("..", 10, true) do return 3; fi
+  if ok("") || ok("/") || ok("/a") || ok("a/") || ok("a//b") do return 4; fi
+  if ok("./a") || ok("a/.") || ok("a/./b") || ok("../a") || ok("a/..") || ok("a/../b") do return 5; fi
+  // Names that Windows would shorten.
+  if ok("a.") || ok("a ") || ok("a./b") || ok("a /b") || ok("...") do return 6; fi
+  if ok("a\\b") || ok("c:x") || ok("a\"b") || ok("a*") || ok("a?") || ok("a<b") || ok("a>b") || ok("a|b") do return 7; fi
+  if ok("a\tb") || ok("a\nb") || ok("a\u0000b") || ok("a\u007fb") do return 8; fi
+  // Characters that only look like a slash: U+2044, U+2215, U+FF0F.
+  if ok("a\u2044b") || ok("a\u2215b") || ok("a\uff0fb") do return 9; fi
+  // Limits: scalars in the whole path, and 255 in one component.
+  if !fs_path_admissible("abc", 3, false) || fs_path_admissible("abcd", 3, false) || fs_path_admissible("a", 0, false) || fs_path_admissible("a", -1, false) do return 10; fi
+  if !ok(letters(255)) || ok(letters(256)) || !ok(letters(255) + "/" + letters(255)) || ok("b/" + letters(256)) do return 11; fi
+  if fs_path_mutation_target_valid(".", 10) || !fs_path_mutation_target_valid("a", 10) do return 12; fi
+  if fs_path_component_count(".", 10) != 0 || fs_path_component_count("a", 10) != 1 || fs_path_component_count("a/b/c", 10) != 3 || fs_path_component_count("a//b", 10) != -1 do return 13; fi
+  if fs_path_leaf_start("a", 10) != 0 || fs_path_leaf_start("ab/c", 10) != 3 || fs_path_leaf_start("é/b/cd", 10) != 4 || fs_path_leaf_start(".", 10) != -1 do return 14; fi
+  if fs_path_extension_start("a.txt", 20) != 2 || fs_path_extension_start("a.tar.gz", 20) != 6 || fs_path_extension_start("d.x/ab.c", 20) != 7 do return 15; fi
+  if fs_path_extension_start("d.x/ab", 20) != -1 || fs_path_extension_start(".gitignore", 20) != -1 || fs_path_extension_start("a/.git", 20) != -1 || fs_path_extension_start(".a.b", 20) != 3 || fs_path_extension_start("a/", 20) != -1 do return 16; fi
+  return 42;
+}

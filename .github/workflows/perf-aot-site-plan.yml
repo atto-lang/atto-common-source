@@ -26,6 +26,11 @@ on:
       - '.github/workflows/perf-aot-site-plan.yml'
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: perf-aot-site-plan-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   static-aot-plan:
     runs-on: ubuntu-24.04

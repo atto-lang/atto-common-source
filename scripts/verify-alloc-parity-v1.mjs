@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
 const KNOWN_BACKENDS = ["java","llvm","rs","cranelift","forge","wasm","net","js","hdl","realtime","atto"];
+// The WebAssembly backend is the only one whose repository is a runtime.
+const repositoryOf = (id) => id==="wasm" ? "atto-lang/atto-runtime.wasm" : `atto-lang/atto-source.${id}`;
 const assertOk = function assertOk(condition,msg){if(!condition)throw new Error(msg)};
 const shaLike = function shaLike(x){return typeof x==="string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(x)};
 const positiveId = function positiveId(x){return Number.isSafeInteger(x)&&x>0};
@@ -19,7 +21,7 @@ export function validateRegistry(registry){
   for(const b of registry.candidate_backends){
     assertOk(b&&KNOWN_BACKENDS.includes(b.id)&&!seen.has(b.id),"invalid or duplicate backend");
     seen.add(b.id);
-    assertOk(b.repository===`atto-lang/atto-source.${b.id}`,"repository identity mismatch");
+    assertOk(b.repository===repositoryOf(b.id),"repository identity mismatch");
     assertOk(["hosted","restricted"].includes(b.profile),"invalid profile");
     assertOk(b.evidence_state==="NOT_VERIFIED","registry must not claim unverified backend is certified");
     assertOk(b.candidate_pr===null||(typeof b.candidate_pr==="string"&&b.candidate_pr.startsWith(`https://github.com/${b.repository}/pull/`)),"invalid PR link");

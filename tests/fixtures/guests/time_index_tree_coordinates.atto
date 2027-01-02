@@ -1,0 +1,70 @@
+// Guest for stdlib/core/time_index_tree_coordinates.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+
+// Adding along update_next and reading along prefix_next must give prefix sums.
+// Node n of a Fenwick tree holds the sum of its last (n & -n) items; item i is i.
+fnc prefix(int length, int end_item): int {
+  let mut int total = 0;
+  let mut int node = end_item;
+  while node > 0 do
+    let int next = opt(time_fenwick_prefix_next(length, node));
+    if next < 0 || next >= node do return -1; fi
+    for (let int item = next + 1; item <= node; set item <- item + 1) do set total <- total + item; done
+    set node <- next;
+  done
+  return total;
+}
+
+// Item `item` must be counted by exactly one node on the read path of `end_item`.
+fnc hits(int length, int item, int end_item): int {
+  let mut int found = 0;
+  let mut int write = item;
+  let mut int rounds = 0;
+  while write > 0 do
+    let mut int read = end_item;
+    while read > 0 do
+      if read == write do set found <- found + 1; fi
+      set read <- opt(time_fenwick_prefix_next(length, read));
+    done
+    set write <- opt(time_fenwick_update_next(length, write));
+    set rounds <- rounds + 1;
+    if rounds > 9 do return -1; fi
+  done
+  return found;
+}
+
+pub fnc main(): int {
+  val int wide = 4611686018427387904;
+  for (let int n = 1; n <= 20; set n <- n + 1) do
+    if prefix(20, n) + prefix(20, n) != n * (n + 1) do return 2; fi
+    for (let int item = 1; item <= 20; set item <- item + 1) do
+      if hits(20, item, n) != (item <= n ? 1 : 0) do return 3; fi
+    done
+  done
+  if time_fenwick_prefix_next(5, 0).is_some() || time_fenwick_prefix_next(5, 6).is_some() do return 4; fi
+  if time_fenwick_update_next(0, 1).is_some() || time_fenwick_update_next(5, -1).is_some() do return 5; fi
+  if opt(time_fenwick_update_next(9223372036854775807, wide)) != 0 do return 6; fi
+  if opt(time_segment_leaf_base(0)) != 1 || opt(time_segment_leaf_base(1)) != 1 || opt(time_segment_leaf_base(5)) != 8 do return 7; fi
+  if opt(time_segment_leaf_base(wide)) != wide || time_segment_leaf_base(wide + 1).is_some() || time_segment_leaf_base(-1).is_some() do return 8; fi
+  if opt(time_segment_leaf_position(8, 5, 4)) != 12 || time_segment_leaf_position(8, 5, 5).is_some() do return 9; fi
+  if time_segment_leaf_position(6, 5, 0).is_some() || time_segment_leaf_position(8, 9, 0).is_some() do return 10; fi
+  for (let int node = 1; node < 8; set node <- node + 1) do
+    let int left = opt(time_segment_child(8, node, false));
+    let int right = opt(time_segment_child(8, node, true));
+    if left != 2 * node || right != left + 1 do return 11; fi
+    if opt(time_segment_parent(8, left)) != node || opt(time_segment_parent(8, right)) != node do return 12; fi
+  done
+  if opt(time_segment_parent(8, 1)) != 0 || time_segment_parent(8, 16).is_some() || time_segment_child(8, 8, false).is_some() do return 13; fi
+  if opt(time_segment_parent(wide, 9223372036854775807)) != 4611686018427387903 do return 14; fi
+  if opt(time_segment_child(wide, wide - 1, true)) != 9223372036854775807 do return 15; fi
+  return 42;
+}

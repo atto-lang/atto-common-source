@@ -1,0 +1,74 @@
+// Guest vectors for stdlib/core/policy/mem.atto, checked against an independent
+// arbitrary-precision reference. Append this file to the unit, compile, and
+// call main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if is_power_of_two_alignment(0) != false do return 43; fi
+  if is_power_of_two_alignment(-8) != false do return 44; fi
+  if is_power_of_two_alignment(1) != true do return 45; fi
+  if is_power_of_two_alignment(2) != true do return 46; fi
+  if is_power_of_two_alignment(3) != false do return 47; fi
+  if is_power_of_two_alignment(4096) != true do return 48; fi
+  if is_power_of_two_alignment(4095) != false do return 49; fi
+  if is_power_of_two_alignment(4611686018427387904) != true do return 50; fi
+  if is_power_of_two_alignment(9223372036854775807) != false do return 51; fi
+  if align_up_checked(0, 8) != 0 do return 52; fi
+  if align_up_checked(1, 8) != 8 do return 53; fi
+  if align_up_checked(8, 8) != 8 do return 54; fi
+  if align_up_checked(9, 8) != 16 do return 55; fi
+  if align_up_checked(7, 1) != 7 do return 56; fi
+  if align_up_checked(-1, 8) != -1 do return 57; fi
+  if align_up_checked(8, 0) != -1 do return 58; fi
+  if align_up_checked(8, -8) != -1 do return 59; fi
+  if align_up_checked(8, 6) != -1 do return 60; fi
+  if align_up_checked(9223372036854775807, 2) != -1 do return 61; fi
+  if align_up_checked(9223372036854775807, 1) != 9223372036854775807 do return 62; fi
+  if align_up_checked(9223372036854775800, 8) != 9223372036854775800 do return 63; fi
+  if align_up_checked(9223372036854775801, 8) != -1 do return 64; fi
+  if align_up_checked(58512, 256) != 58624 do return 65; fi
+  if align_up_checked(39312, 1) != 39312 do return 66; fi
+  if align_up_checked(28306, 256) != 28416 do return 67; fi
+  if align_up_checked(97201, 4) != 97204 do return 68; fi
+  if align_up_checked(6606, 1) != 6606 do return 69; fi
+  if align_up_checked(75909, 512) != 76288 do return 70; fi
+  if layout_stride(0, 8) != 0 do return 71; fi
+  if layout_stride(1, 8) != 8 do return 72; fi
+  if layout_stride(24, 16) != 32 do return 73; fi
+  if layout_stride(-1, 8) != -1 do return 74; fi
+  if layout_stride(8, 0) != -1 do return 75; fi
+  if layout_stride(8, 12) != -1 do return 76; fi
+  if layout_stride(9223372036854775807, 4) != -1 do return 77; fi
+  if layout_stride(9223372036854775804, 4) != 9223372036854775804 do return 78; fi
+  if layout_stride(5, 1) != 5 do return 79; fi
+  if array_bytes_checked(0, 8, 0) != 0 do return 80; fi
+  if array_bytes_checked(3, 0, 0) != 0 do return 81; fi
+  if array_bytes_checked(3, 8, 24) != 24 do return 82; fi
+  if array_bytes_checked(3, 8, 23) != -1 do return 83; fi
+  if array_bytes_checked(4, 8, 31) != -1 do return 84; fi
+  if array_bytes_checked(-1, 8, 64) != -1 do return 85; fi
+  if array_bytes_checked(1, -8, 64) != -1 do return 86; fi
+  if array_bytes_checked(1, 8, -1) != -1 do return 87; fi
+  if array_bytes_checked(9223372036854775807, 1, 9223372036854775807) != 9223372036854775807 do return 88; fi
+  if array_bytes_checked(9223372036854775807, 2, 9223372036854775807) != -1 do return 89; fi
+  if array_bytes_checked(4294967296, 4294967296, 9223372036854775807) != -1 do return 90; fi
+  if array_bytes_checked(2, 9223372036854775807, 9223372036854775807) != -1 do return 91; fi
+  if array_bytes_checked(258, 838, 216204) != 216204 do return 92; fi
+  if array_bytes_checked(948, 313, 296723) != -1 do return 93; fi
+  if array_bytes_checked(856, 741, 634295) != -1 do return 94; fi
+  if array_bytes_checked(599, 97, 58103) != 58103 do return 95; fi
+  if array_bytes_checked(339, 851, 288489) != 288489 do return 96; fi
+  if array_bytes_checked(512, 142, 72704) != 72704 do return 97; fi
+  if array_bytes_checked(59, 557, 32862) != -1 do return 98; fi
+  if array_bytes_checked(926, 613, 567637) != -1 do return 99; fi
+  if span_fits(8, 0, 8) != true do return 100; fi
+  if span_fits(8, 8, 0) != true do return 101; fi
+  if span_fits(8, 1, 8) != false do return 102; fi
+  if span_fits(8, 9, 0) != false do return 103; fi
+  if span_fits(-1, 0, 0) != false do return 104; fi
+  if span_fits(8, -1, 1) != false do return 105; fi
+  if span_fits(8, 1, -1) != false do return 106; fi
+  if span_fits(9223372036854775807, 9223372036854775807, 0) != true do return 107; fi
+  if span_fits(9223372036854775807, 9223372036854775807, 1) != false do return 108; fi
+  if span_fits(9223372036854775807, 1, 9223372036854775807) != false do return 109; fi
+  return 42;
+}

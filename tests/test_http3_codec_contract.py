@@ -4,6 +4,8 @@ import json
 import unittest
 from pathlib import Path
 
+from stdlib_files import unexpected_stdlib_files
+
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "contracts/http3-codec-v1.json"
 HOST_ABI = ROOT / "contracts/http3-host-abi-v1.json"
@@ -28,9 +30,7 @@ class Http3CodecContractTest(unittest.TestCase):
             self.assertNotIn(b"\0", raw)
             self.assertNotIn(b"\r", raw)
             self.assertTrue(raw.endswith(b"\n"))
-        for file in (ROOT / "stdlib").rglob("*"):
-            if file.is_file():
-                self.assertEqual(file.suffix, ".atto", str(file))
+        self.assertEqual(unexpected_stdlib_files(ROOT), [])
 
     def test_executed_rust_guest_proof_is_explicitly_bounded(self):
         run = self.contract["run"]

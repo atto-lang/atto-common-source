@@ -1,0 +1,58 @@
+owner	member	signature	kind	body	note
+Array<T>	add	(T) => void	compiler	-	grows the storage
+Array<T>	filter	((fnc(T) => bool)) => Array<T>	atto	library/ores.core/collections.atto#filter_array	copyable elements only
+Array<T>	get	(int) => T	compiler	-	reads the storage
+Array<T>	map	((fnc(T) => U)) => Array<U>	atto	library/ores.core/collections.atto#map_array	copyable elements only
+Array<T>	reduce	(A, (fnc(A, T) => A)) => A	atto	library/ores.core/collections.atto#reduce_array	copyable elements only
+Array<T>	set	(int, T) => void	compiler	-	writes the storage
+Array<T>	size	int	compiler	-	reads the storage
+Array<T>	sort	() => void	compiler	-	natural order depends on the element type
+Array<T>	sort_desc	() => void	compiler	-	natural order depends on the element type
+Class	copy	() => Self	compiler	-	depends on the fields; needs Copyable
+Class	copy_deep	() => Self	compiler	-	depends on the fields; needs DeepCopyable
+Class	eq	(Self) => bool	compiler	-	compares the fields
+Class	new	(...) => Self	syntax	-	C::new(args) selects a constructor
+Function	and_then	((fnc(B) => C)) => (fnc(A) => C)	atto	stdlib/alloc/callable.atto#and_then	f::and_then g runs f first
+Function	apply	(Product) => R	syntax	-	spreads a tuple or record of known shape
+Function	arity	() => int	syntax	-	known at compile time
+Function	call	(...) => R	syntax	-	the same as a direct call
+Function	compose	((fnc(A) => B)) => (fnc(A) => C)	atto	stdlib/alloc/callable.atto#compose	f::compose g runs g first
+Function	curry	() => Curried	syntax	-	result type depends on the parameter count
+Function	do	(...) => R	syntax	-	the same as a direct call
+Function	partial	(slots) => Function	syntax	-	open slots are written $ or ::
+Function	ref	Function	syntax	-	selects without calling
+Function	signature	() => string	syntax	-	known at compile time
+Option<T>	and_then	((fnc(T) => Option<U>)) => Option<U>	atto	stdlib/alloc/option_with.atto#and_then	-
+Option<T>	expect	(string) => T	compiler	-	stops the program on None
+Option<T>	filter	((fnc(T) => bool)) => Option<T>	compiler	-	the callback must borrow a value that is kept
+Option<T>	flatten	() => T	atto	stdlib/alloc/option_with.atto#flatten	T is an Option
+Option<T>	is_none	() => bool	compiler	-	looks without taking the value
+Option<T>	is_some	() => bool	compiler	-	looks without taking the value
+Option<T>	map	((fnc(T) => U)) => Option<U>	atto	stdlib/alloc/option_with.atto#map	-
+Option<T>	ok_or	(E) => Result<T, E>	atto	stdlib/alloc/option_with.atto#ok_or	-
+Option<T>	ok_or_else	((fnc() => E)) => Result<T, E>	atto	stdlib/alloc/option_with.atto#ok_or_else	-
+Option<T>	or_else	((fnc() => Option<T>)) => Option<T>	atto	stdlib/alloc/option_with.atto#or_else	-
+Option<T>	transpose	() => Result<Option<U>, E>	atto	stdlib/alloc/option_with.atto#transpose	T is a Result<U, E>
+Option<T>	unwrap	() => T	compiler	-	stops the program on None
+Option<T>	unwrap_or	(T) => T	atto	stdlib/alloc/option_with.atto#unwrap_or	-
+Option<T>	unwrap_or_else	((fnc() => T)) => T	atto	stdlib/alloc/option_with.atto#unwrap_or_else	-
+Option<T>	unwrap_safe	() => Result<T, OptionUnwrapError>	compiler	-	names a prelude error type
+Result<T, E>	and_then	((fnc(T) => Result<U, E>)) => Result<U, E>	atto	stdlib/alloc/result_with.atto#and_then	-
+Result<T, E>	expect	(string) => T	compiler	-	stops the program on Err
+Result<T, E>	flatten	() => T	atto	stdlib/alloc/result_with.atto#flatten	T is a Result<U, E>
+Result<T, E>	is_err	() => bool	compiler	-	looks without taking the value
+Result<T, E>	is_ok	() => bool	compiler	-	looks without taking the value
+Result<T, E>	map	((fnc(T) => U)) => Result<U, E>	atto	stdlib/alloc/result_with.atto#map	-
+Result<T, E>	map_err	((fnc(E) => F)) => Result<T, F>	atto	stdlib/alloc/result_with.atto#map_err	-
+Result<T, E>	ok	() => Option<T>	atto	stdlib/alloc/result_with.atto#ok	-
+Result<T, E>	or_else	((fnc(E) => Result<T, F>)) => Result<T, F>	atto	stdlib/alloc/result_with.atto#or_else	-
+Result<T, E>	transpose	() => Option<Result<U, E>>	atto	stdlib/alloc/result_with.atto#transpose	T is an Option<U>
+Result<T, E>	unwrap	() => T	compiler	-	stops the program on Err
+Result<T, E>	unwrap_or	(T) => T	atto	stdlib/alloc/result_with.atto#unwrap_or	-
+Result<T, E>	unwrap_or_else	((fnc(E) => T)) => T	atto	stdlib/alloc/result_with.atto#unwrap_or_else	-
+Result<T, E>	unwrap_safe	() => Result<T, E>	compiler	-	the result itself
+String	codepoints	() => Array<int>	compiler	-	reads the string storage
+String	length	() => int	compiler	-	reads the string storage
+Struct	eq	(Self) => bool	compiler	-	compares the fields
+Struct	make	(...) => Self	syntax	-	S::make(args) selects a constructor
+Struct	make{}	{...} => Self	syntax	-	S::make{values} fills the fields in order

@@ -1,0 +1,125 @@
+// Guest for stdlib/core/timeseries_bounds.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+fnc nearest(int left, int query, int right, int expected): bool {
+  match time_nearest_tick(left, query, right) over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc batch0(): int {
+  if !nearest((-9223372036854775807 - 1), (-9223372036854775807 - 1), 9223372036854775807, (-9223372036854775807 - 1)) do return 1; fi
+  if !nearest((-9223372036854775807 - 1), -2, 9223372036854775807, (-9223372036854775807 - 1)) do return 2; fi
+  if !nearest((-9223372036854775807 - 1), -1, 9223372036854775807, (-9223372036854775807 - 1)) do return 3; fi
+  if !nearest((-9223372036854775807 - 1), 0, 9223372036854775807, 9223372036854775807) do return 4; fi
+  if !nearest((-9223372036854775807 - 1), 9223372036854775807, 9223372036854775807, 9223372036854775807) do return 5; fi
+  if !nearest((-9223372036854775807 - 1), (-9223372036854775807 - 1), -9223372036854775805, (-9223372036854775807 - 1)) do return 6; fi
+  if !nearest((-9223372036854775807 - 1), -9223372036854775807, -9223372036854775805, (-9223372036854775807 - 1)) do return 7; fi
+  if !nearest((-9223372036854775807 - 1), -9223372036854775806, -9223372036854775805, -9223372036854775805) do return 8; fi
+  if !nearest((-9223372036854775807 - 1), -9223372036854775805, -9223372036854775805, -9223372036854775805) do return 9; fi
+  if !nearest(9223372036854775804, 9223372036854775804, 9223372036854775807, 9223372036854775804) do return 10; fi
+  if !nearest(9223372036854775804, 9223372036854775805, 9223372036854775807, 9223372036854775804) do return 11; fi
+  if !nearest(9223372036854775804, 9223372036854775806, 9223372036854775807, 9223372036854775807) do return 12; fi
+  if !nearest(9223372036854775804, 9223372036854775807, 9223372036854775807, 9223372036854775807) do return 13; fi
+  if !nearest(-5, -5, 4, -5) do return 14; fi
+  if !nearest(-5, -2, 4, -5) do return 15; fi
+  if !nearest(-5, -1, 4, -5) do return 16; fi
+  if !nearest(-5, 0, 4, 4) do return 17; fi
+  if !nearest(-5, 4, 4, 4) do return 18; fi
+  if !nearest(-4, -4, 5, -4) do return 19; fi
+  if !nearest(-4, -1, 5, -4) do return 20; fi
+  if !nearest(-4, 0, 5, -4) do return 21; fi
+  if !nearest(-4, 1, 5, 5) do return 22; fi
+  if !nearest(-4, 5, 5, 5) do return 23; fi
+  if !nearest(-3, -3, 3, -3) do return 24; fi
+  return 0;
+}
+
+fnc batch1(): int {
+  if !nearest(-3, -1, 3, -3) do return 25; fi
+  if !nearest(-3, 0, 3, -3) do return 26; fi
+  if !nearest(-3, 1, 3, 3) do return 27; fi
+  if !nearest(-3, 3, 3, 3) do return 28; fi
+  if !nearest((-9223372036854775807 - 1), (-9223372036854775807 - 1), 0, (-9223372036854775807 - 1)) do return 29; fi
+  if !nearest((-9223372036854775807 - 1), -4611686018427387905, 0, (-9223372036854775807 - 1)) do return 30; fi
+  if !nearest((-9223372036854775807 - 1), -4611686018427387904, 0, (-9223372036854775807 - 1)) do return 31; fi
+  if !nearest((-9223372036854775807 - 1), -4611686018427387903, 0, 0) do return 32; fi
+  if !nearest((-9223372036854775807 - 1), 0, 0, 0) do return 33; fi
+  if !nearest(-1, -1, 9223372036854775807, -1) do return 34; fi
+  if !nearest(-1, 4611686018427387902, 9223372036854775807, -1) do return 35; fi
+  if !nearest(-1, 4611686018427387903, 9223372036854775807, -1) do return 36; fi
+  if !nearest(-1, 4611686018427387904, 9223372036854775807, 9223372036854775807) do return 37; fi
+  if !nearest(-1, 9223372036854775807, 9223372036854775807, 9223372036854775807) do return 38; fi
+  if !nearest(2, 2, 9, 2) do return 39; fi
+  if !nearest(2, 4, 9, 2) do return 40; fi
+  if !nearest(2, 5, 9, 2) do return 41; fi
+  if !nearest(2, 6, 9, 9) do return 42; fi
+  if !nearest(2, 9, 9, 9) do return 43; fi
+  if !nearest(-9, -9, -2, -9) do return 44; fi
+  if !nearest(-9, -7, -2, -9) do return 45; fi
+  if !nearest(-9, -6, -2, -9) do return 46; fi
+  if !nearest(-9, -5, -2, -2) do return 47; fi
+  if !nearest(-9, -2, -2, -2) do return 48; fi
+  return 0;
+}
+
+fnc batch2(): int {
+  if !nearest((-9223372036854775807 - 1), (-9223372036854775807 - 1), 1, (-9223372036854775807 - 1)) do return 49; fi
+  if !nearest((-9223372036854775807 - 1), -4611686018427387905, 1, (-9223372036854775807 - 1)) do return 50; fi
+  if !nearest((-9223372036854775807 - 1), -4611686018427387904, 1, (-9223372036854775807 - 1)) do return 51; fi
+  if !nearest((-9223372036854775807 - 1), -4611686018427387903, 1, 1) do return 52; fi
+  if !nearest((-9223372036854775807 - 1), 1, 1, 1) do return 53; fi
+  if !nearest(-7, -7, 0, -7) do return 54; fi
+  if !nearest(-7, -5, 0, -7) do return 55; fi
+  if !nearest(-7, -4, 0, -7) do return 56; fi
+  if !nearest(-7, -3, 0, 0) do return 57; fi
+  if !nearest(-7, 0, 0, 0) do return 58; fi
+  if !nearest(-4768403748408067025, 7371119937617062423, 8264719226192028163, 8264719226192028163) do return 59; fi
+  if !nearest(-7621226855609108269, -3604189798878049785, -2474342778624168734, -2474342778624168734) do return 60; fi
+  if !nearest(-2676734249571477915, 1371951485855791113, 5529697973060751163, -2676734249571477915) do return 61; fi
+  if !nearest(-6991148787237725255, -5909699876136972594, -4948822315393712050, -4948822315393712050) do return 62; fi
+  if !nearest(-2193162917176630701, 2024887461063013944, 7367749675804923863, -2193162917176630701) do return 63; fi
+  if !nearest(-5875952521888502188, 7209414949645640466, 8947747005116621652, 8947747005116621652) do return 64; fi
+  if !nearest(-6270736532430920601, -2686116683726661009, 884623823859152776, 884623823859152776) do return 65; fi
+  if !nearest(-5505424288346812389, 7471923606141811067, 8253205271822395337, 8253205271822395337) do return 66; fi
+  if !nearest(-657703108017002298, 2086859103706606231, 2342361193074425926, 2342361193074425926) do return 67; fi
+  if !nearest(-5640960588902441342, -5546725643251086348, -2780585150795168321, -5640960588902441342) do return 68; fi
+  if !nearest(-1527489900522469661, 1041391706956575584, 3396899466902497070, 3396899466902497070) do return 69; fi
+  if !nearest(-6810533876565596701, -4680110425559496724, 8470978295047501062, -6810533876565596701) do return 70; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  if batch0() != 0 do return 100; fi
+  if batch1() != 0 do return 101; fi
+  if batch2() != 0 do return 102; fi
+  if time_nearest_tick(3, 2, 5).is_some() || time_nearest_tick(3, 6, 5).is_some() do return 2; fi
+  // origin + period * (count - 1) must not pass the largest integer.
+  if !regular_extent_valid(0, 1, top) || regular_extent_valid(1, 1, top) != true || regular_extent_valid(2, 1, top) do return 3; fi
+  if !regular_extent_valid(7, top - 7, 2) || regular_extent_valid(8, top - 7, 2) do return 4; fi
+  if !regular_extent_valid(0, 2, 4611686018427387904) || regular_extent_valid(2, 2, 4611686018427387904) do return 5; fi
+  if !regular_extent_valid(top, 5, 0) || regular_extent_valid(-1, 1, 1) || regular_extent_valid(0, 0, 1) || regular_extent_valid(0, 1, -1) do return 6; fi
+  if window_valid(3, 3) || !window_valid(3, 4) || window_valid(-1, 4) do return 7; fi
+  if !window_contains(3, 5, 3) || !window_contains(3, 5, 4) || window_contains(3, 5, 5) || window_contains(3, 5, 2) do return 8; fi
+  for (let int head = 0; head < 5; set head <- head + 1) do
+    for (let int offset = 0; offset < 5; set offset <- offset + 1) do
+      if opt(ring_index(5, head, offset)) != Integer.rem(head + offset, 5) do return 9; fi
+    done
+  done
+  if opt(ring_index(top, top - 1, top - 1)) != top - 2 || ring_index(5, 5, 0).is_some() || ring_index(5, 0, 5).is_some() do return 10; fi
+  if opt(time_index_midpoint(0, 1)) != 0 || opt(time_index_midpoint(2, 7)) != 4 || opt(time_index_midpoint(top - 2, top)) != top - 1 do return 11; fi
+  if time_index_midpoint(3, 3).is_some() || time_index_midpoint(-1, 3).is_some() do return 12; fi
+  if !time_intervals_overlap(0, 5, 4, 9) || time_intervals_overlap(0, 5, 5, 9) || time_intervals_overlap(3, 3, 0, 9) do return 13; fi
+  if time_intervals_overlap(0, 9, 5, 2) || !time_intervals_overlap(2, 3, 0, 9) do return 14; fi
+  return 42;
+}

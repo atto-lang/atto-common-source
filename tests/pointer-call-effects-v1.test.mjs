@@ -7,7 +7,7 @@ function verify(d){
  req(d.default_argument==="BorrowRead"&&d.primitive_argument==="Value"&&d.mutable_argument==="BorrowWrite"&&d.consuming_argument==="Take","argument modes");
  req(Object.keys(d.operations).length===20,"operation count");
  for(const [effect,names] of Object.entries(groups))for(const n of names)req(d.operations[n]===effect,n+" effect");
- const backends=["atto","cranelift","forge","hdl","java","js","llvm","net","realtime","rs","wasm"].map(x=>"atto-source."+x).sort();
+ const backends=["atto","cranelift","forge","hdl","java","js","llvm","net","realtime","rs","wasm"].map(x=>x==="wasm"?"atto-runtime.wasm":"atto-source."+x).sort();
  req(d.backends.map(x=>x.id).sort().join()===backends.join()&&d.backends.every(x=>x.status==="NOT_EXECUTED"),"backend inventory");
 }
 function admit(d,method,receiver,flags={}){

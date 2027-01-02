@@ -1,0 +1,46 @@
+// Guest for stdlib/alloc/slab.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  let mut slab.Slab slots = slab.new_slab(17, 2);
+  if slots.capacity() != 2 || slots.size() != 0 || slots.slots_created() != 0 do return 1; fi
+  let slab.Handle old = slots.insert(0).unwrap();
+  let slab.Handle other = slots.insert(-7).unwrap();
+  if old.domain != 17 || old.slot != 0 || old.generation != 1 || other.slot != 1 do return 2; fi
+  if slots.insert(99).is_ok() || slots.size() != 2 || slots.slots_created() != 2 do return 3; fi
+  if slots.read(borrow! old).unwrap() != 0 || slots.read(borrow! other).unwrap() != -7 do return 4; fi
+  if !slots.replace(borrow! other, 12) || slots.read(borrow! other).unwrap() != 12 do return 5; fi
+  // Removal makes every use of the old handle fail, also after slot reuse.
+  if slots.remove(borrow! old).unwrap() != 0 || slots.contains(borrow! old) do return 6; fi
+  if slots.remove(borrow! old).is_ok() || slots.replace(borrow! old, 1) || slots.size() != 1 do return 7; fi
+  let slab.Handle again = slots.insert(44).unwrap();
+  if again.slot != old.slot || again.generation != 2 || slots.contains(borrow! old) do return 8; fi
+  if slots.read(borrow! old).is_ok() || slots.read(borrow! again).unwrap() != 44 do return 9; fi
+  if slots.slots_created() != 2 do return 10; fi
+  // A handle from another slab is refused although all its numbers match.
+  let mut slab.Slab twin = slab.new_slab(17, 2);
+  let slab.Handle twin_first = twin.insert(3).unwrap();
+  let slab.Handle twin_second = twin.insert(4).unwrap();
+  if twin_second.slot != other.slot || twin_second.generation != other.generation do return 11; fi
+  if slots.contains(borrow! twin_second) || twin.contains(borrow! other) do return 12; fi
+  if slots.replace(borrow! twin_second, 123) || slots.remove(borrow! twin_second).is_ok() do return 13; fi
+  let slab.Handle forged = new slab.Handle(share! new slab.OwnerToken(), 17, other.slot, other.generation);
+  if slots.contains(borrow! forged) || slots.read(borrow! forged).is_ok() do return 14; fi
+  val Shared<slab.OwnerToken> stranger = share! new slab.OwnerToken();
+  if forged.matches_owner(borrow! stranger) do return 15; fi
+  if twin.read(borrow! twin_first).unwrap() != 3 || slots.read(borrow! other).unwrap() != 12 do return 16; fi
+  slots.clear();
+  if slots.size() != 0 || slots.contains(borrow! again) || slots.contains(borrow! other) do return 17; fi
+  // Both slots are free again, with newer generations.
+  let slab.Handle third = slots.insert(5).unwrap();
+  let slab.Handle fourth = slots.insert(6).unwrap();
+  if third.slot == fourth.slot || slots.slots_created() != 2 || slots.insert(7).is_ok() do return 18; fi
+  if slots.contains(borrow! again) || slots.contains(borrow! other) do return 19; fi
+  if slots.is_closed() do return 20; fi
+  slots.close();
+  slots.close();
+  if !slots.is_closed() || slots.size() != 0 || slots.insert(1).is_ok() do return 21; fi
+  if slots.contains(borrow! third) || slots.read(borrow! fourth).is_ok() do return 22; fi
+  if twin.size() != 2 || !twin.contains(borrow! twin_first) do return 23; fi
+  return 42;
+}

@@ -1,0 +1,39 @@
+// Guest for stdlib/core/measure.atto. Append this file to the unit, compile, and call
+// main(): 42 is success. Cranelift converts only literals, allows no `if` beside them and
+// 64 values per program. So main adds up differences from known totals: a wrong scale
+// gives another value than 42. Units are defined from each other, which is why converting
+// a Quettameter to Exameter also checks the units between them.
+
+fnc signs(PositiveInt a, NegativeInt b, NonNegativeInt c, NonPositiveInt d): int { return a + b + c + d; }
+fnc small_signs(PositiveI32 a, NegativeI32 b, NonNegativeI32 c, NonPositiveI32 d): int { return a + b + c + d; }
+
+pub fnc main(): int {
+  return 42
+    + (1<Exameter>.to_unit<Meter>()
+      + 1<Hectometer>.to_unit<Meter>()) / 1.<Meter> - 1000000000000000100
+    + (1<Quettameter>.to_unit<Exameter>()) / 1.<Exameter> - 1000000000000
+    + (1<Meter>.to_unit<Attometer>()
+      + 1<Decimeter>.to_unit<Attometer>()
+      + 1<Centimeter>.to_unit<Attometer>()
+      + 1<Millimeter>.to_unit<Attometer>()
+      + 1<Micrometer>.to_unit<Attometer>()) / 1.<Attometer> - 1111001000000000000
+    + (1<Attometer>.to_unit<Quectometer>()) / 1.<Quectometer> - 1000000000000
+    + (1<Day>.to_unit<Nanos>()
+      + 1<Hour>.to_unit<Nanos>()
+      + 1<Minute>.to_unit<Nanos>()
+      + 1<Millis>.to_unit<Nanos>()
+      + 1<Micros>.to_unit<Nanos>()) / 1.<Nanos> - 90060001001000
+    + (1<Kilogram>.to_unit<Milligram>()) / 1.<Milligram> - 1000000
+    + (1<Ampere>.to_unit<Milliampere>()) / 1.<Milliampere> - 1000
+    + (1.<Kelvin>) / 1.<Kelvin> - 1
+    + (1.<Mole>) / 1.<Mole> - 1
+    + (1.<Candela>) / 1.<Candela> - 1
+    + (1<Kilobyte>.to_unit<Bit>()
+      + 1<Megabyte>.to_unit<Bit>()
+      + 1<Gigabyte>.to_unit<Bit>()
+      + 1<Kibibyte>.to_unit<Bit>()
+      + 1<Mebibyte>.to_unit<Bit>()
+      + 1<Gibibyte>.to_unit<Bit>()) / 1.<Bit> - 16606339392
+    + (signs(9223372036854775807, -1, 0, 0) - 9223372036854775806)
+    + small_signs(1, -2147483648, 2147483647, 0);
+}

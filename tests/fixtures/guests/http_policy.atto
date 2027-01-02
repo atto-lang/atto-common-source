@@ -1,0 +1,11 @@
+// Guest for stdlib/std/net/http_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !http3_attempt_allowed(true, true, true, true) || http3_attempt_allowed(false, true, true, true) || http3_attempt_allowed(true, false, true, true) || http3_attempt_allowed(true, true, false, true) || http3_attempt_allowed(true, true, true, false) do return 2; fi
+  if http_version_preference(true, true, true, true) != 30 || http_version_preference(true, false, false, false) != 30 || http_version_preference(false, true, true, true) != 20 || http_version_preference(false, false, true, true) != 11 do return 3; fi
+  if http_version_preference(false, true, true, false) != 0 || http_version_preference(false, false, false, true) != 0 do return 4; fi
+  if !quic_datagram_may_send(true, true, true) || quic_datagram_may_send(false, true, true) || quic_datagram_may_send(true, false, true) || quic_datagram_may_send(true, true, false) do return 5; fi
+  if !http3_zero_rtt_candidate(true, true, true) || http3_zero_rtt_candidate(false, true, true) || http3_zero_rtt_candidate(true, false, true) || http3_zero_rtt_candidate(true, true, false) do return 6; fi
+  return 42;
+}

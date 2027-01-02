@@ -1,0 +1,24 @@
+// Guest for stdlib/core/byte_budget.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  for (let int used = -1; used <= 6; set used <- used + 1) do
+    for (let int limit = -1; limit <= 6; set limit <- limit + 1) do
+      let int left = -1;
+      if used >= 0 && limit >= used do set left <- limit - used; fi
+      if bytes_left(used, limit) != left do return 2; fi
+      for (let int extra = -1; extra <= 8; set extra <- extra + 1) do
+        val bool fits = used >= 0 && extra >= 0 && used + extra <= limit;
+        if can_fit_bytes(used, extra, limit) != fits do return 3; fi
+        for (let int old = -1; old <= 7; set old <- old + 1) do
+          val bool replaces = used >= 0 && old >= 0 && extra >= 0 && old <= used && used <= limit && used - old + extra <= limit;
+          if can_replace_bytes(used, old, extra, limit) != replaces do return 4; fi
+        done
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  if can_fit_bytes(top, 1, top) || !can_fit_bytes(top, 0, top) || can_fit_bytes(1, top, top) || bytes_left(1, top) != top - 1 do return 5; fi
+  if !can_replace_bytes(top, top, top, top) || can_replace_bytes(top, top - 1, top, top) || !can_replace_bytes(top, 1, 1, top) do return 6; fi
+  return 42;
+}

@@ -1,0 +1,83 @@
+// Guest for stdlib/std/metrics.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc list(int a, int b, int c, int d): Array<int> {
+  let mut Array<int> made = new Array<int>();
+  made.add(a);
+  made.add(b);
+  made.add(c);
+  made.add(d);
+  return take! made;
+}
+
+// The value inside, or -1000 for Err.
+fnc num(Result<int, String> made): int {
+  match made over
+    on Ok(v) -> { return v; }
+    on Err(reason) -> { return -1000; }
+  end
+}
+
+fnc counter_refused(int limit): bool {
+  try {
+    let metrics.Counter seen = metrics.counter(limit);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc gauge_refused(int low, int high, int first): bool {
+  try {
+    let metrics.Gauge seen = metrics.gauge(low, high, first);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc histogram_refused(Array<int> bounds): bool {
+  try {
+    let metrics.Histogram seen = metrics.histogram(bounds);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc rising(int count): Array<int> {
+  let mut Array<int> bounds = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) do bounds.add(i); done
+  return take! bounds;
+}
+
+fnc name_of(int length): String {
+  let String text = "";
+  for (let int i = 0; i < length; set i <- i + 1) do set text <- text + "a"; done
+  return text;
+}
+
+pub fnc main(): int {
+  if !metrics.valid_name("a") || !metrics.valid_name("_x:9") || !metrics.valid_name("Az9") || metrics.valid_name("") || metrics.valid_name("9a") || metrics.valid_name("a b") || metrics.valid_name("a-b") || metrics.valid_name("é") do return 2; fi
+  if !metrics.valid_name(name_of(128)) || metrics.valid_name(name_of(129)) do return 3; fi
+  if counter_refused(0) || counter_refused(2147483647) || !counter_refused(-1) || !counter_refused(2147483648) do return 4; fi
+  let mut metrics.Counter hits = metrics.counter(5);
+  if !hits.increment() || !hits.add(4) || hits.increment() || !hits.add(0) || hits.add(-1) || hits.value() != 5 || hits.limit() != 5 do return 5; fi
+  let metrics.CounterSnapshot seen = hits.snapshot();
+  if hits.reset() != 5 || hits.value() != 0 || seen.value() != 5 || seen.limit() != 5 do return 6; fi
+  if gauge_refused(-5, 5, -5) || !gauge_refused(5, -5, 0) || !gauge_refused(-5, 5, 6) || !gauge_refused(-5, 5, -6) do return 7; fi
+  let mut metrics.Gauge heat = metrics.gauge(-5, 5, 1);
+  if !heat.set(5) || heat.set(6) || heat.set(-6) || heat.value() != 5 || heat.minimum() != -5 || heat.maximum() != 5 do return 8; fi
+  let metrics.GaugeSnapshot heat_seen = heat.snapshot();
+  if !heat.set(-5) || heat_seen.value() != 5 || heat_seen.minimum() != -5 || heat_seen.maximum() != 5 do return 9; fi
+  if histogram_refused(rising(64)) || !histogram_refused(rising(65)) || histogram_refused(rising(0)) || !histogram_refused(list(1, 2, 2, 3)) || !histogram_refused(list(-1, 2, 3, 4)) || !histogram_refused(list(4, 3, 5, 6)) do return 10; fi
+  let mut metrics.Histogram sizes = metrics.histogram(list(0, 10, 20, 40));
+  if !sizes.observe(0) || !sizes.observe(10) || !sizes.observe(11) || !sizes.observe(41) || !sizes.observe(5) || sizes.observe(-1) || sizes.observe(2147483647) do return 11; fi
+  if sizes.count() != 5 || sizes.sum() != 67 || sizes.rejected_count() != 2 || sizes.bucket_total() != 5 do return 12; fi
+  if num(sizes.bucket_count(0)) != 1 || num(sizes.bucket_count(1)) != 2 || num(sizes.bucket_count(2)) != 1 || num(sizes.bucket_count(3)) != 0 || num(sizes.bucket_count(4)) != 1 || num(sizes.bucket_count(5)) != -1000 || num(sizes.bucket_count(-1)) != -1000 do return 13; fi
+  if num(sizes.bucket_upper(3)) != 40 || num(sizes.bucket_upper(4)) != -1000 || num(sizes.bucket_upper(-1)) != -1000 do return 14; fi
+  let metrics.HistogramSnapshot kept = sizes.snapshot();
+  // The snapshot does not follow later samples.
+  if !sizes.observe(15) || kept.count() != 5 || kept.sum() != 67 || kept.rejected_count() != 2 || kept.bucket_total() != 5 || num(kept.bucket_count(2)) != 1 || num(sizes.bucket_count(2)) != 2 || num(kept.bucket_upper(1)) != 10 || num(kept.bucket_upper(4)) != -1000 || num(kept.bucket_count(5)) != -1000 do return 15; fi
+  return 42;
+}

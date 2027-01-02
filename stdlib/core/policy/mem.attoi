@@ -1,0 +1,8 @@
+{"format":"atto-semantic-interface-scalar-v1","unit":"core/policy/mem","module":null,"capabilities":[],"not_covered":["package_identity","body_dependencies","trap_conditions"],"functions":[
+{"name":"align_up_checked","generics":[],"params":[{"name":"size_bytes","type":"int","ownership":"copy","default":null},{"name":"alignment","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"array_bytes_checked","generics":[],"params":[{"name":"count","type":"int","ownership":"copy","default":null},{"name":"stride_bytes","type":"int","ownership":"copy","default":null},{"name":"budget_bytes","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"is_power_of_two_alignment","generics":[],"params":[{"name":"alignment","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"layout_stride","generics":[],"params":[{"name":"element_bytes","type":"int","ownership":"copy","default":null},{"name":"alignment","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"span_fits","generics":[],"params":[{"name":"region_bytes","type":"int","ownership":"copy","default":null},{"name":"offset_bytes","type":"int","ownership":"copy","default":null},{"name":"span_bytes","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true}
+],
+"api_sha256":"11d6b107511a3f0246a2327a63fdb04970848076eef6ac459dd16b96421304ed"}

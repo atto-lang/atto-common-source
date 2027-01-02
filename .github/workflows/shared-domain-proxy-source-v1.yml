@@ -17,6 +17,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: shared-domain-proxy-source-v1-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   source-contract:
     runs-on: ubuntu-24.04
@@ -33,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git hash-object contracts/v1/SHARED_DOMAIN_PROXY_SOURCE_V1.md)" = "afa8e7102415a943572c030b1c5f4afb5b13e2f4"
+          test "$(git hash-object contracts/v1/SHARED_DOMAIN_PROXY_SOURCE_V1.md)" = "3ae05fcfedc8d657b05e1af39c56cccbb10fafbd"
           test "$(git hash-object contracts/v1/shared_domain_proxy_source_v1.json)" = "85fb98eb1157b5419cdb2dd8ac9437f0e5fb3a90"
           test "$(git hash-object scripts/verify_shared_domain_proxy_source_v1.py)" = "f87c51debaf3a43bb4ef1630a9b1efd2ce0c4688"
           test "$(git hash-object scripts/test_shared_domain_proxy_source_v1.py)" = "ec63469a6e5cfc541c6481e7f6b9a83d73e1ab27"

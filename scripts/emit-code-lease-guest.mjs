@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const root = new URL('../', import.meta.url);
 const operations = new Set(['acquire_lease','release_lease','add_reference','drop_reference','retire']);
-const sourcePin = '4f4162af437a1dc2377b96b9b919359990796189';
+const sourcePin = '4a75cee8790384896d25b3cab173a9e61363a4b5';
 const vectorsPin = 'bb3a22116440c44d48680465d9ef8c55d752f016';
 export const blob = b => createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex');
 export function emit(source, raw) {
@@ -37,6 +37,6 @@ export function emit(source, raw) {
   return source.toString('utf8') + lines.join('\n');
 }
 export function emitCanonical() {
-  return emit(readFileSync(new URL('stdlib/alloc/code_lease.atto',root)),readFileSync(new URL('contracts/v1/hot-deploy/lease-vectors-v1.json',root)));
+  return emit(readFileSync(new URL('stdlib/actor/code_lease.atto',root)),readFileSync(new URL('contracts/v1/hot-deploy/lease-vectors-v1.json',root)));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.stdout.write(emitCanonical());

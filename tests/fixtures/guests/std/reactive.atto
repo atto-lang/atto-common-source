@@ -1,0 +1,8 @@
+// Guest for stdlib/std/reactive.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !reactive_current_completion(3, 3, false, false) || reactive_current_completion(3, 2, false, false) || reactive_current_completion(3, 4, false, false) || !reactive_current_completion(0, 0, false, false) do return 2; fi
+  if reactive_current_completion(3, 3, true, false) || reactive_current_completion(3, 3, false, true) || reactive_current_completion(-1, -1, false, false) do return 3; fi
+  return 42;
+}

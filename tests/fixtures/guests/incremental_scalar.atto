@@ -1,0 +1,30 @@
+// Guest for stdlib/core/incremental_scalar.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  for (let int a = -3; a <= 3; set a <- a + 1) do
+    for (let int b = -3; b <= 3; set b <- b + 1) do
+      for (let int c = -3; c <= 3; set c <- c + 1) do
+        // merge_side(base a, left b, right c): take the side that changed.
+        let int side = 0;
+        if a == b do set side <- 2; fi
+        if a == c || b == c do set side <- 1; fi
+        if merge_side(a, b, c) != side do return 2; fi
+        for (let int d = -3; d <= 3; set d <- d + 1) do
+          // The change of a product: (a + da) * (b + db) - a * b.
+          if join_delta_bounded(a, b, c, d) != (a + c) * (b + d) - a * b do return 3; fi
+        done
+        if sum_step_bounded(a, b, c) != a + b * c do return 4; fi
+      done
+    done
+  done
+  if join_delta_bounded(10000, 10000, 10000, 10000) != 300000000 || join_delta_bounded(10000, -10000, -10000, -10000) != 100000000 do return 5; fi
+  if join_delta_bounded(10000, 10000, -10000, -10000) != -100000000 || join_delta_bounded(-10000, 10000, 10000, -10000) != 100000000 do return 6; fi
+  if join_delta_bounded(10001, 0, 0, 0) != 300000001 || join_delta_bounded(0, 10001, 0, 0) != 300000001 || join_delta_bounded(0, 0, 10001, 0) != 300000001 || join_delta_bounded(0, 0, 0, 10001) != 300000001 do return 7; fi
+  if join_delta_bounded(-10001, 0, 0, 0) != 300000001 || join_delta_bounded(0, -10001, 0, 0) != 300000001 || join_delta_bounded(0, 0, -10001, 0) != 300000001 || join_delta_bounded(0, 0, 0, -10001) != 300000001 do return 8; fi
+  if sum_step_bounded(0, 100000, 10000) != 1000000000 || sum_step_bounded(0, 100000, -10000) != -1000000000 || sum_step_bounded(1, 100000, 10000) != 1000000001 || sum_step_bounded(-1, -100000, 10000) != 1000000001 do return 9; fi
+  if sum_step_bounded(1000000000, 0, 0) != 1000000000 || sum_step_bounded(-1000000000, 0, 0) != -1000000000 || sum_step_bounded(1000000001, -1, 1) != 1000000001 || sum_step_bounded(-1000000001, 1, 1) != 1000000001 do return 10; fi
+  if sum_step_bounded(0, -100000, 1) != -100000 || sum_step_bounded(0, 100000, -1) != -100000 do return 12; fi
+  if sum_step_bounded(0, 100001, 0) != 1000000001 || sum_step_bounded(0, -100001, 0) != 1000000001 || sum_step_bounded(0, 0, 10001) != 1000000001 || sum_step_bounded(0, 0, -10001) != 1000000001 do return 11; fi
+  return 42;
+}

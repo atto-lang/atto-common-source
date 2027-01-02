@@ -1,0 +1,58 @@
+// Guest for stdlib/core/time_index_segment_range.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+
+// Walks the levels of a segment tree with 16 leaves and adds up the leaves
+// under every node it emits. A correct walk covers lo..hi exactly once.
+fnc covered(int lo_start, int hi_start): int {
+  let mut int width = 16;
+  let mut int lo = lo_start;
+  let mut int hi = hi_start;
+  let mut int leaves = 1;
+  let mut int total = 0;
+  while lo < hi do
+    let int left = opt(time_segment_range_left(width, lo, hi));
+    let int right = opt(time_segment_range_right(width, lo, hi));
+    if left < 0 || right < 0 do return -1; fi
+    if left > 0 do
+      if left != width + lo do return -2; fi
+      set total <- total + leaves;
+    fi
+    if right > 0 && right != left do
+      if right != width + hi - 1 do return -3; fi
+      set total <- total + leaves;
+    fi
+    let int next_lo = opt(time_segment_range_next_lo(width, lo, hi));
+    let int next_hi = opt(time_segment_range_next_hi(width, lo, hi));
+    if next_lo < 0 || next_hi < 0 do return -4; fi
+    set lo <- next_lo;
+    set hi <- next_hi;
+    set leaves <- leaves * 2;
+    if width == 1 do return total; fi
+    set width <- width >>> 1;
+  done
+  return total;
+}
+
+pub fnc main(): int {
+  for (let int lo = 0; lo <= 16; set lo <- lo + 1) do
+    for (let int hi = lo; hi <= 16; set hi <- hi + 1) do
+      if covered(lo, hi) != hi - lo do return 2; fi
+    done
+  done
+  val int wide = 4611686018427387904;
+  if opt(time_segment_range_next_lo(wide, wide - 1, wide)) != 2305843009213693952 do return 3; fi
+  if opt(time_segment_range_next_hi(wide, 0, wide)) != 2305843009213693952 do return 4; fi
+  if opt(time_segment_range_next_hi(wide, 0, wide - 1)) != 2305843009213693951 do return 5; fi
+  if time_segment_range_left(3, 0, 1).is_some() || time_segment_range_right(0, 0, 0).is_some() do return 6; fi
+  if time_segment_range_next_lo(4, 3, 2).is_some() || time_segment_range_next_hi(4, 0, 5).is_some() do return 7; fi
+  return 42;
+}

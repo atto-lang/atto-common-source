@@ -1,0 +1,57 @@
+fnc add_one(int x): int { return x + 1; }
+fnc is_big(int x): bool { return x > 10; }
+fnc even_only(int x): Result<int, int> {
+  if (x & 1) != 0 do return Err(x); fi
+  return Ok(x);
+}
+fnc repair(int code): Result<int, bool> {
+  if code == 3 do return Ok(30); fi
+  return Err(false);
+}
+
+pub fnc main(): int {
+  // map leaves an error alone, map_err leaves a value alone
+  if result_with.unwrap_or<int, int>(result_with.map<int, int, int>(Ok(20), add_one), 0) != 21 do return 2; fi
+  match result_with.map<int, bool, int>(Err(6), is_big) over
+    on Ok(value) -> { return 3; }
+    on Err(code) -> { if code != 6 do return 4; fi }
+  end
+  match result_with.map_err<int, int, bool>(Err(20), is_big) over
+    on Ok(value) -> { return 5; }
+    on Err(big) -> { if !big do return 6; fi }
+  end
+  if result_with.unwrap_or<int, bool>(result_with.map_err<int, int, bool>(Ok(8), is_big), 0) != 8 do return 7; fi
+  // and_then stops at the first error
+  if result_with.unwrap_or<int, int>(result_with.and_then<int, int, int>(Ok(4), even_only), 0) != 4 do return 8; fi
+  if result_with.unwrap_or_else<int, int>(result_with.and_then<int, int, int>(Ok(5), even_only), add_one) != 6 do return 9; fi
+  if result_with.unwrap_or_else<int, int>(result_with.and_then<int, int, int>(Err(9), even_only), add_one) != 10 do return 10; fi
+  // or_else sees only errors
+  if result_with.unwrap_or<int, bool>(result_with.or_else<int, int, bool>(Err(3), repair), 0) != 30 do return 11; fi
+  if result_with.unwrap_or<int, bool>(result_with.or_else<int, int, bool>(Err(4), repair), 1) != 1 do return 12; fi
+  if result_with.unwrap_or<int, bool>(result_with.or_else<int, int, bool>(Ok(5), repair), 0) != 5 do return 13; fi
+  match result_with.ok<int, int>(Ok(7)) over
+    on Some(value) -> { if value != 7 do return 14; fi }
+    on None -> { return 15; }
+  end
+  match result_with.ok<int, int>(Err(7)) over
+    on Some(value) -> { return 16; }
+    on None -> {}
+  end
+  // flatten and transpose move the layers around
+  if result_with.unwrap_or<int, int>(result_with.flatten<int, int>(Ok(Ok(6))), 0) != 6 do return 17; fi
+  if result_with.unwrap_or_else<int, int>(result_with.flatten<int, int>(Ok(Err(4))), add_one) != 5 do return 18; fi
+  if result_with.unwrap_or_else<int, int>(result_with.flatten<int, int>(Err(8)), add_one) != 9 do return 19; fi
+  match result_with.transpose<int, int>(Ok(Some(5))) over
+    on Some(inner) -> { if result_with.unwrap_or<int, int>(take! inner, 0) != 5 do return 20; fi }
+    on None -> { return 21; }
+  end
+  match result_with.transpose<int, int>(Ok(None)) over
+    on Some(inner) -> { return 22; }
+    on None -> {}
+  end
+  match result_with.transpose<int, int>(Err(5)) over
+    on Some(inner) -> { if result_with.unwrap_or_else<int, int>(take! inner, add_one) != 6 do return 23; fi }
+    on None -> { return 24; }
+  end
+  return 42;
+}

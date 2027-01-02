@@ -41,12 +41,6 @@
     },
     {
       "tier": "std",
-      "module": "http_wire",
-      "path": "library/ores.std/http_wire.atto",
-      "git_blob_sha": "21169e5c262cd79997637c97d448e05a835e2e44"
-    },
-    {
-      "tier": "std",
       "module": "actor_persistence",
       "path": "library/ores.std/actor_persistence.atto",
       "git_blob_sha": "1d83a4be09c62d79689f103df1eff14ac1fae6ff"
@@ -55,7 +49,7 @@
       "tier": "core",
       "module": "collections",
       "path": "library/ores.core/collections.atto",
-      "git_blob_sha": "c5d6659dda078736cb170d5c1d59fc04e700d023"
+      "git_blob_sha": "a2e6d5f953ba51fd874ac8d67a2200ae2cee2f25"
     },
     {
       "tier": "core",

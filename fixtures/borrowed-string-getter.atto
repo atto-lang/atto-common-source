@@ -1,0 +1,15 @@
+define class Profile as
+  pub val String name = "Ada";
+  pub val int age = 42;
+  pub years(): int { return self.age; }
+  pub label(): String { return copy! self.name; }
+end
+pub fnc main(): int {
+  val Profile p = new Profile();
+  val String first = p.label();
+  val String second = p.label();
+  if first == "Ada" && second == first; then
+    return p.years();
+  fi
+  return 0;
+}

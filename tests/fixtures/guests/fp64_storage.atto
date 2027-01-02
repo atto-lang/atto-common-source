@@ -1,0 +1,18 @@
+// Guest for stdlib/core/fp64_storage.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  for (let int length = 0; length <= 12; set length <- length + 1) do
+    for (let int budget = 0; budget <= 100; set budget <- budget + 1) do
+      if fp64_storage_fits(length, budget) != (length * 8 <= budget) do return 2; fi
+      if fp64_index_fits(length, budget, 0) != (length > 0 && length * 8 <= budget) do return 3; fi
+      if length > 0 && fp64_index_fits(length, budget, length - 1) != (length * 8 <= budget) do return 4; fi
+      if fp64_index_fits(length, budget, length) || fp64_index_fits(length, budget, -1) do return 5; fi
+    done
+  done
+  if fp64_storage_fits(-1, 100) || fp64_storage_fits(0, -1) do return 6; fi
+  // 1152921504606846975 elements are the most whose size in bytes is still an int.
+  if !fp64_storage_fits(1152921504606846975, 9223372036854775800) || fp64_storage_fits(1152921504606846975, 9223372036854775799) do return 7; fi
+  if fp64_storage_fits(1152921504606846976, 9223372036854775807) || fp64_storage_fits(9223372036854775807, 9223372036854775807) do return 8; fi
+  return 42;
+}

@@ -23,7 +23,7 @@
 | `rt borrow value` / `rt borrow mut value` | Borrow an addressable place without changing owner | Shared/exclusive loan, rooted lifetime, no unsafe escape | `borrow T` / `borrow mut T` |
 | `rt take value` | Move unique ownership, including a `Pointer<T>` handle | No active loan; non-`Copy` source becomes unusable | Same type, no clone |
 | `rt copy value` | Copy a proven `Copy` value or explicit verified deep-copy protocol | No shallow mutable alias, size/allocation effects accounted | Independent value; `Pointer<T>` always rejected |
-| `rt share value` | Obtain an approved owning shared capability | Type, lifetime, synchronization/freeze and transport policy verified | A designated shared-capability type; **never** shared access by casting `Pointer<T>` |
+| `share! value` | Obtain an approved owning shared capability | Type, lifetime, synchronization/freeze and transport policy verified | A designated shared-capability type; **never** shared access by casting `Pointer<T>` |
 
 A pointer is dropped exactly once at scope exit if not unwrapped, including exception/raise/panic, cancellation, partial initialization, hot-reload and actor shutdown paths. Drop of a native pointer must destroy its pointee/release the owner-domain lease deterministically; no host-GC timing may determine guest resource correctness. The existing Java draft's read-only `rt unref` is explicitly **not** this proposed contract; do not implement both meanings silently.
 
@@ -215,7 +215,7 @@ the same semantic lifetime even though their host mechanisms differ.
 Borrow checker tracks a **place identity**, source pointer identity, loan mode, lexical region, concrete projection, generation and drop state through HIR/MIR, including returns, calls, closures, casts, Option/Result, collections and destructuring. Do not infer a fresh owner merely because a Java object is reachable.
 
 * Multiple read views may coexist; any mutable view is exclusive. Moving/unwrapping/dropping a pointer while any view is live is rejected. A reborrow cannot strengthen an immutable loan.
-* `rt deref` result is a borrowed place; `rt take (rt deref p)`, `rt ref (rt deref p)`, `rt share (rt deref p)` and storing it in an owned field/aggregate are rejected. `rt copy (rt deref p)` is permitted ONLY for proven `Copy` pointees or a verified explicit copy protocol; deep copy may allocate.
+* `rt deref` result is a borrowed place; `rt take (rt deref p)`, `rt ref (rt deref p)`, `share! (rt deref p)` and storing it in an owned field/aggregate are rejected. `rt copy (rt deref p)` is permitted ONLY for proven `Copy` pointees or a verified explicit copy protocol; deep copy may allocate.
 * Returning a pointer transfers its unique ownership and revalidates domain/lifetime eligibility. Returning its borrowed view needs an explicit proven outlives relationship and is rejected until such signatures are supported.
 * Calls reserve all argument loans until the whole invocation completes, evaluated left-to-right. A later argument cannot move or unwrap a pointer already borrowed in an earlier argument.
 * No ordinary live pointer-derived borrow over `await`, `select` suspension, `*_blocking` suspend point, `rt cooperate`, generator yield, deferred callbacks or hot reload. A pinned stable owner plus resumable-frame outlives and cancellation proof is required before relaxing this prohibition.
@@ -235,7 +235,7 @@ Borrow checker tracks a **place identity**, source pointer identity, loan mode, 
 * `rt ref` of a fresh JVM object currently constructs a new `OresPointer` object in PR #443 and therefore makes **no allocation-free guarantee**. `rt ref new Box()` may allocate `Box` too. An optimizer may scalar-replace local wrappers, but correctness and evidence cannot assume it. Native handles should be register/stack eligible when escape analysis allows.
 * `requires no_alloc` can admit `rt borrow`, `rt deref`, `rt take`, and `rt unref` only with a verified drop/destructor/effect summary. `rt ref` is admitted under `no_alloc` only when the underlying storage already exists and handle formation is proven allocation-free, e.g. a caller-owned preallocated region; otherwise reject or require an explicit allocation effect.
 * Checked bounds/provenance/epoch loads need no allocation but can add instructions. Native moving GC/compaction/FFI must not invalidate held pointers. A Java host GC may remain active; zero-guest-allocation is not zero JVM GC.
-* `rt share` may introduce a refcounted allocation/synchronization, `rt copy` of move-only data may deep allocate, and `rt unref` may run a destructor whose effects are not `no_alloc`. Do not certify hot-path allocation-free behavior without executed allocation traces and a pinned exact source tree.
+* `share!` may introduce a refcounted allocation/synchronization, `rt copy` of move-only data may deep allocate, and `rt unref` may run a destructor whose effects are not `no_alloc`. Do not certify hot-path allocation-free behavior without executed allocation traces and a pinned exact source tree.
 
 ## Conformance and release gates
 

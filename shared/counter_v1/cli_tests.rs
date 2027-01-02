@@ -77,6 +77,7 @@ fn shared_guests() {
         ),
         (fixture!("unsigned"), "4294967295|4294967295|0|2147483648|0"),
         (fixture!("resize"), "24000|8|1.5"),
+        (fixture!("growth"), "7|7|18|8"),
     ] {
         assert_eq!(ok(invoke("check", source, 2)), "");
         let ir = ok(invoke("ir", source, 2));

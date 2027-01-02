@@ -1,0 +1,64 @@
+// Guest vectors for stdlib/core/ptr.atto, checked against an independent
+// arbitrary-precision reference. Append this file to the unit, compile, and
+// call main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if checked_span_end(16, 0, 16) != 16 do return 43; fi
+  if checked_span_end(16, 16, 0) != 16 do return 44; fi
+  if checked_span_end(16, 8, 9) != -1 do return 45; fi
+  if checked_span_end(16, 17, 0) != -1 do return 46; fi
+  if checked_span_end(-1, 0, 0) != -1 do return 47; fi
+  if checked_span_end(16, -1, 1) != -1 do return 48; fi
+  if checked_span_end(16, 1, -1) != -1 do return 49; fi
+  if checked_span_end(9223372036854775807, 1, 9223372036854775807) != -1 do return 50; fi
+  if checked_span_end(9223372036854775807, 1, 9223372036854775806) != 9223372036854775807 do return 51; fi
+  if checked_span_end(0, 0, 0) != 0 do return 52; fi
+  if checked_index_offset(64, 0, 8, 7, 8, 8, 8) != 56 do return 53; fi
+  if checked_index_offset(63, 0, 8, 7, 8, 8, 8) != -1 do return 54; fi
+  if checked_index_offset(64, 0, 9, 8, 8, 8, 8) != -1 do return 55; fi
+  if checked_index_offset(64, 0, 8, 8, 8, 8, 8) != -1 do return 56; fi
+  if checked_index_offset(64, 0, 8, -1, 8, 8, 8) != -1 do return 57; fi
+  if checked_index_offset(64, 0, 0, 0, 8, 8, 8) != -1 do return 58; fi
+  if checked_index_offset(-1, 0, 1, 0, 8, 8, 8) != -1 do return 59; fi
+  if checked_index_offset(64, -8, 1, 0, 8, 8, 8) != -1 do return 60; fi
+  if checked_index_offset(64, 0, 1, 0, 0, 8, 8) != -1 do return 61; fi
+  if checked_index_offset(64, 0, 1, 0, 8, 0, 8) != -1 do return 62; fi
+  if checked_index_offset(64, 0, 1, 0, 8, 8, 0) != -1 do return 63; fi
+  if checked_index_offset(64, 0, 1, 0, 8, 8, 3) != -1 do return 64; fi
+  if checked_index_offset(64, 4, 1, 0, 8, 8, 8) != -1 do return 65; fi
+  if checked_index_offset(64, 8, 7, 6, 8, 8, 8) != 56 do return 66; fi
+  if checked_index_offset(64, 0, 2, 1, 12, 8, 8) != -1 do return 67; fi
+  if checked_index_offset(64, 72, 1, 0, 8, 8, 8) != -1 do return 68; fi
+  if checked_index_offset(16, 8, 1, 0, 8, 9, 8) != -1 do return 69; fi
+  if checked_index_offset(9223372036854775807, 0, 9223372036854775807, 9223372036854775806, 1, 1, 1) != 9223372036854775806 do return 70; fi
+  if checked_index_offset(9223372036854775807, 0, 9223372036854775807, 4611686018427387904, 2, 1, 2) != -1 do return 71; fi
+  if checked_index_offset(23, 0, 3, 2, 8, 7, 8) != 16 do return 72; fi
+  if checked_index_offset(22, 0, 3, 2, 8, 7, 8) != -1 do return 73; fi
+  if checked_index_offset(8, 0, 2, 1, 8, 1, 8) != -1 do return 74; fi
+  if checked_index_offset(9, 0, 2, 1, 8, 1, 8) != 8 do return 75; fi
+  if checked_index_offset(1387, 112, 16, 9, 128, 124, 16) != -1 do return 76; fi
+  if checked_index_offset(127, 24, 21, 4, 24, 8, 4) != -1 do return 77; fi
+  if checked_index_offset(631, 48, 19, 8, 72, 7, 8) != 624 do return 78; fi
+  if checked_index_offset(445, 8, 25, 9, 48, 5, 8) != 440 do return 79; fi
+  if checked_index_offset(1897, 48, 27, 19, 96, 25, 16) != 1872 do return 80; fi
+  if checked_index_offset(637, 128, 43, 15, 32, 29, 16) != 608 do return 81; fi
+  if checked_index_offset(338, 16, 13, 5, 56, 43, 8) != -1 do return 82; fi
+  if checked_index_offset(220, 4, 42, 6, 32, 24, 4) != 196 do return 83; fi
+  if checked_index_offset(23, 2, 3, 2, 8, 5, 2) != 18 do return 84; fi
+  if checked_index_offset(153, 3, 18, 16, 9, 6, 1) != 147 do return 85; fi
+  if checked_index_offset(32, 5, 25, 13, 2, 2, 1) != -1 do return 86; fi
+  if checked_index_offset(257, 24, 19, 8, 28, 9, 4) != 248 do return 87; fi
+  if checked_index_offset(405, 24, 39, 11, 32, 30, 8) != -1 do return 88; fi
+  if checked_index_offset(97, 8, 3, 2, 32, 26, 4) != -1 do return 89; fi
+  if can_split_span(16, 4, 8, 0) != true do return 90; fi
+  if can_split_span(16, 4, 8, 8) != true do return 91; fi
+  if can_split_span(16, 4, 8, 9) != false do return 92; fi
+  if can_split_span(16, 4, 8, -1) != false do return 93; fi
+  if can_split_span(16, 9, 8, 0) != false do return 94; fi
+  if can_split_span(16, 17, 0, 0) != false do return 95; fi
+  if can_split_span(-1, 0, 0, 0) != false do return 96; fi
+  if can_split_span(16, -1, 1, 0) != false do return 97; fi
+  if can_split_span(16, 1, -1, 0) != false do return 98; fi
+  if can_split_span(9223372036854775807, 9223372036854775807, 0, 0) != true do return 99; fi
+  return 42;
+}

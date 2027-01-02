@@ -1,0 +1,117 @@
+// Guest for stdlib/std/buffer.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// kind: 1 = u8, 2 = u16_le, 3 = u16_be, 4 = u32_le, 5 = u32_be
+fnc read(buffer.ByteBuffer b, int kind, int offset): int {
+  if kind == 1 do return b.read_u8(offset); fi
+  if kind == 2 do return b.read_u16_le(offset); fi
+  if kind == 3 do return b.read_u16_be(offset); fi
+  if kind == 4 do return b.read_u32_le(offset); fi
+  return b.read_u32_be(offset);
+}
+
+fnc write(mut buffer.ByteBuffer b, int kind, int offset, int value): void {
+  if kind == 1 do b.write_u8(offset, value); fi
+  if kind == 2 do b.write_u16_le(offset, value); fi
+  if kind == 3 do b.write_u16_be(offset, value); fi
+  if kind == 4 do b.write_u32_le(offset, value); fi
+  if kind == 5 do b.write_u32_be(offset, value); fi
+}
+
+fnc read_refused(buffer.ByteBuffer b, int kind, int offset): bool {
+  try {
+    let int value = read(b, kind, offset);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc write_refused(mut buffer.ByteBuffer b, int kind, int offset, int value): bool {
+  try {
+    write(borrow! b, kind, offset, value);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc size_refused(int count): bool {
+  try {
+    let buffer.ByteBuffer b = new buffer.ByteBuffer(count);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc width(int kind): int {
+  if kind == 1 do return 1; fi
+  if kind < 4 do return 2; fi
+  return 4;
+}
+
+fnc top(int kind): int {
+  if kind == 1 do return 255; fi
+  if kind < 4 do return 65535; fi
+  return 4294967295;
+}
+
+fnc filled_with(buffer.ByteBuffer b, int value): bool {
+  for (let int i = 0; i < b.length(); set i <- i + 1) do
+    if b.read_u8(i) != value do return false; fi
+  done
+  return true;
+}
+
+// The spec's example: 0x12345678 in both byte orders.
+fnc byte_order(): int {
+  let mut buffer.ByteBuffer b = new buffer.ByteBuffer(8);
+  if b.length() != 8 || !filled_with(b, 0) do return 2; fi
+  b.write_u32_le(0, 305419896);
+  b.write_u32_be(4, 305419896);
+  if b.read_u8(0) != 120 || b.read_u8(1) != 86 || b.read_u8(2) != 52 || b.read_u8(3) != 18 do return 3; fi
+  if b.read_u8(4) != 18 || b.read_u8(5) != 52 || b.read_u8(6) != 86 || b.read_u8(7) != 120 do return 4; fi
+  if b.read_u32_le(4) != 2018915346 || b.read_u32_be(0) != 2018915346 do return 5; fi
+  b.write_u16_le(2, 4660);
+  b.write_u16_be(4, 4660);
+  if b.read_u8(2) != 52 || b.read_u8(3) != 18 || b.read_u8(4) != 18 || b.read_u8(5) != 52 do return 6; fi
+  if b.read_u16_be(2) != 13330 || b.read_u16_le(4) != 13330 do return 7; fi
+  return 0;
+}
+
+// Every offset of an 11-byte buffer, for every kind of value.
+fnc limits(): int {
+  for (let int kind = 1; kind <= 5; set kind <- kind + 1) do
+    let mut buffer.ByteBuffer b = new buffer.ByteBuffer(11);
+    val int last = 11 - width(kind);
+    for (let int at = 0; at <= last; set at <- at + 1) do
+      write(borrow! b, kind, at, top(kind));
+      if read(b, kind, at) != top(kind) do return 8; fi
+      write(borrow! b, kind, at, 1);
+      if read(b, kind, at) != 1 do return 9; fi
+      write(borrow! b, kind, at, 0);
+    done
+    if !filled_with(b, 0) do return 10; fi
+    // A refused write leaves every byte alone.
+    if !write_refused(borrow! b, kind, last + 1, top(kind)) || !write_refused(borrow! b, kind, -1, top(kind)) do return 11; fi
+    if !write_refused(borrow! b, kind, 9223372036854775807, top(kind)) do return 12; fi
+    if !write_refused(borrow! b, kind, 0, top(kind) + 1) || !write_refused(borrow! b, kind, 0, -1) do return 13; fi
+    if !filled_with(b, 0) do return 14; fi
+    if !read_refused(b, kind, last + 1) || !read_refused(b, kind, -1) || !read_refused(b, kind, 9223372036854775807) do return 15; fi
+  done
+  return 0;
+}
+
+pub fnc main(): int {
+  val int order = byte_order();
+  if order != 0 do return order; fi
+  val int edge = limits();
+  if edge != 0 do return edge; fi
+  if buffer.ByteBuffer.allocate(3).length() != 3 do return 19; fi
+  let mut buffer.ByteBuffer none = new buffer.ByteBuffer(0);
+  if none.length() != 0 || !read_refused(none, 1, 0) || !write_refused(borrow! none, 1, 0, 0) do return 16; fi
+  if !size_refused(-1) || size_refused(1) do return 17; fi
+  if none.byte_at(0) != -1 || none.set_byte(0, 1) || none.byte_len() != 0 do return 18; fi
+  return 42;
+}

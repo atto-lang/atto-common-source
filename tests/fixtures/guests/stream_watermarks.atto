@@ -1,0 +1,16 @@
+// Guest for stdlib/core/stream_watermarks.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if stream_should_pause(9, 10) || !stream_should_pause(10, 10) || !stream_should_pause(11, 10) || stream_should_pause(0, 1) do return 2; fi
+  // Values that make no sense stop the stream.
+  if !stream_should_pause(-1, 10) || !stream_should_pause(0, 0) || !stream_should_pause(0, -1) do return 3; fi
+  if !stream_may_resume(4, 4, 10) || stream_may_resume(5, 4, 10) || !stream_may_resume(0, 0, 1) || stream_may_resume(0, 10, 10) || stream_may_resume(-1, 4, 10) || stream_may_resume(0, -1, 10) || stream_may_resume(0, 0, 0) do return 4; fi
+  if !stream_can_accept(4, 6, 10) || stream_can_accept(4, 7, 10) || stream_can_accept(11, 0, 10) || !stream_can_accept(10, 0, 10) || stream_can_accept(-1, 0, 10) || stream_can_accept(0, -1, 10) || stream_can_accept(0, 0, -1) do return 5; fi
+  if stream_can_accept(1, 9223372036854775807, 9223372036854775807) || !stream_can_accept(0, 9223372036854775807, 9223372036854775807) do return 6; fi
+  // Pausing and resuming never both apply to the same queue.
+  for (let int queued = 0; queued < 12; set queued <- queued + 1) do
+    if stream_should_pause(queued, 8) && stream_may_resume(queued, 7, 8) do return 100; fi
+  done
+  return 42;
+}

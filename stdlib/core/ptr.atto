@@ -24,11 +24,11 @@ pub fnc checked_index_offset(int region_bytes, int base_bytes, int count, int in
   if value_bytes <= 0 do return -1; fi
   if alignment <= 0 do return -1; fi
   if (alignment & (alignment - 1)) != 0 do return -1; fi
-  if base_bytes % alignment != 0 do return -1; fi
-  if stride_bytes % alignment != 0 do return -1; fi
+  if (base_bytes & (alignment - 1)) != 0 do return -1; fi
+  if (stride_bytes & (alignment - 1)) != 0 do return -1; fi
   if base_bytes > region_bytes do return -1; fi
   if value_bytes > region_bytes - base_bytes do return -1; fi
-  if index > (region_bytes - base_bytes - value_bytes) / stride_bytes do return -1; fi
+  if index > Integer.div_trunc(region_bytes - base_bytes - value_bytes, stride_bytes) do return -1; fi
   return base_bytes + index * stride_bytes;
 }
 

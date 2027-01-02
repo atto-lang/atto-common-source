@@ -2,6 +2,21 @@
 
 Status: **source declarations added; executable backend conformance remains unverified**.
 
+## Which contract to use
+
+`stdlib/core/io.atto` holds the contracts for calls that never wait: `Reader`, `Writer`, `Readable<T>`,
+`Writable<T>`, `Flusher`, `Closer` and the byte views. They run on Java (with atto-source.java #4103) and are the ones shared units
+implement. The traits on this page describe the waiting forms, which return a `Future`. Their names stay
+reserved here until compilers accept suspending interface members.
+
+`stdlib/core/collection.atto` holds what collections share: `Sized`, `Bounded`, `Clearable`, `Indexed<T>`,
+`Front<T>` and `Back<T>`. `stdlib/core/ordering.atto` holds rule objects that compare or hash a `T`:
+`Equality<T>`, `Order<T>` and `Hasher<T>`. A class with one natural order still uses `Eq`, `Ord` and
+`Hash` from this page.
+
+Declare a shared interface here once, as `.atto`. A compiler may need work to accept it, but no
+compiler repository keeps its own copy.
+
 ## Import identity
 
 The compiler-owned import namespace is `ores.core/*`, not `ores.std/*` or the

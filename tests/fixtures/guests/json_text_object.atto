@@ -1,0 +1,44 @@
+// Guest for stdlib/std/json_text_object.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value of one key, "<none>" when the key is absent, "<err>" when the text is refused.
+fnc field(String text, String key): String {
+  match json_text_object.decode(text) over
+    on Ok(object) -> {
+      match object.get(key) over
+        on Some(value) -> { return value; }
+        on None -> { return "<none>"; }
+      end
+    }
+    on Err(reason) -> { return "<err>"; }
+  end
+}
+
+fnc size(String text): int {
+  match json_text_object.decode(text) over
+    on Ok(object) -> { return object.size(); }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc refused(String text): bool { return size(text) == -1; }
+
+fnc quoted(String text): String {
+  let mut Array<int> output = new Array<int>();
+  json_text_object.append_quoted(borrow! mut output, text);
+  return String.from_codepoints(output).unwrap();
+}
+
+pub fnc main(): int {
+  if json_text_object.utf8_width(0) != 1 || json_text_object.utf8_width(127) != 1 || json_text_object.utf8_width(128) != 2 || json_text_object.utf8_width(2047) != 2 || json_text_object.utf8_width(2048) != 3 || json_text_object.utf8_width(65535) != 3 || json_text_object.utf8_width(65536) != 4 || json_text_object.utf8_width(1114111) != 4 do return 2; fi
+  if json_text_object.utf8_width(55295) != 3 || json_text_object.utf8_width(55296) != -1 || json_text_object.utf8_width(57343) != -1 || json_text_object.utf8_width(57344) != 3 || json_text_object.utf8_width(1114112) != -1 || json_text_object.utf8_width(-1) != -1 do return 3; fi
+  if size("{}") != 0 || size(" { } ") != 0 || size("{\"a\":\"b\",\"c\" : \"\"}") != 2 do return 4; fi
+  if field("{\"a\":\"b\",\"c\":\"\"}", "a") neq "b" || field("{\"a\":\"b\",\"c\":\"\"}", "c") neq "" || field("{\"a\":\"b\"}", "x") neq "<none>" do return 5; fi
+  if field("{\"a\":\"\\u00e9\\n\\/\\\"\"}", "a") neq "é\n/\"" || field("{\"a\":\"\\ud83d\\ude00\"}", "a") neq "😀" || field("{\"\\u0061\":\"v\"}", "a") neq "v" do return 6; fi
+  if !refused("{\"a\":1}") || !refused("{\"a\":null}") || !refused("{\"a\":\"b\",}") || !refused("{\"a\"}") || !refused("[]") || !refused("") || !refused("{") || !refused("{} x") || !refused("{\"a\":\"b\" \"c\":\"d\"}") do return 7; fi
+  if !refused("{\"a\":\"b\",\"\\u0061\":\"c\"}") || !refused("{\"a\":\"\\ud83d\"}") || !refused("{\"a\":\"\\ude00\"}") || !refused("{\"a\":\"\\q\"}") || !refused("{\"a\":\"x\ny\"}") do return 8; fi
+  if quoted("") neq "\"\"" || quoted("a\"b\\é😀") neq "\"a\\\"b\\\\é😀\"" || quoted("\n\u001f\u0000") neq "\"\\u000a\\u001f\\u0000\"" do return 9; fi
+  // What the encoder writes, the decoder reads back.
+  if field("{\"k\":" + quoted("tab\tquote\" é😀\u0001") + "}", "k") neq "tab\tquote\" é😀\u0001" do return 10; fi
+  return 42;
+}

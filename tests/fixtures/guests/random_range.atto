@@ -1,0 +1,76 @@
+// Guest vectors for stdlib/core/random_range.atto, checked against an independent
+// arbitrary-precision reference. Append this file to the unit, compile, and
+// call main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None. No unit result is negative.
+fnc opt(Option<int> value): int {
+  return match value over
+    on Some(v) -> v,
+    on None -> -7
+  end;
+}
+
+pub fnc main(): int {
+  if random_u32_word_valid(0) != true do return 43; fi
+  if random_u32_word_valid(-1) != false do return 44; fi
+  if random_u32_word_valid(4294967295) != true do return 45; fi
+  if random_u32_word_valid(4294967296) != false do return 46; fi
+  if random_u32_word_valid(9223372036854775807) != false do return 47; fi
+  if random_u32_bound_valid(1) != true do return 48; fi
+  if random_u32_bound_valid(0) != false do return 49; fi
+  if random_u32_bound_valid(-1) != false do return 50; fi
+  if random_u32_bound_valid(4294967296) != true do return 51; fi
+  if random_u32_bound_valid(4294967297) != false do return 52; fi
+  if random_u32_word_accepted(0, 1) != true do return 53; fi
+  if random_u32_word_accepted(4294967295, 1) != true do return 54; fi
+  if random_u32_word_accepted(4294967295, 3) != false do return 55; fi
+  if random_u32_word_accepted(4294967294, 3) != true do return 56; fi
+  if random_u32_word_accepted(4294967295, 4294967296) != true do return 57; fi
+  if random_u32_word_accepted(4294967295, 4294967295) != false do return 58; fi
+  if random_u32_word_accepted(4294967294, 4294967295) != true do return 59; fi
+  if random_u32_word_accepted(2147483649, 2147483649) != false do return 60; fi
+  if random_u32_word_accepted(2147483648, 2147483649) != true do return 61; fi
+  if random_u32_word_accepted(4294967289, 10) != true do return 62; fi
+  if random_u32_word_accepted(4294967290, 10) != false do return 63; fi
+  if random_u32_word_accepted(-1, 10) != false do return 64; fi
+  if random_u32_word_accepted(4294967296, 10) != false do return 65; fi
+  if random_u32_word_accepted(5, 0) != false do return 66; fi
+  if random_u32_word_accepted(5, 4294967297) != false do return 67; fi
+  if random_u32_word_accepted(3509605136, 1169868379) != true do return 68; fi
+  if random_u32_word_accepted(4036383929, 2018191965) != true do return 69; fi
+  if random_u32_word_accepted(3692711997, 1846355999) != true do return 70; fi
+  if random_u32_word_accepted(3251770283, 1083923428) != true do return 71; fi
+  if random_u32_word_accepted(3725387313, 1241795771) != false do return 72; fi
+  if random_u32_word_accepted(4186744045, 2093372023) != true do return 73; fi
+  if random_u32_word_accepted(3052470570, 1526235285) != false do return 74; fi
+  if random_u32_word_accepted(3941780150, 1313926717) != true do return 75; fi
+  if opt(random_u32_map_word(0, 1)) != 0 do return 76; fi
+  if opt(random_u32_map_word(4294967295, 1)) != 0 do return 77; fi
+  if opt(random_u32_map_word(4294967295, 2)) != 1 do return 78; fi
+  if opt(random_u32_map_word(4294967295, 3)) != -7 do return 79; fi
+  if opt(random_u32_map_word(4294967294, 3)) != 2 do return 80; fi
+  if opt(random_u32_map_word(4294967289, 10)) != 9 do return 81; fi
+  if opt(random_u32_map_word(4294967290, 10)) != -7 do return 82; fi
+  if opt(random_u32_map_word(4294967295, 4294967296)) != 4294967295 do return 83; fi
+  if opt(random_u32_map_word(-1, 10)) != -7 do return 84; fi
+  if opt(random_u32_map_word(4294967296, 10)) != -7 do return 85; fi
+  if opt(random_u32_map_word(7, 0)) != -7 do return 86; fi
+  if opt(random_u32_map_word(7, -3)) != -7 do return 87; fi
+  if opt(random_u32_map_word(2270337521, 3)) != 2 do return 88; fi
+  if opt(random_u32_map_word(1048903426, 30333)) != 18619 do return 89; fi
+  if opt(random_u32_map_word(1392446011, 50404080)) != 31535851 do return 90; fi
+  if opt(random_u32_map_word(1158493468, 119)) != 27 do return 91; fi
+  if opt(random_u32_map_word(3105099738, 70)) != 48 do return 92; fi
+  if opt(random_u32_map_word(3881899125, 2846)) != 661 do return 93; fi
+  if opt(random_u32_map_word(880421162, 5101561)) != 2952670 do return 94; fi
+  if opt(random_u32_map_word(2438896883, 97547)) != 26789 do return 95; fi
+  if opt(random_u32_map_word(3030116042, 2)) != 0 do return 96; fi
+  if opt(random_u32_map_word(2933500212, 359)) != 281 do return 97; fi
+  if opt(random_u32_map_word(3499161286, 44)) != 38 do return 98; fi
+  if opt(random_u32_map_word(2115649140, 9)) != 6 do return 99; fi
+  if opt(random_u32_map_word(2485842896, 676408)) != 43496 do return 100; fi
+  if opt(random_u32_map_word(4069293381, 2135296)) != 1554501 do return 101; fi
+  if opt(random_u32_map_word(1930638210, 46438)) != 24798 do return 102; fi
+  if opt(random_u32_map_word(2012104217, 7382)) != 7241 do return 103; fi
+  return 42;
+}

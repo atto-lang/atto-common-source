@@ -1,7 +1,7 @@
 //! Resolve declared library admission from a pinned upstream Git tree.
 use crate::{
     fail, git, parse_strict_json, process, read_upstream_source, upstream_pin, Error, Mode, Pin,
-    Result,
+    Result, LAYERS,
 };
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +17,9 @@ const DOMAINS: &[&str] = &[
     "advanced_compute",
     "hot_deployment",
 ];
+/// Domains that serve only an actor runtime, Atto Theatre or tenant VMs.
+/// A backend without actors never ships them, whatever layer they sit in.
+const ACTOR_DOMAINS: [&str; 3] = ["actors", "distributed", "hot_deployment"];
 const FEATURES: &[&str] = &[
     "classes",
     "mutable_receivers",
@@ -26,6 +29,8 @@ const FEATURES: &[&str] = &[
     "refinement_types",
     "int64_exact",
     "collections_closures",
+    "extension_methods",
+    "function_values",
     "hot_code_loading",
     "actor_runtime",
 ];
@@ -88,7 +93,7 @@ fn catalog(text: &str) -> Result<BTreeMap<String, Module>> {
                         .bytes()
                         .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.')
             })
-            || !["core", "alloc", "std"].contains(&row[1])
+            || !LAYERS.contains(&row[1])
         {
             return fail(format!("invalid catalog module: {path}"));
         }
@@ -222,8 +227,15 @@ fn select(
                 modules
                     .iter()
                     .filter(|(_, m)| {
-                        layers.contains(&m.layer.as_str())
+                        // The actor layer needs an actor runtime and a heap,
+                        // but no OS, so it follows the concurrency column.
+                        (layers.contains(&m.layer.as_str())
+                            || (m.layer == "actor"
+                                && row[2] == "actors"
+                                && row[1] != "freestanding-core"))
                             && m.requires.is_disjoint(&excluded)
+                            && (row[2] == "actors"
+                                || !ACTOR_DOMAINS.iter().any(|d| m.domains.contains(*d)))
                             && (backend != "mini"
                                 || (m.domains.len() == 1 && m.domains.contains("general")))
                     })
@@ -341,7 +353,7 @@ fn mini_inventory(root: &Path) -> Result<BTreeSet<String>> {
         Ok(())
     }
     let mut result = BTreeSet::new();
-    for directory in ["library", "stdlib", "core", "alloc", "std"] {
+    for directory in ["library", "stdlib", "core", "alloc", "std", "actor"] {
         walk(root, &root.join(directory), &mut result, true)?;
     }
     Ok(result)

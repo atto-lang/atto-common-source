@@ -1,0 +1,32 @@
+// Guest for stdlib/alloc/text_fmt.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc hex(int value): String {
+  match text_fmt.format_hex_byte(value) over
+    on Ok(text) -> { return text; }
+    on Err(e) -> { return "refused"; }
+  end
+}
+
+pub fnc main(): int {
+  if text_fmt.format_bool(true) != "true" || text_fmt.format_bool(false) != "false" do return 2; fi
+  if text_fmt.format_int(0) != "0" || text_fmt.format_int(7) != "7" || text_fmt.format_int(-7) != "-7" || text_fmt.format_int(10) != "10" do return 3; fi
+  if text_fmt.format_int(1234567890) != "1234567890" || text_fmt.format_int(-9876543210) != "-9876543210" || text_fmt.format_int(1000000001) != "1000000001" do return 4; fi
+  if text_fmt.format_int(9223372036854775807) != "9223372036854775807" || text_fmt.format_int((-9223372036854775807 - 1)) != "-9223372036854775808" do return 5; fi
+  if text_fmt.format_int(1000000000000000000) != "1000000000000000000" || text_fmt.format_int(999999999999999999) != "999999999999999999" do return 6; fi
+  // Every two-digit number is its tens digit followed by its ones digit.
+  for (let int tens = 1; tens <= 9; set tens <- tens + 1) do
+    for (let int ones = 0; ones <= 9; set ones <- ones + 1) do
+      if text_fmt.format_int(tens * 10 + ones) != text_fmt.format_int(tens) + text_fmt.format_int(ones) do return 7; fi
+    done
+  done
+  if hex(0) != "00" || hex(9) != "09" || hex(10) != "0a" || hex(15) != "0f" || hex(16) != "10" || hex(171) != "ab" || hex(205) != "cd" || hex(255) != "ff" do return 8; fi
+  if hex(-1) != "refused" || hex(256) != "refused" do return 9; fi
+  // All 256 results are two characters, made from the results for the two halves.
+  for (let int high = 0; high < 16; set high <- high + 1) do
+    for (let int low = 0; low < 16; set low <- low + 1) do
+      if "0" + hex(high * 16 + low) + "0" != hex(high) + hex(low * 16) do return 10; fi
+    done
+  done
+  return 42;
+}

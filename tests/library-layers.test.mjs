@@ -29,7 +29,7 @@ test('actual checked-in canonical source is covered; structural validation never
   assert.deepEqual(Object.keys(src.files).sort(),m.sources.map(e=>e.path).sort());
   assert.deepEqual(check(m,src),{
     structuralAdmission:true,freestandingGuestProved:false,backendParityCertified:false,
-    libraryCount:m.sources.length,profiles:{core:['core'],alloc:['core','alloc'],std:['core','alloc','std']}
+    libraryCount:m.sources.length,profiles:{core:['core'],alloc:['core','alloc'],std:['core','alloc','std'],actor:['core','alloc','actor']}
   });
 });
 test('all layers support downward imports without implicit OS and without false positives in strings/comments',()=>{
@@ -75,6 +75,18 @@ test('hosted output requires the declared stdio capability',()=>{
   m.sources.at(-1).capabilities=['os.stdio'];
   assert.equal(check(m,s).libraryCount,2);
 });
+test('an import may be renamed only when the unit declares a module of that name',()=>{
+  assert.deepEqual(inspectAtto('import module io as core_io from "atto.core/io";\ndefine module io as end','std'),
+    ['stdlib/core/io.atto']);
+});
+test('core may borrow an array from its caller',()=>{
+  for(const src of [
+    'pub fnc sum(Array<int> values): int { return values.get(0); }',
+    'fnc f(int a, Array<int> values, int b): int { return b; }',
+    'fnc fill(mut Array<int> values, int value): void { values.set(0, value); }',
+    'fnc both(Option<int> a, mut Array<bool> left, Array<int> right): void { }',
+  ]) assert.deepEqual(inspectAtto(src,'core'),[]);
+});
 test('forbidden hosted APIs, external hooks, implicit allocation, unsupported imports reject',()=>{
   for(const [layer,src,bad] of [
     ['core','stdio.out << 1;','E_LIBRARY_HOST'],
@@ -87,13 +99,28 @@ test('forbidden hosted APIs, external hooks, implicit allocation, unsupported im
     ['core','Box<int> x','E_LIBRARY_ALLOCATION'],
     ['core','String name;','E_LIBRARY_ALLOCATION'],
     ['core','Array items;','E_LIBRARY_ALLOCATION'],
+    ['core','let Array<int> items = f();','E_LIBRARY_ALLOCATION'],
+    ['core','define class Bag as Array<int> items; end','E_LIBRARY_ALLOCATION'],
+    ['core','fnc f(): Array<int> { }','E_LIBRARY_ALLOCATION'],
+    ['core','fnc f(rebind Array<int> items): void { }','E_LIBRARY_ALLOCATION'],
+    ['core','fnc f(take! Array<int> items): void { }','E_LIBRARY_ALLOCATION'],
+    ['core','fnc f(Array<Array<int>> items): void { }','E_LIBRARY_ALLOCATION'],
+    ['core','fnc f(Option<Array<int>> items): void { }','E_LIBRARY_ALLOCATION'],
+    ['core','fnc f(int a): void { g(Array<int> b); }','E_LIBRARY_ALLOCATION'],
+    ['core','constructor(Array<int> items) { }','E_LIBRARY_ALLOCATION'],
+    ['core','fnc f(List<int> items): void { }','E_LIBRARY_ALLOCATION'],
     ['alloc','std.io.read()','E_LIBRARY_HOST'],
     ['core','std::fs.open()','E_LIBRARY_HOST'],
     ['core','java.lang.System.out','E_LIBRARY_HOST'],
     ['alloc','dotnet.System.IO.File','E_LIBRARY_HOST'],
     ['alloc','syscall(1)','E_LIBRARY_HOST'],
+    ['alloc','env.get(name)','E_LIBRARY_HOST'],
+    ['core','fs.exists(name)','E_LIBRARY_HOST'],
+    ['alloc','stdout.print(name)','E_LIBRARY_HOST'],
     ['core','import module m from "stdlib/../std/x.atto";','E_LIBRARY_IMPORT'],
-    ['core','import some_unknown;','E_LIBRARY_IMPORT']
+    ['core','import some_unknown;','E_LIBRARY_IMPORT'],
+    ['core','import module io as core_io from "atto.core/io";','E_LIBRARY_IMPORT'],
+    ['core','import module io as core_io from "atto.core/io";\ndefine module other as end','E_LIBRARY_IMPORT']
   ]) denied(bad,()=>inspectAtto(src,layer));
 });
 test('unmanifested sources, malformed metadata, false guest evidence, and duplicate dependencies reject',()=>{
@@ -172,6 +199,44 @@ test('freestanding core/alloc exclude actor scheduler, std excludes actor platfo
   // The structural scanner must not confuse inert text with real code.
   assert.deepEqual(inspectAtto('// spawn Worker()\nlet string s = "await job";','core'),[]);
   assert.deepEqual(inspectAtto('pub fnc hosted() { await io_ready; }','std'),[]);
+});
+
+const ac='stdlib/actor/policy.atto';
+test('actor layer may import core, alloc and actor; it never crosses with std in either direction',()=>{
+  const m=manifest(),s=sources(),peer='stdlib/actor/peer.atto';
+  add(m,s,al,'alloc',[id],'import module identity from "atto.core/identity";',['allocator']);
+  add(m,s,peer,'actor',[],'pub fnc peer() -> int { return 1; }');
+  add(m,s,ac,'actor',[id,al,peer],'import module identity from "atto.core/identity";\n'+
+    'import module pool from "atto.alloc/pool";\nimport module peer from "atto.actor/peer";');
+  assert.equal(check(m,s).libraryCount,4);
+  for(const [path,layer] of [[id,'core'],[al,'alloc'],[st,'std']]){
+    const n=manifest(),t=sources();
+    add(n,t,al,'alloc',[],'');add(n,t,st,'std',[],'');add(n,t,ac,'actor',[],'');
+    assert.equal(check(n,t).libraryCount,4);
+    n.sources.find(e=>e.path===path).imports=[ac];
+    t.files[path]='import module policy from "atto.actor/policy";';
+    assert.throws(()=>check(n,t),new RegExp('^TypeError: E_LIBRARY_LAYER: '+layer+' cannot depend on actor'));
+  }
+  const n=manifest(),t=sources();
+  add(n,t,st,'std',[],'');
+  add(n,t,ac,'actor',[st],'import module file from "atto.std/file";');
+  denied('E_LIBRARY_LAYER',()=>check(n,t));
+});
+test('actor layer admits actor constructs only with the actor.runtime capability and still has no host access',()=>{
+  for(const construct of ['spawn Worker()','await task','define actor Worker as end','supervisor.stop()','Channel<int> values']){
+    const m=manifest(),s=sources();
+    add(m,s,ac,'actor',[],'pub fnc f() { '+construct+'; }');
+    denied('E_LIBRARY_CAPABILITY',()=>check(m,s));
+    m.sources.at(-1).capabilities=['actor.runtime'];
+    assert.equal(check(m,s).libraryCount,2);
+  }
+  for(const bad of ['using io','stdio.out << 1;','std.fs.open()','process.exit()','extern fnc f();'])
+    denied('E_LIBRARY_HOST',()=>inspectAtto(bad,'actor'));
+  for(const [path,layer,cap] of [[ac,'actor','os.net'],[ac,'actor','host.scheduler'],[st,'std','actor.runtime'],[al,'alloc','actor.runtime']]){
+    const m=manifest(),s=sources();
+    add(m,s,path,layer,[],'',[cap]);
+    denied('E_LIBRARY_CAPABILITY',()=>check(m,s));
+  }
 });
 
 test('allocator effects cannot be misdeclared pure in hosted std',()=>{
@@ -289,5 +354,12 @@ test('legacy path exceptions do not classify unknown directories or filenames',(
     const m=manifest(),s=sources();
     add(m,s,path,'std',[],'');
     denied('E_LIBRARY_INVENTORY',()=>check(m,s));
+  }
+});
+
+test('hosted scheduler support cannot admit actor operations into std',()=>{
+  for (const source of ['spawn Worker()', 'mailbox.next()']) {
+    denied('E_LIBRARY_RUNTIME',()=>inspectAtto(source,'std'));
+    assert.deepEqual(inspectAtto(source,'actor'),[]);
   }
 });

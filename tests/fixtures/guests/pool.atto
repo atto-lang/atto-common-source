@@ -1,0 +1,26 @@
+// Guest for stdlib/alloc/pool.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !self_test() do return 1; fi
+  let mut SlotPool slots = slot_pool(3);
+  if slots.capacity() != 3 || slots.available() != 3 || slots.active() != 0 do return 2; fi
+  let PoolLease a = slots.acquire();
+  let PoolLease b = slots.acquire();
+  let PoolLease c = slots.acquire();
+  if a.slot != 0 || b.slot != 1 || c.slot != 2 || slots.available() != 0 do return 3; fi
+  let PoolLease none = slots.acquire();
+  if none.valid() || none.slot != -1 || none.generation != 0 || slots.active() != 3 do return 4; fi
+  if slots.release(borrow! none) || slots.close() || slots.is_closed() do return 5; fi
+  if !slots.release(borrow! b) || slots.release(borrow! b) || slots.available() != 1 do return 6; fi
+  // The only free slot comes back with a newer generation, and the old lease stays dead.
+  let PoolLease d = slots.acquire();
+  if d.slot != 1 || d.generation != 2 || slots.release(borrow! b) || slots.active() != 3 do return 7; fi
+  let PoolLease wrong_slot = new PoolLease(3, 1);
+  let PoolLease wrong_generation = new PoolLease(0, 9);
+  if slots.release(borrow! wrong_slot) || slots.release(borrow! wrong_generation) do return 8; fi
+  if !slots.release(borrow! a) || !slots.release(borrow! c) || !slots.release(borrow! d) do return 9; fi
+  if slots.active() != 0 || slots.retired() != 0 || slots.available() != 3 do return 10; fi
+  if !slots.close() || !slots.is_closed() || slots.acquire().valid() do return 11; fi
+  return 42;
+}

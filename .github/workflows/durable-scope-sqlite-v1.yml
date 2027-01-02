@@ -3,6 +3,11 @@ on:
   pull_request:
     paths: ['verification/durable_scope_sqlite_v1.cpp','.github/workflows/durable-scope-sqlite-v1.yml']
 permissions: {contents: read}
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: durable-scope-sqlite-v1-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   reference:
     runs-on: ubuntu-24.04

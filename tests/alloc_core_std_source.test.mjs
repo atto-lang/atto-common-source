@@ -12,16 +12,17 @@ const sourcePaths = [
   'stdlib/alloc/byte_region.atto',
   'stdlib/core/borrow_ranges.atto',
   'stdlib/core/byte_bounds.atto',
+  'stdlib/core/byte_ops.atto',
   'stdlib/core/identity.atto',
+  'stdlib/core/io.atto',
   'stdlib/core/measure.atto',
   'stdlib/core/size_math.atto',
   'stdlib/core/u32_endian.atto',
-  'stdlib/std/buffer.atto',
-  'stdlib/std/byte_ops.atto'
+  'stdlib/std/buffer.atto'
 ];
 const core = read('stdlib/core/size_math.atto');
 const alloc = read('stdlib/alloc/byte_region.atto');
-const std = read('stdlib/std/byte_ops.atto');
+const std = read('stdlib/core/byte_ops.atto');
 
 test('all canonical Atto sources are pinned by exact bytes and layer inventory', () => {
   assert.deepEqual(manifest.sources.map(s => s.path), sourcePaths);
@@ -46,7 +47,7 @@ test('layer DAG is core -> alloc -> std only; no ambient host capabilities', () 
     for (const dep of imports) {
       assert.ok(sourcePaths.includes(dep), path + ' missing import ' + dep);
       const target = dep.split('/')[1];
-      if (layer === 'core') assert.fail('core must not import: ' + dep);
+      if (layer === 'core') assert.equal(target, 'core', path + ' may import only core: ' + dep);
       if (layer === 'alloc') assert.equal(target, 'core');
       if (layer === 'std') assert.ok(target === 'alloc' || target === 'core' || target === 'std');
     }
@@ -62,19 +63,17 @@ test('freestanding size helpers reject signed inputs and guard all doubling', ()
   assert.doesNotMatch(core, /return a <= limit \/ b;/);
   assert.doesNotMatch(core, /\b(?:new|alloc|await|spawn)\b/);
 });
-test('alloc ByteRegion is sealed-backed, checks bounds and requires mutable receiver', () => {
-  assert.match(alloc, /private let mut OwnedBytes storage = OwnedBytes\.empty\(\);/);
-  assert.match(alloc, /OwnedBytes\.allocate_zeroed\(count\)/);
-  assert.match(alloc, /pub static fnc empty\(\): ByteRegion/);
-  assert.match(alloc, /pub mtd \(mut self: ByteRegion\) write_byte/);
-  assert.match(alloc, /bounds\.byte_range_valid/);
-  assert.match(alloc, /bounds\.byte_u8_valid/);
-  assert.doesNotMatch(alloc, /\b(?:Pointer|malloc|free|Unsafe)\b/);
+test('alloc ByteRegion keeps its bytes in ordinary Atto storage and refuses bad writes', () => {
+  assert.match(alloc, /let mut Array<int> words = new Array<int>\(\);/);
+  assert.match(alloc, /pub fnc empty\(\): ByteRegion/);
+  assert.match(alloc, /pub write_byte\(mut self\)\(int offset, int value\): void/);
+  assert.match(alloc, /io\.range_valid\(self\.size, offset, 1\)/);
+  assert.doesNotMatch(alloc, /\b(?:OwnedBytes|Pointer|malloc|free|Unsafe)\b/);
 });
-test('std byte equality builds on alloc without host I/O', () => {
-  assert.match(std, /import module byte_region from "atto\.alloc\/byte_region";/);
-  assert.match(std, /pub fnc bytes_equal/);
-  assert.match(std, /left\.read_byte\(index\) != right\.read_byte\(index\)/);
+test('std byte equality compares any two byte sources without host I/O', () => {
+  assert.match(std, /import module io from "atto\.core\/io";/);
+  assert.match(std, /pub fnc bytes_equal\(io\.ByteSource left, io\.ByteSource right\)/);
+  assert.match(std, /left\.byte_at\(i\) != right\.byte_at\(i\)/);
 });
 
 test('measurement source declarations elaborate in the existing host reference oracle', () => {
@@ -224,7 +223,7 @@ function checkEncoding(source){
   const rows=[...body.matchAll(/bytes\.add\(([^;\n]+)\);/g)].map(m=>m[1]);
   const expected=['scalar','192 + (scalar >>> 6)','128 + (scalar & 63)','224 + (scalar >>> 12)','128 + ((scalar >>> 6) & 63)','128 + (scalar & 63)','240 + (scalar >>> 18)','128 + ((scalar >>> 12) & 63)','128 + ((scalar >>> 6) & 63)','128 + (scalar & 63)'];
   must(rows.length===expected.length&&rows.every((x,i)=>x===expected[i]),"encoding expression drift");
-  must(body.includes("if !valid_scalar(scalar); do")&&body.includes("if scalar <= 127; do")&&body.includes("if scalar <= 2047; do")&&body.includes("if scalar <= 65535; do"),"encoding guard drift");
+  must(body.includes("if !valid_scalar(scalar) do")&&body.includes("if scalar <= 127 do")&&body.includes("if scalar <= 2047 do")&&body.includes("if scalar <= 65535 do"),"encoding guard drift");
   let count=0;
   // Independent arithmetic reference: division and remainder, no bit shifts.
   for(let s=0;s<=1114111;s++){

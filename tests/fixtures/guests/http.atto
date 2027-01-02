@@ -1,0 +1,135 @@
+// Guest for stdlib/alloc/net/http.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc repeated(String piece, int times): String {
+  let String made = "";
+  for (let int i = 0; i < times; set i <- i + 1) do set made <- made + piece; done
+  return made;
+}
+
+// The number, or -1 when it was refused.
+fnc number(Result<int, String> answer): int {
+  match answer over
+    on Ok(value) -> { return value; }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc fields(): int {
+  if !method_valid("GET") || !method_valid("M-SEARCH") || method_valid("") || method_valid("GET ") || method_valid("GÉT") || !method_valid(repeated("M", 64)) || method_valid(repeated("M", 65)) do return 2; fi
+  if !method_is_safe("HEAD") || method_is_safe("POST") || method_is_safe("get") || !method_is_idempotent("PUT") || !method_is_idempotent("GET") || method_is_idempotent("PATCH") do return 3; fi
+  if !header_name_valid("X-Id") || header_name_valid("X Id") || header_name_valid("X:") || header_name_valid("") do return 4; fi
+  // A value with a line break would start a new field.
+  if !header_value_valid("") || !header_value_valid("a\tb ~") || header_value_valid("a\r\nX: 1") || header_value_valid("a\n") || header_value_valid("é") do return 5; fi
+  // "ab: cde" is 7 bytes.
+  if !header_line_valid("ab", "cde", 7) || header_line_valid("ab", "cde", 6) || header_line_valid("ab", "", 3) || !header_line_valid("ab", "", 4) || header_line_valid("ab", "c", 65537) do return 6; fi
+  match header_field("Host", "a.example", 100) over
+    on Ok(field) -> { if field.name != "Host" || field.value != "a.example" do return 7; fi }
+    on Err(reason) -> { return 8; }
+  end
+  match header_field("Host", "a\nb", 100) over
+    on Ok(field) -> { return 9; }
+    on Err(reason) -> { if reason != "invalid or oversized header field" do return 10; fi }
+  end
+  return 0;
+}
+
+fnc lines(): int {
+  if !origin_target_valid("/") || !origin_target_valid("/a%2Fb?q=1") || origin_target_valid("a") || origin_target_valid("//host/a") || origin_target_valid("/a b") || origin_target_valid("/a#b") || origin_target_valid("/a\\b") || origin_target_valid("/%2") || origin_target_valid("/%zz") || origin_target_valid("") || origin_target_valid("/" + repeated("a", 8192)) do return 11; fi
+  match parse_request_line("GET /a?b HTTP/1.1") over
+    on Ok(line) -> { if line.method != "GET" || line.target != "/a?b" do return 12; fi }
+    on Err(reason) -> { return 13; }
+  end
+  let Array<String> refused = ["", "GET /a", "GET  /a HTTP/1.1", "GET /a HTTP/1.0", "G@T /a HTTP/1.1", "GET a HTTP/1.1", "GET /a HTTP/1.1 "];
+  for (let int i = 0; i < refused.size; set i <- i + 1) do
+    match parse_request_line(refused.get(i)) over
+      on Ok(line) -> { return 14; }
+      on Err(reason) -> { }
+    end
+  done
+  if number(parse_status_line("HTTP/1.1 204 No Content")) != 204 || number(parse_status_line("HTTP/1.1 200")) != 200 || number(parse_status_line("HTTP/1.0 200 OK")) != -1 || number(parse_status_line("HTTP/1.1 20 OK!")) != -1 || number(parse_status_line("HTTP/1.1")) != -1 || number(parse_status_line("HTTP/1.1 200 a\tb")) != -1 do return 15; fi
+  if number(parse_status_code("599")) != 599 || number(parse_status_code("600")) != -1 || number(parse_status_code("099")) != -1 || number(parse_status_code("2x0")) != -1 || number(parse_status_code("20")) != -1 do return 16; fi
+  if !status_valid(100) || !status_valid(599) || status_valid(99) || status_valid(600) || !status_is_success(200) || !status_is_success(299) || status_is_success(199) || status_is_success(300) do return 49; fi
+  return 0;
+}
+
+fnc framing(): int {
+  if !response_body_allowed(200, false, false) || response_body_allowed(200, true, false) || response_body_allowed(200, false, true) || !response_body_allowed(404, false, true) || response_body_allowed(204, false, false) || response_body_allowed(205, false, false) || response_body_allowed(304, false, false) || response_body_allowed(100, false, false) || response_body_allowed(600, false, false) do return 17; fi
+  // Both length headers together are how requests are smuggled.
+  if request_framing_allowed(true, true, true) || !request_framing_allowed(true, false, true) || request_framing_allowed(true, false, false) || !request_framing_allowed(false, true, false) do return 18; fi
+  if !request_framing_fields_allowed(1, 0, false, false) || !request_framing_fields_allowed(0, 1, true, false) || !request_framing_fields_allowed(0, 0, false, false) || request_framing_fields_allowed(2, 0, false, false) || request_framing_fields_allowed(1, 1, true, false) || request_framing_fields_allowed(0, 2, true, false) || request_framing_fields_allowed(0, 1, false, false) || request_framing_fields_allowed(0, 1, true, true) || request_framing_fields_allowed(0, 0, true, false) || request_framing_fields_allowed(-1, 0, false, false) do return 19; fi
+  if number(parse_content_length("0", 0)) != 0 || number(parse_content_length("1024", 1024)) != 1024 || number(parse_content_length("1025", 1024)) != -1 || number(parse_content_length("00000000000000000007", 9)) != 7 || number(parse_content_length("99999999999999999999", 1073741824)) != -1 do return 20; fi
+  if content_length_valid("", 9) || content_length_valid("+1", 9) || content_length_valid("1 ", 9) || content_length_valid("-1", 9) || content_length_valid("000000000000000000001", 9) || content_length_valid("1", -1) || content_length_valid("1", 1073741825) || !content_length_valid("1", 1) do return 21; fi
+  val int most = 9223372036854775807;
+  if !body_chunk_allowed(3, 4, 7) || body_chunk_allowed(3, 5, 7) || body_chunk_allowed(8, 0, 7) || body_chunk_allowed(1, most, 7) || body_chunk_allowed(0, 0, 1073741825) || body_chunk_allowed(-1, 0, 7) do return 22; fi
+  if !body_bytes_allowed(7, 7) || body_bytes_allowed(8, 7) || body_bytes_allowed(-1, 7) || !header_budget_allowed(5, 2, 5, 2) || header_budget_allowed(5, 3, 5, 2) || header_budget_allowed(6, 2, 5, 2) || header_budget_allowed(0, 0, -1, 0) do return 23; fi
+  return 0;
+}
+
+fnc routes(): int {
+  if !route_pattern_valid("/") || !route_pattern_valid("/users/:id/posts") || route_pattern_valid("/users/:") || route_pattern_valid("/users/:1a") || route_pattern_valid("/a*") || route_pattern_valid("/a:b") || route_pattern_valid("/a//b") || route_pattern_valid("/a/") || route_pattern_valid("/../a") || route_pattern_valid("/a?b") || route_pattern_valid("/%41") || route_pattern_valid(repeated("/a", 65)) || !route_pattern_valid(repeated("/a", 64)) do return 24; fi
+  if !route_matches("/users/:id", "/users/7") || !route_matches("/users/:id", "/users/7?full=1") || route_matches("/users/:id", "/users") || route_matches("/users/:id", "/users/7/posts") || route_matches("/users/:id", "/users/") || route_matches("/users/:id", "/users/..") || route_matches("/users/:id", "/people/7") || route_matches("/users/:id", "/users/%37") do return 25; fi
+  if !route_matches("/", "/") || !route_matches("/", "/?a") || route_matches("/", "/a") || route_matches("/Users", "/users") do return 26; fi
+  if !route_matches_method("GET", "/a", "GET", "/a") || route_matches_method("GET", "/a", "HEAD", "/a") || route_matches_method("G T", "/a", "G T", "/a") do return 27; fi
+  return 0;
+}
+
+fnc budgets(): int {
+  let mut BodyBudget budget = new BodyBudget(10);
+  if !budget.admit(6) || budget.admit(5) || budget.admit(-1) || !budget.admit(4) || !budget.admit(0) || budget.admit(1) || budget.consumed() != 10 || budget.remaining() != 0 do return 28; fi
+  if budget.is_closed() || !budget.finish() || budget.finish() || !budget.is_closed() || budget.admit(0) do return 29; fi
+  match body_budget(1073741824) over
+    on Ok(made) -> { if made.remaining() != 1073741824 do return 30; fi }
+    on Err(reason) -> { return 30; }
+  end
+  match body_budget(-1) over
+    on Ok(made) -> { return 31; }
+    on Err(reason) -> { if reason != "body budget out of bounds" do return 32; fi }
+  end
+  match client_limits(100, 512, 16, 600000) over
+    on Ok(limits) -> { if limits.max_body_bytes != 100 || limits.max_header_bytes != 512 || limits.max_redirects != 16 || limits.timeout_ms != 600000 do return 33; fi }
+    on Err(reason) -> { return 34; }
+  end
+  match client_limits(100, 512, 17, 1) over
+    on Ok(limits) -> { return 35; }
+    on Err(reason) -> { if reason != "client redirect ceiling invalid" do return 36; fi }
+  end
+  match server_limits(1, 0, 65536) over
+    on Ok(limits) -> { if limits.max_connections != 1 || limits.max_request_body_bytes != 0 || limits.max_header_bytes != 65536 do return 37; fi }
+    on Err(reason) -> { return 38; }
+  end
+  match server_limits(0, 0, 512) over
+    on Ok(limits) -> { return 39; }
+    on Err(reason) -> { if reason != "server connection ceiling invalid" do return 40; fi }
+  end
+  return 0;
+}
+
+fnc metadata(): int {
+  match request_meta("PUT", "/a", -1) over
+    on Ok(meta) -> { if meta.method != "PUT" || meta.target != "/a" || meta.content_length != -1 do return 41; fi }
+    on Err(reason) -> { return 43; }
+  end
+  match request_meta("PUT", "/a", -2) over
+    on Ok(meta) -> { return 44; }
+    on Err(reason) -> { }
+  end
+  match response_meta(304, false, false) over
+    on Ok(meta) -> { if meta.status != 304 || meta.can_have_body do return 45; fi }
+    on Err(reason) -> { return 46; }
+  end
+  if !redirect_candidate(302, true, 0, 1) || redirect_candidate(302, true, 1, 1) || redirect_candidate(302, false, 0, 1) || redirect_candidate(304, true, 0, 1) || redirect_candidate(302, true, -1, 1) do return 47; fi
+  if !retry_candidate("GET", 0, 1, false) || retry_candidate("GET", 1, 1, false) || retry_candidate("GET", 0, 1, true) || retry_candidate("POST", 0, 1, false) || retry_candidate("GET", 0, 9, false) do return 48; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  let int failed = fields();
+  if failed == 0 do set failed <- lines(); fi
+  if failed == 0 do set failed <- framing(); fi
+  if failed == 0 do set failed <- routes(); fi
+  if failed == 0 do set failed <- budgets(); fi
+  if failed == 0 do set failed <- metadata(); fi
+  if failed != 0 do return failed; fi
+  return 42;
+}

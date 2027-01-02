@@ -1,0 +1,18 @@
+// Guest for stdlib/std/fs_io_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if fs_io_min_positive(3, 5) != 3 || fs_io_min_positive(5, 3) != 3 || fs_io_min_positive(4, 4) != 4 do return 2; fi
+  if fs_io_next_chunk(100, 64, 80) != 64 || fs_io_next_chunk(10, 64, 80) != 10 || fs_io_next_chunk(100, 64, 7) != 7 || fs_io_next_chunk(1, 1, 1) != 1 do return 3; fi
+  if fs_io_next_chunk(0, 64, 80) != 0 || fs_io_next_chunk(-5, 64, 80) != 0 || fs_io_next_chunk(5, 0, 80) != 0 || fs_io_next_chunk(5, 64, -1) != 0 || fs_io_next_chunk(9223372036854775807, 9223372036854775807, 9223372036854775807) != 9223372036854775807 do return 4; fi
+  // offset, requested, completed, file limit
+  if !fs_io_write_step_valid(0, 10, 10, 10) || !fs_io_write_step_valid(5, 5, 1, 10) || fs_io_write_step_valid(5, 6, 1, 10) || fs_io_write_step_valid(0, 5, 6, 10) || fs_io_write_step_valid(11, 1, 1, 10) do return 5; fi
+  if fs_io_write_step_valid(0, 5, 0, 10) || fs_io_write_step_valid(0, 0, 0, 10) || fs_io_write_step_valid(-1, 1, 1, 10) || fs_io_write_step_valid(0, 1, 1, -1) || fs_io_write_step_valid(1, 9223372036854775807, 1, 9223372036854775807) do return 6; fi
+  if !fs_io_read_completion_valid(5, 0) || !fs_io_read_completion_valid(5, 5) || fs_io_read_completion_valid(5, 6) || fs_io_read_completion_valid(5, -1) || fs_io_read_completion_valid(0, 0) do return 7; fi
+  // file, quota used, append, file limit, quota limit
+  if !fs_io_append_fits_budget(2, 4, 3, 5, 7) || fs_io_append_fits_budget(2, 4, 4, 5, 100) || fs_io_append_fits_budget(2, 4, 4, 100, 7) || !fs_io_append_fits_budget(5, 7, 0, 5, 7) do return 8; fi
+  if fs_io_append_fits_budget(6, 7, 0, 5, 7) || fs_io_append_fits_budget(5, 4, 0, 5, 7) || fs_io_append_fits_budget(1, 8, 0, 5, 7) do return 9; fi
+  if fs_io_append_fits_budget(-1, 0, 0, 5, 7) || fs_io_append_fits_budget(0, -1, 0, 5, 7) || fs_io_append_fits_budget(0, 0, -1, 5, 7) || fs_io_append_fits_budget(0, 0, 0, -1, 7) || fs_io_append_fits_budget(0, 0, 0, 5, -1) do return 10; fi
+  if fs_io_append_fits_budget(1, 1, 9223372036854775807, 9223372036854775807, 9223372036854775807) || !fs_io_append_fits_budget(0, 0, 9223372036854775807, 9223372036854775807, 9223372036854775807) do return 11; fi
+  return 42;
+}

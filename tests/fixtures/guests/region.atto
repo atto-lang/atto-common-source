@@ -1,0 +1,40 @@
+// Guest for stdlib/alloc/region.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// quiescent needs all six counters at zero and refuses negative ones.
+fnc one_counter(int position, int value): bool {
+  return region.quiescent(position == 0 ? value : 0, position == 1 ? value : 0,
+                          position == 2 ? value : 0, position == 3 ? value : 0,
+                          position == 4 ? value : 0, position == 5 ? value : 0);
+}
+
+pub fnc main(): int {
+  if !region.quiescent(0, 0, 0, 0, 0, 0) do return 1; fi
+  for (let int position = 0; position < 6; set position <- position + 1) do
+    if one_counter(position, 1) || one_counter(position, -1) || !one_counter(position, 0) do
+      return 10 + position;
+    fi
+  done
+  // Opposite signs must not cancel out.
+  if region.quiescent(1, -1, 0, 0, 0, 0) do return 2; fi
+  if !region.can_reclaim(true, true, 0, 0, 0, 0, 0, 0) do return 3; fi
+  if region.can_reclaim(false, true, 0, 0, 0, 0, 0, 0) do return 4; fi
+  if region.can_reclaim(true, false, 0, 0, 0, 0, 0, 0) do return 5; fi
+  if region.can_reclaim(true, true, 0, 1, 0, 0, 0, 0) do return 6; fi
+  if !region.same_owner(4, 2, 4, 2) || region.same_owner(4, 2, 4, 3) do return 7; fi
+  if region.same_owner(4, 2, 5, 2) || region.same_owner(0, 1, 0, 1) || region.same_owner(1, 0, 1, 0) do return 8; fi
+  if region.next_epoch(1, 3) != 2 || region.next_epoch(2, 3) != 3 || region.next_epoch(3, 3) != -1 do return 9; fi
+  if region.next_epoch(0, 3) != -1 || region.next_epoch(1, 1) != -1 do return 20; fi
+  let mut region.Lifecycle life = region.lifecycle(9, 4);
+  if life.owner_id() != 9 || life.owner_generation() != 4 || life.region_epoch() != 1 do return 21; fi
+  if !life.belongs_to(9, 4) || life.belongs_to(9, 5) || life.belongs_to(8, 4) do return 22; fi
+  // Each step is refused until the one before it, and refused the second time.
+  if life.mark_drops_complete() || life.try_mark_reclaimed(0, 0, 0, 0, 0, 0) do return 23; fi
+  if life.is_retired() || !life.request_retire() || life.request_retire() || !life.is_retired() do return 24; fi
+  if life.try_mark_reclaimed(0, 0, 0, 0, 0, 0) do return 25; fi
+  if !life.mark_drops_complete() || life.mark_drops_complete() do return 26; fi
+  if life.try_mark_reclaimed(0, 0, 1, 0, 0, 0) || life.is_reclaimed() do return 27; fi
+  if !life.try_mark_reclaimed(0, 0, 0, 0, 0, 0) || !life.is_reclaimed() do return 28; fi
+  if life.try_mark_reclaimed(0, 0, 0, 0, 0, 0) || life.request_retire() do return 29; fi
+  return 42;
+}

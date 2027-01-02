@@ -17,7 +17,7 @@ tracing collector to keep an otherwise dangling borrowed address alive.
   valid use or the compiler-issued release, subject to cleanup requirements.
 - `borrow T` and `borrow mut T` distinguish shared and exclusive loans.
   Canonical operations remain `rt borrow`, `rt mut borrow`, `rt take`,
-  `rt copy`, `rt share`. No public Rust `&T` or `'a` syntax is required.
+  `rt copy`, `share!`. No public Rust `&T` or `'a` syntax is required.
 - API signatures may need a named relation between an input owner and a
   borrowed output, and between several input borrows. Preserve named
   **lifetime variables and outlives constraints in typed HIR/MIR**, even when

@@ -12,7 +12,7 @@ pub fnc align_up_checked(int size_bytes, int alignment): int {
   if size_bytes < 0 do return -1; fi
   if alignment <= 0 do return -1; fi
   if (alignment & (alignment - 1)) != 0 do return -1; fi
-  val int remainder = size_bytes % alignment;
+  val int remainder = size_bytes & (alignment - 1);
   if remainder == 0 do return size_bytes; fi
   val int padding = alignment - remainder;
   if size_bytes > 9223372036854775807 - padding do return -1; fi
@@ -23,11 +23,17 @@ pub fnc layout_stride(int element_bytes, int alignment): int {
   if element_bytes < 0 do return -1; fi
   if alignment <= 0 do return -1; fi
   if (alignment & (alignment - 1)) != 0 do return -1; fi
-  val int remainder = element_bytes % alignment;
+  val int remainder = element_bytes & (alignment - 1);
   if remainder == 0 do return element_bytes; fi
   val int padding = alignment - remainder;
   if element_bytes > 9223372036854775807 - padding do return -1; fi
   return element_bytes + padding;
+}
+
+// divisor > 0 at every call; the check lets a compiler prove it.
+fnc positive_quotient(int value, int divisor): int {
+  if divisor <= 0 do return 0; fi
+  return Integer.div_trunc(value, divisor);
 }
 
 pub fnc array_bytes_checked(int count, int stride_bytes, int budget_bytes): int {
@@ -36,7 +42,7 @@ pub fnc array_bytes_checked(int count, int stride_bytes, int budget_bytes): int 
   if budget_bytes < 0 do return -1; fi
   if count == 0 do return 0; fi
   if stride_bytes == 0 do return 0; fi
-  if count > budget_bytes / stride_bytes do return -1; fi
+  if count > positive_quotient(budget_bytes, stride_bytes) do return -1; fi
   return count * stride_bytes;
 }
 

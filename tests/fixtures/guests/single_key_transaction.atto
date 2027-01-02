@@ -1,0 +1,31 @@
+// Guest for stdlib/core/incremental/single_key_transaction.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -1000 for None.
+fnc value(Option<int> made): int {
+  match made over
+    on Some(v) -> { return v; }
+    on None -> { return -1000; }
+  end
+}
+
+// -2000 when the transaction is refused; otherwise the published value, or -1000 for a deletion.
+fnc published(Option<Option<int>> result): int {
+  match result over
+    on Some(root) -> { return value(root); }
+    on None -> { return -2000; }
+  end
+}
+
+pub fnc main(): int {
+  if value(single_key_transaction.lookup(Some(7))) != 7 || value(single_key_transaction.lookup(None)) != -1000 do return 2; fi
+  if value(single_key_transaction.stage_put(9)) != 9 || value(single_key_transaction.stage_delete()) != -1000 || value(single_key_transaction.abort(Some(3))) != 3 do return 3; fi
+  // staged, base version, current version, expected epoch, current epoch, cancelled, read set valid
+  if published(single_key_transaction.publish(single_key_transaction.stage_put(9), 1, 1, 2, 2, false, true)) != 9 do return 4; fi
+  // A deletion is committed, which differs from being refused.
+  if published(single_key_transaction.publish(single_key_transaction.stage_delete(), 0, 0, 0, 0, false, true)) != -1000 do return 5; fi
+  if published(single_key_transaction.publish(Some(9), 1, 1, 2, 2, true, true)) != -2000 || published(single_key_transaction.publish(Some(9), 1, 1, 2, 2, false, false)) != -2000 do return 6; fi
+  if published(single_key_transaction.publish(Some(9), 1, 2, 2, 2, false, true)) != -2000 || published(single_key_transaction.publish(Some(9), 1, 1, 2, 3, false, true)) != -2000 do return 7; fi
+  if published(single_key_transaction.publish(Some(9), -1, -1, 2, 2, false, true)) != -2000 || published(single_key_transaction.publish(Some(9), 1, 1, -1, -1, false, true)) != -2000 do return 8; fi
+  return 42;
+}

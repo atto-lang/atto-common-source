@@ -18,7 +18,7 @@ mechanics.
    one upstream pin and a nonempty `units` list.
    * `source` is `stdlib/<layer>/<unit>.atto` or, for a domain group,
      `stdlib/<layer>/<domain>/<unit>.atto` (for example
-     `stdlib/core/policy/mem.atto` or `stdlib/std/net/udp.atto`). The layer
+     `stdlib/core/policy/mem.atto` or `stdlib/core/net/udp.atto`). The layer
      always comes first. Names are lowercase identifiers of at most 64 bytes.
    * `output` is the compiler's existing path for the unit under its
      `stdlib/`, `library/`, `core/`, or `alloc/` tree, with the same file name
@@ -71,12 +71,49 @@ cargo run --locked --manifest-path "$T" -- --compiler . audit \
   --upstream ../atto-common-source --upstream-ref refs/remotes/origin/main --require-lock
 ~~~
 
+## Generated interfaces
+
+Units listed in `contracts/generated-interfaces-v1.json` ship four files beside
+their source. `attoc` from `atto-source.rs` writes them. Never edit them by hand.
+
+| File | Reader |
+| --- | --- |
+| `<unit>.attoh` | Atto declarations without bodies |
+| `<unit>.atto.h` | a C11 or C++17 header |
+| `<unit>.attoabi` | JSON about the compiled side: C symbols, calling convention, machine types |
+| `<unit>.attoi` | JSON about meaning: Atto types, defaults, ownership, effects and an interface fingerprint |
+
+They sit beside the source because a unit's path is its identity here, and its
+public signatures are shared content, as its source is. Compiler locks pin only
+`.atto` sources, so adopting a unit is unchanged.
+
+After changing a listed unit's public signatures, or to list another unit, build
+`attoc` at the `generator` revision in the contract and run:
+
+~~~sh
+node tools/stdlib-interfaces.mjs write --attoc ../atto-source.rs/target/debug/attoc
+~~~
+
+`.github/workflows/generated-interfaces.yml` runs the same tool with `check`. It
+fails on a committed file that differs, is missing, or has no listed unit, and on
+two units that export the same C symbol. A change to a body or a comment does not
+change the files.
+
+Only units whose public declarations are all `int` and `bool` functions can be
+listed. `attoc` rejects any other export instead of leaving it out. A header is
+not a library: the workflow builds the units under `linked` with `attoc-c` from
+`atto-source.c` and calls them from C. That compiler does not accept
+`define module` yet, so units that declare one ship a header without a link test.
+
 ## Share ratio
 
 `ratio` counts code lines (non-blank, not a `//` comment) in the compiler's
 library roots. Lines that come verbatim from a pinned,
 non-variant unit are shared. Everything else is backend-local, including
-extension bodies and whole-file variants. A checkout whose lock does not
+extension bodies and whole-file variants. Test programs are not library code
+and are left out: files in a `tests`, `fixtures` or `testdata` folder, and
+files named `guest_*`. The report gives their number as `test_programs`.
+`audit` leaves out the same files, and `experimental` folders. A checkout whose lock does not
 verify has no ratio. `--min` fails the run below a floor. `--list N` prints the
 largest backend-local files, which is the hoisting worklist.
 

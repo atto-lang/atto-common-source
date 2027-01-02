@@ -1,0 +1,8 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/borrow_ranges","module":null,"abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"mutable_split_admissible","symbol":"atto_core_borrow_ranges_mutable_split_admissible","params":["region_bytes","left_start","left_length","right_start","right_length"],"param_types":["int64","int64","int64","int64","int64"],"return_type":"bool"},
+{"function":"owner_move_slot_admissible","symbol":"atto_core_borrow_ranges_owner_move_slot_admissible","params":["owner_live","active_readers","writer_held"],"param_types":["bool","int64","bool"],"return_type":"bool"},
+{"function":"range_fits","symbol":"atto_core_borrow_ranges_range_fits","params":["region_bytes","start_bytes","length_bytes"],"param_types":["int64","int64","int64"],"return_type":"bool"},
+{"function":"ranges_overlap","symbol":"atto_core_borrow_ranges_ranges_overlap","params":["region_bytes","left_start","left_length","right_start","right_length"],"param_types":["int64","int64","int64","int64","int64"],"return_type":"bool"},
+{"function":"read_loan_slot_admissible","symbol":"atto_core_borrow_ranges_read_loan_slot_admissible","params":["active_readers","max_readers","writer_held","queued_writers"],"param_types":["int64","int64","bool","int64"],"return_type":"bool"},
+{"function":"write_loan_slot_admissible","symbol":"atto_core_borrow_ranges_write_loan_slot_admissible","params":["active_readers","writer_held"],"param_types":["int64","bool"],"return_type":"bool"}
+]}

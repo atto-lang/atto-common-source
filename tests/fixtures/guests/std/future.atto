@@ -1,0 +1,210 @@
+// Guest for stdlib/std/future.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc ok_after(int ms, int value): Future<int> { return task { await sleep(ms); return value; }; }
+
+fnc bad_after(int ms): Future<int> {
+  return task { await sleep(ms); throw! new Error("boom"); };
+}
+
+fnc cancelled_input(): Future<int> {
+  val Future<int> waiting = ok_after(60000, 1);
+  waiting.cancel();
+  return waiting;
+}
+
+fnc word(string text): Future<string> { return task { return text; }; }
+
+fnc note(Channel<int> log, int change): void { val kept = try writech log, change; return; }
+
+// Logs 1 when it starts and -1 when it ends, however it ends.
+susp fnc timed(Channel<int> log, int ms): int {
+  note(log, 1);
+  defer note(log, -1);
+  await sleep(ms);
+  if ms == 13; do throw! new Error("unlucky"); fi
+  return ms * 2;
+}
+
+// The most that ran at once, times 100, plus how many started. -1 if one is still running.
+fnc busiest(Channel<int> log): int {
+  let mut int now = 0;
+  let mut int most = 0;
+  let mut int started = 0;
+  while (true) {
+    val Option<int> change = try readch log;
+    if change.is_none(); do break; fi
+    val int step = change.unwrap();
+    set now <- now + step;
+    if step == 1; do set started <- started + 1; fi
+    if now > most; do set most <- now; fi
+  }
+  if now != 0; do return -1; fi
+  return most * 100 + started;
+}
+
+susp fnc late_two(): int { await sleep(9); return 2; }
+
+fnc message(Result<int, Error> outcome): string {
+  match outcome over
+    on Ok(value) -> { return "ok"; }
+    on Err(failure) -> { return failure.message; }
+  end
+}
+
+susp fnc fill(Channel<int> out, int first, int last): void {
+  let mut int next = first;
+  while (next <= last) { writech out, next; set next <- next + 1; }
+  return;
+}
+
+fnc text_of(int value): string { return "n" + value.to_string(); }
+
+// The channel form of map_limit. 0 is success.
+susp fnc stage_checks(): int {
+  val Channel<int> log = Channel.new<int>(200);
+
+  // Two stages in a row. Order is kept, and closing the first input ends both.
+  val Channel<int> raw = Channel.new<int>(1);
+  val Channel<int> doubled = Channel.new<int>(1);
+  val Channel<string> texts = Channel.new<string>(1);
+  val Future<void> producer = task { fill(raw, 1, 6); raw.close(); return; };
+  val Future<int> one = future.map_limit<int, int>(raw, 3, susp |int ms| : int -> timed(log, 7 - ms), doubled);
+  val Future<int> two = future.map_limit<int, string>(doubled, 2, text_of, texts);
+  let mut int want = 6;
+  while (want > 0) {
+    if (readch texts) != text_of(want * 2); do return 30; fi
+    set want <- want - 1;
+  }
+  await producer;
+  if (await one) != 6 || (await two) != 6; do return 31; fi
+  if !doubled.is_closed() || !texts.is_closed(); do return 32; fi
+  val int most = busiest(log);
+  if most < 106 || most > 306; do return 33; fi
+
+  // Nobody reads `full`: two items in progress and one stored, then it waits.
+  val Channel<int> offered = Channel.new<int>(0);
+  val Channel<int> full = Channel.new<int>(1);
+  val Channel<int> sent = Channel.new<int>(20);
+  val Future<void> eager = task {
+    let mut int next = 1;
+    while (next <= 9) { writech offered, next; note(sent, next); set next <- next + 1; }
+    return;
+  };
+  val Future<int> held = future.map_limit<int, int>(offered, 2, |int x| : int -> x, full);
+  // However slow the machine is, three are taken. Then there is time for a fourth.
+  if (readch sent) != 1 || (readch sent) != 2 || (readch sent) != 3; do return 34; fi
+  await sleep(60);
+  eager.cancel();
+  val stopped = await Future.settle(eager);
+  offered.close();
+  val Option<int> fourth = try readch sent;
+  if fourth.is_some(); do return 48; fi
+  if (readch full) != 1 || (readch full) != 2 || (readch full) != 3; do return 35; fi
+  if (await held) != 3; do return 36; fi
+
+  // A failure is seen while the stage waits to write, and while it waits to read.
+  // It is the worker's own, the output is closed, and no later item is taken.
+  let mut int round = 0;
+  while (round < 20) {
+    val Channel<int> items = Channel.new<int>(4);
+    val Channel<int> narrow = Channel.new<int>(0);
+    writech items, 1;
+    writech items, 13;
+    val failed = await Future.settle(
+        future.map_limit<int, int>(items, 3, susp |int ms| : int -> timed(log, ms), narrow));
+    if message(failed) != "unlucky"; do return 37; fi
+    if !narrow.is_closed() || busiest(log) < 0; do return 38; fi
+    writech items, 5;
+    if (readch items) != 5; do return 39; fi
+    set round <- round + 1;
+  }
+
+  // Cancelling ends the workers and closes the output first.
+  val Channel<int> slow = Channel.new<int>(4);
+  val Channel<int> never = Channel.new<int>(4);
+  writech slow, 60000;
+  val Future<int> gone = future.map_limit<int, int>(slow, 2, susp |int ms| : int -> timed(log, ms), never);
+  note(log, readch log);
+  gone.cancel();
+  if await Future.settle(gone) != Err(#cancelled); do return 40; fi
+  if !never.is_closed() || busiest(log) < 0; do return 41; fi
+  writech slow, 5;
+  if (readch slow) != 5; do return 46; fi
+
+  // Nothing to do, and a limit that is too low.
+  val Channel<int> empty = Channel.new<int>(1);
+  val Channel<int> unused = Channel.new<int>(1);
+  empty.close();
+  if (await future.map_limit<int, int>(empty, 4, |int x| : int -> x, unused)) != 0; do return 43; fi
+  if !unused.is_closed(); do return 44; fi
+  val Channel<int> both = Channel.new<int>(1);
+  val same = await Future.settle(future.map_limit<int, int>(both, 2, |int x| : int -> x, both));
+  if same.is_ok() || both.is_closed(); do return 47; fi
+  val Channel<int> left = Channel.new<int>(1);
+  val Channel<int> out = Channel.new<int>(1);
+  writech left, 1;
+  val too_low = await Future.settle(future.map_limit<int, int>(left, 0, |int x| : int -> x, out));
+  if too_low.is_ok() || !out.is_closed() || (readch left) != 1; do return 45; fi
+  return 0;
+}
+
+pub susp fnc main(): int {
+  // Results follow the inputs, not the order in which they finish.
+  val ends = await future.all_settled<int>([ok_after(60, 7), bad_after(1), ok_after(5, 9), cancelled_input()]);
+  if ends.length != 4; do return 2; fi
+  if ends[0] != Ok(7); do return 3; fi
+  if ends[1].is_ok() || ends[1] == Err(#cancelled); do return 4; fi
+  if ends[2] != Ok(9); do return 5; fi
+  if ends[3] != Err(#cancelled); do return 6; fi
+  val List<Future<int>> none = [];
+  val nothing = await future.all_settled<int>(take! none);
+  if nothing.length != 0; do return 7; fi
+  val words = await future.all_settled<string>([word("a"), word("b")]);
+  if words[1] != Ok("b"); do return 8; fi
+
+  // any skips failures and cancelled inputs, even when they end first.
+  if await future.any<int>([cancelled_input(), bad_after(1), ok_after(40, 6)]) != 6; do return 9; fi
+  if await future.any<int>([ok_after(5000, 1), ok_after(5, 3)]) != 3; do return 10; fi
+
+  // With no success it is cancelled only if every input was.
+  val all_gone = await Future.settle(future.any<int>([cancelled_input(), cancelled_input()]));
+  if all_gone != Err(#cancelled); do return 11; fi
+  val mixed = await Future.settle(future.any<int>([cancelled_input(), bad_after(1)]));
+  if mixed.is_ok() || mixed == Err(#cancelled); do return 12; fi
+  val List<Future<int>> no_inputs = [];
+  val refused = await Future.settle(future.any<int>(take! no_inputs));
+  if refused.is_ok() || refused == Err(#cancelled); do return 13; fi
+
+  // map_limit: results follow the items, and no more than the limit run at once.
+  val Channel<int> log = Channel.new<int>(100);
+  val doubled = await future.map_limit([25, 1, 20, 2, 9, 1], 2, susp |int ms| -> timed(log, ms));
+  if doubled.length != 6 || doubled[0] != 50 || doubled[2] != 40 || doubled[5] != 2; do return 14; fi
+  if busiest(log) != 206; do return 15; fi
+  // The first failure starts nothing more and waits for the others to clean up.
+  val failed = await Future.settle(future.map_limit([60000, 13, 1, 1], 2, susp |int ms| -> timed(log, ms)));
+  if failed.is_ok() || failed == Err(#cancelled); do return 16; fi
+  if busiest(log) != 202; do return 17; fi
+  // So does cancelling the result.
+  val Future<List<int>> stopped = future.map_limit([60000, 60000, 1], 2, susp |int ms| -> timed(log, ms));
+  note(log, readch log);
+  stopped.cancel();
+  if await Future.settle(stopped) != Err(#cancelled); do return 18; fi
+  if busiest(log) < 0; do return 19; fi
+  val too_low = await Future.settle(future.map_limit([1], 0, susp |int ms| -> timed(log, ms)));
+  if too_low.is_ok() || busiest(log) != 0; do return 20; fi
+  val List<int> no_items = [];
+  val nothing_mapped = await future.map_limit(take! no_items, 3, |int x| -> x + 1);
+  if nothing_mapped.length != 0; do return 21; fi
+  val string prefix = "p-";
+  val named = await future.map_limit(["a", "b"], 5, |string text| -> prefix + text);
+  if named[1] != "p-b"; do return 22; fi
+
+  val int three = 3;
+  val steps = await future.parallel_limit([late_two, || -> three], 2);
+  if steps.length != 2 || steps[0] != 2 || steps[1] != 3; do return 23; fi
+
+  val int stage = stage_checks();
+  if stage != 0; do return stage; fi
+  return 42;
+}

@@ -1,0 +1,28 @@
+// Guest for stdlib/alloc/net/udp_stream_budget.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  let mut UdpStream.Budget queue = UdpStream.budget(2, 10);
+  if queue.queued_packets() != 0 || queue.queued_bytes() != 0 || queue.dropped_packets() != 0 || queue.release(0) do return 2; fi
+  if !queue.try_admit(6) || queue.queued_packets() != 1 || queue.queued_bytes() != 6 do return 3; fi
+  // Too many bytes: refused, counted, and nothing else changes.
+  if queue.try_admit(5) || queue.dropped_packets() != 1 || queue.queued_packets() != 1 || queue.queued_bytes() != 6 do return 4; fi
+  // An empty datagram takes a packet slot.
+  if !queue.try_admit(0) || queue.queued_packets() != 2 || queue.try_admit(0) || queue.dropped_packets() != 2 do return 5; fi
+  // Impossible sizes are refused without being counted as dropped traffic.
+  if queue.release(7) || queue.release(-1) || queue.queued_packets() != 2 do return 6; fi
+  if !queue.release(6) || queue.queued_packets() != 1 || queue.queued_bytes() != 0 || !queue.release(0) || queue.release(0) || queue.queued_packets() != 0 do return 7; fi
+  if queue.try_admit(-1) || queue.try_admit(65528) || queue.dropped_packets() != 2 do return 8; fi
+  // A drop seen by the caller counts too, and changes nothing else.
+  queue.record_drop();
+  if queue.dropped_packets() != 3 || queue.queued_packets() != 0 do return 11; fi
+  let mut UdpStream.Budget none = UdpStream.budget(0, 10);
+  let mut UdpStream.Budget many = UdpStream.budget(65537, 10);
+  let mut UdpStream.Budget empty = UdpStream.budget(1, 0);
+  let mut UdpStream.Budget large = UdpStream.budget(1, 16777217);
+  // Limits outside the allowed range admit nothing.
+  if none.try_admit(0) || many.try_admit(0) || empty.try_admit(0) || large.try_admit(0) do return 9; fi
+  let mut UdpStream.Budget most = UdpStream.budget(65536, 16777216);
+  if !most.try_admit(65527) || most.queued_bytes() != 65527 do return 10; fi
+  return 42;
+}

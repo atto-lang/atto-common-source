@@ -14,14 +14,13 @@ const endian = read('stdlib/core/u32_endian.atto');
 test('sealed owned byte ABI is not falsely certified', () => {
   assert.equal(abi.schema, 'atto.owned-bytes.runtime-abi.v1');
   assert.equal(abi.status, 'CANDIDATE_NOT_COMPILED');
-  assert.equal(abi.canonical_source, 'stdlib/alloc/byte_region.atto');
   assert.equal(abi.layer, 'alloc');
   assert.equal(abi.visibility, 'COMPILER_SEALED_LIBRARY_ONLY');
   assert.equal(abi.authority.cross_tenant_transfer, 'DENIED_BY_DEFAULT');
   assert.equal(abi.authority.write_borrow, 'EXCLUSIVE');
   assert.equal(abi.evidence.actual_guest_runs, 0);
   assert.equal(abi.evidence.release_authorized, false);
-  const allBackends=["atto","cranelift","forge","hdl","java","js","llvm","net","realtime","rs","wasm"];
+  const allBackends=["atto","cranelift","forge","graal","hdl","java","js","llvm","net","realtime","rs","wasm"];
   assert.deepEqual(abi.evidence.backend_results.map(x=>x.backend),allBackends);
   assert.deepEqual(manifest.targets.map(x=>x.backend),allBackends);
   for (const backend of abi.evidence.backend_results) assert.equal(backend.status,'NOT_EXECUTED');
@@ -33,19 +32,19 @@ test('sealed owned byte ABI is not falsely certified', () => {
 });
 
 test('public ByteBuffer source has all u8/u16/u32 endian reads/writes and explicit ownership', () => {
-  assert.match(source, /define class ByteBuffer as/);
-  assert.match(source, /private let mut byte_region\.ByteRegion storage = byte_region\.ByteRegion\.empty\(\);/);
+  assert.match(source, /define pub class ByteBuffer implements io\.ByteBlock as/);
+  assert.match(source, /let mut byte_region\.ByteRegion storage;/);
   assert.match(source, /import module byte_region from "atto\.alloc\/byte_region";/);
   assert.doesNotMatch(source, /\bOwnedBytes\s*\./);
-  assert.match(source, /pub static fnc allocate\(int count\): ByteBuffer throws Error/);
+  assert.match(source, /pub static fnc allocate\(int count\): ByteBuffer/);
   for (const method of [
     'read_u8', 'read_u16_le', 'read_u16_be', 'read_u32_le', 'read_u32_be',
     'write_u8', 'write_u16_le', 'write_u16_be', 'write_u32_le', 'write_u32_be'
   ]) assert.match(source, new RegExp('\\b'+method+'\\('));
   for (const method of ['write_u8','write_u16_le','write_u16_be','write_u32_le','write_u32_be'])
-    assert.match(source, new RegExp('pub mtd \\(mut self: ByteBuffer\\) '+method+'\\('));
+    assert.match(source, new RegExp('pub '+method+'\\(mut self\\)\\('));
   assert.match(source, /self\.require_range\(offset, 4\);/);
-  assert.match(source, /self\.require_u32\(value\);/);
+  assert.match(source, /self\.require_value\(byte_bounds\.byte_u32_valid\(value\)\);/);
   assert.doesNotMatch(source, /\b(?:stdio|process|socket|ffi|syscall)\./);
 });
 

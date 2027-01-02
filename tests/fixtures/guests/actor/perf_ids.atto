@@ -1,0 +1,9 @@
+// Guest for stdlib/actor/perf_ids.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// These numbers are published probe IDs, so they may never change.
+pub fnc main(): int {
+  if ActorPerfIds.actor_user_mail_queue() != 23 || ActorPerfIds.actor_user_mail_dispatch() != 24 do return 2; fi
+  if ActorPerfIds.scheduler_turn_queue() != 25 do return 3; fi
+  return 42;
+}

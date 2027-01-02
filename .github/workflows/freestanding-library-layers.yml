@@ -6,6 +6,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: freestanding-library-layers-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   library-boundary:
     runs-on: ubuntu-24.04
@@ -26,6 +31,8 @@ jobs:
           node-version: '22'
       - name: Unit test dependency and import rules with negative mutations
         run: node --test tests/library-layers.test.mjs tests/zorde-core-primitives.test.mjs tests/zorde-borrowed-view-model.test.mjs
+      - name: Run boundary vectors for shared policy units and JSON text objects (host evaluator, not guest execution)
+        run: node --test tests/shared-policy-units.test.mjs tests/json-text-object.test.mjs
       - name: Explore checked promotion transaction and negative mutations
         run: node tests/zorde-promotion-transaction-model.mjs
       - name: Verify original and compact emission profiles
@@ -36,8 +43,9 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           mkdir "$work/original" "$work/compact" "$work/repeat"
           ATTO_GUEST_EMIT_DIR="$work/original" node tests/zorde-core-guest.mjs
-          test "$(sha256sum "$work/original/positive.atto" | cut -d' ' -f1)" = 594ffafa8a3bc23d5d280d008c7b7d0c73b3dc58f6d6b55b024bcad5da6dcccb
-          test "$(sha256sum "$work/original/negative-control.atto" | cut -d' ' -f1)" = 3fda8d78bc9ca272fd461b8a15c98ee0dc5a17d9c3b5af8178a3e8cda5fe5895
+          # Canonical imperative do/fi syntax from 1cc7a8c8 changed these exact source bytes.
+          test "$(sha256sum "$work/original/positive.atto" | cut -d' ' -f1)" = 7a13676c6fe51a0b82f7e356ba4469849416c19639c62cdb6393ed2dfaa180ac
+          test "$(sha256sum "$work/original/negative-control.atto" | cut -d' ' -f1)" = 5e2f71358329ae6fc805056288af03269c6f4bd09e71ffd1eef0f13d08467e63
           ATTO_GUEST_COMPACT_EMIT_DIR="$work/compact" node tests/zorde-core-guest.mjs
           ATTO_GUEST_COMPACT_EMIT_DIR="$work/repeat" node tests/zorde-core-guest.mjs
           for name in positive negative-control; do

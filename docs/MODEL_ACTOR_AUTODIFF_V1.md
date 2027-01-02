@@ -61,7 +61,7 @@ nominal_model_op_call = IDENT "(" [ compile_time_arguments ] ")" ;
 - Forward records only the necessary immutable activation/checkpoint information in generation-scoped leases. Backward traverses the **reverse dependency DAG**, not merely a reversed linked list. If a tensor/parameter has multiple downstream uses, sum contributions exactly once per distinct incoming edge (including repeated operands); enforce fan-in completion.
 - Reduction order can be deterministic under a requested policy. Floating-point arithmetic is not mathematically associative: reproducibility guarantees must name dtype, reduction order, kernel backend, seeds and optimizer policy.
 - Support explicit `detach`/no-grad boundaries when added; `detach` is never implicit on message delivery, a device hop, or an actor boundary. Unsupported dynamic control flow and higher derivatives fail closed in v1.
-- Trainable parameter and optimizer state have unique mutable owners. Frozen immutable tensors may share within authorized allocation/trust domains; `rt share` does not export private pointers. Across isolation boundaries and machines, use an admitted copy/transport or scoped lease.
+- Trainable parameter and optimizer state have unique mutable owners. Frozen immutable tensors may share within authorized allocation/trust domains; `share!` does not export private pointers. Across isolation boundaries and machines, use an admitted copy/transport or scoped lease.
 
 ## Actor stage state and parameter ownership (normative refinement)
 

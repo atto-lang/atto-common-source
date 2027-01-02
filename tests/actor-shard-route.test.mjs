@@ -28,7 +28,7 @@ function checked(v) {
 
 function tokenize(src) {
   const body = src.replace(/\/\/[^\n]*/g, '');
-  const re = /\s*(\d+|[A-Za-z_][A-Za-z0-9_]*|->|>=|<=|==|!=|&&|\|\||[-+*\/&<>(){},;=:])/gy;
+  const re = /\s*(\d+|[A-Za-z_][A-Za-z0-9_]*|->|>=|<=|==|!=|&&|\|\||[-+*\/&<>(){},;=:.])/gy;
   const out = [];
   let m;
   re.lastIndex = 0;
@@ -57,14 +57,16 @@ function parseModule(src) {
     if (tok === 'true' || tok === 'false') return {k: 'bool', v: tok === 'true'};
     if (tok === '-') return {k: 'neg', e: primary()};
     if (/^[A-Za-z_]/.test(tok)) {
+      // Only whole-number division is named with a dot.
+      const name = peek() === '.' ? `${tok}${next()}${next()}` : tok;
       if (peek() === '(') {
         next();
         const args = [];
         while (peek() !== ')') { args.push(expr(0)); if (peek() === ',') next(); }
         eat(')');
-        return {k: 'call', f: tok, args};
+        return {k: 'call', f: name, args};
       }
-      return {k: 'var', n: tok};
+      return {k: 'var', n: name};
     }
     throw new Error(`bad primary ${tok}`);
   }
@@ -107,7 +109,13 @@ function makeRunner(fns) {
       case 'bool': return e.v;
       case 'var': if (!env.has(e.n)) throw new Error(`unbound ${e.n}`); return env.get(e.n);
       case 'neg': return checked(-ev(e.e, env));
-      case 'call': return call(e.f, e.args.map(a => ev(a, env)));
+      case 'call': {
+        const args = e.args.map(a => ev(a, env));
+        if (e.f !== 'Integer.div_trunc') return call(e.f, args);
+        // BigInt division truncates, as div_trunc does.
+        if (e.args[1].k !== 'lit' || args[1] === 0n) throw new Error('non-literal divisor');
+        return args[0] / args[1];
+      }
       case 'bin': {
         if (e.op === '&&') return ev(e.l, env) && ev(e.r, env);
         if (e.op === '||') return ev(e.l, env) || ev(e.r, env);
@@ -116,7 +124,8 @@ function makeRunner(fns) {
           case '+': return checked(a + b);
           case '-': return checked(a - b);
           case '*': return checked(a * b);
-          case '/': if (e.r.k !== 'lit' || b === 0n || b === -1n) throw new Error('non-literal divisor'); return a / b;
+          // `/` on two ints is a double in Atto, which a shard index must not use.
+          case '/': throw new Error('int / int gives a double');
           case '&': return a & b;
           case '==': return a === b;
           case '!=': return a !== b;

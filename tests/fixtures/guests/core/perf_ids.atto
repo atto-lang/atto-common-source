@@ -1,0 +1,9 @@
+// Guest for stdlib/core/perf_ids.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// These numbers are published probe IDs, so they may never change.
+pub fnc main(): int {
+  if PerfIds.future_waiter_notify() != 26 do return 2; fi
+  if PerfIds.map_set() != 27 || PerfIds.map_get_optional() != 28 || PerfIds.map_delete() != 29 do return 4; fi
+  return 42;
+}

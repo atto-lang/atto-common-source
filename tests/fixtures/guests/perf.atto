@@ -1,0 +1,13 @@
+// Guest for stdlib/std/perf.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !Perf.should_sample(0, 1) || !Perf.should_sample(0, 65536) || !Perf.should_sample(12, 4) || Perf.should_sample(13, 4) || Perf.should_sample(3, 4) || !Perf.should_sample(5, 1) do return 2; fi
+  if Perf.should_sample(-4, 4) || Perf.should_sample(4, 0) || Perf.should_sample(4, -1) || Perf.should_sample(65537, 65537) || !Perf.should_sample(9223372036854775807, 7) || Perf.should_sample(9223372036854775807, 2) do return 3; fi
+  // A disabled start reads no clock and has no duration.
+  if Perf.begin_ns(false) != 0 || Perf.duration_ns(0) != 0 || Perf.duration_ns(-1) != 0 do return 4; fi
+  let int started = Perf.begin_ns(true);
+  if started <= 0 || Perf.duration_ns(started) < 0 do return 5; fi
+  if Perf.duration_ns(9223372036854775807) != 0 do return 6; fi
+  return 42;
+}

@@ -1,0 +1,11 @@
+// Guest for stdlib/std/crypto_envelope.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if crypto_envelope_size_admissible(27, 0) || !crypto_envelope_size_admissible(28, 0) || !crypto_envelope_size_admissible(16777244, 65536) || crypto_envelope_size_admissible(16777245, 0) || crypto_envelope_size_admissible(28, -1) || crypto_envelope_size_admissible(28, 65537) do return 2; fi
+  if crypto_envelope_nonce_offset() != 0 || crypto_envelope_nonce_bytes() != 12 || crypto_envelope_ciphertext_offset() != 12 || crypto_envelope_tag_bytes() != 16 do return 3; fi
+  if crypto_envelope_ciphertext_bytes(27) != -1 || crypto_envelope_ciphertext_bytes(28) != 0 || crypto_envelope_ciphertext_bytes(100) != 72 || crypto_envelope_tag_offset(27) != -1 || crypto_envelope_tag_offset(28) != 12 || crypto_envelope_tag_offset(100) != 84 do return 4; fi
+  // The three parts fill the envelope exactly.
+  if crypto_envelope_ciphertext_offset() + crypto_envelope_ciphertext_bytes(500) != crypto_envelope_tag_offset(500) || crypto_envelope_tag_offset(500) + crypto_envelope_tag_bytes() != 500 do return 5; fi
+  return 42;
+}

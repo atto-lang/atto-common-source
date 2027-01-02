@@ -1,0 +1,58 @@
+// Guest for stdlib/core/strided_ranges.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The definitions: visit every element.
+fnc all_inside(int capacity, int origin, int rows, int cols, int row_stride, int col_stride): bool {
+  for (let int row = 0; row < rows; set row <- row + 1) do
+    for (let int col = 0; col < cols; set col <- col + 1) do
+      val int at = origin + row * row_stride + col * col_stride;
+      if at < 0 || at >= capacity do return false; fi
+    done
+  done
+  return true;
+}
+
+// Two different elements that share an index differ by some (rows, cols) step.
+fnc repeats(int rows, int cols, int row_stride, int col_stride): bool {
+  for (let int row = 0; row < rows; set row <- row + 1) do
+    for (let int col = 1 - cols; col < cols; set col <- col + 1) do
+      if (row != 0 || col != 0) && row * row_stride + col * col_stride == 0 do return true; fi
+    done
+  done
+  return false;
+}
+
+pub fnc main(): int {
+  for (let int origin = -1; origin <= 7; set origin <- origin + 1) do
+    val bool origin_ok = origin >= 0 && origin <= 6;
+    for (let int rows = -1; rows <= 4; set rows <- rows + 1) do
+      for (let int row_stride = -4; row_stride <= 4; set row_stride <- row_stride + 1) do
+        val bool line = origin_ok && rows >= 0 && all_inside(6, origin, rows, 1, row_stride, 0);
+        if strided_read_fits(6, origin, rows, row_stride) != line do return 2; fi
+        if strided_write_fits(6, origin, rows, row_stride) != (line && (rows <= 1 || row_stride != 0)) do return 3; fi
+        for (let int cols = -1; cols <= 3; set cols <- cols + 1) do
+          for (let int col_stride = -3; col_stride <= 3; set col_stride <- col_stride + 1) do
+            val bool grid = origin_ok && rows >= 0 && cols >= 0 && all_inside(6, origin, rows, cols, row_stride, col_stride);
+            if strided2_read_fits(6, origin, rows, cols, row_stride, col_stride) != grid do return 4; fi
+            // A write may be refused needlessly, but never allowed when an index repeats.
+            if strided2_write_fits(6, origin, rows, cols, row_stride, col_stride) do
+              if !grid || repeats(rows, cols, row_stride, col_stride) do return 5; fi
+            fi
+          done
+        done
+      done
+    done
+  done
+  // Ordinary row-major, column-major and reversed layouts are allowed.
+  if !strided2_write_fits(6, 0, 2, 3, 3, 1) || !strided2_write_fits(6, 0, 2, 3, 1, 2) || !strided2_write_fits(6, 5, 2, 3, -3, -1) || !strided2_write_fits(6, 0, 0, 3, 0, 0) do return 6; fi
+  val int most = 2147483647;
+  val int top = 9223372036854775807;
+  if !strided_read_fits(top, 0, most, most) || !strided_read_fits(top, top - 1, most, -most) || strided_read_fits(top, 0, most + 1, 1) || strided_read_fits(top, 0, 2, most + 1) || strided_read_fits(top, top - 1, 2, -most - 1) do return 7; fi
+  // Each extent and stride at its limit, then one past it.
+  if !strided2_read_fits(top, top - 1, 2, 2, -most, -most) || !strided2_read_fits(top, 0, 2, 2, most, most) || strided2_read_fits(top, 0, most + 1, 1, 1, 1) do return 10; fi
+  if strided2_read_fits(top, 0, 2, 2, most + 1, 1) || strided2_read_fits(top, 0, 2, 2, 1, most + 1) || strided2_read_fits(top, top - 1, 2, 2, -most - 1, 1) || strided2_read_fits(top, top - 1, 2, 2, 1, -most - 1) do return 11; fi
+  if !strided2_write_fits(6, 0, 1, 1, 0, 0) || !strided2_read_fits(0, 0, 0, 1, 1, 1) || strided2_read_fits(0, 0, 1, 1, 1, 1) do return 12; fi
+  if !strided2_read_fits(top, 0, most, most, most, most) || strided2_read_fits(top, top - 1, most, most, most, most) || strided2_read_fits(top, 0, 1, most + 1, 1, 1) do return 8; fi
+  if strided_read_fits(-1, 0, 0, 1) || !strided_read_fits(0, 0, 0, 1) || strided_read_fits(0, 0, 1, 1) || strided2_read_fits(6, 0, 0, 1, most + 1, 1) do return 9; fi
+  return 42;
+}

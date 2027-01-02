@@ -1,0 +1,24 @@
+// Guest for stdlib/core/cmp.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  val int low = (-9223372036854775807 - 1);
+  for (let int a = -3; a <= 3; set a <- a + 1) do
+    for (let int b = -3; b <= 3; set b <- b + 1) do
+      val int order = cmp.compare(a, b);
+      if (order == -1) != (a < b) || (order == 0) != (a == b) || (order == 1) != (a > b) do return 2; fi
+      for (let int c = -3; c <= 3; set c <- c + 1) do
+        if cmp.between(a, b, c) != (b <= a && a <= c) do return 3; fi
+        val int least = cmp.min3(a, b, c);
+        if least > a || least > b || least > c || (least != a && least != b && least != c) do return 4; fi
+        val int most = cmp.max3(a, b, c);
+        if most < a || most < b || most < c || (most != a && most != b && most != c) do return 5; fi
+      done
+    done
+  done
+  // Comparing by subtraction would overflow here.
+  if cmp.compare(low, top) != -1 || cmp.compare(top, low) != 1 || cmp.compare(low, 1) != -1 || cmp.compare(top, -1) != 1 do return 6; fi
+  if cmp.min3(top, low, 0) != low || cmp.max3(low, 0, top) != top || !cmp.between(0, low, top) do return 7; fi
+  return 42;
+}

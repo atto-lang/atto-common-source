@@ -1,0 +1,45 @@
+// Guest for stdlib/alloc/incremental/zset_int.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc list(int a, int b, int c, int d): Array<int> {
+  let mut Array<int> made = new Array<int>();
+  made.add(a);
+  made.add(b);
+  made.add(c);
+  made.add(d);
+  return take! made;
+}
+
+fnc pair(int key, int weight): Array<int> {
+  let mut Array<int> made = new Array<int>();
+  made.add(key);
+  made.add(weight);
+  return take! made;
+}
+
+fnc empty(): Array<int> { return new Array<int>(); }
+
+// The merged keys and weights read as digits of a base-100 number, or -1 for Err.
+fnc merged(Array<int> base, Array<int> delta, int max_keys): int {
+  match zset_int.apply_batch(base, delta, max_keys) over
+    on Ok(values) -> {
+      let int seen = 0;
+      for (const value of values) { set seen <- seen * 100 + value; }
+      return seen;
+    }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+pub fnc main(): int {
+  if merged(empty(), empty(), 0) != 0 || merged(pair(3, 4), empty(), 1) != 304 || merged(empty(), pair(3, 4), 1) != 304 do return 2; fi
+  // Keys come out in order; equal keys add up; a sum of zero removes the key.
+  if merged(list(1, 2, 5, 6), pair(3, 4), 3) != 10203040506 || merged(pair(3, 4), list(1, 2, 5, 6), 3) != 10203040506 || merged(list(1, 2, 5, 6), pair(5, 3), 2) != 1020509 || merged(list(1, 2, 5, 6), pair(1, -2), 1) != 506 || merged(pair(5, 1), pair(5, -1), 0) != 0 do return 3; fi
+  if merged(list(1, 2, 5, 6), pair(3, 4), 2) != -1 || merged(empty(), empty(), -1) != -1 || merged(empty(), empty(), 4097) != -1 do return 4; fi
+  if merged(pair(1, 0), empty(), 5) != -1 || merged(empty(), pair(1, 0), 5) != -1 || merged(list(5, 1, 5, 1), empty(), 5) != -1 || merged(empty(), list(5, 1, 4, 1), 5) != -1 do return 5; fi
+  if merged(pair(1, 9223372036854775807), pair(1, 1), 5) != -1 || merged(pair(1, (-9223372036854775807 - 1)), pair(1, -1), 5) != -1 do return 6; fi
+  let mut Array<int> odd = pair(1, 1);
+  odd.add(2);
+  if merged(odd, empty(), 5) != -1 do return 7; fi
+  return 42;
+}

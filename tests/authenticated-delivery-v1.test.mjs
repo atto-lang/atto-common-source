@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac,timingSafeEqual,createHash} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+// Trusted routing and key provisioning. This is a committed-obligation recipient, not fresh authorization at delivery.
+const domain=Buffer.from('atto.outbox.delivery.v1\0','ascii');
+const fields=['sender','recipient','tenant','revision'];
+const fixed=(b,n)=>Buffer.isBuffer(b)&&b.length===n;
+const u64=n=>typeof n==='bigint'&&n>=0n&&n<=0xffffffffffffffffn;
+const valid=c=>c&&fields.every(k=>u64(c[k]));
+const hash=b=>createHash('sha256').update(b).digest();
+const sign=(k,b)=>createHmac('sha256',k).update(b).digest();
+const key=Buffer.alloc(32,0x42),id=Buffer.alloc(32,1),payload=Buffer.from('effect');
+const ctx={sender:1n,recipient:2n,tenant:3n,revision:4n};
+function encode(c,id,p){if(!valid(c)||!fixed(id,32)||!Buffer.isBuffer(p)||!p.length||p.length>4096)throw new RangeError('delivery');const b=Buffer.alloc(domain.length+100+p.length);domain.copy(b);let o=domain.length;for(const n of fields){b.writeBigUInt64BE(c[n],o);o+=8;}id.copy(b,o);hash(p).copy(b,o+32);b.writeUInt32BE(p.length,o+64);p.copy(b,o+68);return b;}
+function verify(c,k,frame,tag){if(!valid(c)||!fixed(k,32)||!Buffer.isBuffer(frame)||frame.length<domain.length+101||frame.length>domain.length+4196||!fixed(tag,32))return null;const b=Buffer.from(frame),t=Buffer.from(tag),o=domain.length;if(!b.subarray(0,o).equals(domain)||!timingSafeEqual(sign(k,b),t)||!fields.every((n,i)=>b.readBigUInt64BE(o+8*i)===c[n]))return null;const p=b.subarray(o+100),d=b.subarray(o+64,o+96);if(b.readUInt32BE(o+96)!==p.length||!hash(p).equals(d))return null;return {partition:b.subarray(o,o+24),id:b.subarray(o+32,o+64),digest:d,payload:p};}
+function receive(db,c,k,frame,tag){const r=verify(c,k,frame,tag);if(!r)return false;db.exec('BEGIN IMMEDIATE');try{const old=db.prepare('SELECT digest,payload FROM received WHERE partition=? AND id=?').get(r.partition,r.id);if(old){db.exec('COMMIT');return Buffer.from(old.digest).equals(r.digest)&&Buffer.from(old.payload).equals(r.payload);}db.prepare('INSERT INTO received VALUES(?,?,?,?)').run(r.partition,r.id,r.digest,r.payload);db.prepare('INSERT INTO effects VALUES(?,?,?)').run(r.partition,r.id,r.payload);db.exec('COMMIT');return true;}catch(e){db.exec('ROLLBACK');throw e;}}
+function fixture(fn){const d=new DatabaseSync(':memory:');try{d.exec('CREATE TABLE received(partition BLOB CHECK(length(partition)=24),id BLOB CHECK(length(id)=32),digest BLOB CHECK(length(digest)=32),payload BLOB,PRIMARY KEY(partition,id)) STRICT; CREATE TABLE effects(partition BLOB,id BLOB,payload BLOB,PRIMARY KEY(partition,id)) STRICT');fn(d);}finally{d.close();}}
+const send=(d,c=ctx,p=payload,k=key)=>{const b=encode(c,id,p);return receive(d,c,k,b,sign(k,b));};
+const count=d=>d.prepare('SELECT count(*) n FROM effects').get().n;
+test('dedup partitions sender, recipient and tenant but never signing revision',()=>fixture(d=>{assert.ok(send(d));assert.ok(send(d));assert.ok(send(d,{...ctx,revision:5n}));assert.equal(count(d),1);assert.equal(send(d,{...ctx,revision:5n},Buffer.from('changed')),false);for(const n of fields.slice(0,3))assert.ok(send(d,{...ctx,[n]:ctx[n]+10n}));assert.equal(count(d),4);}));
+test('wrong route, revision and key rejected; exact length and digest checked',()=>fixture(d=>{const f=encode(ctx,id,payload),t=sign(key,f);for(const n of fields)assert.equal(receive(d,{...ctx,[n]:ctx[n]+1n},key,f,t),false);assert.equal(receive(d,ctx,Buffer.alloc(32),f,t),false);const bad=Buffer.from(f);bad[domain.length+64]^=1;assert.equal(receive(d,ctx,key,bad,sign(key,bad)),false);assert.equal(receive(d,ctx,key,f.subarray(0,-1),sign(key,f.subarray(0,-1))),false);assert.equal(count(d),0);}));
+test('injected effect failure rolls back receipt, retry succeeds',()=>fixture(d=>{d.exec("CREATE TRIGGER fail BEFORE INSERT ON effects BEGIN SELECT RAISE(ABORT,'injected'); END");assert.throws(()=>send(d),/injected/);assert.equal(count(d),0);assert.equal(d.prepare('SELECT count(*) n FROM received').get().n,0);d.exec('DROP TRIGGER fail');assert.ok(send(d));assert.equal(count(d),1);}));
+test('all single-bit mutations rejected',()=>{const f=encode(ctx,id,payload),t=sign(key,f);let n=0;for(const [b,tag] of [[f,false],[t,true]])for(let i=0;i<b.length;i++)for(let j=0;j<8;j++){const m=Buffer.from(b);m[i]^=1<<j;assert.equal(verify(ctx,key,tag?f:m,tag?m:t),null);n++;}assert.equal(n,(f.length+t.length)*8);console.log('DELIVERY_TAMPERS='+n+' GOLDEN='+t.toString('hex'));});
+test('u64 boundary and bounded payload parity',()=>{const vs=[0n,1n,(1n<<63n)-1n,1n<<63n,(1n<<64n)-1n];let n=0;for(const a of vs)for(const b of vs){const c={sender:a,recipient:b,tenant:b,revision:a};for(const size of [1,4096]){const f=encode(c,id,Buffer.alloc(size,7));assert.equal(verify(c,key,f,sign(key,f)).payload.length,size);n++;}}assert.equal(n,50);for(const size of [0,4097])assert.throws(()=>encode(ctx,id,Buffer.alloc(size)),RangeError);});

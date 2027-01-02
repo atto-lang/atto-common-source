@@ -1,0 +1,13 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/unicode","module":null,"abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"utf8_cursor_advance","symbol":"atto_core_unicode_utf8_cursor_advance","params":["length","cursor","width","b0","b1","b2","b3"],"param_types":["int64","int64","int64","int64","int64","int64","int64"],"return_type":"int64"},
+{"function":"utf8_cursor_probe","symbol":"atto_core_unicode_utf8_cursor_probe","params":["length","cursor"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"utf8_cursor_width","symbol":"atto_core_unicode_utf8_cursor_width","params":["length","cursor","lead"],"param_types":["int64","int64","int64"],"return_type":"int64"},
+{"function":"utf8_destination_width","symbol":"atto_core_unicode_utf8_destination_width","params":["capacity","cursor","scalar"],"param_types":["int64","int64","int64"],"return_type":"int64"},
+{"function":"utf8_scalar_decode","symbol":"atto_core_unicode_utf8_scalar_decode","params":["width","b0","b1","b2","b3"],"param_types":["int64","int64","int64","int64","int64"],"return_type":"int64"},
+{"function":"utf8_scalar_octet","symbol":"atto_core_unicode_utf8_scalar_octet","params":["scalar","index"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"utf8_scalar_q64","symbol":"atto_core_unicode_utf8_scalar_q64","params":["value"],"param_types":["int64"],"return_type":"int64"},
+{"function":"utf8_scalar_r64","symbol":"atto_core_unicode_utf8_scalar_r64","params":["value"],"param_types":["int64"],"return_type":"int64"},
+{"function":"utf8_scalar_width","symbol":"atto_core_unicode_utf8_scalar_width","params":["scalar"],"param_types":["int64"],"return_type":"int64"},
+{"function":"utf8_step","symbol":"atto_core_unicode_utf8_step","params":["state","octet"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"utf8_view_extent","symbol":"atto_core_unicode_utf8_view_extent","params":["heap_capacity","base","allocation_extent","relative","length"],"param_types":["int64","int64","int64","int64","int64"],"return_type":"bool"}
+]}

@@ -1,0 +1,18 @@
+// Guest for stdlib/std/crypto.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !aead_algorithm_supported(1) || !aead_algorithm_supported(2) || aead_algorithm_supported(0) || aead_algorithm_supported(3) || aead_algorithm_supported(-1) do return 2; fi
+  if aead_key_bytes(1) != 32 || aead_nonce_bytes(2) != 12 || aead_tag_bytes(1) != 16 || aead_key_bytes(3) != 0 || aead_nonce_bytes(0) != 0 || aead_tag_bytes(9) != 0 do return 3; fi
+  if !aead_parameters_valid(1, 32, 12, 16) || !aead_parameters_valid(2, 32, 12, 16) || aead_parameters_valid(1, 16, 12, 16) || aead_parameters_valid(1, 32, 8, 16) || aead_parameters_valid(1, 32, 12, 12) || aead_parameters_valid(3, 0, 0, 0) do return 4; fi
+  // plaintext, additional data, output capacity
+  if !aead_seal_size_admissible(0, 0, 16) || aead_seal_size_admissible(1, 0, 16) || !aead_seal_size_admissible(16777216, 65536, 16777232) || aead_seal_size_admissible(16777217, 0, 16777232) || aead_seal_size_admissible(0, 65537, 16) || aead_seal_size_admissible(0, 0, 15) || aead_seal_size_admissible(0, 0, 16777233) || aead_seal_size_admissible(-1, 0, 16) || aead_seal_size_admissible(0, -1, 16) do return 5; fi
+  if !aead_open_size_admissible(16, 0, 0) || aead_open_size_admissible(15, 0, 0) || aead_open_size_admissible(17, 0, 0) || !aead_open_size_admissible(16777232, 65536, 16777216) || aead_open_size_admissible(16777233, 0, 16777216) || aead_open_size_admissible(16, 65537, 0) || aead_open_size_admissible(16, -1, 0) || aead_open_size_admissible(16, 0, -1) || aead_open_size_admissible(16, 0, 16777217) do return 6; fi
+  if !sha256_input_admissible(0) || !sha256_input_admissible(16777216) || sha256_input_admissible(16777217) || sha256_input_admissible(-1) do return 7; fi
+  if !hmac_sha256_input_admissible(0, 0) || !hmac_sha256_input_admissible(1048576, 0) || hmac_sha256_input_admissible(1048577, 0) || hmac_sha256_input_admissible(-1, 0) || hmac_sha256_input_admissible(0, -1) do return 8; fi
+  if !hkdf_sha256_admissible(1, 0, 0, 8160) || hkdf_sha256_admissible(1, 0, 0, 8161) || hkdf_sha256_admissible(0, 0, 0, 32) || hkdf_sha256_admissible(1, 65537, 0, 32) || hkdf_sha256_admissible(1, 0, 65537, 32) || hkdf_sha256_admissible(1, 0, 0, 0) || hkdf_sha256_admissible(1048577, 0, 0, 32) || hkdf_sha256_admissible(1, -1, 0, 32) || hkdf_sha256_admissible(1, 0, -1, 32) do return 9; fi
+  if !pbkdf2_hmac_sha256_admissible(0, 0, 1, 1) || !pbkdf2_hmac_sha256_admissible(1048576, 65536, 100000, 1024) || pbkdf2_hmac_sha256_admissible(0, 0, 0, 1) || pbkdf2_hmac_sha256_admissible(0, 0, 100001, 1) || pbkdf2_hmac_sha256_admissible(0, 0, 1, 1025) || pbkdf2_hmac_sha256_admissible(0, 0, 1, 0) || pbkdf2_hmac_sha256_admissible(-1, 0, 1, 1) || pbkdf2_hmac_sha256_admissible(0, -1, 1, 1) do return 10; fi
+  if secure_random_request_admissible(0) || !secure_random_request_admissible(1) || !secure_random_request_admissible(4096) || secure_random_request_admissible(4097) do return 11; fi
+  if !secure_compare_input_admissible(0, 5) || secure_compare_input_admissible(-1, 5) || secure_compare_input_admissible(5, 16777217) do return 12; fi
+  return 42;
+}

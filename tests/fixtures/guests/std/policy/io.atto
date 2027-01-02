@@ -1,0 +1,246 @@
+// Guest for stdlib/std/policy/io.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc bytes(int first, int count): Array<int> {
+  let mut Array<int> made = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) do made.add(first + i); done
+  return take! made;
+}
+
+// The number of bytes accepted, or a negative code for the reason.
+fnc count(Result<int, String> result): int {
+  match result over
+    on Ok(n) -> { return n; }
+    on Err(reason) -> { return code(reason); }
+  end
+}
+
+fnc code(String reason): int {
+  if reason == "WouldBlock" do return -1; fi
+  if reason == "Closed" do return -2; fi
+  if reason == "InvalidByte" do return -3; fi
+  if reason == "InvalidReadSize" do return -4; fi
+  if reason == "UnexpectedEof" do return -5; fi
+  if reason == "InvalidOffset" do return -6; fi
+  if reason == "InvalidWriteSize" do return -7; fi
+  return -100;
+}
+
+// first * 100 + size for data, 9999 at the end of the stream, or a negative code.
+fnc chunk(Result<io.ReadChunk, String> result): int {
+  match result over
+    on Ok(read) -> {
+      if read.eof do return read.bytes.size == 0 ? 9999 : 9998; fi
+      return read.bytes.get(0) * 100 + read.bytes.size;
+    }
+    on Err(reason) -> { return code(reason); }
+  end
+}
+
+fnc exact(Result<Array<int>, String> result): int {
+  match result over
+    on Ok(read) -> {
+      if read.size == 0 do return 0; fi
+      return read.get(0) * 100 + read.size;
+    }
+    on Err(reason) -> { return code(reason); }
+  end
+}
+
+fnc sink_refused(int capacity): bool {
+  try {
+    let io.Sink made = io.sink(capacity);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc pipe_refused(int capacity): bool {
+  try {
+    let io.BytePipe made = io.byte_pipe(capacity);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc cursor_refused(Array<int> source): bool {
+  try {
+    let io.Cursor made = io.cursor(source);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+// The calls that take one argument.
+fnc older_calls(): int {
+  if !cursor_refused(bytes(-1, 1)) || !cursor_refused(bytes(250, 7)) || cursor_refused(bytes(250, 6)) || cursor_refused(bytes(0, 0)) do return 2; fi
+  let mut io.Cursor cursor = io.cursor(bytes(10, 5));
+  if cursor.remaining() != 5 || cursor.position() != 0 || cursor.eof() || chunk(cursor.read(2)) != 1002 || cursor.position() != 2 do return 3; fi
+  if chunk(cursor.read(0)) != -4 || chunk(cursor.read(65537)) != -4 || cursor.position() != 2 do return 4; fi
+  if exact(cursor.read_exact(4)) != -5 || cursor.position() != 2 || exact(cursor.read_exact(0)) != 0 || exact(cursor.read_exact(-1)) != -4 do return 5; fi
+  if exact(cursor.read_exact(3)) != 1203 || !cursor.eof() || chunk(cursor.read(1)) != 9999 do return 6; fi
+  if count(cursor.seek(1)) != 1 || chunk(cursor.read(100)) != 1104 || count(cursor.seek(6)) != -6 || count(cursor.seek(-1)) != -6 || count(cursor.seek(5)) != 5 || !cursor.eof() do return 7; fi
+  if !sink_refused(0) || !sink_refused(1048577) || sink_refused(1) do return 8; fi
+  let mut io.Sink sink = io.sink(4);
+  if sink.capacity() != 4 || sink.size() != 0 || count(sink.write(bytes(1, 3))) != 3 || sink.remaining() != 1 do return 9; fi
+  // A bad byte refuses the whole write; write_all is all or nothing; write may stop early.
+  if count(sink.write(bytes(255, 2))) != -3 || sink.size() != 3 || count(sink.write_all(bytes(7, 2))) != -1 || sink.size() != 3 || count(sink.write(bytes(7, 2))) != 1 || sink.size() != 4 do return 10; fi
+  if count(sink.write(bytes(7, 1))) != -1 || count(sink.write(bytes(7, 0))) != 0 do return 11; fi
+  let mut Array<int> copy = sink.snapshot();
+  if copy.size != 4 || copy.get(0) != 1 || copy.get(2) != 3 || copy.get(3) != 7 do return 12; fi
+  copy.set(0, 50);
+  let Array<int> again = sink.snapshot();
+  if again.get(0) != 1 || !sink.close() || sink.close() || !sink.is_closed() || count(sink.write(bytes(1, 1))) != -2 || count(sink.write_all(bytes(1, 0))) != -2 || sink.size() != 4 do return 13; fi
+  if !pipe_refused(0) || !pipe_refused(1048577) || pipe_refused(1) do return 14; fi
+  let mut io.BytePipe pipe = io.byte_pipe(5);
+  if pipe.capacity() != 5 || chunk(pipe.try_read(1)) != -1 || exact(pipe.try_read_exact(1)) != -1 || count(pipe.try_write(bytes(20, 4))) != 4 || pipe.available() != 4 || pipe.remaining() != 1 do return 15; fi
+  if chunk(pipe.try_read(3)) != 2003 || pipe.available() != 1 do return 16; fi
+  // These bytes wrap around the end of the ring.
+  if count(pipe.try_write_all(bytes(30, 5))) != -1 || pipe.available() != 1 || count(pipe.try_write_all(bytes(30, 4))) != 4 || pipe.remaining() != 0 || count(pipe.try_write(bytes(1, 1))) != -1 do return 17; fi
+  if exact(pipe.try_read_exact(1)) != 2301 || exact(pipe.try_read_exact(5)) != -1 || pipe.available() != 4 || chunk(pipe.try_read(9)) != 3004 do return 18; fi
+  if count(pipe.try_write(bytes(40, 2))) != 2 || !pipe.close_writer() || pipe.close_writer() || !pipe.is_writer_closed() || count(pipe.try_write(bytes(1, 1))) != -2 do return 19; fi
+  // What was written before closing can still be read; after that the stream has ended.
+  if exact(pipe.try_read_exact(3)) != -5 || chunk(pipe.try_read(1)) != 4001 || chunk(pipe.try_read(1)) != 4101 || chunk(pipe.try_read(1)) != 9999 || exact(pipe.try_read_exact(1)) != -5 do return 20; fi
+  // Many uneven rounds keep the order of the bytes.
+  let mut io.BytePipe ring = io.byte_pipe(7);
+  let int written = 0;
+  let int seen = 0;
+  for (let int round = 0; round < 60; set round <- round + 1) do
+    val int size = 1 + Integer.rem(round, 4);
+    if count(ring.try_write_all(bytes(written, size))) == size do set written <- written + size; fi
+    val int got = chunk(ring.try_read(1 + Integer.rem(round, 3)));
+    if got >= 0 do
+      if got < seen * 100 || got >= (seen + 1) * 100 do return 100; fi
+      set seen <- seen + Integer.rem(got, 100);
+    fi
+  done
+  if written - seen != ring.available() || seen < 60 do return 21; fi
+  return 42;
+}
+
+define pub class Block implements core_io.ByteBlock as
+  let mut Array<int> cells = new Array<int>();
+  pub constructor(int length) {
+    for (let int i = 0; i < length; set i <- i + 1) do self.cells.add(0); done
+  }
+  pub byte_len(): int { return self.cells.size; }
+  pub byte_at(int offset): int {
+    if !core_io.range_valid(self.cells.size, offset, 1) do return -1; fi
+    return self.cells.get(offset);
+  }
+  pub set_byte(mut self)(int offset, int value): bool {
+    if !core_io.range_valid(self.cells.size, offset, 1) do return false; fi
+    self.cells.set(offset, value);
+    return true;
+  }
+end
+
+// Claims two bytes but has none, so the first byte is already unusable.
+define pub class Hollow implements core_io.ByteSource as
+  pub byte_len(): int { return 2; }
+  pub byte_at(int offset): int { return -1; }
+end
+
+// Refuses every byte.
+define pub class Shut implements core_io.ByteTarget as
+  pub byte_len(): int { return 2; }
+  pub set_byte(mut self)(int offset, int value): bool { return false; }
+end
+
+// Results as one number: a count, -1 for the end, or the negated error code.
+fnc took(Result<Option<int>, int> r): int {
+  match r over
+    on Ok(some) -> { match some over on Some(n) -> { return n; } on None -> { return -1; } end }
+    on Err(code) -> { return -code; }
+  end
+}
+fnc gave(Result<int, int> r): int {
+  match r over on Ok(n) -> { return n; } on Err(code) -> { return -code; } end
+}
+fnc digits(Array<int> values): int {
+  let mut int out = 0;
+  for (let int i = 0; i < values.size; set i <- i + 1) do set out <- out * 10 + values.get(i); done
+  return out;
+}
+
+// These know only the interfaces.
+fnc read_some(mut core_io.Reader input, mut core_io.ByteTarget dest, int offset, int wanted): int {
+  return took(input.read(borrow! dest, offset, wanted));
+}
+fnc write_some(mut core_io.Writer out, core_io.ByteSource source, int offset, int wanted): int {
+  return gave(out.write(source, offset, wanted));
+}
+fnc shut(mut core_io.Closer target): bool { return target.close(); }
+
+fnc cursor_as_reader(): int {
+  let mut io.Cursor cursor = io.cursor([7, 0, 255]);
+  let mut Block cells = new Block(4);
+  if read_some(borrow! cursor, borrow! cells, 3, 2) != -core_io.invalid_argument() do return 22; fi
+  if read_some(borrow! cursor, borrow! cells, 0, 0) != 0 || cursor.position() != 0 do return 23; fi
+  if read_some(borrow! cursor, borrow! cells, 1, 2) != 2 || cells.byte_at(0) != 0 || cells.byte_at(1) != 7 do return 24; fi
+  let mut Shut wall = new Shut();
+  if read_some(borrow! cursor, borrow! wall, 0, 1) != -core_io.io_failure() || cursor.position() != 2 do return 25; fi
+  if read_some(borrow! cursor, borrow! cells, 0, 4) != 1 || cells.byte_at(0) != 255 do return 26; fi
+  if read_some(borrow! cursor, borrow! cells, 0, 4) != -1 do return 27; fi
+  return 42;
+}
+
+fnc sink_as_writer(): int {
+  let mut io.Sink sink = io.sink(3);
+  let mut Block cells = new Block(4);
+  for (let int i = 0; i < 4; set i <- i + 1) do cells.set_byte(i, i + 1); done
+  if write_some(borrow! sink, cells, 2, 3) != -core_io.invalid_argument() || write_some(borrow! sink, cells, 0, 0) != 0 do return 30; fi
+  let Hollow hollow = new Hollow();
+  if write_some(borrow! sink, hollow, 0, 2) != -core_io.invalid_argument() || sink.size() != 0 do return 31; fi
+  if write_some(borrow! sink, cells, 1, 2) != 2 || write_some(borrow! sink, cells, 0, 4) != 1 do return 32; fi
+  if digits(sink.snapshot()) != 231 || write_some(borrow! sink, cells, 0, 1) != -core_io.would_block() do return 33; fi
+  if !shut(borrow! sink) || shut(borrow! sink) || write_some(borrow! sink, cells, 0, 1) != -core_io.closed() do return 34; fi
+  return 42;
+}
+
+// Sends 1..9 through a three-byte pipe, so the ring wraps and both sides stall.
+fnc pipe_as_both(): int {
+  let mut io.BytePipe pipe = io.byte_pipe(3);
+  let mut Block source = new Block(9);
+  let mut Block dest = new Block(9);
+  for (let int i = 0; i < 9; set i <- i + 1) do source.set_byte(i, i + 1); done
+  if read_some(borrow! pipe, borrow! dest, 0, 1) != -core_io.would_block() do return 40; fi
+  let mut int sent = 0;
+  let mut int got = 0;
+  let mut int turns = 0;
+  while got < 9 do
+    set turns <- turns + 1;
+    if turns > 9 do return 41; fi
+    match core_io.write_available(borrow! pipe, source, sent, 9 - sent) over
+      on Ok(n) -> { set sent <- sent + n; }
+      on Err(code) -> { if code != core_io.would_block() do return 43; fi }
+    end
+    if sent < 9 && write_some(borrow! pipe, source, sent, 1) != -core_io.would_block() do return 44; fi
+    let mut int want = 2;
+    if got == 8 do set want <- 1; fi
+    val int n = read_some(borrow! pipe, borrow! dest, got, want);
+    if n < 1 do return 45; fi
+    set got <- got + n;
+  done
+  for (let int i = 0; i < 9; set i <- i + 1) do
+    if dest.byte_at(i) != i + 1 do return 46; fi
+  done
+  // Bytes written before the close can still be read; then the input ends.
+  if write_some(borrow! pipe, source, 0, 1) != 1 || !shut(borrow! pipe) || shut(borrow! pipe) do return 47; fi
+  if write_some(borrow! pipe, source, 0, 1) != -core_io.closed() do return 48; fi
+  if read_some(borrow! pipe, borrow! dest, 0, 9) != 1 || read_some(borrow! pipe, borrow! dest, 0, 9) != -1 do return 49; fi
+  return 42;
+}
+
+pub fnc main(): int {
+  val int older = older_calls();
+  if older != 42 do return older; fi
+  val int cursor = cursor_as_reader();
+  if cursor != 42 do return cursor; fi
+  val int sink = sink_as_writer();
+  if sink != 42 do return sink; fi
+  return pipe_as_both();
+}

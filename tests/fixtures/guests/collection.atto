@@ -1,0 +1,66 @@
+// Guest for stdlib/core/collection.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+define pub class Row implements collection.Bounded, collection.Clearable, collection.Indexed<int>, collection.Front<int> as
+  let mut Array<int> cells = new Array<int>();
+  let mut int first = 0;
+  pub constructor(int start, int count, int step) {
+    for (let int i = 0; i < count; set i <- i + 1) do self.cells.add(start + i * step); done
+  }
+  pub len(): int { return self.cells.size - self.first; }
+  pub is_empty(): bool { return self.len() == 0; }
+  pub capacity(): int { return self.cells.size; }
+  pub at(int index): Option<int> {
+    if index < 0 || index >= self.len() do return None; fi
+    return Some(self.cells.get(self.first + index));
+  }
+  pub front(): Option<int> { return self.at(0); }
+  pub pop_front(mut self)(): Option<int> {
+    if self.is_empty() do return None; fi
+    self.first = self.first + 1;
+    return Some(self.cells.get(self.first - 1));
+  }
+  pub clear(mut self)(): void { self.first = self.cells.size; }
+end
+
+// Says it has three items but has none.
+define pub class Hollow implements collection.Indexed<int> as
+  pub len(): int { return 3; }
+  pub is_empty(): bool { return false; }
+  pub at(int index): Option<int> { return None; }
+end
+
+fnc room(collection.Bounded items): int { return items.capacity() - items.len(); }
+fnc wipe(mut collection.Clearable items): void { items.clear(); }
+fnc number(Option<int> item): int {
+  match item over on Some(n) -> { return n; } on None -> { return -1; } end
+}
+
+pub fnc main(): int {
+  let ordering.Ascending up = new ordering.Ascending();
+  let ordering.Descending down = new ordering.Descending();
+  let mut Row evens = new Row(0, 8, 2);
+  if collection.index_of(evens, 6, up) != 3 || collection.index_of(evens, 7, up) != -1 do return 2; fi
+  if !collection.is_sorted(evens, up) || collection.is_sorted(evens, down) do return 3; fi
+  // Every position, a value between two items, and a value past the end.
+  for (let int i = 0; i < 8; set i <- i + 1) do
+    if collection.lower_bound(evens, i * 2, up) != i do return 4; fi
+    if collection.lower_bound(evens, i * 2 - 1, up) != i do return 5; fi
+  done
+  if collection.lower_bound(evens, 15, up) != 8 do return 6; fi
+  let Row falling = new Row(9, 4, -3);
+  if collection.is_sorted(falling, up) || !collection.is_sorted(falling, down) || collection.lower_bound(falling, 3, down) != 2 do return 7; fi
+  let Row flat = new Row(5, 4, 0);
+  if !collection.is_sorted(flat, up) || !collection.is_sorted(flat, down) || collection.lower_bound(flat, 5, up) != 0 || collection.lower_bound(flat, 6, up) != 4 do return 8; fi
+  if collection.discard_front(borrow! evens, 3) != 3 || number(evens.front()) != 6 || room(evens) != 3 do return 9; fi
+  if collection.discard_front(borrow! evens, 0) != 0 || collection.discard_front(borrow! evens, -1) != 0 || evens.len() != 5 do return 10; fi
+  if collection.discard_front(borrow! evens, 99) != 5 || !evens.is_empty() || number(evens.pop_front()) != -1 do return 11; fi
+  let Row empty = new Row(0, 0, 1);
+  if !collection.is_sorted(empty, up) || collection.lower_bound(empty, 1, up) != 0 || collection.index_of(empty, 1, up) != -1 do return 12; fi
+  let Hollow hollow = new Hollow();
+  if collection.is_sorted(hollow, up) || collection.index_of(hollow, 0, up) != -1 || collection.lower_bound(hollow, 0, up) != 0 do return 13; fi
+  let mut Row last = new Row(1, 3, 1);
+  wipe(borrow! last);
+  if last.len() != 0 || room(last) != 3 do return 14; fi
+  return 42;
+}

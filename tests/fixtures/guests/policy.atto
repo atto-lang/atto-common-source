@@ -1,0 +1,66 @@
+// Guest for stdlib/actor/policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  for (let int bits = 0; bits < 16; set bits <- bits + 1) do
+    val bool a = (bits & 1) != 0;
+    val bool b = (bits & 2) != 0;
+    val bool c = (bits & 4) != 0;
+    val bool d = (bits & 8) != 0;
+    if actor_mailbox_admissible(a, b, c, d, 0, 1) != (bits == 15) do return 2; fi
+    if actor_reply_admissible(a, b, c, d) != (bits == 15) do return 3; fi
+    for (let int state = -1; state <= 6; set state <- state + 1) do
+      // A stop is complete only from "stopping", with everything handed back.
+      if actor_stop_completion_admissible(state, a, b, c, d, true) != (state == 3 && bits == 15) || actor_stop_completion_admissible(state, a, b, c, d, false) do return 4; fi
+      if actor_cancel_request_admissible(a, b, state) != (a && b && state == 0) do return 5; fi
+      if actor_stop_request_admissible(a, b, state) != (a && b && state >= 0 && state <= 2) do return 6; fi
+      val bool notifies = state == 3 || ((state == 1 || state == 2) && !d);
+      if actor_failure_notifies_supervisor(state, d) != notifies do return 7; fi
+      if actor_supervisor_notice_admissible(a, b, c, state, d) != (a && b && c && notifies) do return 8; fi
+    done
+    if actor_restart_generation_admissible(a, b, c, 4, 5) != (a && b && c) || actor_restart_generation_admissible(a, b, c, 4, 4) || actor_restart_generation_admissible(a, b, c, 4, 6) do return 9; fi
+  done
+  for (let int queued = -1; queued <= 4; set queued <- queued + 1) do
+    if actor_mailbox_admissible(true, true, true, true, queued, 3) != (queued >= 0 && queued < 3) do return 10; fi
+  done
+  if actor_mailbox_admissible(true, true, true, true, 0, 0) || !actor_mailbox_admissible(true, true, true, true, 65535, 65536) || actor_mailbox_admissible(true, true, true, true, 0, 65537) do return 11; fi
+  // Rows are current states, columns next states; each allowed step is listed as current * 10 + next.
+  let int allowed = 0;
+  for (let int current = -1; current <= 6; set current <- current + 1) do
+    for (let int next = -1; next <= 6; set next <- next + 1) do
+      val int step = current * 10 + next;
+      val bool listed = current >= 0 && next >= 0 && (step == 1 || step == 3 || step == 12 || step == 13 || step == 15 || step == 23 || step == 25 || step == 34 || step == 35);
+      if actor_lifecycle_transition_valid(current, next) != listed do return 12; fi
+      if listed do set allowed <- allowed + 1; fi
+      if actor_future_transition_valid(current, next) != (current == 0 && next >= 1 && next <= 4) do return 13; fi
+    done
+  done
+  if allowed != 9 do return 14; fi
+  if !actor_should_restart(1, true) || !actor_should_restart(1, false) || actor_should_restart(2, true) || !actor_should_restart(2, false) || actor_should_restart(3, true) || actor_should_restart(3, false) || actor_should_restart(0, false) || actor_should_restart(4, false) do return 15; fi
+  for (let int strategy = 0; strategy <= 4; set strategy <- strategy + 1) do
+    for (let int failed = -1; failed <= 4; set failed <- failed + 1) do
+      let int first = -1;
+      let int end_at = -1;
+      if failed >= 0 && failed < 4 && strategy >= 1 && strategy <= 3 do
+        set first <- failed;
+        set end_at <- 4;
+        if strategy == 1 do set end_at <- failed + 1; fi
+        if strategy == 2 do set first <- 0; fi
+      fi
+      if actor_restart_first(strategy, failed, 4) != first || actor_restart_end_exclusive(strategy, failed, 4) != end_at do return 16; fi
+    done
+  done
+  if actor_restart_first(1, 0, 1) != 0 || actor_restart_end_exclusive(1, 0, 1) != 1 do return 22; fi
+  if actor_restart_first(1, 0, 0) != -1 || actor_restart_end_exclusive(1, 0, 0) != -1 || actor_restart_first(1, 4095, 4096) != 4095 || actor_restart_end_exclusive(1, 4095, 4096) != 4096 || actor_restart_first(1, 0, 4097) != -1 || actor_restart_end_exclusive(1, 0, 4097) != -1 do return 17; fi
+  for (let int pending = -1; pending <= 5; set pending <- pending + 1) do
+    for (let int requested = -1; requested <= 5; set requested <- requested + 1) do
+      for (let int maximum = -1; maximum <= 5; set maximum <- maximum + 1) do
+        if actor_restart_budget_allows(pending, requested, maximum) != (pending >= 0 && requested >= 1 && pending + requested <= maximum) do return 18; fi
+      done
+    done
+  done
+  if !actor_restart_budget_allows(0, 4096, 4096) || actor_restart_budget_allows(0, 1, 4097) || actor_restart_budget_allows(9223372036854775807, 1, 4096) do return 19; fi
+  if actor_next_generation(0) != -1 || actor_next_generation(-1) != -1 || actor_next_generation(1) != 2 || actor_next_generation(2147483646) != 2147483647 || actor_next_generation(2147483647) != -1 do return 20; fi
+  if actor_restart_generation_admissible(true, true, true, 0, -1) || actor_restart_generation_admissible(true, true, true, 0, 1) || !actor_restart_generation_admissible(true, true, true, 1, 2) do return 21; fi
+  return 42;
+}

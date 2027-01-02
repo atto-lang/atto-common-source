@@ -1,0 +1,26 @@
+// Guest for stdlib/std/thread.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if thread_api.bound_admissible(0) || !thread_api.bound_admissible(1) || !thread_api.bound_admissible(1024) || thread_api.bound_admissible(1025) || !thread_api.single_threaded(1) || thread_api.single_threaded(2) do return 2; fi
+  if !thread_api.capture_mode_valid(0) || !thread_api.capture_mode_valid(2) || thread_api.capture_mode_valid(3) || thread_api.capture_mode_valid(-1) || !thread_api.capture_admissible(0) || thread_api.capture_admissible(1) || thread_api.capture_admissible(2) || thread_api.capture_admissible(3) do return 3; fi
+  if !thread_api.access_mode_valid(1) || thread_api.access_mode_valid(2) || !thread_api.access_compatible(0, 0) || thread_api.access_compatible(0, 1) || thread_api.access_compatible(1, 0) || thread_api.access_compatible(1, 1) || thread_api.access_compatible(0, 2) || thread_api.access_compatible(-1, 0) do return 4; fi
+  if thread_api.outstanding(5, 2) != 3 || thread_api.outstanding(5, 5) != 0 || thread_api.outstanding(2, 5) != -1 || thread_api.outstanding(-1, -2) != -1 || thread_api.outstanding(5, -1) != -1 do return 5; fi
+  if !thread_api.quiescent(0, 0) || !thread_api.quiescent(5, 5) || thread_api.quiescent(5, 4) || thread_api.quiescent(-1, -1) || thread_api.quiescent(4, 5) do return 6; fi
+  if !thread_api.counts_valid(0, 0) || !thread_api.counts_valid(3, 3) || thread_api.counts_valid(3, 4) || thread_api.counts_valid(-1, 0) || thread_api.counts_valid(0, -1) do return 7; fi
+  if thread_api.name_bytes_valid(0) || !thread_api.name_bytes_valid(1) || !thread_api.name_bytes_valid(15) || thread_api.name_bytes_valid(16) || thread_api.name_bytes_valid(-1) do return 17; fi
+  if thread_api.stack_bytes_valid(262143) || !thread_api.stack_bytes_valid(262144) || !thread_api.stack_bytes_valid(1073741824) || thread_api.stack_bytes_valid(1073741825) || thread_api.stack_bytes_valid(-1) do return 18; fi
+  // Room for one of three children, then for none.
+  if thread_api.run_refusal(4, 8, 7, 5, 0, true) != 0 || thread_api.run_refusal(4, 8, 8, 5, 0, true) != 1 do return 8; fi
+  // One thread in all leaves no place for a second, whatever the quota.
+  if thread_api.run_refusal(1, 8, 0, 0, 0, true) != 1 || thread_api.run_refusal(2, 8, 0, 0, 0, true) != 0 || thread_api.run_refusal(0, 8, 0, 0, 0, true) != 1 || thread_api.run_refusal(1025, 8, 0, 0, 0, true) != 1 do return 9; fi
+  if thread_api.run_refusal(64, 2, 1, 0, 0, true) != 0 || thread_api.run_refusal(64, 2, 2, 0, 0, true) != 3 || thread_api.run_refusal(64, 0, 0, 0, 0, true) != 3 do return 10; fi
+  if thread_api.run_refusal(64, -1, 0, 0, 0, true) != 2 || thread_api.run_refusal(64, 8, 1, 2, 0, true) != 2 || thread_api.run_refusal(64, 8, 2147483647, 2147483647, 0, true) != 2 || thread_api.run_refusal(64, 8, 2147483646, 2147483646, 0, true) != 0 do return 11; fi
+  if thread_api.run_refusal(64, 8, 0, 0, 1, true) != 4 || thread_api.run_refusal(64, 8, 0, 0, 2, true) != 4 || thread_api.run_refusal(64, 8, 0, 0, 3, true) != 4 || thread_api.run_refusal(64, 8, 0, 0, 0, false) != 5 do return 12; fi
+  // Wait, give up, wait again, take the result once.
+  if thread_api.join_wait(0) != 1 || thread_api.join_give_up(1) != 0 || thread_api.join_take(1, true) != 2 do return 13; fi
+  if thread_api.join_wait(1) != -1 || thread_api.join_wait(2) != -1 || thread_api.join_wait(-1) != -1 || thread_api.join_give_up(0) != -1 || thread_api.join_give_up(2) != -1 do return 14; fi
+  if thread_api.join_take(1, false) != -1 || thread_api.join_take(0, true) != -1 || thread_api.join_take(2, true) != -1 || thread_api.join_take(3, true) != -1 do return 15; fi
+  if !thread_api.stop_applies(7, 7) || thread_api.stop_applies(6, 7) || thread_api.stop_applies(8, 7) || thread_api.stop_applies(0, 0) || thread_api.stop_applies(-1, -1) do return 16; fi
+  return 42;
+}

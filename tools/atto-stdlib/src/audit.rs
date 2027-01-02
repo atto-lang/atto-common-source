@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::{
-    fail, git, git_line, is_git_hash, load_lock, prepare, verify, Error, Mode, Result,
-    LIBRARY_ROOTS, LOCK,
+    fail, git, git_line, is_git_hash, is_test_program, load_lock, prepare, verify, Error, Mode,
+    Result, LIBRARY_ROOTS, LOCK,
 };
 
-const LAYERS: [&str; 4] = ["core", "alloc", "std", "total"];
+const LAYERS: [&str; 5] = ["core", "alloc", "std", "actor", "total"];
 
 struct Entry<'a> {
     mode: &'a str,
@@ -57,9 +57,8 @@ fn layer(path: &str) -> Option<&'static str> {
     let (_, suffix) = relative.rsplit_once('.')?;
     if !matches!(suffix, "atto" | "ores")
         || !LIBRARY_ROOTS.contains(&root)
-        || relative
-            .split('/')
-            .any(|part| matches!(part, "tests" | "fixtures" | "testdata" | "experimental"))
+        || is_test_program(path)
+        || relative.split('/').any(|part| part == "experimental")
     {
         return None;
     }
@@ -70,6 +69,7 @@ fn layer(path: &str) -> Option<&'static str> {
         ("alloc", _) => "alloc",
         (_, "core" | "atto.core" | "ores.core") => "core",
         (_, "alloc" | "atto.alloc" | "ores.alloc") => "alloc",
+        (_, "actor" | "atto.actor") => "actor",
         _ => "std",
     })
 }
@@ -247,7 +247,10 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
         if status.bytes == 0 {
             continue;
         }
-        if let Some(minimum) = options.minimum {
+        // The sharing floor covers core/alloc/std (and the total). The actor
+        // layer is reported and ratcheted, but has no floor until its
+        // compiler copies are hoisted.
+        if let Some(minimum) = options.minimum.filter(|_| name != "actor") {
             if u128::from(status.shared_bytes) * 100
                 < u128::from(status.bytes) * u128::from(minimum)
             {
@@ -264,7 +267,7 @@ pub fn run(compiler: &Path, options: Options<'_>) -> Result<String> {
         summary.push_str("ATTO_STDLIB_BASELINE\n");
         summary.push_str(&baseline_summary);
         let mut regressed = Vec::new();
-        for name in &LAYERS[..3] {
+        for name in LAYERS.iter().filter(|name| **name != "total") {
             let current = &totals[name];
             let prior = &previous[name];
             summary.push_str(&prior.all.describe(&format!("baseline_{name}")));

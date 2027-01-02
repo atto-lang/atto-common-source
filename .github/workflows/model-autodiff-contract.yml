@@ -6,6 +6,7 @@ on:
       - "contracts/v1/model-autodiff/**"
       - "tests/model-autodiff-contract.test.mjs"
       - "tests/model-actor-state-versioning-contract.test.mjs"
+      - "tests/model-actor-activation-ticket-contract.test.mjs"
       - "tests/model-actor-rw-state-contract.test.mjs"
       - "docs/MODEL_ACTOR_SEALED_STATE_V1.md"
       - "docs/ACTOR_GRAPH_RUNTIME_AND_USERLAND_OPTIMIZATION_V1.md"
@@ -15,6 +16,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: model-autodiff-contract-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   host-contract:
     runs-on: ubuntu-latest
@@ -25,6 +31,6 @@ jobs:
         with:
           node-version: "22"
       - name: Execute source-free model transport contract
-        run: node --test tests/model-autodiff-contract.test.mjs tests/model-actor-state-versioning-contract.test.mjs tests/model-actor-rw-state-contract.test.mjs tests/actor-graph-admission-contract.test.mjs tests/userland-mip-worklist-contract.test.mjs
+        run: node --test tests/model-actor-activation-ticket-contract.test.mjs tests/model-autodiff-contract.test.mjs tests/model-actor-state-versioning-contract.test.mjs tests/model-actor-rw-state-contract.test.mjs tests/actor-graph-admission-contract.test.mjs tests/userland-mip-worklist-contract.test.mjs
       - name: State evidence boundary
         run: echo "HOST_ONLY; guest_execution=NOT_EXECUTED"

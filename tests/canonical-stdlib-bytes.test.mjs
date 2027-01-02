@@ -6,19 +6,19 @@ import {compareCanonicalStdlibBytes as compare} from '../src/canonical-stdlib-by
 const manifest=JSON.parse(readFileSync(new URL('../contracts/canonical-stdlib-v1.json',import.meta.url)));
 const filename='stdlib/core/identity.atto';
 const source=readFileSync(new URL('../stdlib/core/identity.atto',import.meta.url));
-const targetNames=["atto","cranelift","forge","hdl","java","js","llvm","net","realtime","rs","wasm"];
+const targetNames=["atto","cranelift","forge","graal","hdl","java","js","llvm","net","realtime","rs","wasm"];
 const canonical=()=>Object.fromEntries(manifest.sources.map(s=>[s.path,readFileSync(new URL('../'+s.path,import.meta.url))]));
 const replicas=()=>Object.fromEntries(targetNames.map(b=>[b,canonical()]));
 const denied=f=>assert.throws(f,/E_STDLIB_/);
 
-test('nine canonical .atto modules are SHA-pinned, never a .ores alias',()=>{
+test('ten canonical .atto modules are SHA-pinned, never a .ores alias',()=>{
  assert.equal(manifest.status,'CANDIDATE_NOT_COMPILED');
  assert.equal(manifest.sourcePolicy,'CANONICAL_ATTO_BYTES_ONLY');
  assert.deepEqual(manifest.sources.map(s=>s.path),[
    'stdlib/alloc/byte_region.atto','stdlib/core/borrow_ranges.atto',
-   'stdlib/core/byte_bounds.atto',
-   'stdlib/core/identity.atto','stdlib/core/measure.atto','stdlib/core/size_math.atto','stdlib/core/u32_endian.atto',
-   'stdlib/std/buffer.atto','stdlib/std/byte_ops.atto'
+   'stdlib/core/byte_bounds.atto','stdlib/core/byte_ops.atto',
+   'stdlib/core/identity.atto','stdlib/core/io.atto','stdlib/core/measure.atto','stdlib/core/size_math.atto','stdlib/core/u32_endian.atto',
+   'stdlib/std/buffer.atto'
  ]);
  const bounds=readFileSync(new URL('../stdlib/core/byte_bounds.atto',import.meta.url));
  assert.equal(bounds.byteLength,718);
@@ -27,8 +27,8 @@ test('nine canonical .atto modules are SHA-pinned, never a .ores alias',()=>{
  assert.equal(endian.byteLength,944);
  assert.equal(createHash('sha256').update(endian).digest('hex'), '68c318400ae3d94689ae81d0fd6bf0e29f54990def2ddd859732a2fd9825090c');
  const bufferSource=readFileSync(new URL('../stdlib/std/buffer.atto',import.meta.url));
- assert.equal(bufferSource.byteLength,4854);
- assert.equal(createHash('sha256').update(bufferSource).digest('hex'),'0295dd69953268f345debd21c2dee94108365fac083b11d44fba01f1901f43a5');
+ assert.equal(bufferSource.byteLength,4410);
+ assert.equal(createHash('sha256').update(bufferSource).digest('hex'),'d4e838b66f497989b50ebee6f4e79d147d50bf6aaa4a7fbc0dc36698d425c772');
  assert.equal(source.byteLength,55);
  assert.equal(manifest.sources.find(s=>s.path===filename).sha256,'bed9da0b8cc8c9bee0e6e7fe302df1a1b2734699fd220f59af8a52ac67c18688');
  assert.equal(readFileSync(new URL('../stdlib/core/identity.atto',import.meta.url),'utf8'),
@@ -99,4 +99,15 @@ test('portable library statements use do and explicit set arrows', async () => {
     assert.doesNotMatch(code, /(?:^|[;{}]|\b(?:do|else)\b)\s*[a-zA-Z_]\w*\s*(?:=(?![=>])|[-+*/]=)/m, file);
     assert.doesNotMatch(code, /(?:^|[;{}]|\belse\b)\s*(?:if|elif|unless|ifnot)\b[^;{}]*?\bthen\b/m, file);
   }
+});
+
+test('direct Java and Graal require separate complete byte inventories',()=>{
+ for(const target of ['java','graal']){
+   const missing=replicas();
+   delete missing[target];
+   denied(()=>compare(manifest,canonical(),missing));
+   const changed=replicas();
+   changed[target][filename]=Buffer.concat([source,Buffer.from(' ')]);
+   denied(()=>compare(manifest,canonical(),changed));
+ }
 });

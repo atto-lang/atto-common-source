@@ -1,0 +1,55 @@
+// Guest for stdlib/std/collections.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc list(int a, int b, int c, int d): Array<int> {
+  let mut Array<int> made = new Array<int>();
+  made.add(a);
+  made.add(b);
+  made.add(c);
+  made.add(d);
+  return take! made;
+}
+
+// first * 1000 + last * 10 + size, or -1 for Err.
+fnc shape(Result<Array<int>, String> made): int {
+  match made over
+    on Ok(values) -> {
+      if values.size == 0 do return 0; fi
+      return values.get(0) * 1000 + values.get(values.size - 1) * 10 + values.size;
+    }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc index(Result<int, String> made): int {
+  match made over
+    on Ok(at) -> { return at; }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc repeated(int count): Array<int> {
+  let mut Array<int> made = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) do made.add(3); done
+  return take! made;
+}
+
+pub fnc main(): int {
+  if !collections.is_sorted_int(new Array<int>()) || !collections.is_sorted_int(list(-1, 2, 2, 9)) || collections.is_sorted_int(list(1, 2, 4, 3)) do return 2; fi
+  if collections.index_of_int(list(4, 7, 7, 1), 7) != 1 || collections.index_of_int(list(4, 7, 7, 1), 5) != -1 || collections.index_of_int(new Array<int>(), 5) != -1 || !collections.contains_int(list(4, 7, 7, 1), 1) || collections.contains_int(list(4, 7, 7, 1), 0) do return 3; fi
+  // The first position whose value is not below the needle.
+  if index(collections.lower_bound_int(list(1, 3, 3, 9), 0)) != 0 || index(collections.lower_bound_int(list(1, 3, 3, 9), 3)) != 1 || index(collections.lower_bound_int(list(1, 3, 3, 9), 4)) != 3 || index(collections.lower_bound_int(list(1, 3, 3, 9), 9)) != 3 || index(collections.lower_bound_int(list(1, 3, 3, 9), 10)) != 4 do return 4; fi
+  if index(collections.lower_bound_int(new Array<int>(), 3)) != 0 || index(collections.lower_bound_int(list(1, 4, 3, 9), 3)) != -1 || index(collections.lower_bound_int(repeated(7), 3)) != 0 || index(collections.lower_bound_int(repeated(7), 4)) != 7 do return 5; fi
+  if shape(collections.unique_int(list(5, 2, 5, 2))) != 5022 || shape(collections.unique_int(list(5, 2, 7, 9))) != 5094 || shape(collections.unique_int(new Array<int>())) != 0 do return 6; fi
+  if shape(collections.unique_int(repeated(4096))) != 3031 || shape(collections.unique_int(repeated(4097))) != -1 do return 7; fi
+  if shape(collections.merge_sorted_int(list(1, 3, 5, 7), list(2, 3, 6, 9), 8)) != 1098 || shape(collections.merge_sorted_int(list(1, 3, 5, 7), list(2, 3, 6, 9), 7)) != -1 do return 8; fi
+  if shape(collections.merge_sorted_int(list(1, 3, 5, 7), new Array<int>(), 4)) != 1074 || shape(collections.merge_sorted_int(new Array<int>(), list(1, 3, 5, 7), 4)) != 1074 || shape(collections.merge_sorted_int(new Array<int>(), new Array<int>(), 0)) != 0 do return 9; fi
+  if shape(collections.merge_sorted_int(list(1, 3, 5, 4), list(2, 3, 6, 9), 8)) != -1 || shape(collections.merge_sorted_int(list(1, 3, 5, 7), list(2, 3, 9, 6), 8)) != -1 || shape(collections.merge_sorted_int(new Array<int>(), new Array<int>(), -1)) != -1 || shape(collections.merge_sorted_int(new Array<int>(), new Array<int>(), 65537)) != -1 do return 10; fi
+  // A call only reads its arrays, so both are still here afterwards.
+  let Array<int> left = list(1, 3, 3, 9);
+  let Array<int> right = list(2, 3, 6, 9);
+  if !collections.is_sorted_int(left) || collections.index_of_int(left, 9) != 3 || !collections.contains_int(left, 1) || index(collections.lower_bound_int(left, 4)) != 3 do return 11; fi
+  if shape(collections.unique_int(left)) != 1093 || shape(collections.merge_sorted_int(left, right, 8)) != 1098 do return 12; fi
+  if left.size != 4 || left.get(3) != 9 || right.size != 4 || right.get(0) != 2 do return 13; fi
+  return 42;
+}

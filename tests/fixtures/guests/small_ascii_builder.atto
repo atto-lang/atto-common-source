@@ -1,0 +1,36 @@
+// Guest for stdlib/alloc/small_ascii_builder.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Knows only the interface, as a writer would.
+fnc total(io.ByteSource source): int {
+  let mut int sum = 0;
+  for (let int i = 0; i < source.byte_len(); set i <- i + 1) do set sum <- sum + source.byte_at(i); done
+  return sum;
+}
+
+pub fnc main(): int {
+  let mut SmallAsciiBuilder text = new SmallAsciiBuilder();
+  if text.byte_len() != 0 || text.byte_at(0) != -1 do return 2; fi
+  if text.append(-1) || text.append(128) || text.byte_len() != 0 do return 3; fi
+  // Zero bytes count, at the start as well as in the middle, and 127 is the largest value.
+  val Array<int> octets = [0, 127, 65, 0, 1, 126, 0];
+  for (let int index = 0; index < 7; set index <- index + 1) do
+    if !text.append(octets.get(index)) || text.byte_len() != index + 1 do return 4; fi
+    for (let int at = 0; at <= index; set at <- at + 1) do
+      if text.byte_at(at) != octets.get(at) do return 5; fi
+    done
+    if text.byte_at(index + 1) != -1 || text.byte_at(-1) != -1 do return 6; fi
+  done
+  if text.append(65) || text.byte_len() != 7 || text.byte_at(6) != 0 || text.byte_at(1) != 127 do return 7; fi
+  if total(text) != 319 do return 11; fi
+  text.clear();
+  if text.byte_len() != 0 || text.byte_at(0) != -1 do return 8; fi
+  // Seven times the largest value still fits, and nothing is left from before.
+  for (let int index = 0; index < 7; set index <- index + 1) do
+    if !text.append(127) do return 9; fi
+  done
+  for (let int index = 0; index < 7; set index <- index + 1) do
+    if text.byte_at(index) != 127 do return 10; fi
+  done
+  return 42;
+}

@@ -1,0 +1,22 @@
+// Guest for stdlib/std/http_response_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if http_status_valid(99) || !http_status_valid(100) || !http_status_valid(599) || http_status_valid(600) || http_status_valid(-200) do return 2; fi
+  if http_status_success(199) || !http_status_success(200) || !http_status_success(299) || http_status_success(300) do return 3; fi
+  if http_status_redirect(299) || !http_status_redirect(300) || !http_status_redirect(399) || http_status_redirect(400) do return 4; fi
+  if http_status_client_error(399) || !http_status_client_error(400) || !http_status_client_error(499) || http_status_client_error(500) do return 5; fi
+  if http_status_server_error(499) || !http_status_server_error(500) || !http_status_server_error(599) || http_status_server_error(600) do return 6; fi
+  // Every valid status from 200 up is in exactly one group.
+  for (let int status = 200; status < 600; set status <- status + 1) do
+    let int groups = 0;
+    if http_status_success(status) do set groups <- groups + 1; fi
+    if http_status_redirect(status) do set groups <- groups + 1; fi
+    if http_status_client_error(status) do set groups <- groups + 1; fi
+    if http_status_server_error(status) do set groups <- groups + 1; fi
+    if groups != 1 do return 100; fi
+  done
+  if !http_get_status_may_have_body(200) || !http_get_status_may_have_body(404) || !http_get_status_may_have_body(500) || !http_get_status_may_have_body(301) do return 7; fi
+  if http_get_status_may_have_body(100) || http_get_status_may_have_body(204) || http_get_status_may_have_body(205) || http_get_status_may_have_body(304) || http_get_status_may_have_body(600) || http_get_status_may_have_body(0) do return 8; fi
+  return 42;
+}

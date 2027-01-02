@@ -1,0 +1,12 @@
+{"format":"atto-semantic-interface-scalar-v1","unit":"core/bits","module":"bits","capabilities":[],"not_covered":["package_identity","body_dependencies","trap_conditions"],"functions":[
+{"name":"bit_length","generics":[],"params":[{"name":"x","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"count_ones","generics":[],"params":[{"name":"x","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"leading_zeros","generics":[],"params":[{"name":"x","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"low_mask","generics":[],"params":[{"name":"count","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"power_of_two","generics":[],"params":[{"name":"index","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"rotate_left_u32","generics":[],"params":[{"name":"x","type":"int","ownership":"copy","default":null},{"name":"count","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"rotate_right_u32","generics":[],"params":[{"name":"x","type":"int","ownership":"copy","default":null},{"name":"count","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"test_bit","generics":[],"params":[{"name":"x","type":"int","ownership":"copy","default":null},{"name":"index","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"trailing_zeros","generics":[],"params":[{"name":"x","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true}
+],
+"api_sha256":"c94255d2336707cc266b9712fc81b6d70f3aef8314fef689b98befcf452b0d38"}

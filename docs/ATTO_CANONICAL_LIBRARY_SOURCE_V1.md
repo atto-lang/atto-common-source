@@ -4,10 +4,11 @@
 
 ## Scope
 
-`library/atto-library-source-v1.json` pins eight AttoLang-language guest sources with exact Git blob SHA-1 identities. They originate from byte-for-byte copies of the `.ores` language-source modules in `ores-truffle-oreslang/oreslang-source.java`, not translations of Java runtime classes. `assert`, `trace`, `db_pool` and `actor_persistence` have since diverged: the removed `rt fail(...)` operation is now `throw! new Error(...)`, as required by atto-spec `language/exception-control-bang-spellings-v1.md`.
+`library/atto-library-source-v1.json` pins ten AttoLang-language guest sources with exact Git blob SHA-1 identities. They originate from byte-for-byte copies of the `.ores` language-source modules in `ores-truffle-oreslang/oreslang-source.java`, not translations of Java runtime classes. `assert`, `trace`, `db_pool` and `actor_persistence` have since diverged: the removed `rt fail(...)` operation is now `throw! new Error(...)`, as required by atto-spec `language/exception-control-bang-spellings-v1.md`.
 
-- Freestanding: `library/ores.core/numeric.atto`.
-- Hosted: `library/ores.std/{core,assert,compute,trace,db_pool,http_wire,actor_persistence}.atto`.
+- Freestanding: `library/ores.core/{numeric,collections,future,protocols}.atto`.
+- Hosted: `library/ores.std/{core,assert,compute,trace,db_pool,actor_persistence}.atto`.
+- `http_wire` left this ledger when it moved to `stdlib/std/http_wire.atto`, the only copy in this repository. See [the sharing plan](STDLIB_SHARING_PLAN_V1.md).
 - Existing `library/ores.core/numeric.ores` remains available for explicit legacy compatibility, with equality checked.
 
 Java/JVM source loaders, Truffle ASTs, schedulers, memory and security boundaries, native LLVM/C++ libraries, low-level I/O and platform primitives stay backend-specific. Portable algorithms should be kept in this single canonical source ledger and copied into consumers with identical blobs and stable import identity.

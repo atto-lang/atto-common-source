@@ -76,8 +76,11 @@ define module perf_trace_buffer as
       return self.dropped_lower_bound;
     }
 
+    // A copy: the buffer keeps ownership of its own events.
     pub at(int index) -> Event {
-      return self.events.get(index);
+      return new Event(self.events[index].kind, self.events[index].trace_id, self.events[index].span_id,
+                       self.events[index].parent_span_id, self.events[index].probe_id,
+                       self.events[index].elapsed_ns, self.events[index].value);
     }
   end
 

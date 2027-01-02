@@ -12,6 +12,21 @@
 
 Follow [the shared review checklist](docs/AOT_ZERO_GC_CONTROLLED_DYNAMISM_V1.md) and [current AttoSpec chapter 24](https://github.com/atto-lang/atto-spec/blob/main/spec/24-aot-zero-gc-controlled-dynamism.md). Distinguish guest from host AOT, and guest from process GC. Require exact-head positive and negative guest evidence before claiming implementation parity. Preserve the governance block above and backend ownership of integration, target-specific implementations, and adapters. Maintain portable implementations shared by compiler repositories under `stdlib/` and follow the [source pinning contract](docs/SHARED_STDLIB.md) and the [sharing plan](docs/STDLIB_SHARING_PLAN_V1.md): portable Atto library code goes here, not into a compiler repository.
 
+## Naming the commit that introduced a bug
+
+When a commit fixes a bug and you know which earlier commit introduced it, add this line to the commit message, in the same block as the other trailers:
+
+```text
+Fixes: <commit id, at least 12 characters>
+```
+
+- Name the commit that made the faulty change, not the merge that landed it. Use one line per commit if there are several.
+- Check it first, for example with `git blame`, `git log -S` or `git bisect`. **Leave the line out if you are guessing**: a wrong commit is worse than none.
+- Skip it for typos, formatting and comments. Issue numbers and links do not belong on this line.
+- Keep the line when squashing or rebasing.
+
+`atto-index hist labels` collects these lines, and `atto-index hist eval` uses them to measure how well `hist suspects` finds the commit behind a bug.
+
 ## AI authorship and model provenance
 
 Follow the [canonical AttoLang policy](https://github.com/atto-lang/.github/blob/main/AGENTS.md#ai-authorship-and-model-provenance) on every AI-created or AI-assisted change.

@@ -1,0 +1,34 @@
+// Guest for stdlib/std/http_wire.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// 0 when the head is refused; otherwise 1, plus 2 for HEAD, plus 4 for keep-alive.
+fnc head(String raw, String target, String host): int {
+  match http_wire.parse_head(raw) over
+    on Ok(parsed) -> {
+      if parsed.target neq target || parsed.host neq host do return -1; fi
+      let int seen = 1;
+      if parsed.method eq "HEAD" do set seen <- seen + 2; fi
+      if parsed.keep_alive do set seen <- seen + 4; fi
+      return seen;
+    }
+    on Err(reason) -> { return 0; }
+  end
+}
+
+fnc refused(String raw): bool { return head(raw, "", "") == 0; }
+
+pub fnc main(): int {
+  if head("GET / HTTP/1.1\r\nHost: a.example\r\n\r\n", "/", "a.example") != 5 do return 2; fi
+  if head("HEAD /x?y=1 HTTP/1.1\r\nHost: [::1]:80\r\nConnection: close\r\n\r\n", "/x?y=1", "[::1]:80") != 3 do return 3; fi
+  if head("GET /a HTTP/1.1\r\nConnection: keep-alive\r\nHost: h_1-2\r\n\r\n", "/a", "h_1-2") != 5 do return 4; fi
+  if refused("GET / HTTP/1.1\r\nHost: a\r\n") != true || !refused("") || !refused("\r\n\r\n") || !refused("GET / HTTP/1.1\r\n\r\n") do return 5; fi
+  if !refused("POST / HTTP/1.1\r\nHost: a\r\n\r\n") || !refused("get / HTTP/1.1\r\nHost: a\r\n\r\n") || !refused("GET / HTTP/1.0\r\nHost: a\r\n\r\n") || !refused("GET  / HTTP/1.1\r\nHost: a\r\n\r\n") || !refused("GET /\r\nHost: a\r\n\r\n") do return 6; fi
+  if !refused("GET a HTTP/1.1\r\nHost: a\r\n\r\n") || !refused("GET //a HTTP/1.1\r\nHost: a\r\n\r\n") || !refused("GET /#f HTTP/1.1\r\nHost: a\r\n\r\n") || !refused("GET /é HTTP/1.1\r\nHost: a\r\n\r\n") || !refused("GET http://a/ HTTP/1.1\r\nHost: a\r\n\r\n") do return 7; fi
+  if !refused("GET / HTTP/1.1\r\nHost: a\r\nHost: a\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: \r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: a b\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: a/b\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: u@a\r\n\r\n") do return 8; fi
+  // Anything that could frame a body, and every unknown header, is refused.
+  if !refused("GET / HTTP/1.1\r\nHost: a\r\nContent-Length: 0\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n") || !refused("GET / HTTP/1.1\r\nhost: a\r\n\r\n") do return 9; fi
+  if !refused("GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\nConnection: close\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\nConnection: keep-alive\r\n\r\n") do return 10; fi
+  // Bare CR or LF, tabs, folded lines, and data after the head.
+  if !refused("GET / HTTP/1.1\nHost: a\r\n\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: a\nX: b\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost:\ta\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: a\r\n b\r\n\r\n") || !refused("GET / HTTP/1.1\r\nHost: a\r\n\r\nGET / HTTP/1.1\r\n\r\n") do return 11; fi
+  return 42;
+}

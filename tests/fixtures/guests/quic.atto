@@ -1,0 +1,34 @@
+// Guest for stdlib/core/quic.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Encode, then decode again with the decoder for that width.
+fnc round_trip(int value, int width): int {
+  let int a = quic_varint_octet(value, width, 0);
+  if width == 1 do return quic_decode_varint_1(a); fi
+  let int b = quic_varint_octet(value, width, 1);
+  if width == 2 do return quic_decode_varint_2(a, b); fi
+  let int c = quic_varint_octet(value, width, 2);
+  let int d = quic_varint_octet(value, width, 3);
+  if width == 4 do return quic_decode_varint_4(a, b, c, d); fi
+  return quic_decode_varint_8(a, b, c, d, quic_varint_octet(value, width, 4), quic_varint_octet(value, width, 5), quic_varint_octet(value, width, 6), quic_varint_octet(value, width, 7));
+}
+
+pub fnc main(): int {
+  if !quic_wire_integer_valid(0) || !quic_wire_integer_valid(4611686018427387903) || quic_wire_integer_valid(4611686018427387904) || quic_wire_integer_valid(-1) || quic_stream_id_valid(-1) do return 2; fi
+  if !quic_decode_octet_valid(0) || !quic_decode_octet_valid(255) || quic_decode_octet_valid(256) || quic_decode_octet_valid(-1) do return 16; fi
+  if !quic_stream_client_initiated(0) || quic_stream_client_initiated(1) || !quic_stream_client_initiated(2) || quic_stream_client_initiated(3) || quic_stream_client_initiated(-2) || !quic_stream_client_initiated(4611686018427387902) do return 3; fi
+  if !quic_stream_bidirectional(0) || !quic_stream_bidirectional(1) || quic_stream_bidirectional(2) || quic_stream_bidirectional(3) || !quic_stream_bidirectional(4) || quic_stream_bidirectional(-4) || quic_stream_bidirectional(4611686018427387903) do return 4; fi
+  if quic_encoding_min_width(63) != 1 || quic_encoding_min_width(64) != 2 || quic_encoding_min_width(16383) != 2 || quic_encoding_min_width(16384) != 4 || quic_encoding_min_width(1073741823) != 4 || quic_encoding_min_width(1073741824) != 8 || quic_encoding_min_width(-1) != 0 || quic_encoding_min_width(4611686018427387904) != 0 do return 5; fi
+  if !quic_varint_fits_width(63, 1) || quic_varint_fits_width(64, 1) || !quic_varint_fits_width(37, 2) || quic_varint_fits_width(16384, 2) || quic_varint_fits_width(1073741824, 4) || !quic_varint_fits_width(4611686018427387903, 8) || quic_varint_fits_width(1, 3) || quic_varint_fits_width(-1, 8) do return 6; fi
+  // The examples in RFC 9000, appendix A.1.
+  if quic_varint_octet(151288809941952652, 8, 0) != 194 || quic_varint_octet(151288809941952652, 8, 1) != 25 || quic_varint_octet(151288809941952652, 8, 4) != 255 || quic_varint_octet(151288809941952652, 8, 7) != 140 do return 7; fi
+  if quic_varint_octet(494878333, 4, 0) != 157 || quic_varint_octet(494878333, 4, 3) != 125 || quic_varint_octet(15293, 2, 0) != 123 || quic_varint_octet(15293, 2, 1) != 189 || quic_varint_octet(37, 1, 0) != 37 || quic_varint_octet(37, 2, 0) != 64 do return 8; fi
+  if quic_varint_octet(64, 1, 0) != -1 || quic_varint_octet(1, 2, 2) != -1 || quic_varint_octet(1, 2, -1) != -1 || quic_varint_octet(-1, 8, 0) != -1 || quic_varint_octet(1, 0, 0) != -1 do return 9; fi
+  if round_trip(63, 1) != 63 || round_trip(0, 8) != 0 || round_trip(16383, 2) != 16383 || round_trip(1073741823, 4) != 1073741823 || round_trip(4611686018427387903, 8) != 4611686018427387903 || round_trip(987654321987654321, 8) != 987654321987654321 || round_trip(5, 4) != 5 do return 10; fi
+  if quic_decode_varint_1(64) != -1 || quic_decode_varint_2(63, 0) != -1 || quic_decode_varint_2(128, 0) != -1 || quic_decode_varint_2(64, 256) != -1 || quic_decode_varint_4(192, 0, 0, 0) != -1 || quic_decode_varint_4(128, 0, -1, 0) != -1 || quic_decode_varint_8(191, 0, 0, 0, 0, 0, 0, 0) != -1 || quic_decode_varint_8(192, 0, 0, 0, 0, 0, 0, 256) != -1 do return 11; fi
+  if !quic_stream_range_fits(4, 6, 10) || quic_stream_range_fits(4, 7, 10) || quic_stream_range_fits(11, 0, 10) || quic_stream_range_fits(-1, 0, 10) || quic_stream_range_fits(1, 4611686018427387903, 4611686018427387903) || !quic_connection_credit_admit(0, 10, 10) || quic_connection_credit_admit(1, 10, 10) do return 12; fi
+  if !quic_flow_limit_update_valid(5, 5) || quic_flow_limit_update_valid(5, 4) || quic_flow_limit_update_valid(-1, 4) || quic_flow_limit_update_valid(0, 4611686018427387904) do return 13; fi
+  if !quic_ack_range_valid(5, 5) || quic_ack_range_valid(5, 6) || quic_ack_range_valid(5, -1) || !quic_ack_delay_exponent_valid(20) || quic_ack_delay_exponent_valid(21) || !quic_max_ack_delay_valid(16383) || quic_max_ack_delay_valid(16384) || quic_max_ack_delay_valid(-1) do return 14; fi
+  if !quic_datagram_fits(5, 5, 5) || quic_datagram_fits(6, 5, 9) || quic_datagram_fits(6, 9, 5) || quic_datagram_fits(-1, 5, 5) || !quic_zero_rtt_candidate(true, true, true, true) || quic_zero_rtt_candidate(false, true, true, true) || quic_zero_rtt_candidate(true, false, true, true) || quic_zero_rtt_candidate(true, true, false, true) || quic_zero_rtt_candidate(true, true, true, false) do return 15; fi
+  return 42;
+}

@@ -1,0 +1,9 @@
+// Guest for stdlib/std/path_windows.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if path.separator_code() != 92 || path.list_separator_code() != 59 || !path.is_windows() do return 2; fi
+  if !path.is_separator_code(47) || !path.is_separator_code(92) || path.is_separator_code(58) || path.is_separator_code(-1) do return 3; fi
+  if path.join("a", "b") != "a\\b" || path.join("", "b") != "\\b" || path.join("a", "") != "a\\" do return 4; fi
+  return 42;
+}

@@ -1,0 +1,18 @@
+// Guest for stdlib/alloc/weak.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !self_test() do return 1; fi
+  let WeakKey key = new WeakKey(1, 0, 1);
+  if key.domain != 1 || key.slot != 0 || key.generation != 1 do return 2; fi
+  if !key.matches_key(1, 0, 1) || key.matches_key(2, 0, 1) do return 3; fi
+  if key.matches_key(1, 1, 1) || key.matches_key(1, 0, 2) do return 4; fi
+  if !may_upgrade(borrow! key, 1, 0, 1, 1048575, false) do return 5; fi
+  if may_upgrade(borrow! key, 1, 0, 1, 1048576, false) || may_upgrade(borrow! key, 1, 0, 1, -1, false) do return 6; fi
+  if !may_reclaim_control(0, 0, false, true) || may_reclaim_control(1, 0, false, true) do return 7; fi
+  if may_reclaim_control(0, 1, false, true) || may_reclaim_control(0, 0, true, true) do return 8; fi
+  if may_reclaim_control(0, 0, false, false) || may_reclaim_control(-1, 0, false, true) do return 9; fi
+  if next_generation(1) != 2 || next_generation(2147483646) != 2147483647 do return 10; fi
+  if next_generation(2147483647) != 0 || next_generation(0) != 0 || next_generation(-1) != 0 do return 11; fi
+  return 42;
+}

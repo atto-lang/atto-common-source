@@ -1,0 +1,40 @@
+// Guest for stdlib/core/range.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  val int low = -9223372036854775808;
+
+  if range.is_empty(0, 1) || !range.is_empty(1, 1) || !range.is_empty(2, 1) do return 2; fi
+  if range.is_empty_inclusive(1, 1) || !range.is_empty_inclusive(2, 1) do return 3; fi
+  if range.is_empty(low, top) || range.is_empty_inclusive(top, top) do return 4; fi
+
+  if !range.contains(1, 3, 1) || !range.contains(1, 3, 2) || range.contains(1, 3, 3) do return 5; fi
+  if range.contains(1, 3, 0) || range.contains(3, 1, 2) do return 6; fi
+  if !range.contains_inclusive(1, 3, 3) || range.contains_inclusive(1, 3, 4) do return 7; fi
+  if range.contains(low, top, top) || !range.contains_inclusive(low, top, top) do return 8; fi
+
+  // Ranges that only touch overlap when the limit is included.
+  if range.overlaps(0, 2, 2, 4) || !range.overlaps_inclusive(0, 2, 2, 4) do return 9; fi
+  if !range.overlaps(0, 3, 2, 4) || !range.overlaps(0, 9, 2, 4) do return 10; fi
+  if range.overlaps(0, 9, 4, 4) || range.overlaps_inclusive(0, 9, 5, 4) do return 11; fi
+
+  if range.clamp_inclusive(5, 1, 3).unwrap() != 3 || range.clamp_inclusive(0, 1, 3).unwrap() != 1 do return 12; fi
+  if range.clamp_inclusive(2, 1, 3).unwrap() != 2 || range.clamp_inclusive(2, 3, 1).is_some() do return 13; fi
+
+  if !range.can_step_forward(0, 3, 2) || range.can_step_forward(1, 3, 2) do return 14; fi
+  if !range.can_step_forward_inclusive(1, 3, 2) || range.can_step_forward_inclusive(2, 3, 2) do return 15; fi
+  if range.can_step_forward(0, 3, 0) || range.can_step_forward(3, 3, 1) do return 16; fi
+  if range.can_step_forward(top - 1, top, 5) || !range.can_step_forward_inclusive(top - 1, top, 1) do return 17; fi
+  if !range.can_step_forward(low, top, top) || range.can_step_forward(top - 1, top, 1) do return 18; fi
+  if !range.can_step_backward_inclusive(3, 1, 2) || range.can_step_backward_inclusive(2, 1, 2) do return 19; fi
+  if range.can_step_backward_inclusive(low + 1, low, 2) || !range.can_step_backward_inclusive(low + 1, low, 1) do return 20; fi
+  if range.can_step_backward_inclusive(1, 1, 1) || range.can_step_backward_inclusive(3, 1, -1) do return 21; fi
+
+  if range.next_forward(40, 2).unwrap() != 42 || range.next_forward(top - 1, 1).unwrap() != top do return 22; fi
+  if range.next_forward(top, 1).is_some() || range.next_forward(1, 0).is_some() do return 23; fi
+  if range.next_forward(low, top).unwrap() != -1 do return 24; fi
+  if range.next_backward(44, 2).unwrap() != 42 || range.next_backward(low + 1, 1).unwrap() != low do return 25; fi
+  if range.next_backward(low, 1).is_some() || range.next_backward(1, -1).is_some() do return 26; fi
+  return 42;
+}

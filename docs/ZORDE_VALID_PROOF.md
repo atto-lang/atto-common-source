@@ -56,7 +56,7 @@ than either a mutable value or a successful diagnostic report.
    validated graph is forbidden. To mutate, consume the proof with an
    explicit owned \`into_inner\` operation; the output is an *ordinary T*
    without proof and must be revalidated before re-admission.
-4. \`rt share\` is allowed only for compiler-proven immutable, lifetime-safe
+4. \`share!\` is allowed only for compiler-proven immutable, lifetime-safe
    sharing within an approved ownership/security domain. Arena closure,
    actor termination or hot reload must not leave usable stale handles.
 5. Typed proof values cannot be reconstructed from raw bytes alone. Binary

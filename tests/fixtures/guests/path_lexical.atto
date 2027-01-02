@@ -1,0 +1,75 @@
+// Guest for stdlib/alloc/path_lexical.atto. Append this file to the unit, compile, and
+// call main(): 42 is success, any other value names the failing check.
+
+fnc repeated(String piece, int times): String {
+  let String made = "";
+  for (let int i = 0; i < times; set i <- i + 1) do set made <- made + piece; done
+  return made;
+}
+
+// Start * 100 + length of one surviving component.
+fnc component(String value, int at): int {
+  return path.normalized_component_start(value, false, at) * 100 + path.normalized_component_length(value, false, at);
+}
+
+fnc depths(): int {
+  if path.normalized_depth("a/b/c", false) != 3 || path.normalized_depth(".", false) != 0 || path.normalized_depth("a/..", false) != 0 || path.normalized_depth("a/./b/../c", false) != 2 do return 2; fi
+  // Escapes, absolute paths, empty components, control characters.
+  if path.normalized_depth("..", false) != -1 || path.normalized_depth("a/../../b", false) != -1 || path.normalized_depth("/a", false) != -1 || path.normalized_depth("", false) != -1 || path.normalized_depth("a//b", false) != -1 || path.normalized_depth("a/", false) != -1 || path.normalized_depth("a\tb", false) != -1 do return 3; fi
+  // Limits: 255 scalars in a name, 256 components, 4096 scalars.
+  if path.normalized_depth(repeated("n", 255), false) != 1 || path.normalized_depth(repeated("n", 256), false) != -1 do return 4; fi
+  if path.normalized_depth(repeated("a/", 255) + "a", false) != 256 || path.normalized_depth(repeated("a/", 256) + "a", false) != -1 do return 5; fi
+  // Windows: backslash separates, and some names are refused.
+  if path.normalized_depth("a\\b", true) != 2 || path.normalized_depth("a\\b", false) != 1 || path.normalized_depth("C:/a", true) != -1 || path.normalized_depth("a:b", true) != -1 do return 6; fi
+  if path.normalized_depth("dir/CON", true) != -1 || path.normalized_depth("nul.txt", true) != -1 || path.normalized_depth("Com7", true) != -1 || path.normalized_depth("lpt0", true) != 1 || path.normalized_depth("console", true) != 1 || path.normalized_depth("CON", false) != 1 || path.normalized_depth("a.", true) != -1 || path.normalized_depth("a b", true) != -1 do return 7; fi
+  return 0;
+}
+
+fnc views(): int {
+  // a and d survive: b is cancelled by .., and the dot is skipped.
+  if component("a/b/.././dd", 0) != 1 || component("a/b/.././dd", 1) != 902 || path.normalized_component_start("a/b/.././dd", false, 2) != -1 || path.normalized_component_start("a", false, -1) != -1 do return 8; fi
+  // Two .. cancel the two components before them.
+  if component("x/aa/bb/../../cc", 0) != 1 || component("x/aa/bb/../../cc", 1) != 1402 do return 9; fi
+  if path.normalized_component_scalar("a/bc", false, 1, 1) != 99 || path.normalized_component_scalar("a/bc", false, 1, 2) != -1 || path.normalized_component_scalar("a/bc", false, 1, -1) != -1 || path.normalized_component_scalar("a/bc", false, 2, 0) != -1 do return 10; fi
+  if path.file_name_start("dir/a.tar.gz", false) != 4 || path.file_name_length("dir/a.tar.gz", false) != 8 || path.extension_start("dir/a.tar.gz", false) != 10 || path.file_stem_length("dir/a.tar.gz", false) != 5 || path.parent_depth("dir/a.tar.gz", false) != 1 do return 11; fi
+  if path.extension_start(".env", false) != -1 || path.file_stem_length(".env", false) != 4 || path.extension_start("a.", false) != -1 || path.file_name_start(".", false) != -1 || path.parent_depth("a/..", false) != -1 || path.file_stem_length("..", false) != -1 do return 12; fi
+  return 0;
+}
+
+fnc canonical(): int {
+  if !path.is_canonical_relative("a/b", false) || !path.is_canonical_relative(".", false) || path.is_canonical_relative("./a", false) || path.is_canonical_relative("a/../b", false) || path.is_canonical_relative("a//b", false) do return 13; fi
+  if !path.is_portable_relative("a/b.txt") || path.is_portable_relative("a\\b") || path.is_portable_relative("aux/b") || path.is_portable_relative("a/é") || !path.is_canonical_relative("a/é", false) do return 14; fi
+  if !path.join_admissible("a/b", "c", false) || path.join_admissible("a/..", "c", false) || path.join_admissible("a", "../c", false) || path.join_admissible(repeated("a/", 200) + "a", repeated("b/", 99) + "b", false) do return 15; fi
+  return 0;
+}
+
+fnc value(): int {
+  let path.Path file = path.relative_path("src/../lib/main.atto", false);
+  if file.text() != "src/../lib/main.atto" || file.component_count() != 2 || file.component_start(0) != 7 || file.component_length(0) != 3 || file.component_start(1) != 11 || file.component_length(1) != 9 || file.component_start(2) != -1 || file.component_length(-1) != -1 do return 16; fi
+  if file.component_scalar(0, 0) != 108 || file.component_scalar(0, 3) != -1 || file.component_scalar(9, 0) != -1 do return 17; fi
+  if file.file_name_offset() != 11 || file.file_name_size() != 9 || file.extension_offset() != 16 || file.stem_length() != 4 || file.parent_component_count() != 1 || file.is_canonical() || file.is_portable() || file.uses_windows_rules() do return 18; fi
+  let path.Path folder = path.relative_path("lib", true);
+  if !folder.is_canonical() || !folder.is_portable() || !folder.uses_windows_rules() || !path.can_join(folder, "a") || path.can_join(folder, "nul") || path.can_join(file, "a") do return 19; fi
+  return 0;
+}
+
+// The functions that work on numbers only.
+fnc scalars(): int {
+  if !path.is_separator(47, false) || path.is_separator(92, false) || !path.is_separator(92, true) || !path.is_ascii_letter(122) || path.is_ascii_letter(91) do return 20; fi
+  if path.is_safe_scalar(31, false) || path.is_safe_scalar(127, false) || path.is_safe_scalar(55296, false) || path.is_safe_scalar(1114112, false) || path.is_safe_scalar(47, false) || !path.is_safe_scalar(233, false) || path.is_safe_scalar(233, true) || !path.is_safe_scalar(95, true) do return 21; fi
+  if path.component_kind(1, 46, 0) != 1 || path.component_kind(2, 46, 46) != 2 || path.component_kind(3, 46, 46) != 0 || path.component_kind(0, 0, 0) != -1 || path.component_kind(256, 0, 0) != -1 do return 22; fi
+  if path.advance_relative_depth(0, 2) != -1 || path.advance_relative_depth(3, 2) != 2 || path.advance_relative_depth(3, 1) != 3 || path.advance_relative_depth(3, 0) != 4 || path.advance_relative_depth(256, 0) != -1 || path.advance_relative_depth(3, 5) != -1 || path.advance_relative_depth(-1, 0) != -1 do return 23; fi
+  if !path.is_windows_drive_prefix(67, 58) || path.is_windows_drive_prefix(49, 58) || !path.relative_join_budget_admissible(4000, 95, 200, 56) || path.relative_join_budget_admissible(4000, 96, 1, 1) || path.relative_join_budget_admissible(10, 10, 200, 57) || path.relative_join_budget_admissible(0, 1, 0, 0) do return 24; fi
+  if !path.extension_offset_admissible(3, 1) || path.extension_offset_admissible(3, 0) || path.extension_offset_admissible(3, 2) || path.extension_offset_admissible(2, 1) || path.extension_offset_admissible(256, 1) do return 25; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  let int failed = depths();
+  if failed == 0 do set failed <- views(); fi
+  if failed == 0 do set failed <- canonical(); fi
+  if failed == 0 do set failed <- value(); fi
+  if failed == 0 do set failed <- scalars(); fi
+  if failed != 0 do return failed; fi
+  return 42;
+}

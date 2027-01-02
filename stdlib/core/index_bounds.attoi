@@ -1,0 +1,6 @@
+{"format":"atto-semantic-interface-scalar-v1","unit":"core/index_bounds","module":null,"capabilities":[],"not_covered":["package_identity","body_dependencies","trap_conditions"],"functions":[
+{"name":"valid_index","generics":[],"params":[{"name":"index","type":"int","ownership":"copy","default":null},{"name":"length","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"valid_slice","generics":[],"params":[{"name":"offset","type":"int","ownership":"copy","default":null},{"name":"count","type":"int","ownership":"copy","default":null},{"name":"length","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"valid_strided_slice","generics":[],"params":[{"name":"offset","type":"int","ownership":"copy","default":null},{"name":"stride","type":"int","ownership":"copy","default":null},{"name":"count","type":"int","ownership":"copy","default":null},{"name":"length","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true}
+],
+"api_sha256":"3e90671f0e2c3b0fbb254ef553cae1fe9ef758758b2f76fb7995686a180ec4b6"}

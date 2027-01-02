@@ -1,0 +1,29 @@
+// Guest for stdlib/core/zorde.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc letters(int policy): int {
+  let int count = 0;
+  for (let int octet = -3; octet <= 260; set octet <- octet + 1) do
+    if zorde_ascii_octet(policy, octet) do set count <- count + 1; fi
+  done
+  return count;
+}
+
+pub fnc main(): int {
+  // Each status, and which one wins when several things are wrong at once.
+  if zorde_string_preflight(0, 0, 0, 0, 0) != 0 || zorde_string_preflight(1, 5, 3, 10, 10) != 0 do return 2; fi
+  if zorde_string_preflight(-1, 5, 0, 1, 9) != 1 || zorde_string_preflight(5, 4, 0, 1, 9) != 1 || zorde_string_preflight(1, 5, -1, 1, 9) != 1 || zorde_string_preflight(1, 5, 7, 1, 9) != 1 do return 3; fi
+  if zorde_string_preflight(1, 5, 4, 1, 9) != 2 || zorde_string_preflight(1, 5, 6, 1, 9) != 2 || zorde_string_preflight(1, 5, 4, 10, 9) != 2 do return 4; fi
+  if zorde_string_preflight(1, 5, 3, 10, 9) != 3 || zorde_string_preflight(1, 5, 3, -1, 9) != 3 || zorde_string_preflight(1, 5, 3, 0, -1) != 3 do return 5; fi
+  if zorde_string_preflight(5, 4, 4, 10, 9) != 1 do return 6; fi
+  if letters(0) != 256 || letters(1) != 52 || letters(2) != 26 || letters(3) != 26 || letters(4) != 0 || letters(-1) != 0 do return 7; fi
+  if !zorde_ascii_octet(2, 65) || !zorde_ascii_octet(2, 90) || !zorde_ascii_octet(3, 97) || !zorde_ascii_octet(3, 122) do return 8; fi
+  for (let int octet = 0; octet < 256; set octet <- octet + 1) do
+    if zorde_ascii_octet(1, octet) != (zorde_ascii_octet(2, octet) || zorde_ascii_octet(3, octet)) do return 9; fi
+  done
+  if zorde_string_finish(2, 4, 2, 0, true) != 0 || zorde_string_finish(2, 4, 4, 0, true) != 0 || zorde_string_finish(0, 0, 0, 0, true) != 0 do return 10; fi
+  if zorde_string_finish(-1, 4, 2, 0, true) != 1 || zorde_string_finish(5, 4, 9, 1, false) != 1 do return 11; fi
+  if zorde_string_finish(2, 4, 3, 1, true) != 4 || zorde_string_finish(2, 4, -1, 0, true) != 4 || zorde_string_finish(2, 4, 9, 1, false) != 4 do return 12; fi
+  if zorde_string_finish(2, 4, 1, 0, false) != 5 || zorde_string_finish(2, 4, 5, 0, false) != 6 || zorde_string_finish(2, 4, 3, 0, false) != 7 do return 13; fi
+  return 42;
+}

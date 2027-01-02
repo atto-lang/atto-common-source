@@ -1,0 +1,41 @@
+// Guest for stdlib/core/policy/arena_limits.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The smallest step that takes the cursor to a multiple of the alignment.
+fnc padding(int cursor, int alignment): int {
+  if cursor < 0 do return -1; fi
+  if alignment != 1 && alignment != 2 && alignment != 4 && alignment != 8 && alignment != 16 do return -1; fi
+  let int step = 0;
+  while Integer.rem(cursor + step, alignment) != 0 do
+    set step <- step + 1;
+  done
+  return step;
+}
+
+pub fnc main(): int {
+  for (let int cursor = -1; cursor <= 12; set cursor <- cursor + 1) do
+    for (let int alignment = 1; alignment <= 16; set alignment <- alignment + 1) do
+      val int pad = padding(cursor, alignment);
+      if arena_padding(cursor, alignment) != pad do return 2; fi
+      for (let int count = -1; count <= 5; set count <- count + 1) do
+        for (let int limit = -1; limit <= 20; set limit <- limit + 1) do
+          let int expected = -1;
+          if pad >= 0 && count >= 0 && cursor <= limit do
+            if count == 0 do
+              set expected <- cursor;
+            else
+              if cursor + pad + count <= limit do set expected <- cursor + pad + count; fi
+            fi
+          fi
+          if arena_end_offset(cursor, count, alignment, limit) != expected do return 3; fi
+        done
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  if arena_alignment_valid(0) || arena_alignment_valid(-1) || arena_alignment_valid(-8) || arena_alignment_valid((-9223372036854775807 - 1)) || arena_alignment_valid(top) do return 4; fi
+  if !arena_alignment_valid(4611686018427387904) || arena_alignment_valid(4611686018427387905) || arena_alignment_valid(12) do return 5; fi
+  if arena_end_offset(top, 1, 8, top) != -1 || arena_end_offset(top - 7, 7, 8, top) != top || arena_end_offset(top - 7, 8, 8, top) != -1 do return 6; fi
+  if arena_end_offset(top, 0, 8, top) != top || arena_end_offset(1, top, 1, top) != -1 || arena_end_offset(1, top, 4611686018427387904, top) != -1 do return 7; fi
+  return 42;
+}

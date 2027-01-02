@@ -2,6 +2,11 @@
 
 **Status: normative layout and admission requirements only.** This document does **not** claim eight Oreslang OTP modules have been implemented, compiled or executed. See [OTP behaviours proposal](https://github.com/ores-truffle-oreslang/oreslang-common-source/pull/65) in open RFC #65 for callback and runtime details (until merged).
 
+> **Partly superseded.** The statements below that there are exactly two library
+> layers, with no `alloc` or actor layer, are replaced by `core`, `alloc`, `std`
+> and `actor`: see [the sharing plan](STDLIB_SHARING_PLAN_V1.md) §2 and §8 (D1).
+> `ores.*` import names are also retired.
+
 ## Decision
 
 ## Public library profiles

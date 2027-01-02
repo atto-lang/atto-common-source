@@ -1,0 +1,38 @@
+// Guest for stdlib/alloc/text_convert.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// 1 for true, 0 for false, -1 for Err.
+fnc truth(String text): int {
+  match text_convert.try_bool_from_string(text) over
+    on Ok(v) -> { return v ? 1 : 0; }
+    on Err(e) -> { return -1; }
+  end
+}
+
+fnc is_int(String text, int expected): bool {
+  match text_convert.try_int_from_string(text) over
+    on Ok(v) -> { return v == expected; }
+    on Err(e) -> { return false; }
+  end
+}
+
+fnc is_refused(String text): bool {
+  match text_convert.try_int_from_string(text) over
+    on Ok(v) -> { return false; }
+    on Err(e) -> { return true; }
+  end
+}
+
+pub fnc main(): int {
+  if truth("true") != 1 || truth("false") != 0 do return 2; fi
+  if truth("True") != -1 || truth("") != -1 || truth(" true") != -1 || truth("1") != -1 || truth("falsey") != -1 do return 3; fi
+  if !is_int("0", 0) || !is_int("-0", 0) || !is_int("7", 7) || !is_int("-7", -7) || !is_int("007", 7) || !is_int("1234567890", 1234567890) do return 4; fi
+  if !is_int("9223372036854775807", 9223372036854775807) || !is_int("-9223372036854775808", (-9223372036854775807 - 1)) || !is_int("-9223372036854775807", -9223372036854775807) do return 5; fi
+  if !is_refused("9223372036854775808") || !is_refused("9223372036854775810") || !is_refused("-9223372036854775809") || !is_refused("9999999999999999999") || !is_refused("-9999999999999999999") do return 6; fi
+  if !is_refused("") || !is_refused("-") || !is_refused("--1") || !is_refused("+1") || !is_refused("1-") || !is_refused(" 1") || !is_refused("1 ") do return 7; fi
+  if !is_refused("1a") || !is_refused("/") || !is_refused(":") || !is_refused("1.0") || !is_refused("00000000000000000001") || !is_refused("-00000000000000000001") do return 8; fi
+  // Digits outside ASCII are not accepted (U+0661 is ARABIC-INDIC DIGIT ONE).
+  if !is_refused("١") do return 9; fi
+  if !is_int("0000000000000000001", 1) || !is_int("-0000000000000000001", -1) do return 10; fi
+  return 42;
+}

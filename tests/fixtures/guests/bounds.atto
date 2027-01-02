@@ -1,0 +1,42 @@
+// Guest for stdlib/alloc/bounds.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for Err.
+fnc value_of(Result<int, String> outcome): int {
+  match outcome over
+    on Ok(v) -> { return v; }
+    on Err(e) -> { return -7; }
+  end
+}
+
+pub fnc main(): int {
+  for (let int value = -3; value <= 3; set value <- value + 1) do
+    for (let int lower = -3; lower <= 3; set lower <- lower + 1) do
+      for (let int upper = -3; upper <= 3; set upper <- upper + 1) do
+        if bounds.valid_int_bounds(lower, upper) != (lower <= upper) do return 2; fi
+        val bool inside = value >= lower && value <= upper;
+        if bounds.contains_int(value, lower, upper) != inside do return 3; fi
+        let int nearest = -7;
+        if lower <= upper do
+          set nearest <- value;
+          if value < lower do set nearest <- lower; fi
+          if value > upper do set nearest <- upper; fi
+        fi
+        if value_of(bounds.clamp_int(value, lower, upper)) != nearest do return 4; fi
+        for (let int other = -3; other <= 3; set other <- other + 1) do
+          // Two ranges overlap when some number is in both.
+          let bool shared_point = false;
+          for (let int point = -3; point <= 3; set point <- point + 1) do
+            if point >= value && point <= lower && point >= upper && point <= other do set shared_point <- true; fi
+          done
+          if bounds.overlaps_int(value, lower, upper, other) != shared_point do return 5; fi
+        done
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  val int low = (-9223372036854775807 - 1);
+  if !bounds.contains_int(low, low, top) || !bounds.contains_int(top, low, top) || value_of(bounds.clamp_int(low, 0, top)) != 0 do return 6; fi
+  if !bounds.overlaps_int(low, 0, 0, top) || bounds.overlaps_int(low, -1, 0, top) || bounds.valid_int_bounds(top, low) do return 7; fi
+  return 42;
+}

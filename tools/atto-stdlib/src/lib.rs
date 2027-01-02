@@ -24,7 +24,7 @@ pub const LOCK: &str = "vendor/atto-stdlib/lock.json";
 pub const UPSTREAM_COPIES: &str = "vendor/atto-stdlib/upstream";
 pub const EXTENSIONS: &str = "vendor/atto-stdlib/extensions";
 const MODULE_END: &[u8] = b"end\n";
-const LAYERS: [&str; 3] = ["core", "alloc", "std"];
+const LAYERS: [&str; 4] = ["core", "alloc", "std", "actor"];
 const LIBRARY_ROOTS: [&str; 4] = ["stdlib", "library", "core", "alloc"];
 const UNIT_FIELDS: [&str; 8] = [
     "source",
@@ -661,12 +661,26 @@ pub fn code_lines(contents: &[u8]) -> usize {
         .count()
 }
 
+/// True for a program that tests the library and is not part of it: a file in
+/// a test folder, or a `guest_*` file. Some of these sit next to the unit
+/// they test, because compilers refuse `../` imports. `path` is relative to
+/// the compiler checkout, with `/` separators.
+pub(crate) fn is_test_program(path: &str) -> bool {
+    let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
+    name.starts_with("guest_")
+        || folders
+            .split('/')
+            .any(|part| matches!(part, "tests" | "fixtures" | "testdata"))
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Ratio {
     pub shared_lines: usize,
     pub local_lines: usize,
     pub shared_units: usize,
     pub variant_units: usize,
+    /// Test programs in the library roots. Their lines are not counted.
+    pub test_programs: usize,
     pub shared_by_layer: BTreeMap<String, usize>,
     /// Backend-local library files with their code-line counts, largest first.
     pub local_files: Vec<(String, usize)>,
@@ -702,7 +716,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
 
 /// Shared-source ratio for a compiler checkout: code lines that come
 /// verbatim from pinned shared units, over all code lines in the compiler's
-/// library roots. Variants and extension bodies count as
+/// library roots. Test programs in those roots are not library code. Variants and extension bodies count as
 /// backend-local. The lock is verified offline first; a stale checkout has
 /// no ratio.
 pub fn ratio(compiler: &Path) -> Result<Ratio> {
@@ -746,14 +760,18 @@ pub fn ratio(compiler: &Path) -> Result<Ratio> {
         if accounted.contains(&path) {
             continue;
         }
-        let lines =
-            code_lines(&fs::read(&path).map_err(|e| Error(format!("{}: {e}", path.display())))?);
-        r.local_lines += lines;
         let rel = path
             .strip_prefix(&root)
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('\\', "/");
+        if is_test_program(&rel) {
+            r.test_programs += 1;
+            continue;
+        }
+        let lines =
+            code_lines(&fs::read(&path).map_err(|e| Error(format!("{}: {e}", path.display())))?);
+        r.local_lines += lines;
         r.local_files.push((rel, lines));
     }
     r.local_files

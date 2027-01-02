@@ -1,0 +1,50 @@
+// Guest for stdlib/core/iter.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+fnc digit(int total, int value): int { return total * 10 + value; }
+fnc is_even(int value): bool { return (value & 1) == 0; }
+fnc is_small(int value): bool { return value < 10; }
+fnc is_nine(int value): bool { return value == 9; }
+fnc double_it(int value): int { return value * 2; }
+// Fails for 4, which comes second.
+fnc nine_or_fail(int value): bool { return Integer.div_trunc(9, value - 4) == 1; }
+fnc is_value(Option<int> got, int expected): bool { return got.unwrap_or(-99) == expected; }
+fnc is_true(Option<bool> got): bool { return got.unwrap_or(false); }
+fnc is_false(Option<bool> got): bool { return !got.unwrap_or(true); }
+
+pub fnc main(): int {
+  val int huge = 9223372036854775807;
+  // Positions, forwards and backwards.
+  if !is_value(iter.next_index(2, 3, 0, 5), 2) || !is_value(iter.next_index(2, 3, 2, 5), 4) do return 2; fi
+  if iter.next_index(2, 3, 3, 5).is_some() || iter.next_index(2, 3, -1, 5).is_some() do return 3; fi
+  if iter.next_index(3, 3, 0, 5).is_some() || iter.next_index(huge, 1, 0, 5).is_some() do return 4; fi
+  if !is_value(iter.next_back_index(2, 3, 0, 5), 4) || !is_value(iter.next_back_index(2, 3, 2, 5), 2) do return 5; fi
+  if iter.next_back_index(2, 3, 3, 5).is_some() || iter.next_back_index(0, 0, 0, 5).is_some() do return 6; fi
+  if !is_value(iter.advance_cursor(5, 2, 3), 5) || !is_value(iter.advance_cursor(5, 5, 0), 5) do return 7; fi
+  if iter.advance_cursor(5, 2, 4).is_some() || iter.advance_cursor(5, 6, 0).is_some() do return 8; fi
+  if iter.advance_cursor(huge, huge, 1).is_some() || iter.advance_cursor(5, 2, -1).is_some() do return 9; fi
+
+  let mut Array<int> data = Array.of(9, 4, 3, 7, 12, 4);
+  // The order of the calls, both ends of the range, and an empty one.
+  if !is_value(iter.fold_int(data, 0, 4, 0, digit), 9437) || !is_value(iter.fold_int(data, 2, 2, 5, digit), 537) do return 10; fi
+  if !is_value(iter.fold_int(data, 6, 0, 21, digit), 21) || iter.fold_int(data, 6, 1, 21, digit).is_some() do return 11; fi
+
+  if !is_value(iter.find_if_int(data, 0, 6, is_even), 1) || !is_value(iter.find_if_int(data, 2, 4, is_even), 2) do return 12; fi
+  if iter.find_if_int(data, 2, 2, is_even).is_some() || iter.find_if_int(data, 0, 7, is_even).is_some() do return 13; fi
+  if !is_value(iter.find_last_if_int(data, 0, 6, is_even), 5) || !is_value(iter.find_last_if_int(data, 0, 4, is_even), 1) do return 14; fi
+  if iter.find_last_if_int(data, 2, 2, is_even).is_some() || iter.find_last_if_int(data, 0, 0, is_even).is_some() do return 15; fi
+
+  if !is_true(iter.any_int(data, 0, 1, is_nine)) || !is_false(iter.any_int(data, 1, 5, is_nine)) do return 16; fi
+  if !is_false(iter.any_int(data, 0, 0, is_nine)) || iter.any_int(data, -1, 1, is_nine).is_some() do return 17; fi
+  if !is_true(iter.all_int(data, 0, 4, is_small)) || !is_false(iter.all_int(data, 0, 5, is_small)) do return 18; fi
+  if !is_true(iter.all_int(data, 4, 0, is_small)) || iter.all_int(data, 4, 3, is_small).is_some() do return 19; fi
+  // No call after the one that decides the answer.
+  if !is_true(iter.any_int(data, 0, 6, nine_or_fail)) || !is_value(iter.find_if_int(data, 0, 6, nine_or_fail), 0) do return 20; fi
+
+  if !is_value(iter.count_if_int(data, 0, 6, is_even), 3) || !is_value(iter.count_if_int(data, 2, 2, is_even), 0) do return 21; fi
+  if iter.count_if_int(data, 5, 2, is_even).is_some() do return 22; fi
+
+  // Only the range changes, and a wrong one changes nothing.
+  if !iter.map_int(borrow! data, 1, 2, double_it) || iter.map_int(borrow! data, 5, 2, double_it) do return 23; fi
+  if data.get(0) != 9 || data.get(1) != 8 || data.get(2) != 6 || data.get(3) != 7 || data.get(5) != 4 do return 24; fi
+  return 42;
+}

@@ -1,6 +1,6 @@
 # AttoLang GPU syntax benchmark and v1.1 ergonomics proposal
 
-**Status: design benchmark and candidate source syntax, NOT a compiler or GPU execution claim.** November 6, 2026. This document builds on [GPU_EXPLICIT_LAUNCH_V1](GPU_EXPLICIT_LAUNCH_V1.md), [CPU/GPU Task v2](https://github.com/ores-truffle-oreslang/oreslang-platform-conformance/blob/main/docs/CPU_GPU_TASK_V2.md), and AttoLang's `rt borrow`/`rt share`/`rt take`/`rt copy` ownership vocabulary.
+**Status: design benchmark and candidate source syntax, NOT a compiler or GPU execution claim.** November 6, 2026. This document builds on [GPU_EXPLICIT_LAUNCH_V1](GPU_EXPLICIT_LAUNCH_V1.md), [CPU/GPU Task v2](https://github.com/ores-truffle-oreslang/oreslang-platform-conformance/blob/main/docs/CPU_GPU_TASK_V2.md), and AttoLang's `rt borrow`/`share!`/`rt take`/`rt copy` ownership vocabulary.
 
 ## Comparison of real ecosystems
 
@@ -75,7 +75,7 @@ A logical extent does **not** justify blindly skipping every padded lane in ever
 ### Ownership and completion
 
 - `launch` eagerly submits and yields exactly one `Future<void>`; `await` waits without pinning actor carriers.
-- `GpuArray<T>` and views carry allocation/tenant/device/generation identities. `rt borrow`, `rt share` and `rt take` remain authoritative; host/device transfers are explicit APIs, never implicit at the call boundary. Lifetime of mutable device loans extends through **physical device quiescence**, not merely cancellation or Future drop.
+- `GpuArray<T>` and views carry allocation/tenant/device/generation identities. `rt borrow`, `share!` and `rt take` remain authoritative; host/device transfers are explicit APIs, never implicit at the call boundary. Lifetime of mutable device loans extends through **physical device quiescence**, not merely cancellation or Future drop.
 - The compiler must prevent outstanding mutable alias footprints, stale/fake handles, forbidden scalar/host captures, actor sends, I/O, dynamic allocation, device `await`, and divergent workgroup barriers.
 - The launch must bind to a concrete `GpuQueue` and `GpuDevice` with authenticated GPU capability. Future `@Requires` specialization and `group:auto` must be opt-in and record the selected provider/variant/precision; they are **not** part of v1.1 parser admission.
 - No CPU fallback, no implicit transfer, no silent precision downgrade, and no pretending that host-only arithmetic tests prove hardware execution.

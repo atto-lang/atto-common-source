@@ -27,7 +27,7 @@ const reject=(mutate,message)=>{
   const rec=evidence();mutate(rec);assert.throws(()=>verifyEvidence(registry,rec,blob),message);
 };
 test('contract blob is stable and exactly 11 backends with 22 semantic cases',()=>{
-  assert.equal(blob,'bbe1f27352c5a8b9b887f1c02ce1d1c212603745');
+  assert.equal(blob,'1d5b127346d3fd0e8f4a05df94263c8fe28b8293');
   assert.equal(validateRegistry(registry).candidate_backends.length,11);
   assert.equal(registry.cases.length,22);
   assert.equal(new Set(registry.cases.map(x=>x.id)).size,registry.cases.length);

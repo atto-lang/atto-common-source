@@ -120,7 +120,17 @@ profile. Use the v3 Node scripts for js and hdl, the scalar v3 executable
 for forge, attoc for rs, the frontend diagnostics_v3 example for llvm-browser
 and llvm-isolated, the native Lexer probe executable for llvm-lexer,
 and a compiled LexerDiagnosticsV4 class directory for
-java-lexer. The runner does not authenticate the executable or revision.
+java-lexer. For net-lexer use the LexicalProbe executable produced by
+atto-source.net/tools/diagnostics-v4/build.py OUTPUT with .NET 10. For
+cranelift-frontend use the diagnostics_v4 example built with cargo build
+--example diagnostics_v4 in atto-source.cranelift. The runner does not authenticate the executable or revision.
+
+V4 reports must match the expected category, phase and exact UTF-8 byte
+span. The removed operation is highlighted as a pair by the .NET and
+native LLVM lexers, at the fail identifier by Java and at the rt keyword
+by Cranelift. These differences are checked explicitly. Each bang range
+includes the adjacent exclamation mark. A source scan with no supported
+rejection exits 2 and does not establish successful compilation.
 
 Default smoke mode checks ten lexical errors. Full mode varies leading
 and trailing trivia to generate 1,000 distinct source strings across two
@@ -130,6 +140,26 @@ directory or exercise guest execution. Run only trusted reporters.
 
 The default exit is nonzero until all profiles are implemented and pass
 the full matrix. Use --selected-only for a local or per-profile check.
-Missing profiles remain not_run. Java compiler, native LLVM, .NET and
-Cranelift qualification are pending. Passing a lexical probe alone never
+Missing profiles remain not_run. Full compiler qualification for Java,
+native LLVM, .NET and Cranelift remains pending. Passing a lexical probe alone never
 certifies a complete compiler.
+
+### Semantic diagnostics on WebAssembly
+
+Run from this directory with trusted local builds and their actual Git revisions.
+
+```sh
+python3 semantic_gate.py "$INDEX" --rs "$ATTOC" "$RS_SHA" --llvm "$LLVM_V3" "$LLVM_SHA"
+```
+
+Use the Rust attoc CLI and the LLVM frontend diagnostics_v3 example. Each
+revision is caller-supplied. The check binds each report to its source and
+declared compiler identity, but cannot attest how the executable was built.
+Eight programs cover return types, unresolved names, immutable reassignment,
+class ownership transfer, warning order and accepted controls. Rust browser,
+LLVM browser and LLVM isolated must all pass. The combined atto-index audit
+must count 24 reports and 22 diagnostics. The valid class transfer is accepted on both
+browser profiles. Isolated core forbids heap allocation and must report
+`E_ISOLATED_CORE_PROFILE` there, while a moved read still fails earlier with
+`E_MOVED`. This checks class moves by binding.
+Explicit scalar take, native targets and other backends remain outside this suite.

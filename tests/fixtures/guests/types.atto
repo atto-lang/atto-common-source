@@ -1,0 +1,16 @@
+// Guest for stdlib/core/types.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if int_value_bits() != 64 || bool_value_bits() != 1 || byte_value_bits() != 8 do return 2; fi
+  if int_max_value() != 9223372036854775807 || int_min_value() != (-9223372036854775807 - 1) || int_min_value() + int_max_value() != -1 do return 3; fi
+  if fits_i8(-129) || !fits_i8(-128) || !fits_i8(127) || fits_i8(128) do return 4; fi
+  if fits_i16(-32769) || !fits_i16(-32768) || !fits_i16(32767) || fits_i16(32768) do return 5; fi
+  if fits_i32(-2147483649) || !fits_i32(-2147483648) || !fits_i32(2147483647) || fits_i32(2147483648) do return 6; fi
+  if !fits_i64(int_min_value()) || !fits_i64(0) || !fits_i64(int_max_value()) do return 7; fi
+  if fits_u8(-1) || !fits_u8(0) || !fits_u8(255) || fits_u8(256) do return 8; fi
+  if fits_u16(-1) || !fits_u16(0) || !fits_u16(65535) || fits_u16(65536) do return 9; fi
+  if fits_u32(-1) || !fits_u32(0) || !fits_u32(4294967295) || fits_u32(4294967296) do return 10; fi
+  if fits_u64(-1) || !fits_u64(0) || !fits_u64(int_max_value()) || fits_u64(int_min_value()) do return 11; fi
+  return 42;
+}

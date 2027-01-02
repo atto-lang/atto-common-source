@@ -6,7 +6,7 @@ Status: **proposed source/lowering contract; runtime integration pending**. This
 
 Oreslang has two distinct sharing operations and they must not be silently conflated:
 
-- `rt share value` obtains an approved shared-ownership capability for values whose type, lifetime, transport, synchronization/freeze and allocation-domain policy allow sharing. It is **not** an ambient mutable-memory escape hatch.
+- `share! value` obtains an approved shared-ownership capability for values whose type, lifetime, transport, synchronization/freeze and allocation-domain policy allow sharing. It is **not** an ambient mutable-memory escape hatch.
 - `rt proxy value` consumes the unique move-only owner and produces `Proxy<T>`, the explicit synchronized mutable-sharing capability. The original raw owner becomes unusable.
 
 `Proxy<T>` is the guest surface for mutable shared-domain storage. Domain IDs, generations, scheduler principals, arena handles, grants and raw pointers are never guest values. `ActorRef<T>` remains mailbox authority only and never implies proxy/shared-memory authority.
@@ -74,4 +74,4 @@ A callable proven non-suspending may use a proxy only where admission is statica
 - Java/GraalVM has historical draft `rt proxy` source/runtime work, but it must be reconciled with the current shared-domain arena, lifetime-pin and scheduler contracts before support is claimed.
 - LLVM has a current trusted-host shared-domain scheduler bridge candidate, but no compiled `Proxy<T>` guest lowering yet.
 - .NET, Wasm and Forge guest proxy lowering are unsupported.
-- `rt share` remains a separate ownership operation and must not be implemented as an unchecked cast to `Proxy<T>`.
+- `share!` remains a separate ownership operation and must not be implemented as an unchecked cast to `Proxy<T>`.

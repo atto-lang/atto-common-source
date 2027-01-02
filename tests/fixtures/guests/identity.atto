@@ -1,0 +1,8 @@
+// Guest for stdlib/core/identity.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if identity(0) != 0 || identity(-5) != -5 do return 2; fi
+  if identity(9223372036854775807) != 9223372036854775807 || identity((-9223372036854775807 - 1)) != (-9223372036854775807 - 1) do return 3; fi
+  return 42;
+}

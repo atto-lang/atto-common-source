@@ -1,0 +1,43 @@
+// Guest for stdlib/core/time_index_segment_ranges.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  for (let int base = -1; base <= 9; set base <- base + 1) do
+    val bool power = base == 1 || base == 2 || base == 4 || base == 8;
+    for (let int length = -1; length <= 9; set length <- length + 1) do
+      for (let int start = -1; start <= 5; set start <- start + 1) do
+        for (let int finish = -1; finish <= 9; set finish <- finish + 1) do
+          val bool valid = power && length >= 0 && length <= base && start >= 0 && start <= finish && finish <= length;
+          if time_segment_range_valid(base, length, start, finish) != valid do return 2; fi
+          if valid && start < finish do
+            if !some(time_segment_range_first(base, length, start, finish), base + start) do return 3; fi
+            if !some(time_segment_range_last(base, length, start, finish), base + finish - 1) do return 4; fi
+          else
+            if !none(time_segment_range_first(base, length, start, finish)) do return 5; fi
+            if !none(time_segment_range_last(base, length, start, finish)) do return 6; fi
+          fi
+        done
+      done
+    done
+  done
+  val int big = 4611686018427387904;
+  if !some(time_segment_range_last(big, big, 0, big), 9223372036854775807) || !some(time_segment_range_first(big, big, 5, big), big + 5) do return 7; fi
+  if time_segment_range_valid(big + 1, 1, 0, 1) || time_segment_range_valid((-9223372036854775807 - 1), 0, 0, 0) || time_segment_range_valid(big, big + 1, 0, 1) do return 8; fi
+  return 42;
+}

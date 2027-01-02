@@ -1,0 +1,75 @@
+// Guest for stdlib/alloc/stats.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// 1 when a ledger with this budget is refused.
+fnc refused(int budget): int {
+  try {
+    let stats.Ledger made = stats.ledger(budget);
+    return 0;
+  } catch (e) {
+    return 1;
+  }
+}
+
+// Compares 600 steps of allocations, releases and failures with plain counters.
+fnc random_steps(): int {
+  let mut stats.Ledger book = stats.ledger(100);
+  let int live = 0;
+  let int peak = 0;
+  let int total = 0;
+  let int freed = 0;
+  let int made = 0;
+  let int dropped = 0;
+  let int failed = 0;
+  let int seed = 7;
+  for (let int step = 0; step < 600; set step <- step + 1) do
+    set seed <- Integer.rem(seed * 1103 + 12345, 65536);
+    val int bytes = Integer.rem(seed, 40) - 2;
+    val int choice = Integer.rem(seed, 7);
+    if choice < 3 do
+      val bool fits = bytes >= 1 && live + bytes <= 100;
+      if book.record_allocation(bytes) != fits do return 1; fi
+      if fits do
+        set live <- live + bytes;
+        set total <- total + bytes;
+        set made <- made + 1;
+        if live > peak do set peak <- live; fi
+      fi
+    fi
+    if choice >= 3 && choice < 6 do
+      val bool held = bytes >= 1 && bytes <= live && dropped < made;
+      if book.record_release(bytes) != held do return 2; fi
+      if held do
+        set live <- live - bytes;
+        set freed <- freed + bytes;
+        set dropped <- dropped + 1;
+      fi
+    fi
+    if choice == 6 do
+      if !book.record_failure() do return 3; fi
+      set failed <- failed + 1;
+    fi
+    if book.live() != live || book.peak() != peak || book.total_allocated() != total || book.total_released() != freed do return 4; fi
+    if book.allocation_count() != made || book.release_count() != dropped || book.failure_count() != failed do return 5; fi
+    if book.outstanding_count() != made - dropped || book.remaining_budget() != 100 - live do return 6; fi
+  done
+  // The steps reached the budget and released memory, so neither path went unused.
+  if peak < 80 || dropped < 50 || failed < 20 do return 7; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  if stats.fragmented_free_bytes(10, 4) != 6 || stats.fragmented_free_bytes(4, 4) != 0 || stats.fragmented_free_bytes(0, 0) != 0 do return 2; fi
+  if stats.fragmented_free_bytes(4, 5) != -1 || stats.fragmented_free_bytes(-1, 0) != -1 || stats.fragmented_free_bytes(4, -1) != -1 do return 3; fi
+  if refused(0) != 1 || refused(-1) != 1 || refused(2147483648) != 1 || refused(1) != 0 || refused(2147483647) != 0 do return 4; fi
+  if random_steps() != 0 do return 10 + random_steps(); fi
+  // The running total has its own ceiling, even when memory is given back.
+  let mut stats.Ledger wide = stats.ledger(2147483647);
+  if !wide.record_allocation(2147483646) || !wide.record_release(2147483646) || wide.record_allocation(2) || !wide.record_allocation(1) do return 5; fi
+  // A second release of the same block is refused, because no allocation is left to match it.
+  let mut stats.Ledger one = stats.ledger(10);
+  if !one.record_allocation(10) || one.record_allocation(1) || !one.record_release(4) || one.record_release(6) || one.live() != 6 do return 6; fi
+  let mut stats.Ledger small = stats.ledger(1);
+  if !small.record_allocation(1) || !small.record_release(1) || small.live() != 0 || small.outstanding_count() != 0 do return 7; fi
+  return 42;
+}

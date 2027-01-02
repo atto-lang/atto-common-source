@@ -1,0 +1,37 @@
+// Guest for stdlib/alloc/task.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc refused(int generation, int maximum): int {
+  try {
+    let task_api.GroupPolicy made = task_api.group_policy(generation, maximum);
+    return 0;
+  } catch (e) {
+    return 1;
+  }
+}
+
+pub fnc main(): int {
+  if task_api.deadline_reached(4, 5) || !task_api.deadline_reached(5, 5) || !task_api.deadline_reached(6, 5) || task_api.deadline_reached(6, 0) || task_api.deadline_reached(-1, 5) || task_api.deadline_reached(6, -1) || !task_api.deadline_reached(1, 1) || task_api.deadline_reached(0, 1) do return 2; fi
+  for (let int active = -1; active <= 5; set active <- active + 1) do
+    for (let int limit = -1; limit <= 5; set limit <- limit + 1) do
+      let int free_slots = 0;
+      if active >= 0 && limit > active do set free_slots <- limit - active; fi
+      if task_api.remaining_slots(active, limit) != free_slots || task_api.can_admit(active, limit) != (free_slots > 0) do return 3; fi
+    done
+  done
+  if task_api.remaining_slots(0, 1024) != 1024 || task_api.remaining_slots(0, 1025) != 0 do return 4; fi
+  if refused(0, 1) != 1 || refused(1, 0) != 1 || refused(1, 1025) != 1 || refused(1, 1024) != 0 || refused(1, 1) != 0 do return 5; fi
+  let mut task_api.GroupPolicy group = task_api.group_policy(7, 2);
+  if group.incarnation() != 7 || group.active() != 0 || group.is_closed() || group.ready_to_retire() || group.finish(7) do return 6; fi
+  // Only this generation counts, and only two children may run at once.
+  if group.try_admit(6) || !group.try_admit(7) || !group.try_admit(7) || group.try_admit(7) || group.active() != 2 || group.admitted() != 2 do return 7; fi
+  if group.finish(8) || !group.finish(7) || group.active() != 1 || group.finished() != 1 || !group.try_admit(7) || group.admitted() != 3 do return 8; fi
+  // A closed group takes nobody new, and retires only after the last child has finished.
+  if group.close(8) || !group.close(7) || group.close(7) || !group.is_closed() || group.is_cancel_requested() || group.try_admit(7) || group.ready_to_retire() do return 9; fi
+  if !group.finish(7) || group.try_admit(7) || group.ready_to_retire() || !group.finish(7) || !group.ready_to_retire() || group.finish(7) || group.finished() != 3 do return 10; fi
+  // Asking to cancel also closes the group, but does not end any child.
+  let mut task_api.GroupPolicy other = task_api.group_policy(1, 4);
+  if !other.try_admit(1) || other.request_cancel(2) || !other.request_cancel(1) || other.request_cancel(1) || !other.is_cancel_requested() || !other.is_closed() do return 11; fi
+  if other.active() != 1 || other.ready_to_retire() || other.try_admit(1) || other.close(1) || !other.finish(1) || !other.ready_to_retire() do return 12; fi
+  return 42;
+}

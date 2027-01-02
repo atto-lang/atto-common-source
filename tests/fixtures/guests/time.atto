@@ -1,0 +1,75 @@
+// Guest for stdlib/std/time.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc made(Result<time.Duration, String> result): int {
+  match result over
+    on Ok(value) -> { return value.as_ns(); }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc ticks(Result<time.Instant, String> result): int {
+  match result over
+    on Ok(value) -> { return value.ticks_ns; }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+// 1 for true, 0 for false, -1 for Err.
+fnc truth(Result<bool, String> result): int {
+  match result over
+    on Ok(value) -> { return value ? 1 : 0; }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc span(int nanos): time.Duration { return time.nanoseconds(nanos).unwrap(); }
+
+fnc instant_refused(int clock, int at): bool {
+  try {
+    let time.Instant seen = time.instant(clock, at);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc interval_refused(int period): bool {
+  try {
+    let time.Interval seen = time.interval(time.instant(1, 0), span(period));
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+pub fnc main(): int {
+  if made(time.nanoseconds(5)) != 5 || made(time.microseconds(5)) != 5000 || made(time.milliseconds(5)) != 5000000 || made(time.seconds(5)) != 5000000000 || made(time.minutes(2)) != 120000000000 || made(time.hours(1)) != 3600000000000 do return 2; fi
+  if made(time.nanoseconds(-1)) != -1 || made(time.microseconds(-1)) != -1 || made(time.milliseconds(-1)) != -1 || made(time.seconds(-1)) != -1 || made(time.minutes(-1)) != -1 || made(time.hours(-1)) != -1 do return 3; fi
+  // The largest amount of each unit that still fits, and the next one.
+  if made(time.microseconds(9223372036854775)) != 9223372036854775000 || made(time.microseconds(9223372036854776)) != -1 || made(time.milliseconds(9223372036854)) != 9223372036854000000 || made(time.milliseconds(9223372036855)) != -1 || made(time.seconds(9223372036)) != 9223372036000000000 || made(time.seconds(9223372037)) != -1 do return 4; fi
+  if made(time.minutes(153722867)) != 9223372020000000000 || made(time.minutes(153722868)) != -1 || made(time.hours(2562047)) != 9223369200000000000 || made(time.hours(2562048)) != -1 do return 5; fi
+  if span(1999999).as_ms_floor() != 1 || span(1999999).as_ms_ceil() != 2 || span(2000000).as_ms_ceil() != 2 || span(0).as_ms_ceil() != 0 || span(1).as_ms_ceil() != 1 || span(9223372036854775807).as_ms_ceil() != 9223372036855 || !span(0).is_zero() || span(1).is_zero() do return 6; fi
+  if made(span(3).checked_add(span(4))) != 7 || made(span(9223372036854775807).checked_add(span(1))) != -1 || made(span(9223372036854775807).checked_add(span(0))) != 9223372036854775807 || made(span(4).checked_sub(span(4))) != 0 || made(span(3).checked_sub(span(4))) != -1 do return 7; fi
+  if made(span(3).checked_mul(4)) != 12 || made(span(3).checked_mul(0)) != 0 || made(span(3).checked_mul(-1)) != -1 || made(span(3074457345618258602).checked_mul(3)) != 9223372036854775806 || made(span(3074457345618258603).checked_mul(3)) != -1 do return 8; fi
+  if instant_refused(1, 0) || !instant_refused(0, 0) || !instant_refused(1, -1) do return 9; fi
+  if made(time.instant(1, 9).duration_since(time.instant(1, 4))) != 5 || made(time.instant(1, 4).duration_since(time.instant(1, 9))) != -1 || made(time.instant(1, 9).duration_since(time.instant(2, 4))) != -1 || ticks(time.instant(1, 9).checked_add(span(4))) != 13 || ticks(time.instant(1, 9).checked_add(span(9223372036854775807))) != -1 do return 10; fi
+  let mut time.ManualClock clock = time.manual_clock(1, 10);
+  if ticks(clock.advance(span(5))) != 15 || clock.now().ticks_ns != 15 || ticks(clock.advance(span(9223372036854775807))) != -1 || clock.now().ticks_ns != 15 do return 11; fi
+  let time.Deadline due = time.deadline_after(clock.now(), span(5)).unwrap();
+  if truth(due.expired(time.instant(1, 19))) != 0 || truth(due.expired(time.instant(1, 20))) != 1 || truth(due.expired(time.instant(2, 20))) != -1 || made(due.remaining(time.instant(1, 18))) != 2 || made(due.remaining(time.instant(1, 25))) != 0 || made(due.remaining(time.instant(2, 18))) != -1 do return 12; fi
+  if time.deadline_after(clock.now(), span(9223372036854775807)).is_ok() do return 13; fi
+  let mut time.Timer timer = time.one_shot(time.deadline_after(clock.now(), span(5)).unwrap());
+  if truth(timer.poll(time.instant(1, 19))) != 0 || truth(timer.poll(time.instant(2, 30))) != -1 || !timer.is_armed() || ticks(timer.next_due()) != 20 do return 14; fi
+  // A timer fires once.
+  if truth(timer.poll(time.instant(1, 20))) != 1 || truth(timer.poll(time.instant(1, 21))) != 0 || timer.is_armed() || !timer.did_fire() || timer.cancel() || ticks(timer.next_due()) != -1 do return 15; fi
+  let mut time.Timer stopped = time.one_shot(time.deadline_after(clock.now(), span(5)).unwrap());
+  if !stopped.cancel() || stopped.cancel() || truth(stopped.poll(time.instant(1, 99))) != 0 || stopped.did_fire() do return 16; fi
+  if !interval_refused(0) || interval_refused(1) do return 17; fi
+  let mut time.Interval every = time.interval(time.instant(1, 20), span(10));
+  if truth(every.poll(time.instant(1, 19))) != 0 || truth(every.poll(time.instant(1, 20))) != 1 || truth(every.poll(time.instant(1, 29))) != 0 || truth(every.poll(time.instant(2, 30))) != -1 do return 18; fi
+  // Late polls fire once, and the next one counts from then.
+  if truth(every.poll(time.instant(1, 95))) != 1 || truth(every.poll(time.instant(1, 104))) != 0 || ticks(every.next_due()) != 105 do return 19; fi
+  if truth(every.poll(time.instant(1, 9223372036854775807))) != -1 || every.is_active() || every.cancel() || ticks(every.next_due()) != -1 do return 20; fi
+  return 42;
+}

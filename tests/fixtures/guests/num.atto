@@ -1,0 +1,86 @@
+// Guest for stdlib/core/num.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  val int low = (-9223372036854775807 - 1);
+  if num.max_value() != top || num.min_value() != low do return 2; fi
+  for (let int a = -4; a <= 4; set a <- a + 1) do
+    if num.abs(a) < 0 || (num.abs(a) != a && num.abs(a) != -a) || num.abs(a) * num.signum(a) != a do return 3; fi
+    for (let int b = -4; b <= 4; set b <- b + 1) do
+      if num.min(a, b) + num.max(a, b) != a + b || num.min(a, b) > num.max(a, b) || (num.min(a, b) != a && num.min(a, b) != b) do return 4; fi
+      if !some(num.checked_add(a, b), a + b) || !some(num.checked_sub(a, b), a - b) do return 5; fi
+      if num.saturating_add(a, b) != a + b || num.saturating_sub(a, b) != a - b do return 6; fi
+    done
+  done
+  if num.abs(-top) != top || num.signum(low) != -1 || num.signum(top) != 1 || num.min(low, top) != low || num.max(low, top) != top do return 7; fi
+  if num.clamp(5, 1, 9) != 5 || num.clamp(0, 1, 9) != 1 || num.clamp(10, 1, 9) != 9 || num.clamp(low, -1, top) != -1 do return 8; fi
+  if !none(num.checked_add(top, 1)) || !some(num.checked_add(top, 0), top) || !none(num.checked_add(1, top)) || !none(num.checked_add(low, -1)) || !none(num.checked_add(-1, low)) do return 9; fi
+  if !some(num.checked_add(low, top), -1) || !some(num.checked_add(top - 1, 1), top) || !some(num.checked_add(low + 1, -1), low) || !none(num.checked_add(low, low)) do return 10; fi
+  if !none(num.checked_sub(low, 1)) || !none(num.checked_sub(top, -1)) || !none(num.checked_sub(0, low)) || !some(num.checked_sub(-1, low), top) || !some(num.checked_sub(low, low), 0) do return 11; fi
+  if !some(num.checked_sub(-1, top), low) || !none(num.checked_sub(-2, top)) || !some(num.checked_sub(top, top), 0) || !none(num.checked_sub(low, top)) do return 12; fi
+  if num.saturating_add(top, 1) != top || num.saturating_add(low, -1) != low || num.saturating_add(top, top) != top || num.saturating_add(low, low) != low || num.saturating_add(low, top) != -1 do return 13; fi
+  if num.saturating_sub(low, 1) != low || num.saturating_sub(top, -1) != top || num.saturating_sub(0, low) != top || num.saturating_sub(-1, low) != top || num.saturating_sub(-2, top) != low do return 14; fi
+  if num.pow(2, 0) != 1 || num.pow(0, 0) != 1 || num.pow(2, 62) != 4611686018427387904 || num.pow(-2, 63) != low || num.pow(-3, 3) != -27 || num.pow(10, 18) != 1000000000000000000 || num.pow(7, 1) != 7 do return 15; fi
+  for (let int a = -4; a <= 4; set a <- a + 1) do
+    for (let int b = -4; b <= 4; set b <- b + 1) do
+      if !num.can_add(a, b) || !num.can_sub(a, b) || !num.can_mul(a, b) do return 16; fi
+      if num.wrapping_add(a, b) != a + b || num.wrapping_sub(a, b) != a - b || num.wrapping_mul(a, b) != a * b || num.saturating_mul(a, b) != a * b do return 17; fi
+      // (top + a) * (top + b) is (a - 1 + 2^63) * (b - 1 + 2^63); modulo 2^64 that is (a - 1) * (b - 1) plus 2^63 when a + b is odd.
+      val int folded = num.wrapping_mul(num.wrapping_add(top, a), num.wrapping_add(top, b));
+      val int small = (a - 1) * (b - 1);
+      val int shift = if Integer.rem(a + b, 2) == 0 then 0 else low fi;
+      if folded != num.wrapping_add(small, shift) do return 18; fi
+    done
+  done
+  if num.can_add(top, 1) || num.can_add(low, -1) || !num.can_add(low, top) || !num.can_add(low, 0) || num.can_sub(low, 1) || num.can_sub(top, -1) || num.can_sub(0, low) || !num.can_sub(-1, low) do return 19; fi
+  if num.can_mul(low, -1) || num.can_mul(-1, low) || !num.can_mul(low, 1) || !num.can_mul(1, low) || !num.can_mul(low, 0) || !num.can_mul(4611686018427387904, -2) || num.can_mul(4611686018427387904, 2) || !num.can_mul(-2, 4611686018427387904) || num.can_mul(-2, 4611686018427387905) do return 20; fi
+  if !num.can_mul(3037000499, 3037000499) || num.can_mul(3037000500, 3037000500) || num.can_mul(-3037000500, -3037000500) do return 21; fi
+  if num.saturating_mul(low, -1) != top || num.saturating_mul(top, 2) != top || num.saturating_mul(top, -2) != low || num.saturating_mul(-2, top) != low || num.saturating_mul(low, low) != top || num.saturating_mul(low, 0) != 0 do return 22; fi
+  if num.saturating_neg(low) != top || num.saturating_neg(top) != -top || num.saturating_neg(0) != 0 || num.saturating_abs(low) != top || num.saturating_abs(-7) != 7 || num.saturating_abs(7) != 7 do return 23; fi
+  if num.wrapping_add(top, 1) != low || num.wrapping_add(low, -1) != top || num.wrapping_add(top, top) != -2 || num.wrapping_add(low, low) != 0 do return 24; fi
+  if num.wrapping_sub(low, 1) != top || num.wrapping_sub(top, -1) != low || num.wrapping_sub(0, low) != low || num.wrapping_sub(low, top) != 1 || num.wrapping_sub(top, low) != -1 do return 25; fi
+  if num.wrapping_neg(low) != low || num.wrapping_neg(top) != -top || num.wrapping_neg(-1) != 1 || num.wrapping_neg(0) != 0 do return 26; fi
+  if num.wrapping_mul(low, -1) != low || num.wrapping_mul(-1, low) != low || num.wrapping_mul(low, low) != 0 || num.wrapping_mul(low, 3) != low || num.wrapping_mul(3, low) != low || num.wrapping_mul(2, low) != 0 || num.wrapping_mul(top, top) != 1 || num.wrapping_mul(top, 2) != -2 do return 27; fi
+  if num.wrapping_mul(6364136223846793005, 6364136223846793005) != 7520897724310334953 || num.wrapping_mul(-7046029254386353131, 1099511628211) != 2503978523384928175 || num.wrapping_mul(1099511628211, -7046029254386353131) != 2503978523384928175 do return 28; fi
+  for (let int a = -7; a <= 7; set a <- a + 1) do
+    if !some(num.checked_neg(a), -a) || !some(num.checked_abs(a), num.abs(a)) do return 29; fi
+    if num.can_div(a, 0) || !none(num.checked_div_trunc(a, 0)) || !none(num.checked_rem(a, 0)) do return 30; fi
+    for (let int b = -7; b <= 7; set b <- b + 1) do
+      if !some(num.checked_mul(a, b), a * b) do return 31; fi
+      if b != 0 do
+        // The quotient is the one whole number whose remainder is smaller than b and has the sign of a.
+        match num.checked_div_trunc(a, b) over
+          on Some(q) -> {
+            val int left = a - q * b;
+            if num.abs(left) >= num.abs(b) || left * a < 0 do return 32; fi
+            if !some(num.checked_rem(a, b), left) do return 33; fi
+          }
+          on None -> { return 34; }
+        end
+      fi
+    done
+  done
+  if !none(num.checked_mul(low, -1)) || !none(num.checked_mul(3037000500, 3037000500)) || !some(num.checked_mul(4611686018427387904, -2), low) || !some(num.checked_mul(low, 1), low) do return 35; fi
+  if num.can_div(low, -1) || !num.can_div(low, 1) || !num.can_div(top, -1) || !none(num.checked_div_trunc(low, -1)) || !none(num.checked_rem(low, -1)) do return 36; fi
+  if !some(num.checked_div_trunc(low, 1), low) || !some(num.checked_div_trunc(low, 2), -4611686018427387904) || !some(num.checked_div_trunc(top, low), 0) || !some(num.checked_div_trunc(low, low), 1) || !some(num.checked_div_trunc(top, -1), -top) do return 37; fi
+  if !some(num.checked_rem(low, top), -1) || !some(num.checked_rem(top, low), top) || !some(num.checked_rem(low, 10), -8) || !some(num.checked_rem(top, 10), 7) do return 38; fi
+  if !none(num.checked_neg(low)) || !none(num.checked_abs(low)) || !some(num.checked_neg(top), -top) || !some(num.checked_abs(-top), top) || !some(num.checked_abs(top), top) do return 39; fi
+  return 42;
+}

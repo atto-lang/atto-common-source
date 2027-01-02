@@ -1,0 +1,45 @@
+// Guest for stdlib/std/reflect.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc type_refused(int id, String name, int kind): bool {
+  try {
+    let reflect.TypeInfo seen = reflect.type_info(id, name, kind);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc field_refused(String name, int id): bool {
+  try {
+    let reflect.FieldInfo seen = reflect.field_info(name, id);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc point(int id, String name, bool sealed): reflect.TypeInfo {
+  let mut reflect.TypeInfo made = reflect.type_info(id, name, 2);
+  let bool x = made.add_field(reflect.field_info("x", 1));
+  let bool y = made.add_field(reflect.field_info("y", 3));
+  if sealed do let bool done_now = made.seal(); fi
+  return take! made;
+}
+
+pub fnc main(): int {
+  if reflect.valid_kind(0) || !reflect.valid_kind(1) || !reflect.valid_kind(8) || reflect.valid_kind(9) do return 2; fi
+  if type_refused(1, "A", 1) || !type_refused(0, "A", 1) || !type_refused(1, "", 1) || !type_refused(1, "A", 9) || field_refused("a", 1) || !field_refused("", 1) || !field_refused("a", 0) do return 3; fi
+  let mut reflect.TypeInfo shape = point(7, "Point", false);
+  if shape.field_count() != 2 || shape.add_field(reflect.field_info("x", 9)) || shape.field_index("y") != 1 || shape.field_index("z") != -1 || shape.field_index("") != -1 do return 4; fi
+  if shape.field_name_at(0) neq "x" || shape.field_type_id_at(1) != 3 || shape.field_name_at(2) neq "" || shape.field_name_at(-1) neq "" || shape.field_type_id_at(2) != 0 || shape.field_type_id_at(-1) != 0 do return 5; fi
+  // Sealing is final.
+  if shape.is_sealed() || !shape.seal() || shape.seal() || !shape.is_sealed() || shape.add_field(reflect.field_info("z", 1)) || shape.field_count() != 2 do return 6; fi
+  let mut reflect.Catalog all = reflect.catalog();
+  if all.add_type(point(1, "Open", false)) || !all.add_type(point(7, "Point", true)) || all.add_type(point(7, "Other", true)) || all.add_type(point(8, "Point", true)) || !all.add_type(point(8, "Other", true)) || all.type_count() != 2 do return 7; fi
+  if all.find_type("Other") != 1 || all.find_type("None") != -1 || all.find_type("") != -1 || all.find_type_id(7) != 0 || all.find_type_id(9) != -1 || all.find_type_id(0) != -1 do return 8; fi
+  if all.type_name_at(1) neq "Other" || all.type_id_at(1) != 8 || all.type_kind_at(0) != 2 || all.type_field_count_at(0) != 2 || all.type_field_name_at(0, 1) neq "y" || all.type_field_type_id_at(0, 1) != 3 do return 9; fi
+  if all.type_name_at(2) neq "" || all.type_id_at(-1) != 0 || all.type_kind_at(2) != 0 || all.type_field_count_at(2) != 0 || all.type_field_name_at(2, 0) neq "" || all.type_field_type_id_at(0, 5) != 0 do return 10; fi
+  if !all.seal() || all.seal() || !all.is_sealed() || all.add_type(point(9, "Late", true)) || all.type_count() != 2 do return 11; fi
+  return 42;
+}

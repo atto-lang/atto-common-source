@@ -1,0 +1,58 @@
+// Guest for stdlib/core/ordering.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Orders by the last digit, so different numbers can be equal.
+define pub class LastDigit implements ordering.Order<int> as
+  pub same(int left, int right): bool { return self.order(left, right) == 0; }
+  pub order(int left, int right): int { return Integer.rem(left, 10) - Integer.rem(right, 10); }
+end
+
+define pub class DigitHash implements ordering.Hasher<int> as
+  pub hash_of(int value): int { return Integer.rem(value, 10); }
+end
+
+// These know only the interfaces.
+fnc sign(ordering.Order<int> rule, int left, int right): int {
+  val int answer = rule.order(left, right);
+  if answer < 0 do return -1; fi
+  if answer > 0 do return 1; fi
+  return 0;
+}
+fnc same(ordering.Equality<int> rule, int left, int right): bool { return rule.same(left, right); }
+fnc hash_of(ordering.Hasher<int> rule, int value): int { return rule.hash_of(value); }
+
+// Checks the laws of an order for every triple in -3..3 and a few larger values.
+fnc lawful(ordering.Order<int> rule): bool {
+  let mut Array<int> values = new Array<int>();
+  for (let int i = -3; i < 4; set i <- i + 1) do values.add(i); done
+  values.add(13);
+  values.add(4503599627370496);
+  values.add(-4503599627370496);
+  for (let int a = 0; a < values.size; set a <- a + 1) do
+    for (let int b = 0; b < values.size; set b <- b + 1) do
+      val int left = values.get(a);
+      val int right = values.get(b);
+      if sign(rule, left, right) != 0 - sign(rule, right, left) do return false; fi
+      if same(rule, left, right) != (sign(rule, left, right) == 0) do return false; fi
+      for (let int c = 0; c < values.size; set c <- c + 1) do
+        val int third = values.get(c);
+        if sign(rule, left, right) < 1 && sign(rule, right, third) < 1 && sign(rule, left, third) > 0 do return false; fi
+      done
+    done
+  done
+  return true;
+}
+
+pub fnc main(): int {
+  let ordering.Ascending up = new ordering.Ascending();
+  let ordering.Descending down = new ordering.Descending();
+  let LastDigit digit = new LastDigit();
+  if sign(up, 1, 2) != -1 || sign(up, 2, 1) != 1 || sign(up, 2, 2) != 0 do return 2; fi
+  if sign(down, 1, 2) != 1 || sign(down, 2, 1) != -1 || sign(down, 2, 2) != 0 do return 3; fi
+  if !same(up, 5, 5) || same(up, 5, 6) || !same(down, 5, 5) || same(down, 5, 6) do return 4; fi
+  if !same(digit, 13, 3) || sign(digit, 19, 21) != 1 do return 5; fi
+  if !lawful(up) || !lawful(down) || !lawful(digit) do return 6; fi
+  let DigitHash hasher = new DigitHash();
+  if hash_of(hasher, 13) != hash_of(hasher, 3) || hash_of(hasher, 14) != 4 do return 7; fi
+  return 42;
+}

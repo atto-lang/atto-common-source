@@ -1,0 +1,197 @@
+// Guest for stdlib/core/deploy_upgrade.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc pick(int index, int a, int b, int c, int d, int e, int f): int {
+  if index == 0 do return a; fi
+  if index == 1 do return b; fi
+  if index == 2 do return c; fi
+  if index == 3 do return d; fi
+  if index == 4 do return e; fi
+  return f;
+}
+
+fnc mix(int sum, int answer): int {
+  return Integer.rem(sum * 31 + answer + 1, 1000003);
+}
+
+fnc bit(bool answer): int {
+  return answer ? 1 : 0;
+}
+
+// Each function below walks one kind of row of contracts/v1/hot-deploy/upgrade-vectors-v1.txt
+// in file order and continues the checksum of the results.
+fnc image_rows(int start): int {
+  let int sum = start;
+  for (let int fields = 0; fields < 6; set fields <- fields + 1) do
+    for (let int slots = 0; slots < 6; set slots <- slots + 1) do
+      for (let int control = -1; control <= 1; set control <- control + 1) do
+        for (let int flags = -1; flags <= 2; set flags <- flags + 1) do
+          set sum <- mix(sum, bit(upgrade_image_valid(pick(fields, -1, 0, 1, 2, 4096, 4097), pick(slots, -1, 0, 1, 2, 4096, 4097), control, flags)));
+        done
+      done
+    done
+  done
+  return sum;
+}
+
+fnc seam_rows(int start): int {
+  let int sum = start;
+  for (let int protocol_a = 7; protocol_a <= 8; set protocol_a <- protocol_a + 1) do
+    for (let int control_a = 7; control_a <= 8; set control_a <- control_a + 1) do
+      for (let int flags_a = 0; flags_a <= 1; set flags_a <- flags_a + 1) do
+        for (let int protocol_b = 7; protocol_b <= 8; set protocol_b <- protocol_b + 1) do
+          for (let int control_b = 7; control_b <= 8; set control_b <- control_b + 1) do
+            for (let int flags_b = 0; flags_b <= 1; set flags_b <- flags_b + 1) do
+              set sum <- mix(sum, bit(upgrade_seam_compatible(protocol_a, control_a, flags_a, protocol_b, control_b, flags_b)));
+            done
+          done
+        done
+      done
+    done
+  done
+  return sum;
+}
+
+fnc heap_rows(int start): int {
+  let int sum = start;
+  for (let int schema_a = 1; schema_a <= 2; set schema_a <- schema_a + 1) do
+    for (let int fields_a = 1; fields_a <= 2; set fields_a <- fields_a + 1) do
+      for (let int slots_a = 1; slots_a <= 2; set slots_a <- slots_a + 1) do
+        for (let int schema_b = 1; schema_b <= 2; set schema_b <- schema_b + 1) do
+          for (let int fields_b = 1; fields_b <= 2; set fields_b <- fields_b + 1) do
+            for (let int slots_b = 1; slots_b <= 2; set slots_b <- slots_b + 1) do
+              set sum <- mix(sum, bit(upgrade_keeps_heap(schema_a, fields_a, slots_a, schema_b, fields_b, slots_b)));
+            done
+          done
+        done
+      done
+    done
+  done
+  return sum;
+}
+
+fnc field_rows(int start): int {
+  let int sum = start;
+  for (let int present = 0; present <= 1; set present <- present + 1) do
+    for (let int same = 0; same <= 1; set same <- same + 1) do
+      set sum <- mix(sum, upgrade_old_field(present == 1, same == 1));
+    done
+  done
+  for (let int present = 0; present <= 1; set present <- present + 1) do
+    for (let int constant = 0; constant <= 1; set constant <- constant + 1) do
+      set sum <- mix(sum, upgrade_new_field(present == 1, constant == 1));
+    done
+  done
+  return sum;
+}
+
+fnc plan_rows(int start): int {
+  let int sum = start;
+  for (let int seam = 0; seam <= 1; set seam <- seam + 1) do
+    for (let int heap = 0; heap <= 1; set heap <- heap + 1) do
+      for (let int up = 0; up <= 1; set up <- up + 1) do
+        for (let int down = 0; down <= 1; set down <- down + 1) do
+          for (let int derivable = 0; derivable <= 1; set derivable <- derivable + 1) do
+            set sum <- mix(sum, upgrade_plan(seam == 1, heap == 1, up == 1, down == 1, derivable == 1));
+          done
+        done
+      done
+    done
+  done
+  for (let int back = -1; back <= 5; set back <- back + 1) do
+    set sum <- mix(sum, bit(upgrade_can_return(back)));
+  done
+  return sum;
+}
+
+fnc traffic_rows(int start): int {
+  let int sum = start;
+  for (let int current = 0; current < 6; set current <- current + 1) do
+    for (let int wanted = 0; wanted < 6; set wanted <- wanted + 1) do
+      for (let int back = 0; back <= 1; set back <- back + 1) do
+        set sum <- mix(sum, bit(upgrade_traffic_allowed(pick(current, -1, 0, 1, 9999, 10000, 10001), pick(wanted, -1, 0, 1, 9999, 10000, 10001), back == 1)));
+      done
+    done
+  done
+  for (let int kept = -1; kept <= 1; set kept <- kept + 1) do
+    for (let int schema = -1; schema <= 1; set schema <- schema + 1) do
+      set sum <- mix(sum, bit(upgrade_after_failure(kept, schema)));
+    done
+  done
+  return sum;
+}
+
+fnc mail_rows(int start): int {
+  let int sum = start;
+  for (let int old_mail = -1; old_mail <= 2; set old_mail <- old_mail + 1) do
+    for (let int elapsed = 0; elapsed < 5; set elapsed <- elapsed + 1) do
+      for (let int limit = 0; limit < 4; set limit <- limit + 1) do
+        set sum <- mix(sum, upgrade_mail(old_mail, pick(elapsed, -1, 0, 1, 4, 5, 5), pick(limit, -1, 0, 1, 5, 5, 5)));
+      done
+    done
+  done
+  return sum;
+}
+
+fnc vectors(): int {
+  return mail_rows(traffic_rows(plan_rows(field_rows(heap_rows(seam_rows(image_rows(0)))))));
+}
+
+// The rows of contracts/v1/hot-deploy/upgrade-wait-vectors-v1.txt, in file order.
+fnc wait_vectors(): int {
+  let int sum = 0;
+  for (let int old_mail = -1; old_mail <= 2; set old_mail <- old_mail + 1) do
+    for (let int running = -1; running <= 2; set running <- running + 1) do
+      for (let int elapsed = 0; elapsed < 5; set elapsed <- elapsed + 1) do
+        for (let int limit = 0; limit < 4; set limit <- limit + 1) do
+          for (let int cancel = 0; cancel <= 1; set cancel <- cancel + 1) do
+            set sum <- mix(sum, upgrade_wait(old_mail, running, pick(elapsed, -1, 0, 1, 4, 5, 5), pick(limit, -1, 0, 1, 5, 5, 5), cancel == 1));
+          done
+        done
+      done
+    done
+  done
+  for (let int old_reads = 0; old_reads <= 1; set old_reads <- old_reads + 1) do
+    for (let int new_reads = 0; new_reads <= 1; set new_reads <- new_reads + 1) do
+      set sum <- mix(sum, upgrade_send(old_reads == 1, new_reads == 1));
+    done
+  done
+  return sum;
+}
+
+// The rows of contracts/v1/hot-deploy/upgrade-cleanup-vectors-v1.txt, in file order.
+fnc cleanup_vectors(): int {
+  let int sum = 0;
+  for (let int running = -1; running <= 2; set running <- running + 1) do
+    for (let int elapsed = 0; elapsed < 5; set elapsed <- elapsed + 1) do
+      for (let int limit = 0; limit < 4; set limit <- limit + 1) do
+        set sum <- mix(sum, upgrade_cleanup(running, pick(elapsed, -1, 0, 1, 4, 5, 5), pick(limit, -1, 0, 1, 5, 5, 5)));
+      done
+    done
+  done
+  return sum;
+}
+
+pub fnc main(): int {
+  // 625556 is the same checksum over the result column of the published file.
+  if vectors() != 625556 do return 2; fi
+  // Named cases, so that a failure says which rule broke.
+  if !upgrade_image_valid(1, 1, 9, 0) || !upgrade_image_valid(4096, 4096, 9, 1) || upgrade_image_valid(2, 1, 9, 0) || upgrade_image_valid(1, 1, 0, 0) do return 3; fi
+  // An ID with the top bit set is a negative int and still compares exactly.
+  val int top = -9223372036854775807;
+  if !upgrade_seam_compatible(top, top, 0, top, top, 0) || upgrade_seam_compatible(top, top, 0, top + 1, top, 0) || upgrade_seam_compatible(top, top, 0, top, top + 1, 0) || upgrade_seam_compatible(top, top, 0, top, top, 1) do return 4; fi
+  if !upgrade_keeps_heap(top, 2, 2, top, 2, 2) || upgrade_keeps_heap(top, 2, 2, top + 1, 2, 2) || upgrade_keeps_heap(top, 2, 2, top, 2, 3) do return 5; fi
+  if upgrade_old_field(false, true) != 3 || upgrade_old_field(true, false) != 4 || upgrade_new_field(false, false) != 2 || upgrade_new_field(false, true) != 1 do return 6; fi
+  if upgrade_plan(true, false, true, true, true) != 2 || upgrade_plan(true, false, false, true, true) != 3 || upgrade_plan(true, false, false, false, true) != 4 || upgrade_plan(false, true, true, true, true) != 0 do return 7; fi
+  // Derived one way does not mean that there is a way back.
+  if upgrade_can_return(4) || upgrade_can_return(0) || !upgrade_can_return(3) do return 8; fi
+  if upgrade_traffic_allowed(0, 100, false) || !upgrade_traffic_allowed(0, 100, true) || !upgrade_traffic_allowed(0, 10000, false) || upgrade_traffic_allowed(10000, 0, false) do return 9; fi
+  if !upgrade_after_failure(top, top) || upgrade_after_failure(top, top + 1) do return 10; fi
+  if upgrade_mail(0, 9, 5) != 0 || upgrade_mail(1, 4, 5) != 1 || upgrade_mail(1, 5, 5) != 2 do return 11; fi
+  if wait_vectors() != 755983 do return 12; fi
+  if upgrade_wait(0, 0, 9, 5, true) != 0 || upgrade_wait(0, 1, 4, 5, true) != 1 || upgrade_wait(1, 0, 5, 5, false) != 2 || upgrade_wait(0, 1, 5, 5, true) != 3 do return 13; fi
+  if upgrade_send(true, true) != 0 || upgrade_send(false, true) != 1 || upgrade_send(true, false) != 2 || upgrade_send(false, false) != 2 do return 14; fi
+  if cleanup_vectors() != 793344 do return 15; fi
+  if upgrade_cleanup(0, 9, 5) != 0 || upgrade_cleanup(1, 4, 5) != 1 || upgrade_cleanup(1, 5, 5) != 2 || upgrade_cleanup(-1, 0, 5) != 2 do return 16; fi
+  return 42;
+}

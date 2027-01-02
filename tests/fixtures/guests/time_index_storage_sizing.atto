@@ -1,0 +1,30 @@
+// Guest for stdlib/core/time_index_storage_sizing.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  if opt(time_fenwick_storage_bytes(0, 0)) != 0 || opt(time_fenwick_storage_bytes(3, 24)) != 24 do return 2; fi
+  // One byte short of the third slot is not enough.
+  if time_fenwick_storage_bytes(3, 23).is_some() || opt(time_fenwick_storage_bytes(2, 23)) != 16 do return 3; fi
+  if opt(time_fenwick_storage_bytes(1152921504606846975, top)) != 9223372036854775800 do return 4; fi
+  if time_fenwick_storage_bytes(1152921504606846976, top).is_some() do return 5; fi
+  if time_fenwick_storage_bytes(-1, 8).is_some() || time_fenwick_storage_bytes(0, -1).is_some() do return 6; fi
+  if opt(time_segment_storage_bytes(1, 8)) != 8 || opt(time_segment_storage_bytes(4, 56)) != 56 do return 7; fi
+  if time_segment_storage_bytes(4, 55).is_some() || time_segment_storage_bytes(3, 999).is_some() do return 8; fi
+  if time_segment_storage_bytes(0, 8).is_some() || time_segment_storage_bytes(4611686018427387904, top).is_some() do return 9; fi
+  if opt(time_segment_storage_bytes(288230376151711744, top)) != 4611686018427387896 do return 10; fi
+  if opt(time_tree_storage_offset(3, 1, 24)) != 0 || opt(time_tree_storage_offset(3, 3, 24)) != 16 do return 11; fi
+  if time_tree_storage_offset(3, 4, 99).is_some() || time_tree_storage_offset(3, 0, 99).is_some() do return 12; fi
+  if time_tree_storage_offset(3, 1, 23).is_some() || time_tree_storage_offset(-1, 1, 8).is_some() do return 13; fi
+  if opt(time_tree_storage_offset(1152921504606846975, 1152921504606846975, top)) != 9223372036854775792 do return 14; fi
+  return 42;
+}

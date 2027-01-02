@@ -1,0 +1,25 @@
+// Guest for stdlib/alloc/arc.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !self_test() do return 1; fi
+  let mut ArcLedger counts = ledger();
+  if counts.strong_count() != 1 || counts.external_weak_count() != 0 || !counts.is_consistent() do return 2; fi
+  if counts.drop_required() || counts.is_payload_dropped() || counts.can_reclaim_control() do return 3; fi
+  // With no weak owner outside, there is nothing to clone or release.
+  if counts.try_clone_weak() || counts.release_weak() || counts.finish_drop() do return 4; fi
+  if !counts.try_downgrade() || !counts.try_clone_weak() || counts.external_weak_count() != 2 do return 5; fi
+  if !counts.try_upgrade() || !counts.try_clone_strong() || counts.strong_count() != 3 do return 6; fi
+  if counts.release_strong() != 1 || counts.release_strong() != 1 || counts.release_strong() != 2 do return 7; fi
+  if !counts.drop_required() || counts.release_strong() != 0 || !counts.is_consistent() do return 8; fi
+  // Weak owners may not bring the value back while it is being dropped, or after.
+  if counts.try_upgrade() || counts.try_clone_strong() || counts.try_downgrade() do return 9; fi
+  if counts.external_weak_count() != 2 || counts.is_payload_dropped() do return 10; fi
+  if !counts.finish_drop() || counts.finish_drop() || !counts.is_payload_dropped() do return 11; fi
+  if counts.try_upgrade() || counts.can_reclaim_control() || counts.external_weak_count() != 2 do return 12; fi
+  if !counts.try_clone_weak() || counts.external_weak_count() != 3 do return 13; fi
+  if !counts.release_weak() || !counts.release_weak() || counts.can_reclaim_control() do return 14; fi
+  if !counts.release_weak() || counts.release_weak() || counts.try_clone_weak() do return 15; fi
+  if !counts.can_reclaim_control() || !counts.is_consistent() || counts.release_strong() != 0 do return 16; fi
+  return 42;
+}

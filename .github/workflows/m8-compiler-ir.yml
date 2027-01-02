@@ -9,6 +9,11 @@ on:
       - '.github/workflows/m8-compiler-ir.yml'
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: m8-compiler-ir-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   m8-contract:
     runs-on: ubuntu-24.04

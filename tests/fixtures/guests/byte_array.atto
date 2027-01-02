@@ -1,0 +1,27 @@
+// Guest for stdlib/alloc/byte_array.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc sum(io.ByteSource bytes): int {
+  let mut int total = 0;
+  for (let int i = 0; i < bytes.byte_len(); set i <- i + 1) do set total <- total + bytes.byte_at(i); done
+  return total;
+}
+
+fnc fill(mut io.ByteTarget bytes, int value): int {
+  let mut int written = 0;
+  while bytes.set_byte(written, value) do set written <- written + 1; done
+  return written;
+}
+
+pub fnc main(): int {
+  let mut byte_array.ByteArray b = byte_array.byte_array(4);
+  if b.byte_len() != 4 || sum(b) != 0 do return 2; fi
+  if fill(borrow! b, 255) != 4 || sum(b) != 1020 do return 3; fi
+  // Refused writes change nothing.
+  if b.set_byte(4, 1) || b.set_byte(-1, 1) || b.set_byte(0, 256) || b.set_byte(0, -1) do return 4; fi
+  if sum(b) != 1020 || b.byte_at(4) != -1 || b.byte_at(-1) != -1 do return 5; fi
+  if !b.set_byte(3, 0) || b.byte_at(3) != 0 || b.byte_at(2) != 255 do return 6; fi
+  let mut byte_array.ByteArray empty = byte_array.byte_array(0);
+  if empty.byte_len() != 0 || empty.byte_at(0) != -1 || fill(borrow! empty, 1) != 0 do return 7; fi
+  return 42;
+}

@@ -81,7 +81,7 @@ subsequent writes override a value; no partial result is published on failure.
   runtime reflection, dictionary lookup, or unsafe type erasure is permitted
   by this contract.
 
-For non-Copy fields, use existing `rt copy`, `rt share`, `rt take` rules only
+For non-Copy fields, use existing `rt copy`, `share!`, `rt take` rules only
 when checker proofs allow them. Transactional cleanup must release acquired
 fields exactly once on throw, raise, panic, cancel and allocation failure.
 Do not implicitly use tracing GC, dynamically boxed host objects, or a global

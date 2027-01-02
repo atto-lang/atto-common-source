@@ -1,0 +1,52 @@
+// Guest for stdlib/core/borrow_admission.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc check(int readers, bool writer, bool live): int {
+  val bool counted = readers >= 0 && readers <= 65535;
+  // Many readers or one writer, and no loans at all on a dead owner.
+  val bool valid = counted && (!writer || readers == 0) && (live || (readers == 0 && !writer));
+  val bool idle = live && readers == 0 && !writer;
+  if borrow_admission.valid_state(readers, writer, live) != valid do return 1; fi
+  if borrow_admission.may_read(readers, writer, live) != (live && counted && !writer && readers != 65535) do return 2; fi
+  if borrow_admission.may_write(readers, writer, live) != idle || borrow_admission.quiescent_owner(readers, writer, live) != idle || borrow_admission.quiescent_boundary(readers, writer, live) != idle do return 3; fi
+  if borrow_admission.may_finish_read(readers, writer, live) != (live && counted && readers != 0 && !writer) do return 4; fi
+  if borrow_admission.may_finish_write(readers, writer, live) != (live && readers == 0 && writer) do return 5; fi
+  return 0;
+}
+
+// One line of contracts/borrow-admission-v1/decisions.tsv, which the reference borrow checker
+// is tested against too. atto-guests checks that main has every line of the table.
+fnc row(int readers, bool writer, bool live, bool reachable, bool lend_read, bool lend_write, bool idle, bool end_read, bool end_write): bool {
+  if borrow_admission.valid_state(readers, writer, live) != reachable do return false; fi
+  if borrow_admission.may_read(readers, writer, live) != lend_read do return false; fi
+  if borrow_admission.may_write(readers, writer, live) != lend_write do return false; fi
+  if borrow_admission.quiescent_owner(readers, writer, live) != idle do return false; fi
+  if borrow_admission.may_finish_read(readers, writer, live) != end_read do return false; fi
+  return borrow_admission.may_finish_write(readers, writer, live) == end_write;
+}
+
+fnc check_all(int readers): int {
+  let int bad = check(readers, false, false);
+  if bad == 0 do set bad <- check(readers, true, false); fi
+  if bad == 0 do set bad <- check(readers, false, true); fi
+  if bad == 0 do set bad <- check(readers, true, true); fi
+  return bad;
+}
+
+pub fnc main(): int {
+  for (let int offset = -2; offset <= 3; set offset <- offset + 1) do
+    if check_all(offset) != 0 do return 10 + check_all(offset); fi
+    if check_all(65534 + offset) != 0 do return 20 + check_all(65534 + offset); fi
+  done
+  if check_all(9223372036854775807) != 0 || check_all((-9223372036854775807 - 1)) != 0 do return 30; fi
+  if !row(0, false, true, true, true, true, true, false, false) do return 31; fi
+  if !row(1, false, true, true, true, false, false, true, false) do return 32; fi
+  if !row(2, false, true, true, true, false, false, true, false) do return 33; fi
+  if !row(0, true, true, true, false, false, false, false, true) do return 34; fi
+  if !row(0, false, false, true, false, false, false, false, false) do return 35; fi
+  if !row(1, true, true, false, false, false, false, false, false) do return 36; fi
+  if !row(0, true, false, false, false, false, false, false, false) do return 37; fi
+  if !row(1, false, false, false, false, false, false, false, false) do return 38; fi
+  if !row(1, true, false, false, false, false, false, false, false) do return 39; fi
+  return 42;
+}

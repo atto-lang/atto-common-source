@@ -1,0 +1,44 @@
+// Guest for stdlib/alloc/secure.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc refused(int limit): int {
+  try {
+    let secure.ScrubBuffer made = secure.scrub_buffer(limit);
+    return 0;
+  } catch (e) {
+    return 1;
+  }
+}
+
+// 1 when reading this index is refused.
+fnc unreadable(secure.ScrubBuffer buffer, int index): int {
+  try {
+    val int seen = buffer.read_at(index);
+    return 0;
+  } catch (e) {
+    return 1;
+  }
+}
+
+pub fnc main(): int {
+  if secure.valid_byte(-1) || !secure.valid_byte(0) || !secure.valid_byte(255) || secure.valid_byte(256) do return 2; fi
+  if refused(0) != 1 || refused(65537) != 1 || refused(1) != 0 || refused(65536) != 0 do return 3; fi
+  let mut secure.ScrubBuffer buffer = secure.scrub_buffer(3);
+  if buffer.append(-1) || buffer.append(256) || !buffer.append(9) || !buffer.append(7) || !buffer.append(255) || buffer.append(1) || buffer.length() != 3 do return 4; fi
+  if buffer.read_at(0) != 9 || buffer.read_at(1) != 7 || buffer.read_at(2) != 255 do return 5; fi
+  if unreadable(buffer, -1) != 1 || unreadable(buffer, 3) != 1 || unreadable(buffer, 2) != 0 do return 6; fi
+  if buffer.is_closed() || buffer.elements_are_zero() do return 7; fi
+  if !buffer.logical_clear() || buffer.logical_clear() || !buffer.is_closed() || !buffer.elements_are_zero() do return 8; fi
+  if buffer.append(1) || unreadable(buffer, 0) != 1 || buffer.length() != 3 do return 9; fi
+  // secure_clear always reports that a guaranteed wipe is unavailable, but still closes the buffer.
+  let mut secure.ScrubBuffer other = secure.scrub_buffer(2);
+  if !other.append(5) do return 10; fi
+  let int thrown = 0;
+  try {
+    other.secure_clear();
+  } catch (e) {
+    set thrown <- 1;
+  }
+  if thrown != 1 || !other.is_closed() || !other.elements_are_zero() do return 11; fi
+  return 42;
+}

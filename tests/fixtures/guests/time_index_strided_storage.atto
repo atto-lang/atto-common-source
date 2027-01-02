@@ -1,0 +1,44 @@
+// Guest for stdlib/core/time_index_strided_storage.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  for (let int size = 0; size <= 33; set size <- size + 1) do
+    let mut int expected = size;
+    for (let int step = 0; step < 8; set step <- step + 1) do
+      if (expected & 7) != 0 do set expected <- expected + 1; fi
+    done
+    let int got = opt(time_align_storage_bytes(size, 8, 33));
+    if got != (expected > 33 ? -7 : expected) do return 2; fi
+  done
+  if opt(time_align_storage_bytes(5, 1, 5)) != 5 || time_align_storage_bytes(top, 8, top).is_some() do return 3; fi
+  if time_align_storage_bytes(5, 6, 99).is_some() || time_align_storage_bytes(5, 0, 99).is_some() do return 4; fi
+  if time_align_storage_bytes(-1, 8, 99).is_some() || time_align_storage_bytes(9, 8, 8).is_some() do return 5; fi
+  // Compare with multiplication for every small count, stride and budget.
+  for (let int count = 0; count <= 6; set count <- count + 1) do
+    for (let int stride = 1; stride <= 6; set stride <- stride + 1) do
+      for (let int budget = 0; budget <= 37; set budget <- budget + 1) do
+        let int bytes = count * stride > budget ? -7 : count * stride;
+        if opt(time_strided_storage_bytes(count, stride, budget)) != bytes do return 6; fi
+        let int last = bytes < 0 || count == 0 ? -7 : bytes - stride;
+        if opt(time_strided_storage_offset(count, count, stride, budget)) != last do return 7; fi
+      done
+    done
+  done
+  if opt(time_strided_storage_bytes(3037000499, 3037000499, top)) != 9223372030926249001 do return 8; fi
+  if time_strided_storage_bytes(3037000500, 3037000500, top).is_some() do return 9; fi
+  if opt(time_strided_storage_bytes(top, 1, top)) != top || time_strided_storage_bytes(top, 2, top).is_some() do return 10; fi
+  if time_strided_storage_bytes(1, 0, 9).is_some() || time_strided_storage_bytes(-1, 1, 9).is_some() do return 11; fi
+  if time_strided_storage_offset(3, 4, 1, 9).is_some() || time_strided_storage_offset(3, 0, 1, 9).is_some() do return 12; fi
+  if opt(time_strided_storage_offset(3, 1, 5, 15)) != 0 || opt(time_strided_storage_offset(3, 3, 5, 15)) != 10 do return 13; fi
+  return 42;
+}

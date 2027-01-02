@@ -1,0 +1,127 @@
+// Guest for stdlib/alloc/map.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc value_of(Option<int> found): int {
+  match found over
+    on Some(value) -> { return value; }
+    on None -> { return -1; }
+  end
+}
+
+// The replaced value, -1 for a new key, -2 when the map refused it.
+fnc put(mut map.IntMap target, int key, int value): int {
+  match target.try_insert(key, value) over
+    on Ok(previous) -> { return value_of(previous); }
+    on Err(reason) -> { return -2; }
+  end
+}
+
+// 900 fixed steps, compared with a plain array. 30 keys, some negative, all multiples
+// of the capacity 20, so the map is often full and entries are reused.
+fnc model(): int {
+  let mut Array<int> expected = new Array<int>();
+  for (let int i = 0; i < 30; set i <- i + 1) do expected.add(-1); done
+  let mut map.IntMap target = map.new_map(20);
+  let int members = 0;
+  let int seed = 7;
+  for (let int step = 1; step <= 900; set step <- step + 1) do
+    set seed <- Integer.rem(seed * 1103 + 12345, 65536);
+    val int slot = Integer.rem(seed, 30);
+    val int key = (slot - 15) * 20;
+    val int before = expected.get(slot);
+    if Integer.rem(step, 5) < 3 do
+      val int answer = put(borrow! target, key, step);
+      if before == -1 && members == 20 do
+        if answer != -2 do return 1; fi
+      else
+        if answer != before do return 2; fi
+        if before == -1 do set members <- members + 1; fi
+        expected.set(slot, step);
+      fi
+    else
+      if value_of(target.remove(key)) != before do return 3; fi
+      if before != -1 do set members <- members - 1; fi
+      expected.set(slot, -1);
+    fi
+    if target.len() != members || target.is_empty() != (members == 0) do return 4; fi
+    for (let int k = 0; k < 30; set k <- k + 1) do
+      val int wanted = expected.get(k);
+      val int other = (k - 15) * 20;
+      if value_of(target.get(other)) != wanted || target.contains_key(other) != (wanted != -1) do return 5; fi
+      if target.contains_key(other + 1) do return 6; fi
+    done
+    if Integer.rem(step, 300) == 0 do
+      // key_list names every key once.
+      let Array<int> names = target.key_list();
+      if names.size != members do return 7; fi
+      let int total = 0;
+      for (let int n = 0; n < names.size; set n <- n + 1) do
+        if !target.contains_key(names.get(n)) do return 8; fi
+        set total <- total + names.get(n);
+      done
+      let int wanted_total = 0;
+      for (let int k = 0; k < 30; set k <- k + 1) do
+        if expected.get(k) != -1 do set wanted_total <- wanted_total + (k - 15) * 20; fi
+      done
+      if total != wanted_total do return 9; fi
+      target.clear();
+      if !target.is_empty() || target.contains_key(0) || target.key_list().size != 0 do return 10; fi
+      for (let int k = 0; k < 30; set k <- k + 1) do expected.set(k, -1); done
+      set members <- 0;
+    fi
+  done
+  return 0;
+}
+
+// The smallest and largest int, and a map with one slot.
+fnc limits(): int {
+  let mut map.IntMap one = map.new_map(1);
+  val int low = -9223372036854775807 - 1;
+  if put(borrow! one, low, 5) != -1 || put(borrow! one, low, 6) != 5 || put(borrow! one, 3, 1) != -2 do return 11; fi
+  if value_of(one.get(low)) != 6 || one.get_or(3, 9) != 9 || one.capacity() != 1 do return 12; fi
+  let mut map.IntMap wide = map.new_map(7);
+  if put(borrow! wide, low, 1) != -1 || put(borrow! wide, 9223372036854775807, 2) != -1 || put(borrow! wide, -1, 3) != -1 || put(borrow! wide, 0, 4) != -1 do return 13; fi
+  if wide.get_or(low, 0) != 1 || wide.get_or(9223372036854775807, 0) != 2 || wide.get_or(-1, 0) != 3 || wide.get_or(0, 0) != 4 do return 14; fi
+  if checked(0) != 0 || checked(-5) != 0 || checked(1048577) != 0 || checked(3) != 3 do return 22; fi
+  return 0;
+}
+
+// 0 when the map refuses the capacity with the expected reason, otherwise the
+// capacity of the new map.
+fnc checked(int capacity): int {
+  match map.try_new_map(capacity) over
+    on Ok(made) -> { return made.capacity(); }
+    on Err(reason) -> { return reason == "InvalidCapacity" ? 0 : -1; }
+  end
+}
+
+fnc compare(): int {
+  let mut map.IntMap a = map.new_map(4);
+  let mut map.IntMap b = map.new_map(9);
+  if !a.same_keys(b) || !a.overlapping_values_equal(b) || a.has_overlap(b) || !a.contains_entries(b) || !a.conflict_free(b) do return 15; fi
+  put(borrow! a, 1, 10);
+  put(borrow! a, 2, 20);
+  if a.overlapping_values_equal(b) || b.overlapping_values_equal(a) || !a.contains_keys(b) || b.contains_keys(a) || !a.conflict_free(b) do return 16; fi
+  put(borrow! b, 2, 20);
+  put(borrow! b, 3, 30);
+  if a.same_keys(b) || !a.has_overlap(b) || !a.overlapping_values_equal(b) || a.contains_keys(b) || !a.conflict_free(b) do return 17; fi
+  put(borrow! b, 2, 21);
+  if a.conflict_free(b) || a.overlapping_values_equal(b) || a.contains_entry(2, 21) || !b.contains_entry(2, 21) do return 18; fi
+  b.remove(3);
+  if !a.contains_keys(b) || a.contains_entries(b) || a.same_keys(b) do return 19; fi
+  put(borrow! b, 2, 20);
+  if !a.contains_entries(b) || b.contains_entries(a) do return 20; fi
+  put(borrow! b, 1, 99);
+  if !a.same_keys(b) || a.contains_entries(b) do return 21; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  val int modelled = model();
+  if modelled != 0 do return modelled + 100; fi
+  val int limited = limits();
+  if limited != 0 do return limited + 100; fi
+  val int compared = compare();
+  if compared != 0 do return compared + 100; fi
+  return 42;
+}

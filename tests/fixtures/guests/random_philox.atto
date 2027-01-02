@@ -1,0 +1,35 @@
+// Guest for stdlib/core/random_philox.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+// Expected words are the Random123 known answers for philox4x32-10.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+fnc batch0(): int {
+  if opt(philox_word_at(0, 0, 0, 0, 0, 0, 0)) != 1713891541 do return 1; fi
+  if opt(philox_word_at(0, 0, 0, 0, 0, 0, 1)) != 3781805453 do return 2; fi
+  if opt(philox_word_at(0, 0, 0, 0, 0, 0, 2)) != 3159862348 do return 3; fi
+  if opt(philox_word_at(0, 0, 0, 0, 0, 0, 3)) != 2600524760 do return 4; fi
+  if opt(philox_word_at(4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 0)) != 1083123565 do return 5; fi
+  if opt(philox_word_at(4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 1)) != 1103641358 do return 6; fi
+  if opt(philox_word_at(4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 2)) != 2718681030 do return 7; fi
+  if opt(philox_word_at(4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 3)) != 1834242557 do return 8; fi
+  if opt(philox_word_at(608135816, 2242054355, 320440878, 57701188, 2752067618, 698298832, 0)) != 3513581065 do return 9; fi
+  if opt(philox_word_at(608135816, 2242054355, 320440878, 57701188, 2752067618, 698298832, 1)) != 2499661035 do return 10; fi
+  if opt(philox_word_at(608135816, 2242054355, 320440878, 57701188, 2752067618, 698298832, 2)) != 1342301216 do return 11; fi
+  if opt(philox_word_at(608135816, 2242054355, 320440878, 57701188, 2752067618, 698298832, 3)) != 605187745 do return 12; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  if batch0() != 0 do return 100; fi
+  if !philox_word_valid(0) || !philox_word_valid(4294967295) || philox_word_valid(4294967296) || philox_word_valid(-1) do return 2; fi
+  if philox_word_at(0, 0, 0, 0, 0, 0, 4).is_some() || philox_word_at(0, 0, 0, 0, 0, 0, -1).is_some() do return 3; fi
+  if philox_word_at(4294967296, 0, 0, 0, 0, 0, 0).is_some() || philox_word_at(0, 0, 0, 0, 0, -1, 0).is_some() do return 4; fi
+  return 42;
+}

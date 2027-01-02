@@ -1,0 +1,97 @@
+// Guest for stdlib/alloc/bitset.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// 0 off, 1 on, -1 outside the set.
+fnc bit(Option<bool> found): int {
+  match found over
+    on Some(value) -> {
+      if value do return 1; fi
+      return 0;
+    }
+    on None -> { return -1; }
+  end
+}
+
+fnc put(mut bitset.BitSet target, int index, bool value): int {
+  match target.try_set(index, value) over
+    on Ok(before) -> {
+      if before do return 1; fi
+      return 0;
+    }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc at(Option<int> found): int {
+  match found over
+    on Some(index) -> { return index; }
+    on None -> { return -1; }
+  end
+}
+
+fnc total(Result<int, String> answer): int {
+  match answer over
+    on Ok(count) -> { return count; }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+// 400 fixed steps on 130 bits (three words), compared with a plain array.
+fnc model(): int {
+  let mut Array<int> expected = new Array<int>();
+  for (let int i = 0; i < 130; set i <- i + 1) do expected.add(0); done
+  let mut bitset.BitSet target = bitset.new_bitset(130);
+  let int seed = 11;
+  for (let int step = 0; step < 400; set step <- step + 1) do
+    set seed <- Integer.rem(seed * 1103 + 12345, 65536);
+    val int index = Integer.rem(seed, 130);
+    val bool value = Integer.rem(step, 3) != 0;
+    if put(borrow! target, index, value) != expected.get(index) do return 1; fi
+    if value do
+      expected.set(index, 1);
+    else
+      expected.set(index, 0);
+    fi
+    if Integer.rem(step, 40) == 0 do
+      let int ones = 0;
+      let int next = -1;
+      for (let int k = 129; k >= 0; set k <- k - 1) do
+        if bit(target.get(k)) != expected.get(k) do return 2; fi
+        if expected.get(k) == 1 do
+          set ones <- ones + 1;
+          set next <- k;
+        fi
+        if at(target.next_set(k)) != next do return 3; fi
+      done
+      if target.count_ones() != ones || at(target.first_set()) != next do return 4; fi
+    fi
+  done
+  target.clear_all();
+  if target.count_ones() != 0 || at(target.first_set()) != -1 || target.len() != 130 || target.is_empty() do return 5; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  val int modelled = model();
+  if modelled != 0 do return modelled + 100; fi
+  // The last bit of a word and the first of the next.
+  let mut bitset.BitSet a = bitset.new_bitset(127);
+  if put(borrow! a, 62, true) != 0 || put(borrow! a, 63, true) != 0 || put(borrow! a, 126, true) != 0 || put(borrow! a, 62, true) != 1 do return 2; fi
+  if a.count_ones() != 3 || at(a.first_set()) != 62 || at(a.next_set(63)) != 63 || at(a.next_set(64)) != 126 || at(a.next_set(127)) != -1 || at(a.next_set(-1)) != -1 do return 3; fi
+  if put(borrow! a, 127, true) != -1 || put(borrow! a, -1, true) != -1 || bit(a.get(127)) != -1 || bit(a.get(-1)) != -1 || a.count_ones() != 3 do return 4; fi
+  let mut bitset.BitSet b = bitset.new_bitset(127);
+  put(borrow! b, 0, true);
+  put(borrow! b, 62, true);
+  if total(a.try_union_with(b)) != 4 || total(b.try_intersect_with(a)) != 2 do return 5; fi
+  put(borrow! b, 0, false);
+  if total(a.try_intersect_with(b)) != 1 || at(a.first_set()) != 62 || b.count_ones() != 1 do return 6; fi
+  let bitset.BitSet other = bitset.new_bitset(126);
+  if total(a.try_union_with(other)) != -1 || total(a.try_intersect_with(other)) != -1 || a.count_ones() != 1 do return 7; fi
+  let bitset.BitSet none = bitset.new_bitset(0);
+  if !none.is_empty() || none.count_ones() != 0 || at(none.first_set()) != -1 || bit(none.get(0)) != -1 do return 8; fi
+  match bitset.try_new_bitset(1048577) over
+    on Ok(made) -> { return 9; }
+    on Err(reason) -> { if reason != "InvalidBitCount" do return 10; fi }
+  end
+  return 42;
+}

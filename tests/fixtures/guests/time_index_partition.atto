@@ -1,0 +1,49 @@
+// Guest for stdlib/core/time_index_partition.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+
+// Runs the search with these steps on n items, of which the first `rank` are
+// before the query, and returns where it stops.
+fnc search(int n, int rank): int {
+  let mut int lo = 0;
+  let mut int hi = n;
+  let mut int rounds = 0;
+  while lo < hi do
+    let int mid = lo + ((hi - lo) >>> 1);
+    let bool right = time_partition_advance_right(mid, rank, false);
+    let int next_lo = opt(time_partition_next_lo(n, lo, hi, right));
+    let int next_hi = opt(time_partition_next_hi(n, lo, hi, right));
+    if next_lo < lo || next_hi > hi || next_hi - next_lo >= hi - lo do return -1; fi
+    set lo <- next_lo;
+    set hi <- next_hi;
+    set rounds <- rounds + 1;
+    if rounds > 6 do return -2; fi
+  done
+  return lo;
+}
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  for (let int n = 0; n <= 20; set n <- n + 1) do
+    for (let int rank = 0; rank <= n; set rank <- rank + 1) do
+      if search(n, rank) != rank do return 2; fi
+    done
+  done
+  if !time_partition_advance_right(5, 5, true) || time_partition_advance_right(5, 5, false) do return 3; fi
+  if time_partition_advance_right(6, 5, true) || !time_partition_advance_right(4, 5, false) do return 4; fi
+  if opt(time_partition_next_lo(top, 0, top, true)) != 4611686018427387904 do return 5; fi
+  if opt(time_partition_next_hi(top, 0, top, false)) != 4611686018427387903 do return 6; fi
+  if opt(time_partition_next_lo(top, top - 1, top, true)) != top do return 7; fi
+  if opt(time_partition_next_lo(9, 2, 7, false)) != 2 || opt(time_partition_next_hi(9, 2, 7, true)) != 7 do return 8; fi
+  if time_partition_next_lo(5, 3, 3, true).is_some() || time_partition_next_hi(5, 3, 6, true).is_some() do return 9; fi
+  if time_partition_next_lo(-1, 0, 1, true).is_some() || time_partition_next_hi(5, -1, 3, false).is_some() do return 10; fi
+  return 42;
+}

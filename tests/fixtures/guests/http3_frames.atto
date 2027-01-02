@@ -1,0 +1,24 @@
+// Guest for stdlib/std/net/http3_frames.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !http3_valid_wire_integer(0) || !http3_valid_wire_integer(4611686018427387903) || http3_valid_wire_integer(4611686018427387904) || http3_valid_wire_integer(-1) || http3_valid_wire_integer(9223372036854775807) do return 2; fi
+  if !http3_http2_reserved_type(2) || !http3_http2_reserved_type(6) || !http3_http2_reserved_type(8) || !http3_http2_reserved_type(9) || http3_http2_reserved_type(0) || http3_http2_reserved_type(4) || http3_http2_reserved_type(7) do return 3; fi
+  // SETTINGS comes first on the control stream, and only once.
+  if !http3_control_frame_allowed(4, true) || http3_control_frame_allowed(4, false) || http3_control_frame_allowed(7, true) || http3_control_frame_allowed(33, true) do return 4; fi
+  if !http3_control_frame_allowed(3, false) || !http3_control_frame_allowed(7, false) || !http3_control_frame_allowed(13, false) || !http3_control_frame_allowed(33, false) do return 5; fi
+  if http3_control_frame_allowed(0, false) || http3_control_frame_allowed(1, false) || http3_control_frame_allowed(5, false) || http3_control_frame_allowed(2, false) || http3_control_frame_allowed(-1, false) do return 6; fi
+  if !http3_request_frame_allowed(0) || !http3_request_frame_allowed(1) || !http3_request_frame_allowed(5) || !http3_request_frame_allowed(33) do return 7; fi
+  if http3_request_frame_allowed(3) || http3_request_frame_allowed(4) || http3_request_frame_allowed(7) || http3_request_frame_allowed(13) || http3_request_frame_allowed(2) || http3_request_frame_allowed(9) || http3_request_frame_allowed(-1) do return 8; fi
+  if !http3_request_first_known_frame_allowed(1) || http3_request_first_known_frame_allowed(0) || http3_request_first_known_frame_allowed(5) do return 9; fi
+  if !http3_push_frame_allowed(0) || !http3_push_frame_allowed(1) || http3_push_frame_allowed(5) || http3_push_frame_allowed(4) || !http3_push_frame_allowed(33) do return 10; fi
+  if http3_critical_stream_can_open(true) || !http3_critical_stream_can_open(false) do return 11; fi
+  if !http3_known_unidirectional_stream(0) || !http3_known_unidirectional_stream(3) || http3_known_unidirectional_stream(4) || http3_known_unidirectional_stream(-1) do return 12; fi
+  if !http3_settings_id_valid(1) || !http3_settings_id_valid(6) || !http3_settings_id_valid(51) || http3_settings_id_valid(0) || http3_settings_id_valid(2) || http3_settings_id_valid(3) || http3_settings_id_valid(4) || http3_settings_id_valid(5) || http3_settings_id_valid(-1) do return 13; fi
+  if !http3_frame_payload_fits(5, 5, 5) || http3_frame_payload_fits(6, 5, 10) || http3_frame_payload_fits(6, 10, 5) || !http3_frame_payload_fits(0, 0, 0) || http3_frame_payload_fits(-1, 5, 5) || http3_frame_payload_fits(0, -1, 5) || http3_frame_payload_fits(0, 5, 9223372036854775807) do return 14; fi
+  // kind, initial HEADERS seen, trailers seen, push stream
+  if http3_message_frame_allowed(0, false, false, false) || !http3_message_frame_allowed(0, true, false, false) || http3_message_frame_allowed(0, true, true, false) do return 15; fi
+  if !http3_message_frame_allowed(1, false, false, false) || !http3_message_frame_allowed(1, true, false, false) || http3_message_frame_allowed(1, true, true, false) || !http3_message_frame_allowed(33, false, false, false) || !http3_message_frame_allowed(33, true, true, false) do return 16; fi
+  if !http3_message_frame_allowed(5, true, false, false) || http3_message_frame_allowed(5, true, false, true) || !http3_message_frame_allowed(0, true, false, true) || http3_message_frame_allowed(4, true, false, false) do return 17; fi
+  return 42;
+}

@@ -1,0 +1,87 @@
+// Guest for stdlib/alloc/byte_region.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc read_refused(byte_region.ByteRegion r, int offset): bool {
+  try {
+    let int value = r.read_byte(offset);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc write_refused(mut byte_region.ByteRegion r, int offset, int value): bool {
+  try {
+    r.write_byte(offset, value);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc size_refused(int count): bool {
+  try {
+    let byte_region.ByteRegion r = byte_region.allocate_zeroed(count);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc resize_refused(mut byte_region.ByteRegion r, int count): bool {
+  try {
+    r.resize(count);
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+fnc sum(io.ByteSource bytes): int {
+  let mut int total = 0;
+  for (let int i = 0; i < bytes.byte_len(); set i <- i + 1) do set total <- total + bytes.byte_at(i); done
+  return total;
+}
+
+pub fnc main(): int {
+  // 20 bytes use two whole words and half of a third one.
+  let mut byte_region.ByteRegion r = byte_region.allocate_zeroed(20);
+  if r.length() != 20 || r.byte_len() != 20 || sum(r) != 0 do return 2; fi
+  for (let int i = 0; i < 20; set i <- i + 1) do r.write_byte(i, 255 - i); done
+  for (let int i = 0; i < 20; set i <- i + 1) do if r.read_byte(i) != 255 - i do return 3; fi done
+  // Every lane holds 0 and 255, and writing one byte leaves its neighbours alone.
+  for (let int i = 0; i < 20; set i <- i + 1) do
+    r.write_byte(i, 0);
+    if r.read_byte(i) != 0 || sum(r) != 4910 - (255 - i) do return 4; fi
+    r.write_byte(i, 255);
+    if r.read_byte(i) != 255 || sum(r) != 4910 + i do return 5; fi
+    r.write_byte(i, 255 - i);
+  done
+  if sum(r) != 4910 do return 6; fi
+  // Refused calls change nothing.
+  if !read_refused(r, 20) || !read_refused(r, -1) || !read_refused(r, 9223372036854775807) do return 7; fi
+  if !write_refused(borrow! r, 20, 1) || !write_refused(borrow! r, -1, 1) do return 8; fi
+  if !write_refused(borrow! r, 0, 256) || !write_refused(borrow! r, 0, -1) do return 9; fi
+  if r.set_byte(20, 1) || r.set_byte(0, 256) || r.set_byte(0, -1) || !r.set_byte(0, 255) do return 10; fi
+  if r.byte_at(20) != -1 || r.byte_at(-1) != -1 || sum(r) != 4910 do return 11; fi
+  let byte_region.ByteRegion none = byte_region.empty();
+  if none.length() != 0 || !read_refused(none, 0) do return 12; fi
+  if !size_refused(-1) || size_refused(0) || size_refused(9) do return 13; fi
+  // Resizing keeps the leading bytes, and new bytes are zero even where old ones were.
+  let mut byte_region.ByteRegion s = byte_region.allocate_zeroed(0);
+  for (let int before = 0; before <= 17; set before <- before + 1) do
+    for (let int after = 0; after <= 17; set after <- after + 1) do
+      s.resize(before);
+      for (let int i = 0; i < before; set i <- i + 1) do s.write_byte(i, i + 1); done
+      s.resize(after);
+      s.resize(18);
+      for (let int i = 0; i < 18; set i <- i + 1) do
+        let mut int expected = 0;
+        if i < before && i < after do set expected <- i + 1; fi
+        if s.length() != 18 || s.read_byte(i) != expected do return 14; fi
+      done
+    done
+  done
+  if !resize_refused(borrow! s, -1) || s.length() != 18 do return 15; fi
+  return 42;
+}

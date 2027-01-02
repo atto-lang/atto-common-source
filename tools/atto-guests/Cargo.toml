@@ -1,0 +1,12 @@
+[package]
+name = "atto-guests"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Runs the guest program of every shared core/alloc/std/actor unit on a compiler and gates on regressions (contracts/stdlib-guests-v1)"
+publish = false
+
+[dependencies]
+sha2 = "0.10"
+
+[workspace]

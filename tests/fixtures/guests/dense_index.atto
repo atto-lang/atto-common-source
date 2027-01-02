@@ -1,0 +1,25 @@
+// Guest for stdlib/alloc/dense_index.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for Err.
+fnc value_of(Result<int, String> outcome): int {
+  match outcome over
+    on Ok(v) -> { return v; }
+    on Err(e) -> { return -7; }
+  end
+}
+
+pub fnc main(): int {
+  // 4294967294 is the largest index, because word 0 means "no reference".
+  if dense_index.valid_index(-1) || !dense_index.valid_index(0) || !dense_index.valid_index(4294967294) || dense_index.valid_index(4294967295) do return 2; fi
+  if dense_index.valid_word(-1) || !dense_index.valid_word(0) || !dense_index.valid_word(4294967295) || dense_index.valid_word(4294967296) do return 3; fi
+  if value_of(dense_index.encode32(-1)) != -7 || value_of(dense_index.encode32(4294967295)) != -7 || value_of(dense_index.encode32(9223372036854775807)) != -7 do return 4; fi
+  if value_of(dense_index.decode32(-1)) != -7 || value_of(dense_index.decode32(4294967296)) != -7 || value_of(dense_index.decode32(0)) != -1 do return 5; fi
+  if value_of(dense_index.encode32(0)) != 1 || value_of(dense_index.encode32(4294967294)) != 4294967295 do return 6; fi
+  for (let int index = 0; index < 300; set index <- index + 1) do
+    val int word = value_of(dense_index.encode32(index * 14000000));
+    if dense_index.is_null_word(word) || value_of(dense_index.decode32(word)) != index * 14000000 do return 7; fi
+  done
+  if !dense_index.is_null_word(0) || dense_index.is_null_word(1) || dense_index.is_null_word(-1) do return 8; fi
+  return 42;
+}

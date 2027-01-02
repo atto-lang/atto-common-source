@@ -1,0 +1,6 @@
+{"format":"atto-semantic-interface-scalar-v1","unit":"core/size_math","module":null,"capabilities":[],"not_covered":["package_identity","body_dependencies","trap_conditions"],"functions":[
+{"name":"clamp_int","generics":[],"params":[{"name":"value","type":"int","ownership":"copy","default":null},{"name":"lower","type":"int","ownership":"copy","default":null},{"name":"upper","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"size_add_fits","generics":[],"params":[{"name":"a","type":"int","ownership":"copy","default":null},{"name":"b","type":"int","ownership":"copy","default":null},{"name":"limit","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"size_mul_fits","generics":[],"params":[{"name":"a","type":"int","ownership":"copy","default":null},{"name":"b","type":"int","ownership":"copy","default":null},{"name":"limit","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true}
+],
+"api_sha256":"2c7e3394af0592e733382f2d0e5652a90290ab526b8a8da9739f7764322dd612"}

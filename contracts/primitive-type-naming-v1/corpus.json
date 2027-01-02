@@ -3,9 +3,9 @@
   "status": "TARGET_ONLY_NOT_EXECUTED",
   "spec": {
     "repository": "atto-lang/atto-spec",
-    "commit": "f05b4609cffa56c5cd0bb23ad634381c9a36266d",
+    "commit": "140e861d7b8604fbe29235dd4c5811b7a88632fb",
     "path": "contracts/primitive-type-naming-v1.json",
-    "blob": "14cb0005c478d0a77dd80ff6251c083893a246d0"
+    "blob": "7772bb3308dcab1f35178b7a25d219ee191fc418"
   },
   "notes": [
     "Candidate source fixtures, not compiler or runtime evidence. Type-admission cases do not prove payload semantics, allocations, or UTF-8 correctness.",

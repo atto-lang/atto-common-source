@@ -1,0 +1,10 @@
+// Guest for stdlib/std/io.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  io.write_int(-7);
+  io.write_str("a");
+  io.write_line("é");
+  io.write_line("");
+  return 42;
+}

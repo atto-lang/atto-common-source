@@ -14,12 +14,12 @@ Source-free local test: node --test tests/canonical-stdlib-bytes.test.mjs
 
 ## Core / alloc / std expansion candidate (2026-11-20)
 
-The canonical manifest now SHA-256-pins seven `.atto` sources. New pieces are:
+The canonical manifest now SHA-256-pins ten `.atto` sources. New pieces are:
 - `stdlib/core/size_math.atto`: allocation-free checked bounded add/multiply and integer clamping.
-- `stdlib/alloc/byte_region.atto`: actual Atto-language class and method bodies wrapping a **missing** sealed `OwnedBytes` runtime primitive; bounds/byte validation and mutable-receiver API.
-- `stdlib/std/byte_ops.atto`: actual Atto-language byte-region equality loop that imports the alloc module, without I/O.
+- `stdlib/alloc/byte_region.atto`: owned bytes kept eight to an `int` in an `Array<int>`, with checked reads, writes and resizing. It needs no compiler primitive.
+- `stdlib/core/byte_ops.atto`: equality of any two `io.ByteSource` values, without I/O.
 
-`stdlib/std/buffer.atto` now stores `alloc.ByteRegion` rather than using `OwnedBytes` directly. This removes the source-level layering violation, but compilation of constructors, module imports, qualified types and mutable methods is still **NOT_EXECUTED**. These algorithms are source candidates, not compiled guest behavior. The `core -> alloc -> std` import DAG is source-audited only, not enforced by a compiler on this branch.
+`stdlib/std/buffer.atto` stores an `alloc.ByteRegion`. Both run as guest programs on the compilers listed in `contracts/stdlib-guests-v1/results`. The `core -> alloc -> std` import DAG is source-audited only, not enforced by a compiler on this branch.
 
 `native/include/atto/tenant_bytes_v1.hpp` is a proposed C++20 host reference for LLVM/Forge comparison, with independently testable bounds, zeroing, budget accounting, revocation and per-arena authority checks. The host test is under `native/tests/` and can run with CMake plus ASan/UBSan. This C++ reference **does not** implement the production sealed `OwnedBytes` ABI, complete allocator accounting, arbitrary untrusted machine-code isolation or cross-actor transfers. The draft LLVM #68 and Forge #48 branches consume an exact-blob copy of the shared native header and test, checked with SHA-256 at CMake configure time. They do **not** yet lower or execute canonical `.atto` allocation guests.
 

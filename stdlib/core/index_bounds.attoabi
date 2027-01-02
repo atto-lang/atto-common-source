@@ -1,0 +1,5 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/index_bounds","module":null,"abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"valid_index","symbol":"atto_core_index_bounds_valid_index","params":["index","length"],"param_types":["int64","int64"],"return_type":"bool"},
+{"function":"valid_slice","symbol":"atto_core_index_bounds_valid_slice","params":["offset","count","length"],"param_types":["int64","int64","int64"],"return_type":"bool"},
+{"function":"valid_strided_slice","symbol":"atto_core_index_bounds_valid_strided_slice","params":["offset","stride","count","length"],"param_types":["int64","int64","int64","int64"],"return_type":"bool"}
+]}

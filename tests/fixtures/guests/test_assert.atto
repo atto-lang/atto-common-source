@@ -1,0 +1,15 @@
+// Guest for stdlib/std/test_assert.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc passed(test_assert.TestOutcome made): bool { return made.passed && made.message eq ""; }
+
+fnc failed(test_assert.TestOutcome made): bool { return !made.passed && made.message eq "why"; }
+
+pub fnc main(): int {
+  if !passed(test_assert.pass()) || !failed(test_assert.fail("why")) do return 2; fi
+  if !passed(test_assert.expect_true(true, "why")) || !failed(test_assert.expect_true(false, "why")) || !passed(test_assert.expect_false(false, "why")) || !failed(test_assert.expect_false(true, "why")) do return 3; fi
+  if !passed(test_assert.expect_equal_int(9223372036854775807, 9223372036854775807, "why")) || !failed(test_assert.expect_equal_int(1, 2, "why")) || !passed(test_assert.expect_not_equal_int(1, 2, "why")) || !failed(test_assert.expect_not_equal_int(2, 2, "why")) do return 4; fi
+  if !passed(test_assert.expect_equal_bool(false, false, "why")) || !failed(test_assert.expect_equal_bool(true, false, "why")) || !passed(test_assert.expect_equal_string("é", "é", "why")) || !failed(test_assert.expect_equal_string("a", "A", "why")) do return 5; fi
+  if !passed(test_assert.expect_in_range_int(1, 1, 3, "why")) || !passed(test_assert.expect_in_range_int(3, 1, 3, "why")) || !failed(test_assert.expect_in_range_int(0, 1, 3, "why")) || !failed(test_assert.expect_in_range_int(4, 1, 3, "why")) || !failed(test_assert.expect_in_range_int(2, 3, 1, "why")) do return 6; fi
+  return 42;
+}

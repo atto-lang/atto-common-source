@@ -4,6 +4,11 @@ on:
     paths: ['formal/check-exceptional-authority-cleanup-v1.mjs','docs/EXCEPTIONAL_AUTHORITY_CLEANUP_V1.md','.github/workflows/exceptional-authority-cleanup.yml']
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: exceptional-authority-cleanup-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   reference:
     runs-on: ubuntu-latest

@@ -1,0 +1,29 @@
+{
+  "schema": "atto.generated.interfaces.v1",
+  "generator": {
+    "repository": "atto-lang/atto-source.rs",
+    "revision": "79cb34717bf50b61758445b7cb7814b63ce1eb2f"
+  },
+  "provider": {
+    "repository": "atto-lang/atto-source.c",
+    "revision": "ce35ea32d964371f710773965933ed8c1870bdbc"
+  },
+  "units": [
+    "core/ascii",
+    "core/bits",
+    "core/borrow_ranges",
+    "core/byte_bounds",
+    "core/byte_budget",
+    "core/cmp",
+    "core/hash",
+    "core/index_bounds",
+    "core/policy/mem",
+    "core/size_math",
+    "core/unicode"
+  ],
+  "linked": [
+    "core/borrow_ranges",
+    "core/byte_bounds",
+    "core/byte_budget"
+  ]
+}

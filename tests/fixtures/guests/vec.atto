@@ -1,0 +1,20 @@
+// Guest vectors for stdlib/alloc/vec.atto (atto-spec core/alloc/std v1, section 5).
+// Append this file to the unit, compile, and call main(): 42 is success, any
+// other value names the failing check.
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  if vec.sum_range(5, 0) != 0 do return 101; fi
+  if vec.sum_range(5, -1) != 0 do return 102; fi
+  if vec.sum_range(5, 1) != 5 do return 103; fi
+  if vec.sum_range(1, 7) != 28 do return 104; fi
+  if vec.sum_range(1, 8) != 36 do return 105; fi
+  if vec.sum_range(1, 9) != 36 do return 106; fi
+  if vec.sum_range(-4, 8) != -4 do return 107; fi
+  // Elements outside the range are never computed, so these cannot overflow.
+  if vec.sum_range(top, 1) != top do return 108; fi
+  if vec.sum_range(top, 0) != 0 do return 109; fi
+  if vec.replace_middle(1, 2, 3, 9) != 9 do return 110; fi
+  if vec.replace_middle(1, 2, 3, -top) != -top do return 111; fi
+  return 42;
+}

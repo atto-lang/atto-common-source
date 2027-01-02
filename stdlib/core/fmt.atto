@@ -11,7 +11,7 @@ define module fmt as
     if remaining > 0; do set remaining <- -remaining; fi
     let int count = 1;
     while remaining <= -10; do
-      set remaining <- remaining / 10;
+      set remaining <- Integer.div_trunc(remaining, 10);
       set count <- count + 1;
     done
     return count;
@@ -24,9 +24,9 @@ define module fmt as
     let int remaining = value;
     if remaining > 0; do set remaining <- -remaining; fi
     for (let int index = 0; index < position; set index <- index + 1) {
-      set remaining <- remaining / 10;
+      set remaining <- Integer.div_trunc(remaining, 10);
     }
-    val int quotient = remaining / 10;
+    val int quotient = Integer.div_trunc(remaining, 10);
     // quotient*10 is in range even for i64::MIN. Avoid abs(i64::MIN).
     val int digit = quotient * 10 - remaining;
     return Ok(48 + digit);

@@ -1,0 +1,18 @@
+fnc add_one(int x): int { return x + 1; }
+fnc twice(int x): int { return x * 2; }
+fnc is_big(int x): bool { return x > 10; }
+
+pub fnc main(): int {
+  let (fnc(int) => int) twice_first = callable.compose<int, int, int>(add_one, twice);
+  let (fnc(int) => int) twice_last = callable.and_then<int, int, int>(add_one, twice);
+  if twice_first(5) != 11 do return 2; fi
+  if twice_last(5) != 12 do return 3; fi
+  // the joined function can be called again and joined again
+  if twice_first(0) != 1 do return 4; fi
+  let (fnc(int) => bool) big_after = callable.and_then<int, int, bool>(take! twice_last, is_big);
+  if !big_after(5) || big_after(4) do return 5; fi
+  // compose(f, g) and and_then(g, f) are the same function
+  let (fnc(int) => int) swapped = callable.and_then<int, int, int>(twice, add_one);
+  if swapped(9) != twice_first(9) do return 6; fi
+  return 42;
+}

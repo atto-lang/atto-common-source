@@ -85,7 +85,7 @@ immutable image / sealed RO segment (ABI, Unicode version, digest, offsets)
 ~~~atto
 // Candidate source only: no current compiler support is implied.
 const Frozen<Config> config = freeze(rt take builder);
-sender.send(rt share config);
+sender.send(share! config);
 ~~~
 
 - freeze consumes *exclusive* owned input or makes a checked deep copy. It may not upgrade arbitrary mutable aliases or a merely const binding into globally immutable data.

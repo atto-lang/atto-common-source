@@ -1,0 +1,67 @@
+// Guest for stdlib/core/canary_control.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc pick(int index, int a, int b, int c, int d): int {
+  if index == 0 do return a; fi
+  if index == 1 do return b; fi
+  if index == 2 do return c; fi
+  return d;
+}
+
+// Walks the 4608 rows of contracts/v1/hot-deploy/canary-vectors-v1.txt in file order and
+// returns a checksum of the actions.
+fnc vectors(): int {
+  let int sum = 0;
+  for (let int members = 0; members < 4; set members <- members + 1) do
+    for (let int failures = -1; failures <= 2; set failures <- failures + 1) do
+      for (let int max_failures = -1; max_failures <= 1; set max_failures <- max_failures + 1) do
+        for (let int samples = 0; samples < 4; set samples <- samples + 1) do
+          for (let int min_samples = 0; min_samples < 3; set min_samples <- min_samples + 1) do
+            for (let int elapsed = 0; elapsed < 4; set elapsed <- elapsed + 1) do
+              for (let int max_elapsed = 0; max_elapsed <= 5; set max_elapsed <- max_elapsed + 5) do
+                val int action = canary_decide(pick(members, -1, 0, 1, 7), failures, max_failures, pick(samples, -1, 0, 2, 3), pick(min_samples, 0, 1, 3, 3), pick(elapsed, -1, 0, 4, 5), max_elapsed);
+                set sum <- Integer.rem(sum * 31 + action + 1, 1000003);
+              done
+            done
+          done
+        done
+      done
+    done
+  done
+  return sum;
+}
+
+// The same for the 48 rows of canary-held-vectors-v1.txt.
+fnc held_vectors(): int {
+  let int sum = 0;
+  for (let int action = 0; action < 3; set action <- action + 1) do
+    for (let int released = 0; released < 2; set released <- released + 1) do
+      for (let int elapsed = 0; elapsed < 4; set elapsed <- elapsed + 1) do
+        for (let int max_elapsed = 1; max_elapsed <= 5; set max_elapsed <- max_elapsed + 4) do
+          val int result = canary_held_decide(action, released == 1, pick(elapsed, 0, 4, 5, 6), max_elapsed);
+          set sum <- Integer.rem(sum * 31 + result + 1, 1000003);
+        done
+      done
+    done
+  done
+  return sum;
+}
+
+pub fnc main(): int {
+  // 923370 is the same checksum over the action column of the published file.
+  if vectors() != 923370 do return 2; fi
+  // Named cases, so that a failure says which rule broke.
+  if canary_decide(3, 1, 0, 9, 1, 0, 5) != 2 || canary_decide(3, 1, 1, 9, 1, 0, 5) != 1 do return 3; fi
+  if canary_decide(3, 0, 0, 1, 1, 9, 5) != 1 || canary_decide(3, 0, 0, 0, 1, 5, 5) != 2 || canary_decide(3, 0, 0, 0, 1, 4, 5) != 0 do return 4; fi
+  if canary_decide(0, 0, 0, 0, 1, 0, 5) != 1 || canary_decide(0, 1, 0, 0, 1, 0, 5) != 2 || canary_decide(3, 0, 0, 5, 0, 0, 5) != 2 do return 5; fi
+  // The shortest deadline is one tick.
+  if canary_decide(3, 0, 0, 0, 1, 0, 1) != 0 || canary_decide(3, 0, 0, 0, 1, 1, 1) != 2 || canary_decide(3, 0, 0, 0, 1, 0, 0) != 2 do return 9; fi
+  if !canary_step_valid(0, 1) || !canary_step_valid(9999, 10000) || canary_step_valid(5, 5) || canary_step_valid(5, 4) || canary_step_valid(-1, 4) || canary_step_valid(5, 10001) do return 6; fi
+  // The old image admits unless stopped; the candidate also needs no fence and no failure.
+  if !canary_admits(false, false, false, false) || !canary_admits(false, true, false, true) || canary_admits(false, false, true, false) do return 7; fi
+  if !canary_admits(true, false, false, false) || canary_admits(true, true, false, false) || canary_admits(true, false, false, true) || canary_admits(true, false, true, false) do return 8; fi
+  // A held canary waits for its release, until the deadline of the step.
+  if held_vectors() != 453263 do return 10; fi
+  if canary_held_decide(1, false, 4, 5) != 0 || canary_held_decide(1, false, 5, 5) != 2 || canary_held_decide(1, true, 5, 5) != 1 || canary_held_decide(2, true, 0, 5) != 2 || canary_held_decide(0, true, 0, 5) != 0 do return 11; fi
+  return 42;
+}

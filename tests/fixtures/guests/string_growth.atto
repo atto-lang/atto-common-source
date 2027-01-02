@@ -1,0 +1,38 @@
+// Guest for stdlib/core/string_growth.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc expected(int used, int capacity, int additional, int limit, bool exact): int {
+  if used < 0 || capacity < used || limit < capacity || additional < 0 || used + additional > limit do return -1; fi
+  if used + additional <= capacity do return capacity; fi
+  if exact do return used + additional; fi
+  if 2 * capacity > limit do return limit; fi
+  if 2 * capacity > used + additional do return 2 * capacity; fi
+  return used + additional;
+}
+
+pub fnc main(): int {
+  for (let int used = -1; used <= 5; set used <- used + 1) do
+    for (let int capacity = -1; capacity <= 6; set capacity <- capacity + 1) do
+      for (let int additional = -1; additional <= 8; set additional <- additional + 1) do
+        for (let int limit = -1; limit <= 13; set limit <- limit + 1) do
+          if builder_capacity(used, capacity, additional, limit, true) != expected(used, capacity, additional, limit, true) do return 2; fi
+          if builder_capacity(used, capacity, additional, limit, false) != expected(used, capacity, additional, limit, false) do return 3; fi
+        done
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  if builder_capacity(top - 1, top - 1, 1, top, false) != top || builder_capacity(top, top, 1, top, false) != -1 do return 4; fi
+  if builder_capacity(1, 1, top, top, true) != -1 || builder_capacity(0, 0, top, top, true) != top do return 5; fi
+  if builder_decimal_width(0) != 1 || builder_decimal_width(top) != 19 || builder_decimal_width((-9223372036854775807 - 1)) != 20 || builder_decimal_width(-top) != 20 do return 6; fi
+  let int power = 1;
+  for (let int digits = 1; digits <= 18; set digits <- digits + 1) do
+    if builder_decimal_width(power) != digits || builder_decimal_width(-power) != digits + 1 do return 7; fi
+    if digits > 1 do
+      if builder_decimal_width(power - 1) != digits - 1 || builder_decimal_width(1 - power) != digits do return 8; fi
+    fi
+    set power <- power * 10;
+  done
+  if builder_decimal_width(power) != 19 || builder_decimal_width(power - 1) != 18 || builder_decimal_width(-power) != 20 || builder_decimal_width(1 - power) != 19 do return 9; fi
+  return 42;
+}

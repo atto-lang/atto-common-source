@@ -1,0 +1,30 @@
+// Guest for stdlib/core/cell.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc check(int readers, bool writer): int {
+  val bool counted = readers >= 0 && readers <= 65535;
+  val bool idle = readers == 0 && !writer;
+  if cell.can_borrow_read(readers, writer) != (counted && readers != 65535 && !writer) do return 1; fi
+  if cell.can_borrow_write(readers, writer) != idle do return 2; fi
+  if cell.can_owner_write(readers, writer) != idle || cell.can_move_owner(readers, writer) != idle || cell.can_suspend_unpinned(readers, writer) != idle do return 3; fi
+  if cell.can_owner_read(readers, writer) != (counted && !writer) do return 4; fi
+  if cell.valid_loan_state(readers, writer) != (counted && (readers == 0 || !writer)) do return 5; fi
+  let int more = -1;
+  if counted && readers < 65535 && !writer do set more <- readers + 1; fi
+  if cell.readers_after_acquire(readers, writer) != more do return 6; fi
+  let int fewer = -1;
+  if counted && readers > 0 && !writer do set fewer <- readers - 1; fi
+  if cell.readers_after_release(readers, writer) != fewer do return 7; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  for (let int offset = -2; offset <= 3; set offset <- offset + 1) do
+    if check(offset, false) != 0 do return 10 + check(offset, false); fi
+    if check(offset, true) != 0 do return 20 + check(offset, true); fi
+    if check(65534 + offset, false) != 0 do return 50 + check(65534 + offset, false); fi
+    if check(65534 + offset, true) != 0 do return 60 + check(65534 + offset, true); fi
+  done
+  if check(9223372036854775807, false) != 0 || check((-9223372036854775807 - 1), false) != 0 do return 70; fi
+  return 42;
+}

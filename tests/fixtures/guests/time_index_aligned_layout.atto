@@ -1,0 +1,66 @@
+// Guest vectors for stdlib/core/time_index_aligned_layout.atto, checked against an independent
+// arbitrary-precision reference. Append this file to the unit, compile, and
+// call main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None. No unit result is negative.
+fnc opt(Option<int> value): int {
+  return match value over
+    on Some(v) -> v,
+    on None -> -7
+  end;
+}
+
+pub fnc main(): int {
+  if opt(time_layout_stride(1, 8)) != 8 do return 43; fi
+  if opt(time_layout_stride(8, 8)) != 8 do return 44; fi
+  if opt(time_layout_stride(9, 8)) != 16 do return 45; fi
+  if opt(time_layout_stride(0, 8)) != -7 do return 46; fi
+  if opt(time_layout_stride(-1, 8)) != -7 do return 47; fi
+  if opt(time_layout_stride(8, 0)) != -7 do return 48; fi
+  if opt(time_layout_stride(8, 3)) != -7 do return 49; fi
+  if opt(time_layout_stride(1, 4611686018427387904)) != 4611686018427387904 do return 50; fi
+  if opt(time_layout_stride(4611686018427387905, 4611686018427387904)) != -7 do return 51; fi
+  if opt(time_layout_stride(9223372036854775807, 1)) != 9223372036854775807 do return 52; fi
+  if opt(time_layout_stride(9223372036854775807, 2)) != -7 do return 53; fi
+  if opt(time_layout_stride(9223372036854775806, 2)) != 9223372036854775806 do return 54; fi
+  if opt(time_layout_storage_bytes(0, 8, 8, 0)) != 0 do return 55; fi
+  if opt(time_layout_storage_bytes(3, 5, 4, 24)) != 24 do return 56; fi
+  if opt(time_layout_storage_bytes(3, 5, 4, 23)) != -7 do return 57; fi
+  if opt(time_layout_storage_bytes(-1, 8, 8, 64)) != -7 do return 58; fi
+  if opt(time_layout_storage_bytes(1, 8, 8, -1)) != -7 do return 59; fi
+  if opt(time_layout_storage_bytes(1, 0, 8, 64)) != -7 do return 60; fi
+  if opt(time_layout_storage_bytes(1, 8, 6, 64)) != -7 do return 61; fi
+  if opt(time_layout_storage_bytes(9223372036854775807, 1, 1, 9223372036854775807)) != 9223372036854775807 do return 62; fi
+  if opt(time_layout_storage_bytes(9223372036854775807, 1, 2, 9223372036854775807)) != -7 do return 63; fi
+  if opt(time_layout_storage_bytes(1, 9223372036854775807, 2, 9223372036854775807)) != -7 do return 64; fi
+  if opt(time_layout_storage_bytes(11, 65, 32, 1056)) != 1056 do return 65; fi
+  if opt(time_layout_storage_bytes(28, 58, 64, 1792)) != 1792 do return 66; fi
+  if opt(time_layout_storage_bytes(9, 98, 4, 900)) != 900 do return 67; fi
+  if opt(time_layout_storage_bytes(78, 73, 8, 6240)) != 6240 do return 68; fi
+  if opt(time_layout_storage_bytes(80, 144, 16, 11519)) != -7 do return 69; fi
+  if opt(time_layout_storage_bytes(94, 15, 8, 1504)) != 1504 do return 70; fi
+  if opt(time_layout_storage_bytes(26, 144, 32, 4160)) != 4160 do return 71; fi
+  if opt(time_layout_storage_bytes(49, 28, 4, 1372)) != 1372 do return 72; fi
+  if opt(time_layout_storage_bytes(55, 39, 64, 3519)) != -7 do return 73; fi
+  if opt(time_layout_storage_bytes(26, 77, 2, 2027)) != -7 do return 74; fi
+  if opt(time_layout_node_offset(3, 1, 5, 4, 24)) != 0 do return 75; fi
+  if opt(time_layout_node_offset(3, 3, 5, 4, 24)) != 16 do return 76; fi
+  if opt(time_layout_node_offset(3, 3, 5, 4, 23)) != -7 do return 77; fi
+  if opt(time_layout_node_offset(3, 4, 5, 4, 24)) != -7 do return 78; fi
+  if opt(time_layout_node_offset(3, 0, 5, 4, 24)) != -7 do return 79; fi
+  if opt(time_layout_node_offset(0, 0, 5, 4, 24)) != -7 do return 80; fi
+  if opt(time_layout_node_offset(-1, -1, 5, 4, 24)) != -7 do return 81; fi
+  if opt(time_layout_node_offset(1, 1, 8, 8, -1)) != -7 do return 82; fi
+  if opt(time_layout_node_offset(1, 1, 0, 8, 64)) != -7 do return 83; fi
+  if opt(time_layout_node_offset(9223372036854775807, 9223372036854775807, 1, 1, 9223372036854775807)) != 9223372036854775806 do return 84; fi
+  if opt(time_layout_node_offset(2, 2, 9223372036854775807, 2, 9223372036854775807)) != -7 do return 85; fi
+  if opt(time_layout_node_offset(87, 45, 124, 32, 11135)) != -7 do return 86; fi
+  if opt(time_layout_node_offset(50, 8, 55, 16, 3199)) != -7 do return 87; fi
+  if opt(time_layout_node_offset(78, 49, 176, 16, 13727)) != -7 do return 88; fi
+  if opt(time_layout_node_offset(22, 21, 112, 16, 2464)) != 2240 do return 89; fi
+  if opt(time_layout_node_offset(32, 26, 120, 2, 3839)) != -7 do return 90; fi
+  if opt(time_layout_node_offset(29, 28, 64, 32, 1855)) != -7 do return 91; fi
+  if opt(time_layout_node_offset(98, 74, 196, 4, 19208)) != 14308 do return 92; fi
+  if opt(time_layout_node_offset(23, 22, 20, 4, 459)) != -7 do return 93; fi
+  return 42;
+}

@@ -1,0 +1,53 @@
+// Guest for stdlib/core/option.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Ok(expected).
+fnc is_value(Result<int, int> outcome, int expected): bool {
+  match outcome over
+    on Ok(v) -> { return v == expected; }
+    on Err(e) -> { return false; }
+  end
+}
+
+// True only for Err(expected).
+fnc is_code(Result<int, int> outcome, int expected): bool {
+  match outcome over
+    on Ok(v) -> { return false; }
+    on Err(e) -> { return e == expected; }
+  end
+}
+
+fnc full(int value): Option<int> {
+  return Some(value);
+}
+
+fnc empty(): Option<int> {
+  return None;
+}
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  if !option.is_some(full(5)) || option.is_some(empty()) || !option.is_some(full(0)) do return 2; fi
+  if option.is_none(full(5)) || !option.is_none(empty()) || option.is_none(full(0)) do return 3; fi
+  if option.unwrap_or(full(5), 9) != 5 || option.unwrap_or(empty(), 9) != 9 || option.unwrap_or(full(0), 9) != 0 do return 4; fi
+  if !some(option.or(full(1), full(2)), 1) || !some(option.or(full(1), empty()), 1) do return 5; fi
+  if !some(option.or(empty(), full(2)), 2) || !none(option.or(empty(), empty())) do return 6; fi
+  if !some(option.from_bool(true, 7), 7) || !none(option.from_bool(false, 7)) do return 7; fi
+  if !is_value(option.ok_or(full(5), 9), 5) || !is_code(option.ok_or(empty(), 9), 9) do return 8; fi
+  return 42;
+}

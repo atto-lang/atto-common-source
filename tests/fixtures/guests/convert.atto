@@ -1,0 +1,61 @@
+// Guest for stdlib/core/convert.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Ok(expected).
+fnc is_value(Result<int, int> outcome, int expected): bool {
+  match outcome over
+    on Ok(v) -> { return v == expected; }
+    on Err(e) -> { return false; }
+  end
+}
+
+// True only for Err(expected).
+fnc is_code(Result<int, int> outcome, int expected): bool {
+  match outcome over
+    on Ok(v) -> { return false; }
+    on Err(e) -> { return e == expected; }
+  end
+}
+
+// 1 for Ok(true), 0 for Ok(false), 100 + e for Err(e).
+fnc bool_code(Result<bool, int> outcome): int {
+  match outcome over
+    on Ok(v) -> { return convert.bool_to_int(v); }
+    on Err(e) -> { return 100 + e; }
+  end
+}
+
+pub fnc main(): int {
+  if convert.bool_to_int(true) != 1 || convert.bool_to_int(false) != 0 do return 2; fi
+  if bool_code(convert.try_bool_from_int(0)) != 0 || bool_code(convert.try_bool_from_int(1)) != 1 do return 3; fi
+  if bool_code(convert.try_bool_from_int(2)) != 101 || bool_code(convert.try_bool_from_int(-1)) != 101 do return 4; fi
+  for (let int value = -2; value <= 258; set value <- value + 1) do
+    if value >= 0 && value <= 255 do
+      if !is_value(convert.try_u8_from_int(value), value) do return 5; fi
+    else
+      if !is_code(convert.try_u8_from_int(value), 2) do return 6; fi
+    fi
+    let int digit = -1;
+    if value >= 48 && value <= 57 do set digit <- value - 48; fi
+    if digit >= 0 do
+      if !is_value(convert.ascii_decimal_digit(value), digit) do return 7; fi
+    else
+      if !is_code(convert.ascii_decimal_digit(value), 3) do return 8; fi
+    fi
+    // Clearing bit 5 turns a lower case letter into its upper case form.
+    if value >= 65 && (value & 223) >= 65 && (value & 223) <= 70 && value < 128 do set digit <- (value & 223) - 55; fi
+    if digit >= 0 do
+      if !is_value(convert.ascii_hex_digit(value), digit) do return 9; fi
+    else
+      if !is_code(convert.ascii_hex_digit(value), 4) do return 10; fi
+    fi
+  done
+  if !is_value(convert.decimal_step_negative(-12, 3, false), -123) || !is_value(convert.decimal_step_negative(0, 0, true), 0) do return 11; fi
+  if !is_code(convert.decimal_step_negative(-1, 10, true), 3) || !is_code(convert.decimal_step_negative(-1, -1, true), 3) || !is_code(convert.decimal_step_negative(1, 1, true), 5) do return 12; fi
+  // The last digit of the smallest int is 8, and of the largest int 7.
+  val int near = -922337203685477580;
+  if !is_value(convert.decimal_step_negative(near, 8, true), (-9223372036854775807 - 1)) || !is_code(convert.decimal_step_negative(near, 9, true), 6) do return 13; fi
+  if !is_value(convert.decimal_step_negative(near, 7, false), -9223372036854775807) || !is_code(convert.decimal_step_negative(near, 8, false), 6) do return 14; fi
+  if !is_code(convert.decimal_step_negative(near - 1, 0, true), 6) || !is_value(convert.decimal_step_negative(near + 1, 9, false), -9223372036854775799) do return 15; fi
+  return 42;
+}

@@ -4,6 +4,7 @@ on:
     paths:
       - 'stdlib/**/*.atto'
       - 'tests/byte_buffer_reference.rs'
+      - 'tests/arena_alignment_reference.rs'
       - 'tests/byte_buffer_source_contract.test.mjs'
       - 'tests/alloc_core_std_source.test.mjs'
       - 'verification/formal/alloc-utf8-encoding-v1.smt2'
@@ -15,16 +16,31 @@ on:
       - 'src/canonical-stdlib-bytes.mjs'
       - 'tests/canonical-stdlib-bytes.test.mjs'
       - 'docs/CANONICAL_ATTO_STDLIB.md'
+      - 'docs/LIBRARY_GUIDE.md'
       - '.github/workflows/canonical-stdlib.yml'
       - 'contracts/stdlib-profiles-v1/**'
       - 'contracts/library-layers-v1.json'
       - 'tests/stdlib_profiles.rs'
+      - 'tests/stdlib_ownership_spelling.rs'
+      - 'tests/virtual_members.rs'
+      - 'contracts/virtual-members-v1/**'
+      - 'library/ores.core/collections.atto'
       - 'tools/atto-stdlib/**'
+      - 'tools/atto-guests/**'
+      - 'contracts/stdlib-guests-v1/**'
+      - 'contracts/borrow-admission-v1/**'
+      - 'tests/fixtures/guests/**'
+      - 'tests/fixtures/library-programs/**'
       - '.github/workflows/shared-stdlib-admission.yml'
   push:
     branches: [main]
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: canonical-stdlib-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   byte-contract:
     runs-on: ubuntu-24.04
@@ -62,10 +78,22 @@ jobs:
           rustc --version
           rustc --edition=2021 --test -D warnings tests/byte_buffer_reference.rs -o /tmp/atto-byte-buffer-reference
           /tmp/atto-byte-buffer-reference
+      - name: Arena alignment arithmetic reference (NOT Atto guest)
+        run: |
+          rustc --edition=2021 --test -D warnings tests/arena_alignment_reference.rs -o "$RUNNER_TEMP/atto-arena-alignment-reference"
+          "$RUNNER_TEMP/atto-arena-alignment-reference"
       - name: Stdlib backend profiles (Rust, host-only, NOT Atto guest)
         run: |
           rustc --edition=2021 --test -D warnings tests/stdlib_profiles.rs -o /tmp/atto-stdlib-profiles
           /tmp/atto-stdlib-profiles
+      - name: Ownership words in shared sources (Rust, host-only, NOT Atto guest)
+        run: |
+          rustc --edition=2021 --test -D warnings tests/stdlib_ownership_spelling.rs -o /tmp/atto-ownership-spelling
+          /tmp/atto-ownership-spelling
+      - name: Members supplied by the language (Rust, host-only, NOT Atto guest)
+        run: |
+          rustc --edition=2021 --test -D warnings tests/virtual_members.rs -o /tmp/atto-virtual-members
+          /tmp/atto-virtual-members
       - name: Profile-aware vendoring and immutable source lock regressions
         run: |
           set -euo pipefail
@@ -75,6 +103,15 @@ jobs:
           cargo fmt --manifest-path "$T" --check
           cargo run --locked --manifest-path "$T" -- profile --backend mini --upstream . --revision HEAD > "$RUNNER_TEMP/mini-profile.json"
           cargo run --locked --manifest-path "$T" -- profile --backend llvm --upstream . --revision HEAD > "$RUNNER_TEMP/llvm-profile.json"
+      - name: Guest runner and guest coverage (host-only, runs no compiler)
+        run: |
+          set -euo pipefail
+          T=tools/atto-guests/Cargo.toml
+          cargo fmt --manifest-path "$T" --check
+          cargo clippy --locked --manifest-path "$T" --all-targets -- -D warnings
+          cargo test --locked --manifest-path "$T"
+          # Raise the minimum when guests are added; it must not go down.
+          cargo run --locked --manifest-path "$T" -- coverage --min 176
       - name: Shared C++20 allocator host test (NOT Atto guest)
         run: |
           cmake -S native -B /tmp/atto-common-native -DATTO_COMMON_SANITIZERS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo

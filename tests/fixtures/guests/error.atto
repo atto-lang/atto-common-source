@@ -1,0 +1,46 @@
+// Guest for stdlib/core/error.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  let int known = 0;
+  let int actor_api = 0;
+  let int retry = 0;
+  let int bounds = 0;
+  for (let int code = -1; code <= 9999; set code <- code + 1) do
+    val bool listed = error.is_known_core_code(code);
+    if listed do
+      set known <- known + 1;
+      let int group = code - Integer.rem(code, 1000);
+      if !some(error.code_group(code), group) do return 2; fi
+    else
+      if !none(error.code_group(code)) || error.is_bounds_code(code) || error.is_retry_advisory_code(code) || error.is_actor_api_code(code) do return 3; fi
+    fi
+    if error.is_actor_api_code(code) do set actor_api <- actor_api + 1; fi
+    if error.is_retry_advisory_code(code) do set retry <- retry + 1; fi
+    if error.is_bounds_code(code) do set bounds <- bounds + 1; fi
+  done
+  // 1 + 9 + 14 + 9 + 1 + 9 + 9 + 12 + 9 + 11 + 15 codes in the catalog.
+  if known != 99 || actor_api != 17 || retry != 5 || bounds != 2 do return 4; fi
+  if !error.is_known_core_code(3090) || error.is_known_core_code(3089) || !error.is_known_core_code(9014) || error.is_known_core_code(9015) || error.is_known_core_code(999) do return 5; fi
+  if !error.is_known_core_code(2013) || error.is_known_core_code(2014) || !error.is_known_core_code(6011) || error.is_known_core_code(6012) || !error.is_known_core_code(8010) || error.is_known_core_code(8011) do return 6; fi
+  if !error.is_bounds_code(1007) || !error.is_bounds_code(1008) || !error.is_actor_api_code(2012) || !error.is_actor_api_code(9000) do return 7; fi
+  if !error.is_retry_advisory_code(4003) || !error.is_retry_advisory_code(5001) || !error.is_retry_advisory_code(5003) || !error.is_retry_advisory_code(5005) || !error.is_retry_advisory_code(5006) do return 8; fi
+  if !error.valid_message_length(0, 0) || !error.valid_message_length(5, 5) || error.valid_message_length(6, 5) || error.valid_message_length(-1, 5) || error.valid_message_length(-2, -1) do return 9; fi
+  return 42;
+}

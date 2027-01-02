@@ -1,0 +1,27 @@
+name: Incremental invariant host tests
+on:
+  pull_request:
+    paths:
+      - 'tools/iim/iim.rs'
+      - '.github/workflows/iim-host.yml'
+      - 'docs/incremental-invariant-*.md'
+permissions:
+  contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: iim-host-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: |
+          rustc --version
+          rustc --edition 2021 -D warnings --test tools/iim/iim.rs -o "$RUNNER_TEMP/iim"
+          "$RUNNER_TEMP/iim"

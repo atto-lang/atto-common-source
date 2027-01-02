@@ -1,6 +1,12 @@
 # ByteBuffer v1 — canonical Atto library implementation boundary
 
-**Status:** concrete canonical .atto endian/bounds code and source-first std.buffer.ByteBuffer method bodies staged in Draft. NOT COMPILED, LINKED OR GUEST EXECUTED: sealed OwnedBytes, typed Error subclasses, module resolution and borrow-aware method lowering remain outstanding.
+**Status (2026-12-31):** `alloc/byte_region`, `std/buffer`, `alloc/string_builder`, `std/string_builder` and `core/byte_ops` are ordinary Atto code and need nothing special from a compiler. Their guest programs in `tests/fixtures/guests` run on Java and Cranelift; `contracts/stdlib-guests-v1/results` holds the recorded runs.
+
+`ByteRegion` keeps eight bytes in each `int` of an `Array<int>`, so the actor's heap and quota account for them. The sealed `OwnedBytes` type described below is optional: a compiler may add it later as faster storage behind the same methods.
+
+Errors are plain `Error` values whose message starts with the name from the spec, for example `BufferBoundsError: ...`. They become typed classes once every compiler accepts `extends Error`. `view`, `view_mut` and the `try_*` forms are still missing.
+
+The rest of this document is the earlier plan and is kept for the storage requirements.
 
 Normative contract: [atto-spec/language/byte-buffer-v1.md](https://github.com/atto-lang/atto-spec/blob/feat/byte-buffer-contract-v1-20261119/language/byte-buffer-v1.md).
 Cross-backend fixture registry: [atto-platform-conformance/contracts/byte-buffer-v1.json](https://github.com/atto-lang/atto-platform-conformance/blob/feat/byte-buffer-contract-v1-20261119/contracts/byte-buffer-v1.json).
@@ -39,7 +45,7 @@ The current `canonical-stdlib-v1.json` SHA-pins seven `.atto` modules spanning c
 ## Current source milestone and remaining gates
 
 - Source staged: checked byte bounds, unsigned width predicates, endian pack/unpack, u8/u16/u32 public read/write algorithms, constructor/factory source and pinned exact-byte manifests.
-- NOT IMPLEMENTED: sealed runtime OwnedBytes for any backend; typed Buffer*Error classes/linkage; compiled module imports; executable guest methods; ownership/loan integration; try_* Result adapters; borrowed zero-copy views and pooled storage.
+- NOT IMPLEMENTED: typed Buffer*Error classes; try_* Result adapters; borrowed zero-copy views and pooled storage; sealed OwnedBytes storage for any backend (optional).
 - Source validation: node --test tests/canonical-stdlib-bytes.test.mjs tests/byte_buffer_source_contract.test.mjs tests/alloc_core_std_source.test.mjs.
 - Rust host reference: rustc --edition=2021 --test -D warnings tests/byte_buffer_reference.rs -o /tmp/atto-byte-reference && /tmp/atto-byte-reference. Neither is a compiled Atto guest test.
 - The #23 layering guard and #150 admission hardening are incorporated in the reconciled #30 candidate; the manifest now inventories seven reference sources. Retest the integrated head before merging; never weaken effect or import checks.

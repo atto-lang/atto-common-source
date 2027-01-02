@@ -42,7 +42,7 @@ Expose an eventual typed **library allocation API**, e.g. illustrative `region.e
 
 ### 6. Borrow-checker usability without weakening safety — P0
 
-Infer *lexical* loan endpoints, reborrows, immutability and non-escaping lifetimes where unambiguous; report the moved place, origin loan, conflicting use, await/critical/actor boundary, and actionable alternative. Keep explicit `rt borrow`, `rt borrow mut`, `rt take`, `rt share` and type-level borrow forms consistent with the existing language contract; do not copy Rust's `&`/`*` surface by accident. A borrow must never outlive an owner or suspend across unpinned mutable state; compiler-generated continuation frames may retain only proven pinned storage. Dynamic generation checks can guard explicitly admitted handles, but **do not replace static safety for ordinary references**. Actor transfer preserves Sendable/Serializable distinctions.
+Infer *lexical* loan endpoints, reborrows, immutability and non-escaping lifetimes where unambiguous; report the moved place, origin loan, conflicting use, await/critical/actor boundary, and actionable alternative. Keep explicit `rt borrow`, `rt borrow mut`, `rt take`, `share!` and type-level borrow forms consistent with the existing language contract; do not copy Rust's `&`/`*` surface by accident. A borrow must never outlive an owner or suspend across unpinned mutable state; compiler-generated continuation frames may retain only proven pinned storage. Dynamic generation checks can guard explicitly admitted handles, but **do not replace static safety for ordinary references**. Actor transfer preserves Sendable/Serializable distinctions.
 
 ### 7. Cyclic graphs and self-referential data without tracing GC — P0
 

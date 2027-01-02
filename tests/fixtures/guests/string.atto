@@ -1,0 +1,74 @@
+// Guest for stdlib/alloc/string.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Up to four bytes; -1 ends the list early.
+fnc bytes_of(int a, int b, int c, int d): Array<int> {
+  let mut Array<int> out = new Array<int>();
+  if a >= 0 do out.add(a); fi
+  if b >= 0 do out.add(b); fi
+  if c >= 0 do out.add(c); fi
+  if d >= 0 do out.add(d); fi
+  return take! out;
+}
+
+fnc valid(int a, int b, int c, int d): bool {
+  let bytes = bytes_of(a, b, c, d);
+  return alloc_string.valid_utf8(borrow! bytes);
+}
+
+fnc boundary(int index): bool {
+  // "aé€😀" is 1 + 2 + 3 bytes here; the last character has its own check.
+  let Array<int> bytes = [97, 195, 169, 226, 130, 172];
+  return alloc_string.is_char_boundary(borrow! bytes, index);
+}
+
+// One scalar, read back as a base-256 number.
+fnc encoded(int scalar): int {
+  let mut text = alloc_string.new_string();
+  if !text.append_scalar(scalar) do return -1; fi
+  let int value = 0;
+  for (let int i = 0; i < text.byte_len(); set i <- i + 1) do
+    set value <- value * 256 + text.byte_copy(i).unwrap();
+  done
+  return value;
+}
+
+pub fnc main(): int {
+  if !alloc_string.valid_scalar(0) || !alloc_string.valid_scalar(55295) || alloc_string.valid_scalar(55296) || alloc_string.valid_scalar(57343) || !alloc_string.valid_scalar(57344) || !alloc_string.valid_scalar(1114111) || alloc_string.valid_scalar(1114112) || alloc_string.valid_scalar(-1) do return 2; fi
+
+  // Every lead byte with one following byte: only C2..DF then 80..BF, or two ASCII bytes.
+  for (let int a = 0; a < 256; set a <- a + 1) do
+    if valid(a, -1, -1, -1) != (a < 128) do return 3; fi
+    for (let int b = 0; b < 256; set b <- b + 17) do
+      let bool two = a >= 194 && a <= 223 && b >= 128 && b <= 191;
+      if valid(a, b, -1, -1) != (two || (a < 128 && b < 128)) do return 4; fi
+    done
+  done
+
+  // The first and last allowed second byte for each kind of lead byte.
+  if !valid(224, 160, 128, -1) || valid(224, 159, 128, -1) || !valid(224, 191, 191, -1) || valid(224, 192, 128, -1) do return 5; fi
+  if !valid(237, 159, 191, -1) || valid(237, 160, 128, -1) || !valid(238, 128, 128, -1) || valid(225, 127, 128, -1) || valid(225, 128, 192, -1) do return 6; fi
+  if !valid(240, 144, 128, 128) || valid(240, 143, 191, 191) || !valid(244, 143, 191, 191) || valid(244, 144, 128, 128) || valid(245, 128, 128, 128) || valid(241, 128, 128, 127) || valid(241, 128, 192, 128) do return 7; fi
+  if valid(226, 130, -1, -1) || valid(240, 159, 152, -1) || valid(97, 195, -1, -1) || valid(255, -1, -1, -1) || !valid(-1, -1, -1, -1) do return 8; fi
+  let Array<int> large = [256];
+  let Array<int> negative = [-1];
+  if alloc_string.valid_utf8(borrow! large) || alloc_string.valid_utf8(borrow! negative) do return 9; fi
+
+  let Array<int> mixed = [97, 195, 169, 226, 130, 172, 240, 159, 152, 128];
+  let Array<int> broken = [97, 195];
+  let Array<int> none = new Array<int>();
+  if alloc_string.char_count(borrow! mixed).unwrap_or(-1) != 4 || alloc_string.char_count(borrow! broken).is_some() || alloc_string.char_count(borrow! none).unwrap_or(-1) != 0 do return 10; fi
+  if !boundary(0) || !boundary(1) || boundary(2) || !boundary(3) || boundary(4) || boundary(5) || !boundary(6) || boundary(7) || boundary(-1) do return 11; fi
+  if !alloc_string.is_char_boundary(borrow! mixed, 6) || alloc_string.is_char_boundary(borrow! mixed, 8) || !alloc_string.is_char_boundary(borrow! mixed, 10) || alloc_string.is_char_boundary(borrow! broken, 0) do return 12; fi
+
+  // Both ends of each width.
+  if encoded(127) != 127 || encoded(128) != 49792 || encoded(2047) != 57279 || encoded(2048) != 14721152 || encoded(65535) != 15712191 || encoded(65536) != 4036001920 || encoded(1114111) != 4103061439 do return 13; fi
+
+  // A refused scalar leaves the text as it was.
+  let mut text = alloc_string.new_string();
+  if text.byte_len() != 0 || text.chars().unwrap_or(-1) != 0 || text.byte_copy(0).is_some() do return 14; fi
+  if !text.append_scalar(97) || !text.append_scalar(8364) || !text.append_scalar(128512) do return 15; fi
+  if text.append_scalar(55296) || text.append_scalar(-1) || text.append_scalar(1114112) do return 16; fi
+  if text.byte_len() != 8 || text.chars().unwrap_or(-1) != 3 || text.byte_copy(1).unwrap_or(-1) != 226 || text.byte_copy(7).unwrap_or(-1) != 128 || text.byte_copy(8).is_some() || text.byte_copy(-1).is_some() do return 17; fi
+  return 42;
+}

@@ -1,0 +1,28 @@
+// Guest for stdlib/alloc/drop.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !self_test() do return 1; fi
+  let mut DropStack stack = drop_stack(3);
+  if stack.capacity() != 3 || stack.len() != 0 || stack.next_drop_ticket() != 0 do return 2; fi
+  if stack.begin_last(0) || stack.begin_last(1) || stack.finish_last(1) do return 3; fi
+  let int a = stack.register();
+  let int b = stack.register();
+  let int c = stack.register();
+  if a != 1 || b != 2 || c != 3 || stack.register() != 0 || stack.len() != 3 do return 4; fi
+  // Last in, first out: only the newest ticket may start.
+  if stack.begin_last(a) || stack.begin_last(b) || stack.drop_pending() do return 5; fi
+  if !stack.begin_last(c) || !stack.drop_pending() || stack.finish_last(b) do return 6; fi
+  if stack.len() != 3 || !stack.finish_last(c) || stack.drop_pending() || stack.len() != 2 do return 7; fi
+  // Tickets are never reused.
+  let int d = stack.register();
+  if d != 4 || stack.next_drop_ticket() != 4 || stack.begin_last(c) do return 8; fi
+  if stack.is_sealed() || !stack.seal() || !stack.is_sealed() || stack.is_drained() do return 9; fi
+  if stack.register() != 0 do return 10; fi
+  if !stack.begin_last(d) || !stack.finish_last(d) || !stack.begin_last(b) || !stack.finish_last(b) do return 11; fi
+  if !stack.begin_last(a) || stack.is_drained() || !stack.finish_last(a) || !stack.is_drained() do return 12; fi
+  // Sealing an empty stack drains it at once.
+  let mut DropStack empty = new DropStack(1);
+  if empty.is_drained() || !empty.seal() || !empty.is_drained() do return 13; fi
+  return 42;
+}

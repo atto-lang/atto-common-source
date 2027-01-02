@@ -1,0 +1,100 @@
+// Guest for stdlib/core/deploy_route.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+// Expected buckets come from splitmix64 in exact integer arithmetic.
+
+fnc batch0(): int {
+  if deploy_bucket_v1(0, 0, 0, 0) != 7535 do return 1; fi
+  if deploy_bucket_v1(0, 0, 4294967295, 4294967295) != 3936 do return 2; fi
+  if deploy_bucket_v1(4294967295, 4294967295, 0, 0) != 3936 do return 3; fi
+  if deploy_bucket_v1(4294967295, 4294967295, 4294967295, 4294967295) != 7535 do return 4; fi
+  if deploy_bucket_v1(1, 0, 0, 4294967295) != 1016 do return 5; fi
+  if deploy_bucket_v1(2036926837, 4225635760, 708014935, 2922169755) != 3731 do return 6; fi
+  if deploy_bucket_v1(804196474, 659725008, 3825810936, 1126861797) != 9385 do return 7; fi
+  if deploy_bucket_v1(1910311187, 655787954, 4144675636, 410322493) != 7297 do return 8; fi
+  if deploy_bucket_v1(1639545805, 1260503921, 3896840286, 3636952247) != 7231 do return 9; fi
+  if deploy_bucket_v1(3883606190, 3290644366, 3386755312, 1115118193) != 1938 do return 10; fi
+  if deploy_bucket_v1(4267569129, 3311470725, 1861306777, 4161883092) != 3008 do return 11; fi
+  if deploy_bucket_v1(2745188324, 3729726531, 2682180124, 2194338491) != 5650 do return 12; fi
+  if deploy_bucket_v1(3029653128, 68725150, 2505528245, 2039693133) != 5716 do return 13; fi
+  if deploy_bucket_v1(19111922, 3298847347, 2347267091, 2830358119) != 6632 do return 14; fi
+  if deploy_bucket_v1(779052720, 1238222859, 4187085580, 2174431579) != 3322 do return 15; fi
+  if deploy_bucket_v1(2485558103, 4220334585, 3189694204, 4206720474) != 750 do return 16; fi
+  if deploy_bucket_v1(3814377076, 1909209521, 2069478130, 3054759298) != 767 do return 17; fi
+  if deploy_bucket_v1(2337191809, 2139548377, 2542233201, 2734715212) != 4507 do return 18; fi
+  if deploy_bucket_v1(4208254034, 3408896686, 300325428, 2110953067) != 9470 do return 19; fi
+  if deploy_bucket_v1(1752118054, 2689583495, 1859518330, 2825246676) != 3337 do return 20; fi
+  if deploy_bucket_v1(1859986006, 743205243, 1529017427, 2163461993) != 4214 do return 21; fi
+  if deploy_bucket_v1(2938704028, 3347239607, 1993897123, 1900780242) != 8208 do return 22; fi
+  if deploy_bucket_v1(2109910676, 3839621479, 211229674, 1785395029) != 431 do return 23; fi
+  if deploy_bucket_v1(3928061912, 3575601147, 1980779166, 649590676) != 3554 do return 24; fi
+  return 0;
+}
+
+fnc batch1(): int {
+  if deploy_bucket_v1(1830132415, 3003383163, 267521645, 4223124545) != 16 do return 25; fi
+  if deploy_bucket_v1(3528565770, 36412297, 1813158647, 4064546558) != 5060 do return 26; fi
+  if deploy_bucket_v1(3353273999, 4290443619, 363701477, 964015185) != 3576 do return 27; fi
+  if deploy_bucket_v1(1676365836, 3457313657, 826482858, 2108010991) != 3553 do return 28; fi
+  if deploy_bucket_v1(3531419614, 882336076, 3193267841, 2014551182) != 610 do return 29; fi
+  if deploy_bucket_v1(2491439162, 3187365943, 2643311418, 1541292871) != 4819 do return 30; fi
+  if deploy_bucket_v1(1643971714, 2358496769, 3751421640, 1191397853) != 8847 do return 31; fi
+  if deploy_bucket_v1(3399308477, 1316526094, 2983959311, 3971984062) != 7035 do return 32; fi
+  if deploy_bucket_v1(3885318626, 1561180779, 4288185215, 3660209119) != 8999 do return 33; fi
+  if deploy_bucket_v1(3283967532, 3575847080, 44792757, 1315468441) != 8069 do return 34; fi
+  if deploy_bucket_v1(3200190761, 4095386160, 1487858173, 3287554932) != 1216 do return 35; fi
+  if deploy_bucket_v1(1658519319, 446672450, 3854213486, 3853861278) != 9076 do return 36; fi
+  if deploy_bucket_v1(380872984, 3827797149, 1253691337, 2752988356) != 7098 do return 37; fi
+  if deploy_bucket_v1(2262683280, 1821170509, 2256417938, 2541531579) != 2957 do return 38; fi
+  if deploy_bucket_v1(1024346147, 2004436504, 2430712971, 2720871060) != 1752 do return 39; fi
+  if deploy_bucket_v1(4102101425, 60116465, 2037910862, 1529559850) != 2180 do return 40; fi
+  if deploy_bucket_v1(3010376138, 2777606108, 4043199934, 2510392595) != 2948 do return 41; fi
+  if deploy_bucket_v1(305428115, 1692003017, 833045595, 3750480732) != 6291 do return 42; fi
+  if deploy_bucket_v1(389382286, 3828976586, 2399770981, 1380993629) != 8329 do return 43; fi
+  if deploy_bucket_v1(1338995218, 3200245129, 3755188359, 258007154) != 2689 do return 44; fi
+  if deploy_bucket_v1(625429881, 1059880242, 3118639519, 3682281800) != 1469 do return 45; fi
+  if deploy_bucket_v1(228740616, 1159367962, 1151796487, 1066450560) != 9173 do return 46; fi
+  if deploy_bucket_v1(2133747984, 3186245629, 2143888787, 3362108610) != 7139 do return 47; fi
+  if deploy_bucket_v1(260123174, 1582698283, 4274972471, 1432750581) != 1445 do return 48; fi
+  return 0;
+}
+
+fnc batch2(): int {
+  if deploy_bucket_v1(0, 0, 2714273350, 2159379440) != 4385 do return 49; fi
+  if deploy_bucket_v1(0, 0, 2714273349, 2159379435) != 6403 do return 50; fi
+  if deploy_bucket_v1(0, 0, 1640531533, 3233121259) != 9437 do return 51; fi
+  if deploy_bucket_v1(0, 0, 1640531533, 3233121258) != 229 do return 52; fi
+  if deploy_bucket_v1(0, 0, 2619280827, 1388532585) != 8627 do return 53; fi
+  if deploy_bucket_v1(0, 0, 1790375357, 2758754759) != 2603 do return 54; fi
+  if deploy_bucket_v1(0, 0, 3577480841, 109282549) != 907 do return 55; fi
+  if deploy_bucket_v1(0, 0, 1046342517, 4218519477) != 9461 do return 56; fi
+  if deploy_bucket_v1(0, 0, 2971175647, 1188082035) != 3109 do return 57; fi
+  if deploy_bucket_v1(0, 0, 3934386408, 3363272250) != 5806 do return 58; fi
+  if deploy_bucket_v1(0, 0, 1479910065, 3283642651) != 4735 do return 59; fi
+  if deploy_bucket_v1(0, 0, 1400175676, 271083899) != 4705 do return 60; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  if batch0() != 0 do return 100; fi
+  if batch1() != 0 do return 101; fi
+  if batch2() != 0 do return 102; fi
+  if deploy_bucket_v1(4294967296, 0, 0, 0) != -1 || deploy_bucket_v1(0, -1, 0, 0) != -1 do return 2; fi
+  if deploy_bucket_v1(0, 0, 4294967296, 0) != -1 || deploy_bucket_v1(0, 0, 0, -1) != -1 do return 3; fi
+  if deploy_bps_valid(-1) || !deploy_bps_valid(0) || !deploy_bps_valid(10000) || deploy_bps_valid(10001) do return 4; fi
+  if deploy_routes_to_candidate(0, 0) || !deploy_routes_to_candidate(0, 1) || !deploy_routes_to_candidate(9999, 10000) do return 5; fi
+  if deploy_routes_to_candidate(100, 100) || !deploy_routes_to_candidate(99, 100) || deploy_routes_to_candidate(-1, 100) do return 6; fi
+  if deploy_routes_to_candidate(10000, 10000) || deploy_routes_to_candidate(5, 10001) do return 7; fi
+  if deploy_int_key_hi(0) != 0 || deploy_int_key_lo(42) != 42 || deploy_int_key_hi(4294967298) != 1 || deploy_int_key_lo(4294967298) != 2 do return 16; fi
+  if deploy_int_key_hi(-1) != 4294967295 || deploy_int_key_lo(-1) != 4294967295 || deploy_int_key_lo(-4294967296) != 0 do return 17; fi
+  if deploy_int_key_hi(-9223372036854775807 - 1) != 2147483648 || deploy_int_key_hi(9223372036854775807) != 2147483647 do return 18; fi
+  if deploy_bucket_v1(167, 1893634311, deploy_int_key_hi(-1), deploy_int_key_lo(-1)) != 6200 do return 19; fi
+  if deploy_generation_next(1) != 2 || deploy_generation_next(0) != -1 do return 8; fi
+  if deploy_generation_next(9223372036854775805) != 9223372036854775806 || deploy_generation_next(9223372036854775806) != -1 do return 9; fi
+  if !deploy_epoch_accepts(3, 3) || deploy_epoch_accepts(3, 4) || deploy_epoch_accepts(0, 0) do return 10; fi
+  if !deploy_code_abi_compatible(2, 5, 6, 7, 0, 2, 5, 6, 7, 0) do return 11; fi
+  if deploy_code_abi_compatible(2, 5, 6, 7, 0, 3, 5, 6, 7, 0) || deploy_code_abi_compatible(2, 5, 6, 7, 0, 2, 4, 6, 7, 0) do return 12; fi
+  if deploy_code_abi_compatible(2, 5, 6, 7, 0, 2, 5, 9, 7, 0) || deploy_code_abi_compatible(2, 5, 6, 7, 0, 2, 5, 6, 8, 0) do return 13; fi
+  if deploy_code_abi_compatible(2, 5, 6, 0, 0, 2, 5, 6, 0, 0) || deploy_code_abi_compatible(0, 5, 6, 7, 0, 0, 5, 6, 7, 0) do return 14; fi
+  if deploy_code_abi_compatible(2, 5, 6, 7, 1, 2, 5, 6, 7, 1) || deploy_code_abi_compatible(2, 5, 6, 7, 0, 2, 5, 6, 7, 1) do return 15; fi
+  return 42;
+}

@@ -1,0 +1,72 @@
+// Guest for stdlib/std/json.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -1000 for Err.
+fnc num(Result<int, String> made): int {
+  match made over
+    on Ok(v) -> { return v; }
+    on Err(reason) -> { return -1000; }
+  end
+}
+
+// kind * 100 + number of values, or -1 when the text is refused.
+fnc shape(String text): int {
+  match json.decode(text) over
+    on Ok(document) -> { return document.kind() * 100 + document.node_count(); }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc refused(String text): bool { return shape(text) == -1; }
+
+fnc truth(Result<bool, String> made): int {
+  match made over
+    on Ok(v) -> { return v ? 1 : 0; }
+    on Err(reason) -> { return -1; }
+  end
+}
+
+fnc nested(int depth): String {
+  let String open = "";
+  let String close = "";
+  for (let int i = 0; i < depth; set i <- i + 1) do
+    set open <- open + "[";
+    set close <- close + "]";
+  done
+  return open + close;
+}
+
+// An object with this many different keys: "a", "aa", "aaa" and so on.
+fnc keys(int count): String {
+  let String text = "{";
+  let String key = "";
+  for (let int i = 0; i < count; set i <- i + 1) do
+    if i > 0 do set text <- text + ","; fi
+    set key <- key + "a";
+    set text <- text + "\"" + key + "\":0";
+  done
+  return text + "}";
+}
+
+pub fnc main(): int {
+  if shape("null") != 101 || shape("true") != 201 || shape("false") != 201 || shape("0") != 301 || shape("\"\"") != 401 || shape("[]") != 501 || shape("{}") != 601 do return 2; fi
+  if shape(" \t\r\n[1, 2 ,3] ") != 504 || shape("{\"a\":[1,{\"b\":null}],\"c\":\"d\"}") != 606 do return 3; fi
+  if refused("-0") || refused("-1.5e+10") || refused("1E5") || refused("0.0") || refused("123") || refused("1e-9") do return 4; fi
+  if !refused("") || !refused(" ") || !refused("01") || !refused("-") || !refused("1.") || !refused(".5") || !refused("1e") || !refused("+1") || !refused("0x1") || !refused("1 2") || !refused("NaN") do return 5; fi
+  if !refused("nul") || !refused("True") || !refused("[1,]") || !refused("[,1]") || !refused("[1 2]") || !refused("[1") || !refused("]") || !refused("{\"a\":1,}") || !refused("{\"a\"}") || !refused("{a:1}") || !refused("{1:1}") || !refused("{\"a\":}") do return 6; fi
+  if refused("\"\\\"\\\\\\/\\b\\f\\n\\r\\t\\u00e9\"") || refused("\"\\ud83d\\ude00\"") || refused("\"é😀\"") do return 7; fi
+  if !refused("\"\\x\"") || !refused("\"\\u12g4\"") || !refused("\"\\u123\"") || !refused("\"\\ud83d\"") || !refused("\"\\ude00\"") || !refused("\"\\ud83dx\"") || !refused("\"a\nb\"") || !refused("\"abc") || !refused("\"\\") do return 8; fi
+  // A repeated key is refused, also when one of them is written with an escape.
+  if !refused("{\"a\":1,\"a\":2}") || !refused("{\"a\":1,\"\\u0061\":2}") || refused("{\"a\":1,\"A\":2}") || refused("{\"a\":{\"a\":1}}") do return 9; fi
+  // 64 levels below the outermost value, and 128 keys in one object.
+  if refused(nested(65)) || !refused(nested(66)) || shape(keys(128)) != 729 || !refused(keys(129)) do return 10; fi
+  if !json.valid("[1]") || json.valid("[1") || json.encode_bool(true) neq "true" || json.encode_bool(false) neq "false" || json.encode_null() neq "null" do return 11; fi
+  // Accepted text comes back unchanged.
+  if json.stringify(json.parse(" [1.50, \"\\u0061\"] ").unwrap()) neq " [1.50, \"\\u0061\"] " do return 12; fi
+  if json.encode(json.decode(" { } ").unwrap()) neq " { } " || json.decode("[1.0]").unwrap().raw() neq "[1.0]" do return 17; fi
+  if num(json.decode_int("0")) != 0 || num(json.decode_int("-0")) != 0 || num(json.decode_int("9223372036854775807")) != 9223372036854775807 || num(json.decode_int("-9223372036854775808")) != (-9223372036854775807 - 1) || num(json.decode_int("-42")) != -42 do return 13; fi
+  if num(json.decode_int("9223372036854775808")) != -1000 || num(json.decode_int("-9223372036854775809")) != -1000 || num(json.decode_int("99999999999999999999")) != -1000 || num(json.decode_int("01")) != -1000 || num(json.decode_int("-01")) != -1000 || num(json.decode_int("")) != -1000 || num(json.decode_int("-")) != -1000 || num(json.decode_int("1.0")) != -1000 || num(json.decode_int(" 1")) != -1000 || num(json.decode_int("1e2")) != -1000 do return 14; fi
+  if num(json.decode_i32("2147483647")) != 2147483647 || num(json.decode_i32("2147483648")) != -1000 || num(json.decode_i32("-2147483648")) != -2147483648 || num(json.decode_i32("-2147483649")) != -1000 || num(json.decode_i32("x")) != -1000 do return 15; fi
+  if truth(json.decode_bool("true")) != 1 || truth(json.decode_bool("false")) != 0 || truth(json.decode_bool("True")) != -1 || truth(json.decode_bool("")) != -1 do return 16; fi
+  return 42;
+}

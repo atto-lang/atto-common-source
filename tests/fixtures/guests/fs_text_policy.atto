@@ -1,0 +1,13 @@
+// Guest for stdlib/std/fs_text_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !fs_text_size_admissible(5, 5, 5) || fs_text_size_admissible(6, 5, 10) || fs_text_size_admissible(6, 10, 5) || !fs_text_size_admissible(0, 0, 0) do return 2; fi
+  if fs_text_size_admissible(-1, 5, 5) || fs_text_size_admissible(0, -1, 5) || fs_text_size_admissible(0, 5, -1) do return 3; fi
+  if !fs_text_range_admissible(4, 6, 10) || fs_text_range_admissible(5, 6, 10) || fs_text_range_admissible(11, 0, 10) || !fs_text_range_admissible(10, 0, 10) do return 4; fi
+  if fs_text_range_admissible(-1, 0, 10) || fs_text_range_admissible(0, -1, 10) || fs_text_range_admissible(0, 0, -1) || fs_text_range_admissible(1, 9223372036854775807, 9223372036854775807) do return 5; fi
+  // old, new, used, limit
+  if !fs_text_replacement_admissible(4, 6, 8, 10) || fs_text_replacement_admissible(4, 7, 8, 10) || !fs_text_replacement_admissible(8, 10, 8, 10) || fs_text_replacement_admissible(9, 1, 8, 10) || fs_text_replacement_admissible(1, 1, 11, 10) do return 6; fi
+  if fs_text_replacement_admissible(-1, 1, 8, 10) || fs_text_replacement_admissible(1, -1, 8, 10) || fs_text_replacement_admissible(0, 0, -1, 10) || fs_text_replacement_admissible(0, 0, 0, -1) || !fs_text_replacement_admissible(9223372036854775807, 9223372036854775807, 9223372036854775807, 9223372036854775807) do return 7; fi
+  return 42;
+}

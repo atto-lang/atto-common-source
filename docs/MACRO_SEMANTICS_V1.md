@@ -504,7 +504,7 @@ Macro failure never grants runtime fallback. An unhandled compiler-evaluator fai
 
 Macro AST values are compiler-owned immutable/persistent values, not aliases to runtime objects.
 
-A macro cannot use `rt borrow`, `rt mut borrow`, `rt share`, or `rt take` to obtain or transfer runtime authority during expansion.
+A macro cannot use `rt borrow`, `rt mut borrow`, `share!`, or `rt take` to obtain or transfer runtime authority during expansion.
 
 Generated source may contain ordinary ownership operations, but those operations are checked after expansion exactly as handwritten source.
 

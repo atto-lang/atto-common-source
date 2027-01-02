@@ -1,0 +1,40 @@
+// Guest for stdlib/core/borrow_ranges.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The definition: some byte belongs to both ranges.
+fnc shares_byte(int left, int left_length, int right, int right_length): bool {
+  for (let int at = 0; at < left_length; set at <- at + 1) do
+    if left + at >= right && left + at < right + right_length do return true; fi
+  done
+  return false;
+}
+
+pub fnc main(): int {
+  for (let int left = -1; left <= 6; set left <- left + 1) do
+    for (let int left_length = -1; left_length <= 6; set left_length <- left_length + 1) do
+      val bool left_fits = left >= 0 && left_length >= 0 && left + left_length <= 5;
+      if range_fits(5, left, left_length) != left_fits do return 2; fi
+      for (let int right = -1; right <= 6; set right <- right + 1) do
+        for (let int right_length = -1; right_length <= 6; set right_length <- right_length + 1) do
+          val bool fit = left_fits && right >= 0 && right_length >= 0 && right + right_length <= 5;
+          // Bad bounds count as overlapping, never as proof that two ranges are apart.
+          val bool overlap = !fit || shares_byte(left, left_length, right, right_length);
+          if ranges_overlap(5, left, left_length, right, right_length) != overlap do return 3; fi
+          if mutable_split_admissible(5, left, left_length, right, right_length) == overlap do return 4; fi
+        done
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  if range_fits(-1, 0, 0) || !range_fits(0, 0, 0) || range_fits(top, top, 1) || range_fits(10, 1, top) || !range_fits(top, 1, top - 1) do return 5; fi
+  if ranges_overlap(top, 0, 1, top - 1, 1) || !ranges_overlap(top, 0, top, top - 1, 1) do return 6; fi
+  for (let int readers = -1; readers <= 4; set readers <- readers + 1) do
+    if read_loan_slot_admissible(readers, 3, false, 0) != (readers >= 0 && readers < 3) do return 7; fi
+    if read_loan_slot_admissible(readers, 3, true, 0) || read_loan_slot_admissible(readers, 3, false, 1) do return 8; fi
+    if write_loan_slot_admissible(readers, false) != (readers == 0) || write_loan_slot_admissible(readers, true) do return 9; fi
+    if owner_move_slot_admissible(true, readers, false) != (readers == 0) || owner_move_slot_admissible(true, readers, true) || owner_move_slot_admissible(false, readers, false) do return 10; fi
+  done
+  if !read_loan_slot_admissible(0, 1, false, 0) || read_loan_slot_admissible(1, 1, false, 0) do return 12; fi
+  if read_loan_slot_admissible(0, 0, false, 0) || !read_loan_slot_admissible(1023, 1024, false, 0) || read_loan_slot_admissible(0, 1025, false, 0) || read_loan_slot_admissible(0, 3, false, -1) do return 11; fi
+  return 42;
+}

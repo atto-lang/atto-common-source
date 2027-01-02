@@ -1,0 +1,19 @@
+// Guest for stdlib/std/net/quic_varint.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !quic_valid_octet(0) || !quic_valid_octet(255) || quic_valid_octet(256) || quic_valid_octet(-1) do return 2; fi
+  if quic_varint_width(0) != 1 || quic_varint_width(63) != 1 || quic_varint_width(64) != 2 || quic_varint_width(127) != 2 || quic_varint_width(128) != 4 || quic_varint_width(191) != 4 || quic_varint_width(192) != 8 || quic_varint_width(255) != 8 || quic_varint_width(256) != 0 || quic_varint_width(-1) != 0 do return 3; fi
+  if quic_varint_min_width(0) != 1 || quic_varint_min_width(63) != 1 || quic_varint_min_width(64) != 2 || quic_varint_min_width(16383) != 2 || quic_varint_min_width(16384) != 4 || quic_varint_min_width(1073741823) != 4 || quic_varint_min_width(1073741824) != 8 do return 4; fi
+  if quic_varint_min_width(4611686018427387903) != 8 || quic_varint_min_width(4611686018427387904) != 0 || quic_varint_min_width(-1) != 0 do return 5; fi
+  // The four examples in RFC 9000, appendix A.1, and its longer encoding of 37.
+  if quic_varint_decode_1(37) != 37 || quic_varint_decode_2(123, 189) != 15293 || quic_varint_decode_2(64, 37) != 37 do return 6; fi
+  if quic_varint_decode_4(157, 127, 62, 125) != 494878333 do return 7; fi
+  if quic_varint_decode_8(194, 25, 124, 94, 255, 20, 232, 140) != 151288809941952652 do return 8; fi
+  if quic_varint_decode_2(127, 255) != 16383 || quic_varint_decode_4(191, 255, 255, 255) != 1073741823 || quic_varint_decode_8(255, 255, 255, 255, 255, 255, 255, 255) != 4611686018427387903 do return 9; fi
+  // A first octet of another width, or a value that is not an octet, is refused.
+  if quic_varint_decode_1(64) != -1 || quic_varint_decode_1(-1) != -1 || quic_varint_decode_2(37, 1) != -1 || quic_varint_decode_2(64, 256) != -1 || quic_varint_decode_4(64, 1, 1, 1) != -1 || quic_varint_decode_4(128, 1, 1, -1) != -1 || quic_varint_decode_4(128, 1, 256, 1) != -1 do return 10; fi
+  if quic_varint_decode_8(128, 0, 0, 0, 0, 0, 0, 0) != -1 || quic_varint_decode_8(192, 0, 0, 0, 0, 0, 0, 256) != -1 || quic_varint_decode_8(192, -1, 0, 0, 0, 0, 0, 0) != -1 do return 11; fi
+  if !quic_varint_can_read(0, 1) || quic_varint_can_read(0, 0) || !quic_varint_can_read(64, 2) || quic_varint_can_read(64, 1) || !quic_varint_can_read(255, 8) || quic_varint_can_read(255, 7) || quic_varint_can_read(256, 100) || quic_varint_can_read(0, -1) do return 12; fi
+  return 42;
+}

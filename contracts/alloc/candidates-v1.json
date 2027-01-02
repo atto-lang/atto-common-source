@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "atto-alloc-ownership-parity-v1",
-  "contract_blob": "bbe1f27352c5a8b9b887f1c02ce1d1c212603745",
+  "contract_blob": "1d5b127346d3fd0e8f4a05df94263c8fe28b8293",
   "generated_for": "atto-common-source PR 137; candidate evidence, not backend parity",
   "backend_candidates": [
     {

@@ -1,0 +1,12 @@
+// Guest for stdlib/core/incremental/preflight.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !incremental_budget_fits(4, 10, 6) || incremental_budget_fits(4, 10, 7) || incremental_budget_fits(11, 10, 0) || !incremental_budget_fits(10, 10, 0) || incremental_budget_fits(1, 9223372036854775807, 9223372036854775807) do return 2; fi
+  if incremental_budget_fits(-1, 10, 1) || incremental_budget_fits(0, -1, 0) || incremental_budget_fits(0, 10, -1) do return 3; fi
+  if !incremental_version_matches(0, 0) || !incremental_version_matches(7, 7) || incremental_version_matches(7, 8) || incremental_version_matches(-1, -1) do return 4; fi
+  if !incremental_publish_preflight(3, 3, 5, 5, false, true, 4, 10, 6) do return 5; fi
+  if incremental_publish_preflight(3, 3, 5, 5, true, true, 4, 10, 6) || incremental_publish_preflight(3, 3, 5, 5, false, false, 4, 10, 6) do return 6; fi
+  if incremental_publish_preflight(3, 4, 5, 5, false, true, 4, 10, 6) || incremental_publish_preflight(3, 3, 5, 6, false, true, 4, 10, 6) || incremental_publish_preflight(3, 3, 5, 5, false, true, 4, 10, 7) do return 7; fi
+  return 42;
+}

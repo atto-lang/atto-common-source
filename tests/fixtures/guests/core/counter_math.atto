@@ -1,0 +1,36 @@
+// Guest for stdlib/core/counter_math.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  val int bottom = -9223372036854775807 - 1;
+  if !counter_math.valid_parallelism(1) || !counter_math.valid_parallelism(4096) do return 2; fi
+  if counter_math.valid_parallelism(0) || counter_math.valid_parallelism(4097) do return 3; fi
+
+  if counter_math.wrapping_add(40, 2) != 42 || counter_math.wrapping_add(-40, -2) != -42 do return 4; fi
+  if counter_math.wrapping_add(top, 1) != bottom || counter_math.wrapping_add(bottom, -1) != top do return 5; fi
+  if counter_math.wrapping_add(top, top) != -2 || counter_math.wrapping_add(bottom, bottom) != 0 do return 6; fi
+  if counter_math.wrapping_add(top, bottom) != -1 || counter_math.wrapping_add(top, 0) != top do return 7; fi
+
+  if !counter_math.valid_limb(0) || !counter_math.valid_limb(4294967295) do return 8; fi
+  if counter_math.valid_limb(-1) || counter_math.valid_limb(4294967296) do return 9; fi
+
+  if counter_math.u64_bits(0, 7) != 7 || counter_math.u64_bits(1, 0) != 4294967296 do return 10; fi
+  if counter_math.u64_bits(4294967295, 4294967295) != -1 do return 11; fi
+  if counter_math.u64_bits(2147483648, 0) != bottom do return 12; fi
+  if counter_math.u64_bits(2147483647, 4294967295) != top do return 13; fi
+
+  // Splitting and joining gives the same number back, also at both ends.
+  let int bits = bottom;
+  for (let int step = 0; step < 5; set step <- step + 1) do
+    if step == 1 do set bits <- -1; fi
+    if step == 2 do set bits <- 0; fi
+    if step == 3 do set bits <- -4294967296; fi
+    if step == 4 do set bits <- top; fi
+    val int high = counter_math.u64_high(bits);
+    val int low = counter_math.u64_low(bits);
+    if !counter_math.valid_limb(high) || !counter_math.valid_limb(low) do return 20 + step; fi
+    if counter_math.u64_bits(high, low) != bits do return 30 + step; fi
+  done
+  return 42;
+}

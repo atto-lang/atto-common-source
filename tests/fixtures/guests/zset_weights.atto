@@ -1,0 +1,21 @@
+// Guest for stdlib/core/zset_weights.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -1000 for None.
+fnc value(Option<int> made): int {
+  match made over
+    on Some(v) -> { return v; }
+    on None -> { return -1000; }
+  end
+}
+
+pub fnc main(): int {
+  if value(zset_weights.checked_add(3, -5)) != -2 || value(zset_weights.checked_add(9223372036854775807, 1)) != -1000 || value(zset_weights.checked_add(9223372036854775807, 0)) != 9223372036854775807 || value(zset_weights.checked_add((-9223372036854775807 - 1), -1)) != -1000 || value(zset_weights.checked_add((-9223372036854775807 - 1), 9223372036854775807)) != -1 do return 2; fi
+  if value(zset_weights.checked_retract(3, 5)) != -2 || value(zset_weights.checked_retract((-9223372036854775807 - 1), 1)) != -1000 || value(zset_weights.checked_retract(9223372036854775807, -1)) != -1000 || value(zset_weights.checked_retract(0, (-9223372036854775807 - 1))) != -1000 || value(zset_weights.checked_retract(-1, (-9223372036854775807 - 1))) != 9223372036854775807 do return 3; fi
+  if value(zset_weights.checked_negate(5)) != -5 || value(zset_weights.checked_negate((-9223372036854775807 - 1))) != -1000 || value(zset_weights.checked_negate(9223372036854775807)) != -9223372036854775807 || !zset_weights.is_present(-1) || zset_weights.is_present(0) do return 4; fi
+  if value(zset_weights.checked_multiply(0, (-9223372036854775807 - 1))) != 0 || value(zset_weights.checked_multiply(-3, 5)) != -15 || value(zset_weights.checked_multiply(-3, -5)) != 15 || value(zset_weights.checked_multiply(3, -5)) != -15 do return 5; fi
+  if value(zset_weights.checked_multiply(3037000500, 3037000500)) != -1000 || value(zset_weights.checked_multiply(3037000499, 3037000499)) != 9223372030926249001 || value(zset_weights.checked_multiply(-3037000500, 3037000500)) != -1000 || value(zset_weights.checked_multiply(3037000500, -3037000500)) != -1000 || value(zset_weights.checked_multiply(-3037000500, -3037000500)) != -1000 do return 6; fi
+  if value(zset_weights.checked_multiply((-9223372036854775807 - 1), -1)) != -1000 || value(zset_weights.checked_multiply(-1, (-9223372036854775807 - 1))) != -1000 || value(zset_weights.checked_multiply((-9223372036854775807 - 1), 1)) != (-9223372036854775807 - 1) || value(zset_weights.checked_multiply(4611686018427387904, -2)) != (-9223372036854775807 - 1) || value(zset_weights.checked_multiply(4611686018427387904, 2)) != -1000 do return 7; fi
+  if value(zset_weights.apply_weight_delta(3, 4)) != 7 || value(zset_weights.updated_join_weight(2, 3, 1, 2)) != 15 || value(zset_weights.updated_join_weight(9223372036854775807, 3, 1, 2)) != -1000 || value(zset_weights.updated_join_weight(1, 9223372036854775807, 1, 1)) != -1000 || value(zset_weights.updated_join_weight(9223372036854775807, 1, 0, 1)) != -1000 do return 8; fi
+  return 42;
+}

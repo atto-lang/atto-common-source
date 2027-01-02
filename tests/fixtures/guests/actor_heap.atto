@@ -1,0 +1,48 @@
+// Guest for stdlib/actor/actor_heap.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  let mut actor_heap.ActorHeap heap = actor_heap.new_actor_heap(3, 10, 3);
+  if heap.epoch() != 3 || heap.capacity() != 10 || heap.in_use_words() != 0 || heap.active_blocks() != 0 do return 1; fi
+  if heap.allocate(0).is_ok() || heap.allocate(-1).is_ok() || heap.allocate(11).is_ok() do return 2; fi
+  let actor_heap.HeapHandle a = heap.allocate(4).unwrap();
+  let actor_heap.HeapHandle b = heap.allocate(3).unwrap();
+  if a.incarnation != 3 || a.block_index != 0 || a.generation != 1 || b.block_index != 1 do return 3; fi
+  if heap.in_use_words() != 7 || heap.active_blocks() != 2 || heap.allocated_high_water() != 7 do return 4; fi
+  if heap.allocate(4).is_ok() || heap.in_use_words() != 7 do return 5; fi
+  // Writes stay inside their own block.
+  for (let int i = 0; i < 4; set i <- i + 1) do
+    if !heap.write(borrow! a, i, 100 + i) do return 6; fi
+  done
+  for (let int i = 0; i < 3; set i <- i + 1) do
+    if heap.read(borrow! b, i).unwrap() != 0 || !heap.write(borrow! b, i, 200 + i) do return 7; fi
+  done
+  if heap.write(borrow! a, 4, 1) || heap.write(borrow! a, -1, 1) || heap.read(borrow! a, 4).is_ok() do return 8; fi
+  if heap.read(borrow! a, 3).unwrap() != 103 || heap.read(borrow! b, 0).unwrap() != 200 do return 9; fi
+  // Released words read as zero when they are used again, and the old handle is dead.
+  if !heap.release(borrow! a) || heap.release(borrow! a) || heap.contains(borrow! a) do return 10; fi
+  if heap.in_use_words() != 3 || heap.active_blocks() != 1 || heap.read(borrow! a, 0).is_ok() do return 11; fi
+  let actor_heap.HeapHandle c = heap.allocate(2).unwrap();
+  if c.block_index != 0 || c.generation != 2 || heap.contains(borrow! a) || !heap.contains(borrow! c) do return 12; fi
+  // The whole four-word span is charged, but only the two requested words are readable.
+  if heap.in_use_words() != 7 || heap.allocated_high_water() != 7 || heap.read(borrow! c, 2).is_ok() do return 13; fi
+  if heap.read(borrow! c, 0).unwrap() != 0 || heap.read(borrow! c, 1).unwrap() != 0 do return 14; fi
+  if heap.write(borrow! a, 0, 5) || heap.read(borrow! c, 0).unwrap() != 0 do return 15; fi
+  // A handle from a second heap with the same numbers is refused.
+  let mut actor_heap.ActorHeap twin = actor_heap.new_actor_heap(3, 10, 3);
+  let actor_heap.HeapHandle foreign = twin.allocate(4).unwrap();
+  let actor_heap.HeapHandle foreign_b = twin.allocate(3).unwrap();
+  if foreign_b.block_index != b.block_index || foreign_b.generation != b.generation do return 16; fi
+  if heap.contains(borrow! foreign_b) || heap.write(borrow! foreign_b, 0, 9) || heap.release(borrow! foreign_b) do return 17; fi
+  val Shared<actor_heap.OwnerToken> stranger = share! new actor_heap.OwnerToken();
+  if foreign.matches_owner(borrow! stranger) || !twin.contains(borrow! foreign) do return 18; fi
+  // Three blocks are allowed, even when words are left.
+  if heap.allocate(1).is_err() || heap.allocate(1).is_ok() || heap.active_blocks() != 3 do return 19; fi
+  if heap.is_closed() do return 20; fi
+  heap.close();
+  heap.close();
+  if !heap.is_closed() || heap.in_use_words() != 0 || heap.active_blocks() != 0 do return 21; fi
+  if heap.contains(borrow! b) || heap.read(borrow! b, 0).is_ok() || heap.allocate(1).is_ok() do return 22; fi
+  if !twin.contains(borrow! foreign) || twin.in_use_words() != 7 do return 23; fi
+  return 42;
+}

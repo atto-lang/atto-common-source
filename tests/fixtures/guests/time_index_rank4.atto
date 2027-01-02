@@ -1,0 +1,46 @@
+// Guest for stdlib/core/time_index_rank4.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The value inside, or -7 for None.
+fnc opt(Option<int> value): int {
+  match value over
+    on Some(v) -> { return v; }
+    on None -> { return -7; }
+  end
+}
+
+
+fnc before(int tick, int query, bool upper): int {
+  if tick < query || (upper && tick == query) do return 1; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  // Every sorted snapshot with ticks 0..3, compared with counting.
+  for (let int a = 0; a < 4; set a <- a + 1) do
+    for (let int b = a; b < 4; set b <- b + 1) do
+      for (let int c = b; c < 4; set c <- c + 1) do
+        for (let int d = c; d < 4; set d <- d + 1) do
+          for (let int q = -1; q <= 4; set q <- q + 1) do
+            for (let int side = 0; side < 2; set side <- side + 1) do
+              val bool upper = side == 1;
+              val int one = before(a, q, upper);
+              val int two = one + before(b, q, upper);
+              val int three = two + before(c, q, upper);
+              if opt(time_rank4(0, a, b, c, d, q, upper)) != 0 do return 2; fi
+              if opt(time_rank4(1, a, b, c, d, q, upper)) != one do return 3; fi
+              if opt(time_rank4(2, a, b, c, d, q, upper)) != two do return 4; fi
+              if opt(time_rank4(3, a, b, c, d, q, upper)) != three do return 5; fi
+              if opt(time_rank4(4, a, b, c, d, q, upper)) != three + before(d, q, upper) do return 6; fi
+            done
+          done
+        done
+      done
+    done
+  done
+  if time_rank4(5, 0, 0, 0, 0, 0, true).is_some() || time_rank4(-1, 0, 0, 0, 0, 0, true).is_some() do return 7; fi
+  if time_rank4(2, 5, 4, 0, 0, 0, true).is_some() || time_rank4(4, 1, 2, 4, 3, 0, true).is_some() do return 8; fi
+  // Slots after the active ones are ignored, whatever they hold.
+  if opt(time_rank4(2, 4, 5, 0, -9, 5, false)) != 1 do return 9; fi
+  return 42;
+}

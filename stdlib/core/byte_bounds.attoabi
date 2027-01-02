@@ -1,0 +1,6 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/byte_bounds","module":null,"abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"byte_range_valid","symbol":"atto_core_byte_bounds_byte_range_valid","params":["length","offset","width"],"param_types":["int64","int64","int64"],"return_type":"bool"},
+{"function":"byte_u16_valid","symbol":"atto_core_byte_bounds_byte_u16_valid","params":["value"],"param_types":["int64"],"return_type":"bool"},
+{"function":"byte_u32_valid","symbol":"atto_core_byte_bounds_byte_u32_valid","params":["value"],"param_types":["int64"],"return_type":"bool"},
+{"function":"byte_u8_valid","symbol":"atto_core_byte_bounds_byte_u8_valid","params":["value"],"param_types":["int64"],"return_type":"bool"}
+]}

@@ -1,0 +1,92 @@
+// Guest for stdlib/alloc/deque.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Runs 400 steps of a fixed mix of pushes and pops on a ring of 7 slots and
+// compares every step with a window [low, high) of consecutive integers.
+fnc window(): int {
+  let mut deque.Deque ring = deque.new_deque(7);
+  let mut int low = 0;
+  let mut int high = 0;
+  let mut int seed = 17;
+  for (let int step = 0; step < 400; set step <- step + 1) do
+    set seed <- Integer.rem(seed * 1103 + 12345, 65536);
+    let int choice = Integer.rem(seed, 5);
+    let bool full = high - low == 7;
+    let bool empty = high == low;
+    if choice == 0 || choice == 4 do
+      if ring.push_back(high) == full do return 1; fi
+      if !full do set high <- high + 1; fi
+    fi
+    if choice == 1 do
+      if ring.push_front(low - 1) == full do return 2; fi
+      if !full do set low <- low - 1; fi
+    fi
+    if choice == 2 do
+      let Option<int> taken = ring.pop_front();
+      if taken.is_some() == empty do return 3; fi
+      if !empty do
+        if taken.unwrap() != low do return 4; fi
+        set low <- low + 1;
+      fi
+    fi
+    if choice == 3 do
+      let Option<int> taken = ring.pop_back();
+      if taken.is_some() == empty do return 5; fi
+      if !empty do
+        set high <- high - 1;
+        if taken.unwrap() != high do return 6; fi
+      fi
+    fi
+    if ring.size() != high - low do return 7; fi
+    if ring.is_empty() != (high == low) do return 8; fi
+    if ring.is_full() != (high - low == 7) do return 9; fi
+    if ring.at(high - low).is_some() || ring.at(-1).is_some() do return 10; fi
+    for (let int i = 0; i < high - low; set i <- i + 1) do
+      if ring.at(i).unwrap() != low + i do return 11; fi
+    done
+  done
+  return 0;
+}
+
+// These know only the shared interfaces.
+fnc room(collection.Bounded items): int { return items.capacity() - items.len(); }
+fnc wipe(mut collection.Clearable items): void { items.clear(); }
+fnc last(mut collection.Back<int> items): int { return items.pop_back().unwrap(); }
+
+fnc through_interfaces(): bool {
+  let mut deque.Deque ring = deque.new_deque(4);
+  // The ring wraps, so position 0 is not slot 0.
+  for (let int i = 0; i < 6; set i <- i + 1) do
+    if ring.is_full() do ring.pop_front(); fi
+    ring.push_back(i * 10);
+  done
+  if room(ring) != 0 || last(borrow! ring) != 50 || room(ring) != 1 do return false; fi
+  if collection.discard_front(borrow! ring, 1) != 1 || ring.front().unwrap() != 30 do return false; fi
+  wipe(borrow! ring);
+  return ring.is_empty() && room(ring) == 4;
+}
+
+pub fnc main(): int {
+  let int model = window();
+  if model != 0 do return 100 + model; fi
+  let mut deque.Deque ring = deque.new_deque(3);
+  if ring.capacity() != 3 || ring.front().is_some() || ring.back().is_some() do return 1; fi
+  if ring.pop_front().is_some() || ring.pop_back().is_some() do return 2; fi
+  // Zero and the largest and smallest integers are ordinary values.
+  if !ring.push_back(0) || !ring.push_back(9223372036854775807) do return 3; fi
+  if !ring.push_front(-9223372036854775807) || ring.push_back(5) || ring.push_front(5) do return 4; fi
+  if ring.front().unwrap() != -9223372036854775807 do return 5; fi
+  if ring.back().unwrap() != 9223372036854775807 do return 6; fi
+  // A refused reserve changes nothing; a successful one keeps the order.
+  if ring.reserve(2) || ring.reserve(1048577) || ring.capacity() != 3 do return 7; fi
+  if !ring.reserve(3) || !ring.reserve(5) || ring.capacity() != 5 do return 8; fi
+  if ring.at(0).unwrap() != -9223372036854775807 || ring.at(1).unwrap() != 0 do return 9; fi
+  if ring.at(2).unwrap() != 9223372036854775807 || ring.at(3).is_some() do return 10; fi
+  if !ring.push_back(8) || !ring.push_front(9) || !ring.is_full() do return 11; fi
+  if ring.front().unwrap() != 9 || ring.back().unwrap() != 8 do return 12; fi
+  ring.clear();
+  if !ring.is_empty() || ring.size() != 0 || ring.capacity() != 5 || ring.at(0).is_some() do return 13; fi
+  if !ring.push_front(6) || ring.back().unwrap() != 6 do return 14; fi
+  if !through_interfaces() do return 15; fi
+  return 42;
+}

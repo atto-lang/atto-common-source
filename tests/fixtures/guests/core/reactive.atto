@@ -1,0 +1,17 @@
+// Guest for stdlib/core/reactive.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  for (let int used = -2; used <= 6; set used <- used + 1) do
+    for (let int capacity = -2; capacity <= 6; set capacity <- capacity + 1) do
+      for (let int requested = -2; requested <= 8; set requested <- requested + 1) do
+        val bool expected = used >= 0 && requested >= 0 && capacity >= used && used + requested <= capacity;
+        if reactive_fits(used, capacity, requested) != expected do return 2; fi
+      done
+    done
+  done
+  if !reactive_fits(9223372036854775806, 9223372036854775807, 1) || reactive_fits(9223372036854775806, 9223372036854775807, 2) do return 3; fi
+  if reactive_fits(9223372036854775807, 9223372036854775807, 9223372036854775807) || !reactive_fits(0, 9223372036854775807, 9223372036854775807) do return 4; fi
+  if reactive_binary_edges(3, 3) != 1 || reactive_binary_edges(3, 4) != 2 || reactive_binary_edges(-1, 1) != 2 do return 5; fi
+  return 42;
+}

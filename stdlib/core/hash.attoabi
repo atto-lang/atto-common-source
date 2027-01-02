@@ -1,0 +1,6 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/hash","module":"hash","abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"from_bool","symbol":"atto_core_hash_from_bool","params":["value"],"param_types":["bool"],"return_type":"int64"},
+{"function":"initial_state","symbol":"atto_core_hash_initial_state","params":[],"param_types":[],"return_type":"int64"},
+{"function":"step_byte","symbol":"atto_core_hash_step_byte","params":["state","octet"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"two_bytes","symbol":"atto_core_hash_two_bytes","params":["first","second"],"param_types":["int64","int64"],"return_type":"int64"}
+]}

@@ -1,0 +1,52 @@
+// Guest for stdlib/core/byte_ops.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// `length` bytes of `value`, except for the byte at `odd`.
+define class Pattern implements io.ByteSource as
+  let int length;
+  let int value;
+  let int odd;
+  constructor(int length, int value, int odd) {
+    self.length = length;
+    self.value = value;
+    self.odd = odd;
+  }
+  pub byte_len(): int { return self.length; }
+  pub byte_at(int offset): int {
+    if offset < 0 || offset >= self.length do return -1; fi
+    if offset == self.odd do return 0; fi
+    return self.value;
+  }
+end
+
+// A second kind of source: the bytes of one int, lowest first.
+define class Word implements io.ByteSource as
+  let int bits;
+  constructor(int bits) { self.bits = bits; }
+  pub byte_len(): int { return 8; }
+  pub byte_at(int offset): int {
+    if offset < 0 || offset > 7 do return -1; fi
+    return (self.bits >>> (offset * 8)) & 255;
+  }
+end
+
+pub fnc main(): int {
+  let Pattern plain = new Pattern(9, 200, -1);
+  if !byte_ops.bytes_equal(plain, new Pattern(9, 200, -1)) || !byte_ops.bytes_equal(plain, plain) do return 2; fi
+  // A difference counts wherever it is, from either side.
+  for (let int i = 0; i < 9; set i <- i + 1) do
+    let Pattern changed = new Pattern(9, 200, i);
+    if byte_ops.bytes_equal(plain, changed) || byte_ops.bytes_equal(changed, plain) do return 3; fi
+    if !byte_ops.bytes_equal(changed, new Pattern(9, 200, i)) do return 4; fi
+  done
+  // A prefix is not equal, and two empty sources are.
+  let Pattern prefix = new Pattern(8, 200, -1);
+  if byte_ops.bytes_equal(plain, prefix) || byte_ops.bytes_equal(prefix, plain) do return 5; fi
+  let Pattern none = new Pattern(0, 1, -1);
+  if !byte_ops.bytes_equal(none, new Pattern(0, 2, -1)) || byte_ops.bytes_equal(none, prefix) do return 6; fi
+  // Any source can be compared with any other.
+  if !byte_ops.bytes_equal(new Word(-1), new Pattern(8, 255, -1)) do return 7; fi
+  if byte_ops.bytes_equal(new Pattern(8, 255, -1), new Word(-2)) do return 8; fi
+  if !byte_ops.bytes_equal(new Word(0), new Pattern(8, 0, -1)) do return 9; fi
+  return 42;
+}

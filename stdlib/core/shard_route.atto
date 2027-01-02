@@ -57,9 +57,9 @@ fnc shard_step(int r, int octet, int count) -> int {
 
 // Extends the remainder by one big-endian 32-bit word.
 fnc shard_fold_word(int r, int w, int count) -> int {
-  val r3 = shard_step(r, w / 16777216, count);
-  val r2 = shard_step(r3, (w / 65536) & 255, count);
-  val r1 = shard_step(r2, (w / 256) & 255, count);
+  val r3 = shard_step(r, Integer.div_trunc(w, 16777216), count);
+  val r2 = shard_step(r3, Integer.div_trunc(w, 65536) & 255, count);
+  val r1 = shard_step(r2, Integer.div_trunc(w, 256) & 255, count);
   return shard_step(r1, w & 255, count);
 }
 

@@ -1,0 +1,23 @@
+// Guest for stdlib/core/net/udp.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !udp_address_family_valid(4) || !udp_address_family_valid(6) || udp_address_family_valid(5) || udp_address_family_valid(0) do return 2; fi
+  if !udp_bind_port_admissible(0) || !udp_bind_port_admissible(65535) || udp_bind_port_admissible(65536) || udp_bind_port_admissible(-1) do return 3; fi
+  if udp_peer_port_admissible(0) || !udp_peer_port_admissible(1) || !udp_peer_port_admissible(65535) || udp_peer_port_admissible(65536) do return 4; fi
+  if udp_protocol_payload_limit(4) != 65507 || udp_protocol_payload_limit(6) != 65527 || udp_protocol_payload_limit(5) != -1 do return 5; fi
+  // payload, application limit, path limit, family
+  if !udp_send_payload_admissible(0, 0, 0, 4) || !udp_send_payload_admissible(65507, 70000, 70000, 4) || udp_send_payload_admissible(65508, 70000, 70000, 4) || !udp_send_payload_admissible(65527, 70000, 70000, 6) || udp_send_payload_admissible(65528, 70000, 70000, 6) do return 6; fi
+  if udp_send_payload_admissible(11, 10, 20, 4) || udp_send_payload_admissible(11, 20, 10, 4) || udp_send_payload_admissible(1, 10, 10, 5) || udp_send_payload_admissible(-1, 10, 10, 4) || udp_send_payload_admissible(0, -1, 10, 4) || udp_send_payload_admissible(0, 10, -1, 4) do return 7; fi
+  if !udp_receive_capacity_admissible(65535, 65535) || udp_receive_capacity_admissible(65536, 70000) || udp_receive_capacity_admissible(0, 10) || udp_receive_capacity_admissible(11, 10) || udp_receive_capacity_admissible(1, 0) do return 8; fi
+  if !udp_datagram_complete(0, 10, false) || !udp_datagram_complete(10, 10, false) || udp_datagram_complete(11, 10, false) || udp_datagram_complete(5, 10, true) || udp_datagram_complete(-1, 10, false) || udp_datagram_complete(0, 0, false) do return 9; fi
+  if !udp_queue_can_enqueue(4, 6, 10) || udp_queue_can_enqueue(4, 7, 10) || udp_queue_can_enqueue(11, 0, 10) || udp_queue_can_enqueue(-1, 1, 10) || udp_queue_can_enqueue(1, -1, 10) || udp_queue_can_enqueue(1, 9223372036854775807, 9223372036854775807) do return 10; fi
+  if !udp_hop_limit_admissible(0) || !udp_hop_limit_admissible(255) || udp_hop_limit_admissible(256) || udp_hop_limit_admissible(-1) do return 11; fi
+  // queued packets, queued bytes, packet bytes, max packets, max bytes, family
+  if !udp_stream_can_enqueue(1, 4, 6, 2, 10, 4) || udp_stream_can_enqueue(2, 4, 6, 2, 10, 4) || udp_stream_can_enqueue(1, 4, 7, 2, 10, 4) || udp_stream_can_enqueue(2, 0, 0, 2, 10, 4) || !udp_stream_can_enqueue(1, 10, 0, 2, 10, 4) do return 12; fi
+  if udp_stream_can_enqueue(0, 0, 1, 0, 10, 4) || udp_stream_can_enqueue(0, 0, 1, 65537, 10, 4) || !udp_stream_can_enqueue(0, 0, 1, 65536, 10, 4) || udp_stream_can_enqueue(0, 0, 0, 2, 0, 4) || udp_stream_can_enqueue(-1, 0, 1, 2, 10, 4) || udp_stream_can_enqueue(0, -1, 1, 2, 10, 4) || udp_stream_can_enqueue(0, 0, 1, 2, 10, 5) do return 13; fi
+  if !udp_stream_can_release(1, 4, 4) || !udp_stream_can_release(1, 0, 0) || udp_stream_can_release(0, 0, 0) || udp_stream_can_release(1, 4, 5) || udp_stream_can_release(1, 4, -1) || udp_stream_can_release(1, -1, 0) do return 14; fi
+  if udp_dropped_next(0) != 1 || udp_dropped_next(2147483646) != 2147483647 || udp_dropped_next(2147483647) != 2147483647 || udp_dropped_next(-1) != -1 do return 15; fi
+  if !udp_send_to_admissible(4, 53, 100, 512, 1472) || udp_send_to_admissible(5, 53, 100, 512, 1472) || udp_send_to_admissible(4, 0, 100, 512, 1472) || udp_send_to_admissible(4, 53, 513, 512, 1472) || udp_send_to_admissible(4, 53, 1473, 2000, 1472) do return 16; fi
+  return 42;
+}

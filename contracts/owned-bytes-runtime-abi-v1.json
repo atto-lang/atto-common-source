@@ -1,7 +1,6 @@
 {
   "schema": "atto.owned-bytes.runtime-abi.v1",
   "status": "CANDIDATE_NOT_COMPILED",
-  "canonical_source": "stdlib/alloc/byte_region.atto",
   "normative": "atto-lang/atto-spec/language/byte-buffer-v1.md",
   "layer": "alloc",
   "runtime_type": "OwnedBytes",
@@ -92,6 +91,7 @@
     }
   ],
   "contract": [
+    "Optional: alloc.ByteRegion keeps its bytes in an ordinary Array<int> and does not need this type; a compiler may add it later as faster storage behind the same ByteRegion methods",
     "OwnedBytes is a built-in sealed alloc capability, not a public user-constructible class",
     "Only authenticated canonical alloc.ByteRegion linkage may call the sealed OwnedBytes primitive; std.ByteBuffer and arbitrary guests cannot directly obtain it or forge owner/generation/capability tokens",
     "allocate_zeroed rejects negative sizes and overflow before allocation; honors the active TenantVM and actor limits; zeroes logical length before publication",
@@ -119,6 +119,10 @@
       },
       {
         "backend": "forge",
+        "status": "NOT_EXECUTED"
+      },
+      {
+        "backend": "graal",
         "status": "NOT_EXECUTED"
       },
       {

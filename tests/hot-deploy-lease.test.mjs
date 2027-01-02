@@ -1,5 +1,5 @@
 // Host reference only. Each backend must also run these vectors on compiled
-// stdlib/alloc/code_lease.atto before claiming guest execution parity.
+// stdlib/actor/code_lease.atto before claiming guest execution parity.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';

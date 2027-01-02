@@ -1,0 +1,29 @@
+// Guest for stdlib/core/process_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  for (let int a = -1; a <= 3; set a <- a + 1) do
+    val bool mode_a = a >= 0 && a <= 2;
+    if ProcessPolicy.stdio_mode_valid(a) != mode_a do return 2; fi
+    for (let int b = -1; b <= 3; set b <- b + 1) do
+      for (let int c = -1; c <= 3; set c <- c + 1) do
+        if ProcessPolicy.stdio_shape_admissible(a, b, c) != (mode_a && b >= 0 && b <= 2 && c >= 0 && c <= 2) do return 3; fi
+        if ProcessPolicy.capture_append_admissible(a, b, c) != (a >= 0 && b >= 0 && a + b <= c) do return 4; fi
+        if ProcessPolicy.child_reservation_admissible(0, 1, a, b, c) != (a >= 0 && b >= 0 && a + b <= c) do return 5; fi
+        if ProcessPolicy.deadline_reached(a, b, c) != (b >= 0 && c > 0 && a >= b + c) do return 6; fi
+        if ProcessPolicy.kill_escalation_due(a, b, c, false) != (b >= 0 && c >= 0 && a >= b + c) || ProcessPolicy.kill_escalation_due(a, b, c, true) do return 7; fi
+      done
+      if ProcessPolicy.child_reservation_admissible(a, b, 0, 0, 0) != (a >= 0 && a < b) do return 8; fi
+      if ProcessPolicy.timeout_admissible(a, b, false) != (a >= 0 && a <= b) || ProcessPolicy.timeout_admissible(a, b, true) != (a > 0 && a <= b) do return 9; fi
+    done
+  done
+  // Every field at its smallest and largest size, then each one just outside.
+  if !ProcessPolicy.spawn_shape_admissible(1, 0, 0, 0, 0, 0) || !ProcessPolicy.spawn_shape_admissible(4096, 4096, 4194304, 1024, 1048576, 4096) do return 10; fi
+  if ProcessPolicy.spawn_shape_admissible(0, 0, 0, 0, 0, 0) || ProcessPolicy.spawn_shape_admissible(1, -1, 0, 0, 0, 0) || ProcessPolicy.spawn_shape_admissible(1, 0, -1, 0, 0, 0) || ProcessPolicy.spawn_shape_admissible(1, 0, 0, -1, 0, 0) || ProcessPolicy.spawn_shape_admissible(1, 0, 0, 0, -1, 0) || ProcessPolicy.spawn_shape_admissible(1, 0, 0, 0, 0, -1) do return 11; fi
+  if ProcessPolicy.spawn_shape_admissible(4097, 4096, 4194304, 1024, 1048576, 4096) || ProcessPolicy.spawn_shape_admissible(4096, 4097, 4194304, 1024, 1048576, 4096) || ProcessPolicy.spawn_shape_admissible(4096, 4096, 4194305, 1024, 1048576, 4096) || ProcessPolicy.spawn_shape_admissible(4096, 4096, 4194304, 1025, 1048576, 4096) || ProcessPolicy.spawn_shape_admissible(4096, 4096, 4194304, 1024, 1048577, 4096) || ProcessPolicy.spawn_shape_admissible(4096, 4096, 4194304, 1024, 1048576, 4097) do return 12; fi
+  if ProcessPolicy.capture_append_admissible(top, 1, top) || ProcessPolicy.capture_append_admissible(1, top, top) || ProcessPolicy.child_reservation_admissible(0, 1, 1, top, top) do return 13; fi
+  if ProcessPolicy.deadline_reached(top, 1, top) || !ProcessPolicy.deadline_reached(top, 0, top) || ProcessPolicy.kill_escalation_due(top, 1, top, false) do return 14; fi
+  if !ProcessPolicy.exit_succeeded(0, false) || ProcessPolicy.exit_succeeded(0, true) || ProcessPolicy.exit_succeeded(1, false) || ProcessPolicy.exit_succeeded(256, false) || ProcessPolicy.exit_succeeded(-1, false) do return 15; fi
+  return 42;
+}

@@ -7,7 +7,7 @@
   },
   "stdlib": {
     "path": "stdlib/test.atto",
-    "git_blob_sha": "983f7d7628742840ffd73a7dacfc7c1529e05fe8"
+    "git_blob_sha": "c6bab8c0c1b81e23e06d6af1c9a62c151b377ef5"
   },
   "fixtures": [
     {

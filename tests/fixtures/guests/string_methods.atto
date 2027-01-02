@@ -1,0 +1,13 @@
+// Guest for stdlib/alloc/string_methods.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !"".is_empty() || " ".is_empty() || "a".is_empty() do return 2; fi
+  if "".or_if_empty("none") != "none" || "a".or_if_empty("none") != "a" || "".or_if_empty("") != "" do return 3; fi
+  if "a".surrounded("<", ">") != "<a>" || "".surrounded("(", ")") != "()" || "a".surrounded("", "") != "a" do return 4; fi
+  if "ab".repeated(2) != "abab" || "ab".repeated(3) != "ababab" || "a".repeated(13) != "aaaaaaaaaaaaa" || "ab".repeated(1) != "ab" || "".repeated(5) != "" do return 5; fi
+  if "ab".repeated(0) != "" || "ab".repeated(-1) != "" do return 6; fi
+  if "é".repeated(2) != "éé" do return 7; fi
+  if "-".repeated(2).surrounded("a", "b").or_if_empty("x") != "a--b" do return 8; fi
+  return 42;
+}

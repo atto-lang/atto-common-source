@@ -1,0 +1,7 @@
+{"format":"atto-semantic-interface-scalar-v1","unit":"core/hash","module":"hash","capabilities":[],"not_covered":["package_identity","body_dependencies","trap_conditions"],"functions":[
+{"name":"from_bool","generics":[],"params":[{"name":"value","type":"bool","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"initial_state","generics":[],"params":[],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"step_byte","generics":[],"params":[{"name":"state","type":"int","ownership":"copy","default":null},{"name":"octet","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"two_bytes","generics":[],"params":[{"name":"first","type":"int","ownership":"copy","default":null},{"name":"second","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true}
+],
+"api_sha256":"40dd2d3c4867b18a2ed634b3f537401a3627ba17197abebee55b4af975c7e03f"}

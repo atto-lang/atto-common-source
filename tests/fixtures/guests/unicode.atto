@@ -1,0 +1,166 @@
+// Guest for stdlib/core/unicode.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+// Expected octets come from an independent UTF-8 encoder.
+
+fnc batch0(): int {
+  if utf8_scalar_width(0) != 1 do return 1; fi
+  if utf8_scalar_octet(0, 0) != 0 do return 2; fi
+  if utf8_scalar_octet(0, 1) != -1 do return 3; fi
+  if utf8_scalar_octet(0, 2) != -1 do return 4; fi
+  if utf8_scalar_octet(0, 3) != -1 do return 5; fi
+  if utf8_scalar_decode(1, 0, -1, -1, -1) != 0 do return 6; fi
+  if utf8_scalar_width(65) != 1 do return 7; fi
+  if utf8_scalar_octet(65, 0) != 65 do return 8; fi
+  if utf8_scalar_octet(65, 1) != -1 do return 9; fi
+  if utf8_scalar_octet(65, 2) != -1 do return 10; fi
+  if utf8_scalar_octet(65, 3) != -1 do return 11; fi
+  if utf8_scalar_decode(1, 65, -1, -1, -1) != 65 do return 12; fi
+  if utf8_scalar_width(127) != 1 do return 13; fi
+  if utf8_scalar_octet(127, 0) != 127 do return 14; fi
+  if utf8_scalar_octet(127, 1) != -1 do return 15; fi
+  if utf8_scalar_octet(127, 2) != -1 do return 16; fi
+  if utf8_scalar_octet(127, 3) != -1 do return 17; fi
+  if utf8_scalar_decode(1, 127, -1, -1, -1) != 127 do return 18; fi
+  if utf8_scalar_width(128) != 2 do return 19; fi
+  if utf8_scalar_octet(128, 0) != 194 do return 20; fi
+  if utf8_scalar_octet(128, 1) != 128 do return 21; fi
+  if utf8_scalar_octet(128, 2) != -1 do return 22; fi
+  if utf8_scalar_octet(128, 3) != -1 do return 23; fi
+  if utf8_scalar_decode(2, 194, 128, -1, -1) != 128 do return 24; fi
+  return 0;
+}
+
+fnc batch1(): int {
+  if utf8_scalar_width(233) != 2 do return 25; fi
+  if utf8_scalar_octet(233, 0) != 195 do return 26; fi
+  if utf8_scalar_octet(233, 1) != 169 do return 27; fi
+  if utf8_scalar_octet(233, 2) != -1 do return 28; fi
+  if utf8_scalar_octet(233, 3) != -1 do return 29; fi
+  if utf8_scalar_decode(2, 195, 169, -1, -1) != 233 do return 30; fi
+  if utf8_scalar_width(2047) != 2 do return 31; fi
+  if utf8_scalar_octet(2047, 0) != 223 do return 32; fi
+  if utf8_scalar_octet(2047, 1) != 191 do return 33; fi
+  if utf8_scalar_octet(2047, 2) != -1 do return 34; fi
+  if utf8_scalar_octet(2047, 3) != -1 do return 35; fi
+  if utf8_scalar_decode(2, 223, 191, -1, -1) != 2047 do return 36; fi
+  if utf8_scalar_width(2048) != 3 do return 37; fi
+  if utf8_scalar_octet(2048, 0) != 224 do return 38; fi
+  if utf8_scalar_octet(2048, 1) != 160 do return 39; fi
+  if utf8_scalar_octet(2048, 2) != 128 do return 40; fi
+  if utf8_scalar_octet(2048, 3) != -1 do return 41; fi
+  if utf8_scalar_decode(3, 224, 160, 128, -1) != 2048 do return 42; fi
+  if utf8_scalar_width(8364) != 3 do return 43; fi
+  if utf8_scalar_octet(8364, 0) != 226 do return 44; fi
+  if utf8_scalar_octet(8364, 1) != 130 do return 45; fi
+  if utf8_scalar_octet(8364, 2) != 172 do return 46; fi
+  if utf8_scalar_octet(8364, 3) != -1 do return 47; fi
+  if utf8_scalar_decode(3, 226, 130, 172, -1) != 8364 do return 48; fi
+  return 0;
+}
+
+fnc batch2(): int {
+  if utf8_scalar_width(55295) != 3 do return 49; fi
+  if utf8_scalar_octet(55295, 0) != 237 do return 50; fi
+  if utf8_scalar_octet(55295, 1) != 159 do return 51; fi
+  if utf8_scalar_octet(55295, 2) != 191 do return 52; fi
+  if utf8_scalar_octet(55295, 3) != -1 do return 53; fi
+  if utf8_scalar_decode(3, 237, 159, 191, -1) != 55295 do return 54; fi
+  if utf8_scalar_width(57344) != 3 do return 55; fi
+  if utf8_scalar_octet(57344, 0) != 238 do return 56; fi
+  if utf8_scalar_octet(57344, 1) != 128 do return 57; fi
+  if utf8_scalar_octet(57344, 2) != 128 do return 58; fi
+  if utf8_scalar_octet(57344, 3) != -1 do return 59; fi
+  if utf8_scalar_decode(3, 238, 128, 128, -1) != 57344 do return 60; fi
+  if utf8_scalar_width(65533) != 3 do return 61; fi
+  if utf8_scalar_octet(65533, 0) != 239 do return 62; fi
+  if utf8_scalar_octet(65533, 1) != 191 do return 63; fi
+  if utf8_scalar_octet(65533, 2) != 189 do return 64; fi
+  if utf8_scalar_octet(65533, 3) != -1 do return 65; fi
+  if utf8_scalar_decode(3, 239, 191, 189, -1) != 65533 do return 66; fi
+  if utf8_scalar_width(65535) != 3 do return 67; fi
+  if utf8_scalar_octet(65535, 0) != 239 do return 68; fi
+  if utf8_scalar_octet(65535, 1) != 191 do return 69; fi
+  if utf8_scalar_octet(65535, 2) != 191 do return 70; fi
+  if utf8_scalar_octet(65535, 3) != -1 do return 71; fi
+  if utf8_scalar_decode(3, 239, 191, 191, -1) != 65535 do return 72; fi
+  return 0;
+}
+
+fnc batch3(): int {
+  if utf8_scalar_width(65536) != 4 do return 73; fi
+  if utf8_scalar_octet(65536, 0) != 240 do return 74; fi
+  if utf8_scalar_octet(65536, 1) != 144 do return 75; fi
+  if utf8_scalar_octet(65536, 2) != 128 do return 76; fi
+  if utf8_scalar_octet(65536, 3) != 128 do return 77; fi
+  if utf8_scalar_decode(4, 240, 144, 128, 128) != 65536 do return 78; fi
+  if utf8_scalar_width(128512) != 4 do return 79; fi
+  if utf8_scalar_octet(128512, 0) != 240 do return 80; fi
+  if utf8_scalar_octet(128512, 1) != 159 do return 81; fi
+  if utf8_scalar_octet(128512, 2) != 152 do return 82; fi
+  if utf8_scalar_octet(128512, 3) != 128 do return 83; fi
+  if utf8_scalar_decode(4, 240, 159, 152, 128) != 128512 do return 84; fi
+  if utf8_scalar_width(1114111) != 4 do return 85; fi
+  if utf8_scalar_octet(1114111, 0) != 244 do return 86; fi
+  if utf8_scalar_octet(1114111, 1) != 143 do return 87; fi
+  if utf8_scalar_octet(1114111, 2) != 191 do return 88; fi
+  if utf8_scalar_octet(1114111, 3) != 191 do return 89; fi
+  if utf8_scalar_decode(4, 244, 143, 191, 191) != 1114111 do return 90; fi
+  if utf8_scalar_decode(1, 128, -1, -1, -1) != -1 do return 91; fi
+  if utf8_scalar_decode(2, 192, 128, -1, -1) != -1 do return 92; fi
+  if utf8_scalar_decode(2, 193, 191, -1, -1) != -1 do return 93; fi
+  if utf8_scalar_decode(2, 195, 40, -1, -1) != -1 do return 94; fi
+  if utf8_scalar_decode(3, 224, 159, 191, -1) != -1 do return 95; fi
+  if utf8_scalar_decode(3, 237, 160, 128, -1) != -1 do return 96; fi
+  return 0;
+}
+
+fnc batch4(): int {
+  if utf8_scalar_decode(3, 226, 130, 40, -1) != -1 do return 97; fi
+  if utf8_scalar_decode(4, 240, 143, 191, 191) != -1 do return 98; fi
+  if utf8_scalar_decode(4, 244, 144, 128, 128) != -1 do return 99; fi
+  if utf8_scalar_decode(4, 245, 128, 128, 128) != -1 do return 100; fi
+  if utf8_scalar_decode(2, 195, 169, 128, -1) != -1 do return 101; fi
+  if utf8_scalar_decode(3, 195, 169, -1, -1) != -1 do return 102; fi
+  if utf8_scalar_decode(5, 240, 144, 128, 128) != -1 do return 103; fi
+  if utf8_scalar_decode(0, 65, -1, -1, -1) != -1 do return 104; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  if batch0() != 0 do return 100; fi
+  if batch1() != 0 do return 101; fi
+  if batch2() != 0 do return 102; fi
+  if batch3() != 0 do return 103; fi
+  if batch4() != 0 do return 104; fi
+  if utf8_scalar_width(55296) != -1 || utf8_scalar_width(57343) != -1 || utf8_scalar_width(1114112) != -1 || utf8_scalar_width(-1) != -1 do return 2; fi
+  for (let int n = 0; n < 1114112; set n <- n + 4097) do
+    let int q = utf8_scalar_q64(n);
+    let int r = utf8_scalar_r64(n);
+    if q * 64 + r != n || r < 0 || r > 63 do return 3; fi
+  done
+  if utf8_scalar_q64(1114111) != 17407 || utf8_scalar_r64(1114111) != 63 || utf8_scalar_q64(1114112) != -1 || utf8_scalar_r64(-1) != -1 do return 4; fi
+  // Count the valid two-octet and first-two-octet forms over all pairs.
+  let mut int complete = 0;
+  let mut int partial = 0;
+  for (let int first = 0; first < 256; set first <- first + 1) do
+    for (let int second = 0; second < 256; set second <- second + 1) do
+      let int state = utf8_step(utf8_step(0, first), second);
+      if utf8_step(0, first) > 0 do
+        if state == 0 do set complete <- complete + 1; fi
+        if state > 0 do set partial <- partial + 1; fi
+      fi
+    done
+  done
+  // C2..DF: 30 * 64. E0, ED: 32 each, 14 others * 64. F0: 48, F1..F3: 3 * 64, F4: 16.
+  if complete != 1920 || partial != 64 + 14 * 64 + 48 + 192 + 16 do return 5; fi
+  if utf8_step(-1, 65) != -1 || utf8_step(8, 65) != -1 || utf8_step(0, 256) != -1 || utf8_step(0, -1) != -1 do return 6; fi
+  if !utf8_view_extent(10, 2, 8, 3, 5) || utf8_view_extent(10, 2, 9, 0, 0) || utf8_view_extent(10, 2, 8, 3, 6) do return 7; fi
+  if utf8_view_extent(4294967297, 0, 0, 0, 0) || utf8_view_extent(10, 11, 0, 0, 0) || utf8_view_extent(10, 0, 5, 6, 0) do return 8; fi
+  if utf8_cursor_probe(3, 0) != 1 || utf8_cursor_probe(3, 3) != 0 || utf8_cursor_probe(3, 4) != -1 || utf8_cursor_probe(-1, 0) != -1 do return 9; fi
+  if utf8_cursor_width(4, 0, 240) != 4 || utf8_cursor_width(4, 1, 240) != -1 || utf8_cursor_width(3, 0, 226) != 3 || utf8_cursor_width(3, 2, 65) != 1 do return 10; fi
+  if utf8_cursor_width(2, 0, 195) != 2 || utf8_cursor_width(1, 0, 195) != -1 || utf8_cursor_width(5, 0, 128) != -1 || utf8_cursor_width(5, 5, 65) != -1 do return 11; fi
+  if utf8_cursor_advance(5, 1, 3, 226, 130, 172, -1) != 4 || utf8_cursor_advance(5, 1, 2, 226, 130, 172, -1) != -1 do return 12; fi
+  if utf8_cursor_advance(5, 1, 3, 226, 40, 172, -1) != -1 do return 13; fi
+  if utf8_destination_width(4, 0, 128512) != 4 || utf8_destination_width(4, 1, 128512) != -1 || utf8_destination_width(4, 0, 55296) != -1 || utf8_destination_width(4, 4, 65) != -1 do return 14; fi
+  return 42;
+}

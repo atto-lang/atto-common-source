@@ -1,0 +1,172 @@
+// Guest for stdlib/std/observable.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc same(int x): int { return x; }
+
+// Order-sensitive digest: 1, 2, 3 gives 123.
+fnc digits(int acc, int x): int { return acc * 10 + x; }
+
+fnc refuse_two(int x): int {
+  if x == 2; do throw! new Error("two"); fi
+  return x;
+}
+
+// The values that are left, as digits.
+susp fnc rest(rebind observable.Observation<int> source): int {
+  return await observable.values<int>(take! source).fold<int>(0, digits);
+}
+
+susp fnc total(rebind observable.Observable<int> source): int {
+  return await rest(await source.subscribe());
+}
+
+fnc one_two(): stream.Stream<int> {
+  val Channel<int> fresh = Channel.new<int>(2);
+  val w1 = try writech fresh, 1;
+  val w2 = try writech fresh, 2;
+  fresh.close();
+  return stream.from_ch<int>(fresh);
+}
+
+// 1 value, 2 complete, 3 cancelled, 4 failed
+fnc kind(Result<Option<int>, Option<Error>> signal): int {
+  match signal over
+    on Ok(item) -> { return if item.is_some() then 1 else 2 fi; }
+    on Err(cause) -> { return if cause.is_none() then 3 else 4 fi; }
+  end
+}
+
+pub susp fnc main(): int {
+  // Two reliable subscribers each get every value, then complete, which repeats.
+  let mut observable.Subject<int> all = new observable.Subject<int>(same);
+  val a = await all.reliable(4).subscribe();
+  val b = await all.reliable(4).subscribe();
+  if await all.emit(1) != 0 || await all.emit(2) != 0; do return 2; fi
+  all.complete();
+  if kind(await a.next_signal()) != 1 || kind(await a.next_signal()) != 1 || await rest(take! b) != 12; do return 3; fi
+  if kind(await a.next_signal()) != 2 || kind(await a.next_signal()) != 2; do return 4; fi
+
+  // A due time that comes first gives no signal, and the next value still arrives.
+  let mut observable.Subject<int> quiet = new observable.Subject<int>(same);
+  val q = await quiet.reliable(4).subscribe();
+  val none_yet = await q.next_signal_until(process.monotonic_ns() + 2000000);
+  if none_yet.is_some(); do return 30; fi
+  if await quiet.emit(7) != 0; do return 31; fi
+  val (again_ns, handed) = await q.next_signal_for(process.monotonic_ns() + 30000000000, None);
+  if kind(handed.unwrap()) != 1; do return 32; fi
+
+  // latest keeps the newest values, lossy the oldest. emit() reports the drops.
+  let mut observable.Subject<int> full = new observable.Subject<int>(same);
+  val newest = await full.latest(2).subscribe();
+  val oldest = await full.lossy(2).subscribe();
+  val d1 = await full.emit(1);
+  val d2 = await full.emit(2);
+  val d3 = await full.emit(3);
+  full.complete();
+  if d1 != 0 || d2 != 0 || d3 != 2; do return 5; fi
+  if await rest(take! newest) != 23 || await rest(take! oldest) != 12; do return 6; fi
+
+  // A failure arrives after the accepted values, and repeats.
+  let mut observable.Subject<int> down = new observable.Subject<int>(same);
+  val f = await down.latest(1).subscribe();
+  val sent = await down.emit(7);
+  down.fail(new Error("down"));
+  if kind(await f.next_signal()) != 1 || kind(await f.next_signal()) != 4 || kind(await f.next_signal()) != 4; do return 7; fi
+
+  // Joining late gives only the final signal. Emitting late fails.
+  if kind(await (await down.reliable(1).subscribe()).next_signal()) != 4; do return 8; fi
+  let mut bool late = false;
+  try { val ignored = await down.emit(1); } catch (e) { set late <- true; }
+  if !late; do return 9; fi
+
+  // Cancelling one subscriber frees a waiting emit() and leaves the other alone.
+  let mut observable.Subject<int> pair = new observable.Subject<int>(same);
+  val quits = await pair.reliable(1).subscribe();
+  val stays = await pair.reliable(4).subscribe();
+  val p1 = await pair.emit(1);
+  val stuck = pair.emit(2);
+  let mut bool overlapping = false;
+  try { val ignored = await pair.emit(3); } catch (e) { set overlapping <- true; }
+  if !overlapping; do return 10; fi
+  await quits.cancel();
+  await quits.cancel();
+  val p2 = await stuck;
+  if kind(await quits.next_signal()) != 3 || pair.subscriber_count() != 1; do return 11; fi
+  val p3 = await pair.emit(4);
+  pair.complete();
+  if await rest(take! stays) != 124; do return 12; fi
+
+  // A clone that throws fails that emit() only.
+  let mut observable.Subject<int> picky = new observable.Subject<int>(refuse_two);
+  val careful = await picky.reliable(4).subscribe();
+  let mut bool refused = false;
+  try { val ignored = await picky.emit(2); } catch (e) { set refused <- true; }
+  val accepted = await picky.emit(3);
+  picky.complete();
+  if !refused || await rest(take! careful) != 3; do return 13; fi
+
+  // A feed crosses into another task, and a full buffer slows the producer.
+  let mut observable.Subject<int> busy = new observable.Subject<int>(same);
+  val feed = busy.reliable(1);
+  let Future<int> reader = task {
+    return await observable.values<int>(await feed.subscribe()).fold<int>(0, |int n, int x| -> n + x);
+  };
+  let mut int i = 1;
+  while i <= 200 {
+    val dropped = await busy.emit(i);
+    set i <- i + 1;
+  }
+  busy.complete();
+  if await reader != 20100; do return 14; fi
+
+  // A channel has one subscriber. take() ends it early and does not close the channel.
+  val Channel<int> ch = Channel.new<int>(8);
+  writech ch, 1;
+  writech ch, 2;
+  writech ch, 3;
+  writech ch, 4;
+  val once = observable.from_ch<int>(ch);
+  if await total(observable.take<int>(observable.map<int, int>(observable.filter<int>(take! once, |int x| -> x != 2), |int x| -> x + 1), 2)) != 24; do return 15; fi
+  if ch.is_closed() || (readch ch) != 4; do return 16; fi
+
+  // A cold observable starts again for each subscriber.
+  val cold = observable.defer_stream<int>(one_two);
+  if await rest(await cold.subscribe()) != 12 || await rest(await cold.subscribe()) != 12; do return 17; fi
+
+  // open() gives the stream itself and the function that releases it.
+  val (opened, release) = cold.open();
+  val whole = await opened.fold<int>(0, digits);
+  release();
+  if whole != 12; do return 23; fi
+
+  // An operator's failure is a failed signal, and it repeats.
+  val broken = await observable.map<int, int>(observable.defer_stream<int>(one_two), refuse_two).subscribe();
+  if kind(await broken.next_signal()) != 1 || kind(await broken.next_signal()) != 4 || kind(await broken.next_signal()) != 4; do return 18; fi
+
+  // Timed operators. The gaps are wide so that a slow machine changes nothing.
+  let mut observable.Subject<int> typed = new observable.Subject<int>(same);
+  val calm = typed.reliable(9);
+  val brisk = typed.reliable(9);
+  let Future<int> settled = task {
+    val o = observable.debounce<int>(observable.from_ch<int>(calm.values), time.milliseconds(300).unwrap());
+    return await total(take! o);
+  };
+  let Future<int> first_only = task {
+    val o = observable.throttle<int>(observable.from_ch<int>(brisk.values), time.seconds(30).unwrap());
+    return await total(take! o);
+  };
+  val t1 = await typed.emit(1);
+  val t2 = await typed.emit(2);
+  await sleep(1200);
+  val t3 = await typed.emit(3);
+  val t4 = await typed.emit(4);
+  typed.complete();
+  if await settled != 24; do return 19; fi
+  if await first_only != 1; do return 20; fi
+  if await total(observable.skip<int>(observable.defer_stream<int>(one_two), 1)) != 2; do return 22; fi
+  // Any stream pipeline can follow a subscription.
+  let mut int add = 1;
+  val shifted = stream.map<int, int>(observable.values<int>(await cold.subscribe()), |int x| -> x + add);
+  if await shifted.fold<int>(0, digits) != 23; do return 21; fi
+  return 42;
+}

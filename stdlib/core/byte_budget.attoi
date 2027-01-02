@@ -1,0 +1,6 @@
+{"format":"atto-semantic-interface-scalar-v1","unit":"core/byte_budget","module":null,"capabilities":[],"not_covered":["package_identity","body_dependencies","trap_conditions"],"functions":[
+{"name":"bytes_left","generics":[],"params":[{"name":"used_bytes","type":"int","ownership":"copy","default":null},{"name":"max_bytes","type":"int","ownership":"copy","default":null}],"result":"int","throws":[],"suspends":false,"may_trap":true},
+{"name":"can_fit_bytes","generics":[],"params":[{"name":"used_bytes","type":"int","ownership":"copy","default":null},{"name":"extra_bytes","type":"int","ownership":"copy","default":null},{"name":"max_bytes","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true},
+{"name":"can_replace_bytes","generics":[],"params":[{"name":"used_bytes","type":"int","ownership":"copy","default":null},{"name":"old_bytes","type":"int","ownership":"copy","default":null},{"name":"new_bytes","type":"int","ownership":"copy","default":null},{"name":"max_bytes","type":"int","ownership":"copy","default":null}],"result":"bool","throws":[],"suspends":false,"may_trap":true}
+],
+"api_sha256":"d42ac37e369342a0dadd101c4cb81924658e9334dd8589f5f9848e65dda3ccf8"}

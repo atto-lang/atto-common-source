@@ -199,7 +199,7 @@
     "ores.core imports no ores.std or OS facilities; hosted bases require explicit runtime permissions and nonblocking I/O",
     "Async Read/Write/Source/Sink/KeyValueStore do not imply concrete I/O implementations or durable completion",
     "Cancellation, close, start failure and supervisor crash settle pending futures and release bounded quotas exactly once",
-    "Serial HTTP means concurrency policy requestConcurrency=1,messageConcurrency=1, not a new privileged actor species",
+    "Serial HTTP means concurrency policy request_concurrency=1,message_concurrency=1, not a new privileged actor species",
     "Native Atto code implements all public actor bases and hosted actor policies; Java, LLVM, Wasm, Forge and .NET supply only compiler lowering, trusted runtime primitives and validated providers",
     "Guest inheritance of SupervisorActor never mints CONTROL authority: only the runtime validates parent/child incarnation and routes private CONTROL notices",
     "Mailbox send_async may suspend a task on full capacity without parking a runtime carrier; try_send returns bounded admission/backpressure/closed outcomes without suspension",

@@ -1,0 +1,67 @@
+name: Generated library interfaces
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: generated-interfaces-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: common
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test the check itself
+        run: node --test common/tests/stdlib-interfaces.test.mjs
+      - name: Read the pinned compilers
+        id: pin
+        run: |
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
+          import { readContract } from './common/tools/stdlib-interfaces.mjs';
+          for (const [role, pin] of Object.entries(readContract('common')).filter(([, v]) => v.revision))
+            console.log(`${role}_repository=${pin.repository}\n${role}_revision=${pin.revision}`);
+          JS
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ steps.pin.outputs.generator_repository }}
+          ref: ${{ steps.pin.outputs.generator_revision }}
+          persist-credentials: false
+          path: generator
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ steps.pin.outputs.provider_repository }}
+          ref: ${{ steps.pin.outputs.provider_revision }}
+          persist-credentials: false
+          path: provider
+      - name: Build attoc and attoc-c
+        run: |
+          cargo build --locked --manifest-path generator/Cargo.toml --bin attoc
+          cargo build --locked --manifest-path provider/Cargo.toml --bin attoc-c
+      - name: Regenerate, compare and compile as C11 and C++17
+        run: node common/tools/stdlib-interfaces.mjs check --attoc generator/target/debug/attoc
+      - name: Link and run a C client
+        run: node common/tools/stdlib-interfaces.mjs link --attoc-c provider/target/debug/attoc-c --runtime provider/runtime
+      - name: A body edit passes and a signature edit fails
+        run: |
+          set -euo pipefail
+          unit=common/stdlib/core/byte_bounds.atto
+          check() { node common/tools/stdlib-interfaces.mjs check --attoc generator/target/debug/attoc; }
+          sed -i 's/value <= 255;/value < 256;/' "$unit"
+          if git -C common diff --quiet; then exit 1; fi
+          check
+          sed -i 's/byte_u8_valid(int value)/byte_u8_valid(int value, int limit)/' "$unit"
+          if check; then exit 1; fi
+          git -C common checkout -- stdlib

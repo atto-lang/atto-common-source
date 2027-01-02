@@ -1,10 +1,18 @@
-name: Hot deploy contract (shared core/alloc/std reference)
+name: Hot deploy contract (shared core/actor reference)
 on:
   pull_request:
     paths:
       - 'stdlib/core/deploy_route.atto'
-      - 'stdlib/alloc/code_lease.atto'
-      - 'stdlib/std/deployment.atto'
+      - 'stdlib/core/canary_control.atto'
+      - 'tests/canary-control.test.mjs'
+      - 'stdlib/core/deploy_receipt.atto'
+      - 'tests/deploy-receipt.test.mjs'
+      - 'tests/deploy-image-signature.test.mjs'
+      - 'stdlib/core/deploy_upgrade.atto'
+      - 'tests/deploy-upgrade.test.mjs'
+      - 'tests/fixtures/guests/deploy_upgrade.atto'
+      - 'stdlib/actor/code_lease.atto'
+      - 'stdlib/actor/deployment.atto'
       - 'contracts/v1/hot-deploy/**'
       - 'contracts/library-layers-v1.json'
       - 'tests/hot-deploy-route.test.mjs'
@@ -29,6 +37,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: hot-deploy-contract-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   host:
     runs-on: ubuntu-24.04
@@ -48,7 +61,7 @@ jobs:
       - name: Vectors, state machine and layer admission
         run: |
           set -euo pipefail
-          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/library-layers.test.mjs tests/code-lease-guest-source.test.mjs
+          node --test tests/hot-deploy-route.test.mjs tests/hot-deploy-lease.test.mjs tests/canary-control.test.mjs tests/deploy-receipt.test.mjs tests/deploy-image-signature.test.mjs tests/deploy-upgrade.test.mjs tests/library-layers.test.mjs tests/code-lease-guest-source.test.mjs
           node src/library-layers.mjs .
       - name: Replay code-image lease inductive safety obligations (MODEL_ONLY)
         run: |

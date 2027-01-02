@@ -1,0 +1,97 @@
+// Guest fixture: main returns 0, or the number of the first failed check.
+import module json_text_object as json_text from "atto.std/json_text_object";
+
+fnc repeat(String unit, int count) -> String {
+  val points = unit.codepoints();
+  val mut Array<int> out = new Array<int>();
+  for (let int i = 0; i < count; set i <- i + 1) {
+    for (const scalar of points) {
+      out.add(scalar);
+    }
+  }
+  return String.from_codepoints(borrow! out).unwrap();
+}
+
+// An object with `count` distinct two-scalar keys: k, then U+0100 onward.
+fnc object_with(int count) -> String {
+  val mut Array<int> out = new Array<int>();
+  out.add(123);
+  for (let int i = 0; i < count; set i <- i + 1) {
+    if i > 0 do out.add(44); fi
+    out.add(34);
+    out.add(107);
+    out.add(256 + i);
+    out.add(34);
+    out.add(58);
+    out.add(34);
+    out.add(34);
+  }
+  out.add(125);
+  return String.from_codepoints(borrow! out).unwrap();
+}
+
+fnc rejects(String text) -> bool {
+  return json_text.decode(text).is_err();
+}
+
+fnc rejects_repeated(String head, String unit, int count, String tail) -> bool {
+  return rejects(head + repeat(unit, count) + tail);
+}
+
+fnc limits() -> int {
+  val empty = json_text.decode(" { } ");
+  if empty.is_err() do return 20; fi
+  if empty.unwrap().size() != 0 do return 21; fi
+  // Field count.
+  val full = json_text.decode(object_with(128));
+  if full.is_err() do return 22; fi
+  if full.unwrap().size() != 128 do return 23; fi
+  if !rejects(object_with(129)) do return 24; fi
+  // Key length counts Unicode scalars, not bytes or UTF-16 units.
+  if rejects_repeated("{\"", "k", 256, "\":\"\"}") do return 25; fi
+  if !rejects_repeated("{\"", "k", 257, "\":\"\"}") do return 26; fi
+  if rejects_repeated("{\"", "😀", 256, "\":\"\"}") do return 27; fi
+  if !rejects_repeated("{\"", "😀", 257, "\":\"\"}") do return 28; fi
+  // Document size counts UTF-8 bytes. The frame around the value takes 8.
+  // tests/json-text-object.test.mjs covers 65536 one-byte scalars. They do not
+  // fit the array budget of the default native test region with these checks.
+  if !rejects_repeated("{\"a\":\"", "x", 65529, "\"}") do return 30; fi
+  if rejects_repeated("{\"a\":\"", "😀", 16382, "\"}") do return 31; fi
+  if !rejects_repeated("{\"a\":\"", "😀", 16382, "x\"}") do return 32; fi
+  // Remaining escapes, and a high surrogate without its low half.
+  val escaped = json_text.decode("{\"x\":\"\\b\\f\\r\\/\\\\\"}");
+  if escaped.is_err() do return 33; fi
+  val points = escaped.unwrap().get("x").unwrap_or("").codepoints();
+  if points.size != 5 do return 34; fi
+  if points.get(0) != 8 || points.get(1) != 12 || points.get(2) != 13 do return 35; fi
+  if points.get(3) != 47 || points.get(4) != 92 do return 36; fi
+  if !rejects("{\"x\":\"\\uD83D\\u0041\"}") do return 37; fi
+  if !rejects("{\"x\":\"\\uD83D\\n\"}") do return 38; fi
+  if !rejects("{\"x\":\"\\u12G4\"}") do return 39; fi
+  if !rejects("{\"x\":\"a") do return 40; fi
+  return 0;
+}
+
+pub fnc main() -> int {
+  val result = json_text.decode("{\"first\":\"hello\",\"unicode\":\"\\uD83D\\uDE00\",\"escape\":\"a\\n\\t\\\"b\"}");
+  if result.is_err() do return 1; fi
+  val object = result.unwrap();
+  if object.size() != 3 do return 2; fi
+  if object.get("first").unwrap_or("") != "hello" do return 3; fi
+  if object.get("unicode").unwrap_or("") != "😀" do return 4; fi
+  if object.get("escape").unwrap_or("") != "a\n\t\"b" do return 5; fi
+  if !json_text.decode("{\"x\":\"a\",\"\\u0078\":\"b\"}").is_err() do return 6; fi
+  if !json_text.decode("{\"x\":\"\\uD800\"}").is_err() do return 7; fi
+  if !json_text.decode("{\"x\":\"\\uDC00\"}").is_err() do return 8; fi
+  if !json_text.decode("{\"x\":true}").is_err() do return 9; fi
+  if !json_text.decode("{\"x\":\"a\",}").is_err() do return 10; fi
+  if !json_text.decode("{\"x\":\"a\"} []").is_err() do return 11; fi
+  if !json_text.decode("{\"x\":\"\\q\"}").is_err() do return 12; fi
+  if !json_text.decode("{\"x\":\"a\n\"}").is_err() do return 13; fi
+  val mut Array<int> quoted = new Array<int>();
+  json_text.append_quoted(borrow! mut quoted, "a\n\t\"\\😀");
+  val encoded = String.from_codepoints(borrow! quoted).unwrap();
+  val roundtrip = json_text.decode("{\"x\":" + encoded + "}").unwrap();
+  if roundtrip.get("x").unwrap_or("") != "a\n\t\"\\😀" do return 14; fi
+  return limits();
+}

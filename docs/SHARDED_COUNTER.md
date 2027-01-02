@@ -107,3 +107,12 @@ with its absolute path in `COUNTER_COMPILER`.
 rustc --edition=2024 --test shared/counter_v1/cli_tests.rs -o /tmp/counter-cli-tests
 COUNTER_COMPILER="$COUNTER_COMPILER" /tmp/counter-cli-tests
 ```
+
+## Resize conformance
+
+The [growth guest](../fixtures/sharded-counter/growth.atto) checks widths 0, 8,
+4097 and 1 against the core policy and the hosted handle. Invalid resizes
+preserve the layout and accumulated value. A successful grow preserves old
+cells and allows new workers to update the added cells. After joining, a
+shrink retains the full sum. The portable reduction calls `load_cell` on
+each retained index. The existing `load_shard` spelling remains supported.

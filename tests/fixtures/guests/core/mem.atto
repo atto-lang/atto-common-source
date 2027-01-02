@@ -1,0 +1,52 @@
+// Guest for stdlib/core/mem.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  val int big = 4611686018427387904;
+  for (let int value = -1; value <= 40; set value <- value + 1) do
+    for (let int align = -2; align <= 17; set align <- align + 1) do
+      val bool power = align == 1 || align == 2 || align == 4 || align == 8 || align == 16;
+      if mem.is_power_of_two(align) != power do return 2; fi
+      if value >= 0 && power do
+        val int rest = Integer.rem(value, align);
+        if !some(mem.align_down(value, align), value - rest) do return 3; fi
+        let int up = value;
+        if rest != 0 do set up <- value - rest + align; fi
+        if !some(mem.align_up(value, align), up) do return 4; fi
+        if mem.is_aligned(value, align) != (rest == 0) do return 5; fi
+      else
+        if !none(mem.align_down(value, align)) || !none(mem.align_up(value, align)) || mem.is_aligned(value, align) do return 6; fi
+      fi
+    done
+  done
+  let int power = 1;
+  for (let int exponent = 0; exponent <= 61; set exponent <- exponent + 1) do
+    if mem.log2_floor(power) != exponent || !mem.is_power_of_two(power) do return 7; fi
+    if exponent > 1 do
+      if mem.log2_floor(power - 1) != exponent - 1 || mem.is_power_of_two(power - 1) do return 8; fi
+    fi
+    set power <- power * 2;
+  done
+  if mem.log2_floor(big) != 62 || mem.log2_floor(big - 1) != 61 || mem.log2_floor(top) != 62 || !mem.is_power_of_two(big) || mem.is_power_of_two(top) do return 9; fi
+  if mem.is_power_of_two((-9223372036854775807 - 1)) || mem.is_power_of_two(0) do return 10; fi
+  if !some(mem.align_up(top, 1), top) || !none(mem.align_up(top, 2)) || !some(mem.align_up(top - 1, 2), top - 1) do return 11; fi
+  if !some(mem.align_up(1, big), big) || !none(mem.align_up(big + 1, big)) || !some(mem.align_down(top, big), big) do return 12; fi
+  return 42;
+}

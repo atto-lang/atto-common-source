@@ -1,0 +1,57 @@
+// Guest for stdlib/alloc/allocator.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// aligned_start against its definition: the smallest multiple of the
+// alignment at or after the offset, if the bytes still fit under the limit.
+fnc starts(): int {
+  for (let int alignment = 1; alignment <= 16; set alignment <- alignment * 2) do
+    for (let int offset = 0; offset <= 20; set offset <- offset + 1) do
+      for (let int bytes = 1; bytes <= 6; set bytes <- bytes + 1) do
+        let mut int expected = offset;
+        for (let int guess = 0; guess < alignment; set guess <- guess + 1) do
+          if Integer.rem(expected, alignment) != 0 do set expected <- expected + 1; fi
+        done
+        if expected + bytes > 20 do set expected <- -1; fi
+        if aligned_start(offset, bytes, alignment, 20) != expected do return 1; fi
+        let int last = expected < 0 ? -1 : expected + bytes;
+        if aligned_end(offset, bytes, alignment, 20) != last do return 2; fi
+      done
+    done
+  done
+  return 0;
+}
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  if !self_test() || !reservation_self_test() do return 1; fi
+  let int model = starts();
+  if model != 0 do return 100 + model; fi
+  if !valid_alignment(1) || !valid_alignment(1048576) || valid_alignment(2097152) do return 2; fi
+  if valid_alignment(0) || valid_alignment(-8) || valid_alignment(12) do return 3; fi
+  if !valid_layout(0, 8) || valid_layout(-1, 8) || valid_layout(8, 3) do return 4; fi
+  // Values near the largest integer are refused, not wrapped.
+  if aligned_start(top - 1, 1, 8, top) != -1 || aligned_start(3, 0, 8, 9) != 3 do return 5; fi
+  if aligned_start(top - 7, 7, 8, top) != top - 7 || aligned_end(top - 7, 7, 8, top) != top do return 6; fi
+  if array_bytes(top, 2, top) != -1 || array_bytes(8, 5, 40) != 40 || array_bytes(8, 5, 39) != -1 do return 7; fi
+  if array_bytes(0, top, 0) != 0 || array_bytes(4, 0, 0) != 0 || array_bytes(-1, 1, 9) != -1 do return 8; fi
+  if aligned_stride(5, 4, 100) != 8 || aligned_stride(8, 4, 100) != 8 || aligned_stride(0, 4, 0) != 0 do return 9; fi
+  if aligned_stride(5, 4, 7) != -1 || aligned_stride(top, 8, top) != -1 || aligned_stride(5, 3, 9) != -1 do return 10; fi
+  let Layout twelve = layout(12, 8);
+  if twelve.bytes != 12 || twelve.alignment != 8 || twelve.is_empty() || !layout(0, 1).is_empty() do return 11; fi
+  if twelve.end_after(1, 100) != 20 || twelve.end_after(1, 19) != -1 do return 12; fi
+  if twelve.stride(16) != 16 || twelve.stride(15) != -1 || twelve.stride(-1) != -1 do return 13; fi
+  if twelve.array_span(3, 48) != 48 || twelve.array_span(3, 47) != -1 || twelve.array_span(0, 0) != 0 do return 14; fi
+  let mut ReservationLedger book = reservation_ledger(2, 10);
+  if book.capacity() != 2 || book.is_sealed() || book.reserve(0).is_valid() || book.reserve(11).is_valid() do return 15; fi
+  let Reservation a = book.reserve(6);
+  let Reservation b = book.reserve(4);
+  if !a.is_valid() || !b.is_valid() || a.slot == b.slot || book.pending_bytes() != 10 do return 16; fi
+  if book.begin_retirement(borrow! a) || book.finish_retirement(borrow! a) do return 17; fi
+  if !book.record_commit(borrow! a) || book.used_bytes() != 6 || book.active() != 1 do return 18; fi
+  if !book.record_cancel(borrow! b) || book.pending_bytes() != 0 || book.record_commit(borrow! b) do return 19; fi
+  // A ticket with a changed size is refused.
+  let Reservation altered = new Reservation(a.slot, a.generation, 5);
+  if book.begin_retirement(borrow! altered) || !book.begin_retirement(borrow! a) do return 20; fi
+  if !book.seal() || book.is_drained() || !book.finish_retirement(borrow! a) || !book.is_drained() do return 21; fi
+  return 42;
+}

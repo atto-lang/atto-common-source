@@ -4,6 +4,8 @@ import json
 import unittest
 from pathlib import Path
 
+from stdlib_files import unexpected_stdlib_files
+
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "contracts" / "modern-networking-v1.json"
 SOURCE = ROOT / "stdlib" / "std" / "net" / "http_policy.atto"
@@ -56,9 +58,7 @@ class ModernNetworkingContractTest(unittest.TestCase):
             self.assertFalse(target["zero_gc_proven"])
 
     def test_no_host_language_stdlib_sources(self):
-        for path in (ROOT / "stdlib").rglob("*"):
-            if path.is_file():
-                self.assertEqual(path.suffix, ".atto", str(path))
+        self.assertEqual(unexpected_stdlib_files(ROOT), [])
 
     def test_required_policy_functions_present(self):
         source = self.data.decode("utf-8")

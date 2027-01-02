@@ -1,0 +1,28 @@
+// Guest for stdlib/core/int_methods.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  val int bottom = -top - 1;
+  if !0.is_even() || !8.is_even() || 7.is_even() || top.is_even() || !bottom.is_even() do return 2; fi
+  val int minus_three = -3;
+  if 0.is_odd() || !7.is_odd() || !minus_three.is_odd() || !top.is_odd() || bottom.is_odd() do return 3; fi
+  if 0.sign() != 0 || 9.sign() != 1 || top.sign() != 1 || minus_three.sign() != -1 || bottom.sign() != -1 do return 4; fi
+  if !3.is_between(3, 3) || 2.is_between(3, 5) || 6.is_between(3, 5) || 4.is_between(5, 3) do return 5; fi
+  if !top.is_between(bottom, top) || !bottom.is_between(bottom, top) do return 6; fi
+  for (let int value = -4; value <= 4; set value <- value + 1) do
+    for (let int low = -3; low <= 3; set low <- low + 1) do
+      for (let int high = -3; high <= 3; set high <- high + 1) do
+        val int got = value.clamped(low, high);
+        if low > high do
+          if got != low do return 7; fi
+        else
+          if !got.is_between(low, high) do return 8; fi
+          if value.is_between(low, high) && got != value do return 9; fi
+          if value < low && got != low || value > high && got != high do return 10; fi
+        fi
+      done
+    done
+  done
+  return 42;
+}

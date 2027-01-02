@@ -1,0 +1,25 @@
+// Guest for stdlib/core/websocket.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if !websocket_valid_octet(0) || !websocket_valid_octet(255) || websocket_valid_octet(256) || websocket_valid_octet(-1) do return 2; fi
+  if !websocket_valid_opcode(0) || !websocket_valid_opcode(2) || websocket_valid_opcode(3) || websocket_valid_opcode(7) || !websocket_valid_opcode(8) || !websocket_valid_opcode(10) || websocket_valid_opcode(11) || websocket_control_opcode(2) || !websocket_control_opcode(9) do return 3; fi
+  if !websocket_valid_close_code(1000) || !websocket_valid_close_code(1014) || websocket_valid_close_code(1015) || websocket_valid_close_code(999) || websocket_valid_close_code(1004) || websocket_valid_close_code(1005) || websocket_valid_close_code(1006) || websocket_valid_close_code(2999) || !websocket_valid_close_code(3000) || !websocket_valid_close_code(4999) || websocket_valid_close_code(5000) do return 4; fi
+  if websocket_payload_length_width(125) != 0 || websocket_payload_length_width(126) != 2 || websocket_payload_length_width(127) != 8 || websocket_payload_length_width(128) != -1 || websocket_payload_length_width(-1) != -1 do return 5; fi
+  // opcode, fin, masked, payload, budget, from client, fragment open, reserved bit
+  if !websocket_frame_admit(1, true, true, 5, 5, true, false, false) || websocket_frame_admit(1, true, true, 6, 5, true, false, false) || websocket_frame_admit(1, true, false, 5, 5, true, false, false) || websocket_frame_admit(1, true, true, 5, 5, false, false, false) || !websocket_frame_admit(1, true, false, 5, 5, false, false, false) do return 6; fi
+  if websocket_frame_admit(1, true, true, 5, 5, true, false, true) || websocket_frame_admit(3, true, true, 5, 5, true, false, false) || websocket_frame_admit(1, true, true, -1, 5, true, false, false) || websocket_frame_admit(1, true, true, 5, 5, true, true, false) || websocket_frame_admit(0, true, true, 5, 5, true, false, false) || !websocket_frame_admit(0, true, true, 5, 5, true, true, false) do return 7; fi
+  if !websocket_frame_admit(9, true, true, 125, 999, true, true, false) || websocket_frame_admit(9, true, true, 126, 999, true, false, false) || websocket_frame_admit(9, false, true, 5, 999, true, false, false) || websocket_frame_admit(8, true, true, 1, 999, true, false, false) || !websocket_frame_admit(8, true, true, 0, 999, true, false, false) || !websocket_frame_admit(8, true, true, 2, 999, true, false, false) do return 8; fi
+  if websocket_next_fragment_state(1, true, false) != 0 || websocket_next_fragment_state(1, false, false) != 1 || websocket_next_fragment_state(0, false, true) != 1 || websocket_next_fragment_state(0, true, true) != 0 || websocket_next_fragment_state(0, true, false) != -1 || websocket_next_fragment_state(2, true, true) != -1 do return 9; fi
+  if websocket_next_fragment_state(9, true, true) != 1 || websocket_next_fragment_state(9, true, false) != 0 || websocket_next_fragment_state(9, false, true) != -1 || websocket_next_fragment_state(5, true, false) != -1 do return 10; fi
+  if websocket_extended_length_valid(126, 125, true) || !websocket_extended_length_valid(126, 126, true) || !websocket_extended_length_valid(126, 65535, true) || websocket_extended_length_valid(126, 65536, true) || websocket_extended_length_valid(127, 65535, true) || !websocket_extended_length_valid(127, 65536, true) || websocket_extended_length_valid(127, 65536, false) || websocket_extended_length_valid(125, 5, true) || websocket_extended_length_valid(127, -1, true) do return 11; fi
+  if !websocket_backpressure_admit(4, 6, 10) || websocket_backpressure_admit(4, 7, 10) || websocket_backpressure_admit(11, 0, 10) || websocket_backpressure_admit(1, 9223372036854775807, 9223372036854775807) || !websocket_payload_fits(5, 5, 5) || websocket_payload_fits(6, 5, 9) || websocket_payload_fits(6, 9, 5) || websocket_payload_fits(-1, 5, 5) do return 12; fi
+  // Masking is exclusive or, so applying it twice gives the octet back.
+  if websocket_mask_octet(170, 85) != 255 || websocket_mask_octet(255, 255) != 0 || websocket_mask_octet(0, 129) != 129 || websocket_mask_octet(12, 10) != 6 || websocket_mask_octet(256, 0) != -1 || websocket_mask_octet(0, -1) != -1 do return 13; fi
+  for (let int octet = 0; octet < 256; set octet <- octet + 5) do
+    if websocket_mask_octet(websocket_mask_octet(octet, 55), 55) != octet do return 100; fi
+  done
+  if websocket_decode_close_code(3, 232) != 1000 || websocket_decode_close_code(3, 231) != -1 || websocket_decode_close_code(19, 135) != 4999 || websocket_decode_close_code(256, 0) != -1 do return 14; fi
+  if websocket_header_bytes(5, true) != 6 || websocket_header_bytes(5, false) != 2 || websocket_header_bytes(126, true) != 8 || websocket_header_bytes(127, false) != 10 || websocket_header_bytes(127, true) != 14 || websocket_header_bytes(128, true) != -1 do return 15; fi
+  return 42;
+}

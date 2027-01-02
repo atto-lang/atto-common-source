@@ -1,0 +1,28 @@
+// Guest for stdlib/std/fs_api_policy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if fs_mode_has_access(false, false, false) || !fs_mode_has_access(true, false, false) || !fs_mode_has_access(false, true, false) || !fs_mode_has_access(false, false, true) do return 2; fi
+  if fs_mode_can_mutate(false, false) || !fs_mode_can_mutate(true, false) || !fs_mode_can_mutate(false, true) do return 3; fi
+  // Truncating needs write access and never combines with append.
+  if !fs_mode_truncate_valid(false, false, false) || !fs_mode_truncate_valid(true, false, true) || fs_mode_truncate_valid(false, false, true) || fs_mode_truncate_valid(true, true, true) || fs_mode_truncate_valid(false, true, true) do return 4; fi
+  if !fs_mode_create_valid(false, false, false, false) || fs_mode_create_valid(false, false, true, false) || fs_mode_create_valid(false, false, false, true) do return 5; fi
+  if !fs_mode_create_valid(true, false, true, false) || !fs_mode_create_valid(false, true, false, true) do return 6; fi
+  if !fs_mode_create_new_truncate_valid(false, true) || !fs_mode_create_new_truncate_valid(true, false) || fs_mode_create_new_truncate_valid(true, true) do return 7; fi
+  // read, write, append, create, create_new, truncate
+  if !fs_open_options_valid(true, false, false, false, false, false) || !fs_open_options_valid(true, true, false, true, false, true) || !fs_open_options_valid(false, false, true, false, true, false) do return 8; fi
+  if fs_open_options_valid(false, false, false, false, false, false) || fs_open_options_valid(true, false, false, true, false, false) || fs_open_options_valid(true, false, false, false, false, true) do return 9; fi
+  if fs_open_options_valid(false, true, true, true, false, true) || fs_open_options_valid(false, true, false, false, true, true) do return 10; fi
+  // current owner, handle owner, current generation, handle generation, closed
+  if !fs_handle_lifetime_valid(3, 3, 5, 5, false) || fs_handle_lifetime_valid(3, 3, 5, 5, true) || fs_handle_lifetime_valid(3, 4, 5, 5, false) || fs_handle_lifetime_valid(3, 3, 6, 5, false) do return 11; fi
+  if fs_handle_lifetime_valid(0, 0, 5, 5, false) || fs_handle_lifetime_valid(3, 3, 0, 0, false) || fs_handle_lifetime_valid(-1, -1, 1, 1, false) || fs_handle_lifetime_valid(1, 1, -1, -1, false) do return 12; fi
+  if !fs_read_range_valid(0, 0, 0) || !fs_read_range_valid(4, 6, 10) || !fs_read_range_valid(10, 0, 10) || fs_read_range_valid(4, 7, 10) || fs_read_range_valid(11, 0, 10) do return 13; fi
+  if fs_read_range_valid(-1, 1, 10) || fs_read_range_valid(1, -1, 10) || fs_read_range_valid(0, 0, -1) || fs_read_range_valid(1, 9223372036854775807, 9223372036854775807) || !fs_read_range_valid(0, 9223372036854775807, 9223372036854775807) do return 14; fi
+  // source, destination, quota used, file limit, quota limit
+  if !fs_copy_fits_budget(5, 0, 5, 5, 10) || fs_copy_fits_budget(6, 0, 5, 10, 10) || fs_copy_fits_budget(6, 0, 0, 5, 10) || fs_copy_fits_budget(1, 1, 5, 5, 10) || fs_copy_fits_budget(0, 0, 11, 5, 10) do return 15; fi
+  if fs_copy_fits_budget(-1, 0, 0, 5, 10) || fs_copy_fits_budget(0, 0, -1, 5, 10) || fs_copy_fits_budget(0, 0, 0, -1, 10) || fs_copy_fits_budget(9223372036854775807, 0, 1, 9223372036854775807, 9223372036854775807) || !fs_copy_fits_budget(9223372036854775807, 0, 0, 9223372036854775807, 9223372036854775807) do return 16; fi
+  if !fs_dir_quota_valid(2, 3, 5) || fs_dir_quota_valid(2, 4, 5) || fs_dir_quota_valid(6, 0, 5) || fs_dir_quota_valid(-1, 0, 5) || fs_dir_quota_valid(0, -1, 5) || fs_dir_quota_valid(0, 0, -1) || fs_dir_quota_valid(1, 9223372036854775807, 9223372036854775807) do return 17; fi
+  if !fs_recursive_remove_admissible(true, true, true, 3, 3) || fs_recursive_remove_admissible(true, true, true, 4, 3) || fs_recursive_remove_admissible(true, true, true, -1, 3) || fs_recursive_remove_admissible(true, true, true, 0, -1) do return 18; fi
+  if fs_recursive_remove_admissible(false, true, true, 0, 3) || fs_recursive_remove_admissible(true, false, true, 0, 3) || fs_recursive_remove_admissible(true, true, false, 0, 3) do return 19; fi
+  return 42;
+}

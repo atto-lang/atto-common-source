@@ -1,0 +1,58 @@
+// Guest for stdlib/alloc/policy/vec.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+pub fnc main(): int {
+  let mut alloc_vec.Vec<int> items = alloc_vec.new_vec<int>();
+  if !items.is_empty() || items.len() != 0 || !none(items.get_copy(0)) do return 2; fi
+  for (let int index = 0; index < 20; set index <- index + 1) do
+    if Integer.rem(index, 2) == 0 do items.push_copy(index * index); else items.push(index * index); fi
+    if items.len() != index + 1 || items.is_empty() do return 3; fi
+  done
+  for (let int index = 0; index < 20; set index <- index + 1) do
+    if !some(items.get_copy(index), index * index) do return 4; fi
+  done
+  if !none(items.get_copy(20)) || !none(items.get_copy(-1)) do return 5; fi
+  let Array<int> taken = items.into_array();
+  if taken.size != 20 || taken.get(19) != 361 || !items.is_empty() do return 6; fi
+  items.push_copy(1);
+  items.clear();
+  if items.len() != 0 || !none(items.get_copy(0)) do return 7; fi
+  for (let int current = -1; current <= 9; set current <- current + 1) do
+    for (let int needed = -1; needed <= 20; set needed <- needed + 1) do
+      for (let int limit = -1; limit <= 20; set limit <- limit + 1) do
+        if current < 0 || needed < 0 || current > limit || needed > limit do
+          if !none(alloc_vec.next_capacity(current, needed, limit)) do return 8; fi
+        else
+          // Double from at least four until it is enough, but never pass the limit.
+          let int expected = current;
+          if needed > current do
+            if expected < 4 do set expected <- 4; fi
+            while expected < needed do
+              set expected <- expected * 2;
+            done
+            if expected > limit do set expected <- limit; fi
+          fi
+          if !some(alloc_vec.next_capacity(current, needed, limit), expected) do return 9; fi
+        fi
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  if !some(alloc_vec.next_capacity(1, top, top), top) || !some(alloc_vec.next_capacity(4611686018427387904, 4611686018427387905, top), top) do return 10; fi
+  return 42;
+}

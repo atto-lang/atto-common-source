@@ -1,0 +1,124 @@
+// Guest for stdlib/core/fmt.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc value(Result<int, int> found): int {
+  match found over
+    on Ok(v) -> { return v; }
+    on Err(e) -> { return -e; }
+  end
+}
+
+fnc digit(int number, int position): int { return value(fmt.decimal_ascii_from_right(number, position)); }
+fnc flag(bool which, int index): int { return value(fmt.bool_ascii_at(which, index)); }
+
+fnc batch0(): int {
+  if fmt.decimal_digit_count(0) != 1 do return 1; fi
+  if digit(0, 0) != 48 do return 2; fi
+  if digit(0, 1) != -7 do return 3; fi
+  if fmt.decimal_digit_count(1) != 1 do return 4; fi
+  if digit(1, 0) != 49 do return 5; fi
+  if digit(1, 1) != -7 do return 6; fi
+  if fmt.decimal_digit_count(-1) != 1 do return 7; fi
+  if digit(-1, 0) != 49 do return 8; fi
+  if digit(-1, 1) != -7 do return 9; fi
+  if fmt.decimal_digit_count(9) != 1 do return 10; fi
+  if digit(9, 0) != 57 do return 11; fi
+  if digit(9, 1) != -7 do return 12; fi
+  if fmt.decimal_digit_count(10) != 2 do return 13; fi
+  if digit(10, 0) != 48 do return 14; fi
+  if digit(10, 1) != 49 do return 15; fi
+  if digit(10, 2) != -7 do return 16; fi
+  if fmt.decimal_digit_count(-10) != 2 do return 17; fi
+  if digit(-10, 0) != 48 do return 18; fi
+  if digit(-10, 1) != 49 do return 19; fi
+  if digit(-10, 2) != -7 do return 20; fi
+  if fmt.decimal_digit_count(99) != 2 do return 21; fi
+  if digit(99, 0) != 57 do return 22; fi
+  if digit(99, 1) != 57 do return 23; fi
+  if digit(99, 2) != -7 do return 24; fi
+  return 0;
+}
+
+fnc batch1(): int {
+  if fmt.decimal_digit_count(-100) != 3 do return 25; fi
+  if digit(-100, 0) != 48 do return 26; fi
+  if digit(-100, 1) != 48 do return 27; fi
+  if digit(-100, 2) != 49 do return 28; fi
+  if digit(-100, 3) != -7 do return 29; fi
+  if fmt.decimal_digit_count(12345) != 5 do return 30; fi
+  if digit(12345, 0) != 53 do return 31; fi
+  if digit(12345, 1) != 52 do return 32; fi
+  if digit(12345, 2) != 51 do return 33; fi
+  if digit(12345, 3) != 50 do return 34; fi
+  if digit(12345, 4) != 49 do return 35; fi
+  if digit(12345, 5) != -7 do return 36; fi
+  if fmt.decimal_digit_count(1000000007) != 10 do return 37; fi
+  if digit(1000000007, 0) != 55 do return 38; fi
+  if digit(1000000007, 1) != 48 do return 39; fi
+  if digit(1000000007, 5) != 48 do return 40; fi
+  if digit(1000000007, 8) != 48 do return 41; fi
+  if digit(1000000007, 9) != 49 do return 42; fi
+  if digit(1000000007, 10) != -7 do return 43; fi
+  if fmt.decimal_digit_count(-987654321012345678) != 18 do return 44; fi
+  if digit(-987654321012345678, 0) != 56 do return 45; fi
+  if digit(-987654321012345678, 1) != 55 do return 46; fi
+  if digit(-987654321012345678, 5) != 51 do return 47; fi
+  if digit(-987654321012345678, 16) != 56 do return 48; fi
+  return 0;
+}
+
+fnc batch2(): int {
+  if digit(-987654321012345678, 17) != 57 do return 49; fi
+  if digit(-987654321012345678, 18) != -7 do return 50; fi
+  if fmt.decimal_digit_count(9223372036854775807) != 19 do return 51; fi
+  if digit(9223372036854775807, 0) != 55 do return 52; fi
+  if digit(9223372036854775807, 1) != 48 do return 53; fi
+  if digit(9223372036854775807, 5) != 55 do return 54; fi
+  if digit(9223372036854775807, 17) != 50 do return 55; fi
+  if digit(9223372036854775807, 18) != 57 do return 56; fi
+  if digit(9223372036854775807, 19) != -7 do return 57; fi
+  if fmt.decimal_digit_count((-9223372036854775807 - 1)) != 19 do return 58; fi
+  if digit((-9223372036854775807 - 1), 0) != 56 do return 59; fi
+  if digit((-9223372036854775807 - 1), 1) != 48 do return 60; fi
+  if digit((-9223372036854775807 - 1), 5) != 55 do return 61; fi
+  if digit((-9223372036854775807 - 1), 17) != 50 do return 62; fi
+  if digit((-9223372036854775807 - 1), 18) != 57 do return 63; fi
+  if digit((-9223372036854775807 - 1), 19) != -7 do return 64; fi
+  if fmt.decimal_digit_count(-9223372036854775807) != 19 do return 65; fi
+  if digit(-9223372036854775807, 0) != 55 do return 66; fi
+  if digit(-9223372036854775807, 1) != 48 do return 67; fi
+  if digit(-9223372036854775807, 5) != 55 do return 68; fi
+  if digit(-9223372036854775807, 17) != 50 do return 69; fi
+  if digit(-9223372036854775807, 18) != 57 do return 70; fi
+  if digit(-9223372036854775807, 19) != -7 do return 71; fi
+  if fmt.decimal_digit_count(1000000000000000000) != 19 do return 72; fi
+  return 0;
+}
+
+fnc batch3(): int {
+  if digit(1000000000000000000, 0) != 48 do return 73; fi
+  if digit(1000000000000000000, 1) != 48 do return 74; fi
+  if digit(1000000000000000000, 5) != 48 do return 75; fi
+  if digit(1000000000000000000, 17) != 48 do return 76; fi
+  if digit(1000000000000000000, 18) != 49 do return 77; fi
+  if digit(1000000000000000000, 19) != -7 do return 78; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  if batch0() != 0 do return 100; fi
+  if batch1() != 0 do return 101; fi
+  if batch2() != 0 do return 102; fi
+  if batch3() != 0 do return 103; fi
+  if digit(5, -1) != -7 do return 2; fi
+  if fmt.decimal_is_negative(0) || !fmt.decimal_is_negative(-1) || fmt.decimal_is_negative(1) do return 3; fi
+  for (let int n = 0; n < 16; set n <- n + 1) do
+    if value(fmt.hex_ascii_nibble(n)) != (n < 10 ? 48 + n : 87 + n) do return 10 + n; fi
+  done
+  if value(fmt.hex_ascii_nibble(16)) != -4 || value(fmt.hex_ascii_nibble(-1)) != -4 do return 4; fi
+  if fmt.bool_ascii_length(true) != 4 || fmt.bool_ascii_length(false) != 5 do return 5; fi
+  if flag(true, 0) != 116 || flag(true, 1) != 114 || flag(true, 2) != 117 || flag(true, 3) != 101 do return 6; fi
+  if flag(false, 0) != 102 || flag(false, 1) != 97 || flag(false, 2) != 108 || flag(false, 3) != 115 || flag(false, 4) != 101 do return 7; fi
+  if flag(true, 4) != -7 || flag(false, 5) != -7 || flag(true, -1) != -7 do return 8; fi
+  return 42;
+}

@@ -1,0 +1,17 @@
+{"profile":"atto-header-module-scalar-v1","unit":"core/ascii","module":"ascii","abi":"cdecl","effects":["may_trap"],"functions":[
+{"function":"digit_value","symbol":"atto_core_ascii_digit_value","params":["c","radix"],"param_types":["int64","int64"],"return_type":"int64"},
+{"function":"eq_ignore_case","symbol":"atto_core_ascii_eq_ignore_case","params":["a","b"],"param_types":["int64","int64"],"return_type":"bool"},
+{"function":"is_alnum","symbol":"atto_core_ascii_is_alnum","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_alpha","symbol":"atto_core_ascii_is_alpha","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_ascii","symbol":"atto_core_ascii_is_ascii","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_control","symbol":"atto_core_ascii_is_control","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_digit","symbol":"atto_core_ascii_is_digit","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_graphic","symbol":"atto_core_ascii_is_graphic","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_hex_digit","symbol":"atto_core_ascii_is_hex_digit","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_lower","symbol":"atto_core_ascii_is_lower","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_punctuation","symbol":"atto_core_ascii_is_punctuation","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_upper","symbol":"atto_core_ascii_is_upper","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"is_whitespace","symbol":"atto_core_ascii_is_whitespace","params":["c"],"param_types":["int64"],"return_type":"bool"},
+{"function":"to_lower","symbol":"atto_core_ascii_to_lower","params":["c"],"param_types":["int64"],"return_type":"int64"},
+{"function":"to_upper","symbol":"atto_core_ascii_to_upper","params":["c"],"param_types":["int64"],"return_type":"int64"}
+]}

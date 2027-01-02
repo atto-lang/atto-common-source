@@ -9,7 +9,11 @@ cargo test --manifest-path Cargo.toml
 ## Implemented prototype surfaces
 
 - SHA-256 immutable chunks, atomic no-clobber publication, POSIX file and directory sync, integrity checks, and fixed-size incremental snapshots.
-- Versioned ATCP manifest and ATST record envelope with deterministic encoding, size bounds, and malformed-input rejection. The envelope is not the complete typed Atto value ABI.
+- Versioned ATCP v1/v2 manifests (`manifest.rs`, `bucket.rs`) and ATST record envelope (`state.rs`) with deterministic encoding, size bounds, envelope checksums, and malformed-input rejection. The envelope is not the complete typed Atto value ABI.
+- End-to-end `BucketCheckpointer<T>` (`bucket.rs`) for `define durable actor` host storage: tenant-isolated object keys (`tenants/<tenant>/chunks/<sha256>` and `tenants/<tenant>/actors/<actor-hex>/head`), cryptographic `tenant_hash` manifest binding, deduplicated multi-chunk conditional uploads, `ATCP\x00\x02` conditional manifest CAS, `UnknownCommit` reconciliation by `operation_id`, verified bounded restore, storage-fenced migration (`activate_and_restore`), and state-only copy-on-write forks (`fork_data_only`).
+- Crash-atomic local filesystem object/bucket adapter `FsBucket` (`fs_bucket.rs`) implementing the exact same `ConditionalTransport` + `ManifestTransport` contract as `SdkTransport` (`s3_sdk.rs`).
+- Protected-root reclamation planner `ProtectionRegistry` (`reclamation.rs`) enforcing `R01`–`R03` (restore pins, pending/ambiguous upload reservations, and historical retention windows; inventory-only deletion is rejected).
+- End-to-end lifecycle and wire-protocol test suites (`tests/bucket_checkpoint.rs`, `tests/bucket_e2e_lifecycle.rs`) covering supervised `define durable actor` turn loops (operation-ID dedupe, outbox settlement, speculative rollback, passivation, split-brain failover), `cow::Image` chunk sharing across forks, fenced `V1 -> V2` schema migration, multi-tenant concurrent readers/writers, a five-phase subprocess exit matrix, and an in-process AWS S3 SDK HTTP/1.1 SigV4 conditional-CAS wire harness.
 - Local SQLite WAL/FULL ledger with monotonically increasing local epochs, generation CAS, chunk verification before publication, and reopen/subprocess-exit recovery tests.
 - Explicit asynchronous remote chunk contract, deterministic fault model, bounded immutable-upload reconciliation, and S3-compatible conditional chunk adapter logic.
 - Remote manifest CAS contract with ambiguous-write reconciliation.

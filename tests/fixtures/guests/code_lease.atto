@@ -1,0 +1,107 @@
+// Guest for stdlib/actor/code_lease.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// The cases are those of contracts/v1/hot-deploy/lease-vectors-v1.json.
+// Published case "lease-prevents-retirement".
+fnc case0(): int {
+  let mut CodeImageLedger image = CodeImageLedger.open(1);
+  if image.acquire_lease() != 1 || image.lease_count() != 1 || image.reference_count() != 0 || image.is_retired() != false do return 1; fi
+  if image.retire() != 4 || image.lease_count() != 1 || image.reference_count() != 0 || image.is_retired() != false do return 2; fi
+  if image.release_lease() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 3; fi
+  if image.retire() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 4; fi
+  if image.acquire_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 5; fi
+  return 0;
+}
+
+// Published case "reference-prevents-retirement".
+fnc case1(): int {
+  let mut CodeImageLedger image = CodeImageLedger.open(2);
+  if image.add_reference() != 1 || image.lease_count() != 0 || image.reference_count() != 1 || image.is_retired() != false do return 1; fi
+  if image.retire() != 4 || image.lease_count() != 0 || image.reference_count() != 1 || image.is_retired() != false do return 2; fi
+  if image.drop_reference() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 3; fi
+  if image.retire() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 4; fi
+  if image.add_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 5; fi
+  return 0;
+}
+
+// Published case "both-counters-must-drain".
+fnc case2(): int {
+  let mut CodeImageLedger image = CodeImageLedger.open(3);
+  if image.acquire_lease() != 1 || image.lease_count() != 1 || image.reference_count() != 0 || image.is_retired() != false do return 1; fi
+  if image.acquire_lease() != 2 || image.lease_count() != 2 || image.reference_count() != 0 || image.is_retired() != false do return 2; fi
+  if image.add_reference() != 1 || image.lease_count() != 2 || image.reference_count() != 1 || image.is_retired() != false do return 3; fi
+  if image.release_lease() != 1 || image.lease_count() != 1 || image.reference_count() != 1 || image.is_retired() != false do return 4; fi
+  if image.drop_reference() != 0 || image.lease_count() != 1 || image.reference_count() != 0 || image.is_retired() != false do return 5; fi
+  if image.retire() != 4 || image.lease_count() != 1 || image.reference_count() != 0 || image.is_retired() != false do return 6; fi
+  if image.release_lease() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 7; fi
+  if image.retire() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 8; fi
+  if image.retire() != 7 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 9; fi
+  return 0;
+}
+
+// Published case "release-underflow".
+fnc case3(): int {
+  let mut CodeImageLedger image = CodeImageLedger.open(4);
+  if image.release_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 1; fi
+  if image.drop_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 2; fi
+  if image.acquire_lease() != 1 || image.lease_count() != 1 || image.reference_count() != 0 || image.is_retired() != false do return 3; fi
+  if image.release_lease() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 4; fi
+  if image.release_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 5; fi
+  if image.add_reference() != 1 || image.lease_count() != 0 || image.reference_count() != 1 || image.is_retired() != false do return 6; fi
+  if image.drop_reference() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 7; fi
+  if image.drop_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 8; fi
+  if image.retire() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 9; fi
+  return 0;
+}
+
+// Published case "invalid-zero-image".
+fnc case4(): int {
+  let mut CodeImageLedger image = CodeImageLedger.open(0);
+  if image.acquire_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 1; fi
+  if image.add_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 2; fi
+  if image.release_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 3; fi
+  if image.drop_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 4; fi
+  if image.retire() != 7 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 5; fi
+  return 0;
+}
+
+// Published case "invalid-negative-image".
+fnc case5(): int {
+  let mut CodeImageLedger image = CodeImageLedger.open(-1);
+  if image.acquire_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 1; fi
+  if image.add_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 2; fi
+  if image.retire() != 7 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != false do return 3; fi
+  return 0;
+}
+
+// Published case "retirement-is-terminal".
+fnc case6(): int {
+  let mut CodeImageLedger image = CodeImageLedger.open(5);
+  if image.retire() != 0 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 1; fi
+  if image.retire() != 7 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 2; fi
+  if image.acquire_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 3; fi
+  if image.add_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 4; fi
+  if image.release_lease() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 5; fi
+  if image.drop_reference() != -1 || image.lease_count() != 0 || image.reference_count() != 0 || image.is_retired() != true do return 6; fi
+  return 0;
+}
+
+pub fnc main(): int {
+  if case0() != 0 do return 50 + case0(); fi
+  if case1() != 0 do return 70 + case1(); fi
+  if case2() != 0 do return 90 + case2(); fi
+  if case3() != 0 do return 110 + case3(); fi
+  if case4() != 0 do return 130 + case4(); fi
+  if case5() != 0 do return 150 + case5(); fi
+  if case6() != 0 do return 170 + case6(); fi
+  let mut CodeImageLedger image = CodeImageLedger.open(9);
+  if image.id() != 9 || CodeImageLedger.open(-3).id() != 0 || CodeImageLedger.open(0).retire_admissible() do return 2; fi
+  // retire() succeeds exactly when retire_admissible() says so.
+  if !image.retire_admissible() || image.acquire_lease() != 1 || image.retire_admissible() || image.retire() != 4 do return 3; fi
+  if image.release_lease() != 0 || image.add_reference() != 1 || image.retire_admissible() || image.retire() != 4 do return 4; fi
+  if image.drop_reference() != 0 || !image.retire_admissible() || image.retire() != 0 || image.retire_admissible() || image.retire() != 7 do return 5; fi
+  // 1 is the smallest usable image number.
+  let mut CodeImageLedger first = CodeImageLedger.open(1);
+  if !first.retire_admissible() || first.add_reference() != 1 || first.drop_reference() != 0 || first.acquire_lease() != 1 do return 6; fi
+  return 42;
+}

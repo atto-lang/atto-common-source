@@ -1,0 +1,326 @@
+// Guest for stdlib/std/stream.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc numbers(int count): Channel<int> {
+  val Channel<int> ch = Channel.new<int>(16);
+  for (let int i = 1; i <= count; set i <- i + 1) do
+    val written = try writech ch, i;
+  done
+  ch.close();
+  return ch;
+}
+
+// Order-sensitive digest: 1, 2, 3 gives 123.
+fnc digits(int acc, int x): int { return acc * 10 + x; }
+
+fnc twice(int x): stream.Stream<int> {
+  val Channel<int> ch = Channel.new<int>(2);
+  val first = try writech ch, x;
+  val second = try writech ch, x + 5;
+  ch.close();
+  return stream.from_ch<int>(ch);
+}
+
+fnc refuse_two(int x): int {
+  if x == 2; do throw! new Error("two"); fi
+  return x;
+}
+
+fnc left_of((int, int) pair): int {
+  val (l, r) = pair;
+  return l;
+}
+
+// Reads `s` until it has failed three times. Every digit is an item, 9 a failure
+// with the right message, 8 any other failure and 7 an end.
+susp fnc failures_of(rebind stream.Stream<int> s): int {
+  let mut int seen = 0;
+  let mut int failed = 0;
+  while failed < 3 {
+    try {
+      val step = await s.next();
+      if step.ended; do return digits(seen, 7); fi
+      set seen <- digits(seen, step.item.unwrap_or(8));
+    } catch (e) {
+      set failed <- failed + 1;
+      set seen <- digits(seen, if e.message == "two" then 9 else 8 fi);
+    }
+  }
+  return seen;
+}
+
+fnc two_merged(Channel<int> left, Channel<int> right): stream.Stream<int> {
+  return stream.merge<int>([stream.from_ch<int>(left), stream.from_ch<int>(right)]);
+}
+
+fnc count_refused(int which): bool {
+  try {
+    val Channel<int> ch = Channel.new<int>(1);
+    if which == 0; do val s = stream.take<int>(stream.from_ch<int>(ch), -1); fi
+    if which == 1; do val s = stream.skip<int>(stream.from_ch<int>(ch), -1); fi
+    if which == 2; do val s = stream.merge<int>([]); fi
+    if which == 3; do val s = stream.zip_all<int>([]); fi
+    return false;
+  } catch (e) { return true; }
+}
+
+// Waits for an item of two channels, through operators and a merge in a merge.
+susp fnc next_of_nested(Channel<int> a, Channel<int> b): int {
+  val inner = stream.merge<int>([stream.map<int, int>(stream.from_ch<int>(a), |int x| -> x + 1)]);
+  val outer = stream.merge<int>([take! inner, stream.filter<int>(stream.from_ch<int>(b), |int x| -> x > 1)]);
+  val step = await outer.next();
+  return step.item.unwrap_or(0 - 1);
+}
+
+susp fnc next_pair(Channel<int> a, Channel<int> b): int {
+  val pairs = stream.zip<int, int>(stream.from_ch<int>(a), stream.from_ch<int>(b));
+  val step = await pairs.next();
+  return 1;
+}
+
+// A source whose every pull is a task. The result of a task can be read only once.
+fnc by_task(Channel<int> ch): stream.Stream<int> {
+  return stream.from_pull<int>(susp || : stream.Step<int> -> await task_pull(ch));
+}
+
+fnc task_pull(Channel<int> ch): Future<stream.Step<int>> {
+  return task {
+    try { return stream.yielded<int>(readch ch); }
+    catch (e) { return stream.ended<int>(); }
+  };
+}
+
+pub susp fnc main(): int {
+  // A drained, closed channel ends the stream, and it stays ended.
+  val plain = stream.from_ch<int>(numbers(1));
+  val a = await plain.next();
+  val b = await plain.next();
+  val c = await plain.next();
+  if a.ended || !b.ended || !c.ended || a.item.unwrap_or(0) != 1; do return 2; fi
+
+  // map, filter, skip and take compose in order.
+  if await stream.take<int>(stream.skip<int>(stream.map<int, int>(stream.filter<int>(stream.from_ch<int>(numbers(6)), |int x| -> x != 2), |int x| -> x + 1), 1), 3).fold<int>(0, digits) != 456; do return 3; fi
+
+  // take never pulls past its count; take(0) reads nothing.
+  val Channel<int> open = Channel.new<int>(4);
+  writech open, 7;
+  writech open, 8;
+  if await stream.take<int>(stream.from_ch<int>(open), 1).fold<int>(0, digits) != 7; do return 4; fi
+  if await stream.take<int>(stream.from_ch<int>(open), 0).fold<int>(5, digits) != 5; do return 5; fi
+  if (readch open) != 8; do return 6; fi
+
+  // flat_map keeps inner streams whole and in order.
+  if await stream.flat_map<int, int>(stream.from_ch<int>(numbers(2)), twice).fold<int>(0, digits) != 1627; do return 7; fi
+
+  // collect: exact size is Ok, one more is Err, never a shortened list.
+  val exact = await stream.from_ch<int>(numbers(3)).collect(3);
+  val too_many = await stream.from_ch<int>(numbers(4)).collect(3);
+  if exact.is_err() || too_many.is_ok(); do return 8; fi
+
+  // zip ends with the shorter side and takes nothing from the right after the left ends.
+  val Channel<int> right = Channel.new<int>(4);
+  writech right, 4;
+  writech right, 5;
+  val pairs = stream.zip<int, int>(stream.from_ch<int>(numbers(1)), stream.from_ch<int>(right));
+  val p1 = await pairs.next();
+  val p2 = await pairs.next();
+  if p1.ended || !p2.ended || (readch right) != 5; do return 9; fi
+
+  // merge takes turns when both sides are ready, and outlives the shorter one.
+  if await two_merged(numbers(3), numbers(1)).fold<int>(0, digits) != 1123; do return 10; fi
+
+  // merge does not wait for a silent side.
+  val Channel<int> silent = Channel.new<int>(1);
+  val early = await two_merged(silent, numbers(1)).next();
+  if early.item.unwrap_or(0) != 1; do return 11; fi
+
+  // None is an item, not the end.
+  val Channel<Option<int>> maybe = Channel.new<Option<int>>(2);
+  writech maybe, None;
+  writech maybe, Some(3);
+  maybe.close();
+  if await stream.from_ch<Option<int>>(maybe).fold<int>(0, |int n, Option<int> x| -> n + 1) != 2; do return 12; fi
+
+  // A throwing callback fails the reduction.
+  let mut bool failed = false;
+  try { val never = await stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two).fold<int>(0, digits); } catch (e) { set failed <- true; }
+  if !failed; do return 13; fi
+
+  // A stream that has failed stays failed, and reads nothing more.
+  val Channel<int> rest = numbers(4);
+  if await failures_of(stream.map<int, int>(stream.from_ch<int>(rest), refuse_two)) != 1999; do return 50; fi
+  if (readch rest) != 3; do return 51; fi
+  // So does every stream on top of it.
+  val firsts = stream.map<(int, int), int>(stream.zip<int, int>(stream.from_ch<int>(numbers(3)), stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two)), left_of);
+  if await failures_of(take! firsts) != 1999; do return 52; fi
+  val heads = stream.map<Array<int>, int>(stream.zip_all<int>([stream.from_ch<int>(numbers(3)), stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two)]), |Array<int> row| -> row[0]);
+  if await failures_of(take! heads) != 1999; do return 53; fi
+  if await failures_of(stream.merge<int>([stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two)])) != 1999; do return 54; fi
+  if await failures_of(stream.take<int>(stream.filter<int>(stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two), |int n| -> true), 5)) != 1999; do return 55; fi
+  // An operator put on a stream that has failed already does not revive it.
+  val Channel<int> more = numbers(3);
+  val spent = stream.map<int, int>(stream.from_ch<int>(more), refuse_two);
+  val before_wrap = await spent.next();
+  val no_second = trap await spent.next();
+  if before_wrap.ended || no_second.is_ok(); do return 57; fi
+  if await failures_of(stream.filter<int>(take! spent, |int n| -> true)) != 999 || (readch more) != 3; do return 58; fi
+
+  // A pull of take() that gives no item does not use up one of the count.
+  val Channel<int> slow_start = Channel.new<int>(4);
+  val two_of = stream.take<int>(stream.from_ch<int>(slow_start), 2);
+  val gave_up = await two_of.next_until(process.monotonic_ns() + 2000000);
+  writech slow_start, 1;
+  writech slow_start, 2;
+  writech slow_start, 3;
+  if !gave_up.late || await two_of.fold<int>(0, digits) != 12; do return 56; fi
+
+  // Long streams do not run out of stack.
+  val Channel<int> long = Channel.new<int>(8);
+  let Future<void> producer = task {
+    let mut int i = 0;
+    while i < 3000 {
+      writech long, 1;
+      set i <- i + 1;
+    }
+    long.close();
+    return;
+  };
+  if await stream.filter<int>(stream.from_ch<int>(long), |int x| -> x == 1).fold<int>(0, |int n, int x| -> n + x) != 3000; do return 14; fi
+  await producer;
+  // The pieces a custom source is made of.
+  val one = stream.yielded<int>(5);
+  if one.ended || one.item.unwrap_or(0) != 5; do return 15; fi
+  val stop_here = stream.ended<int>();
+  if !stop_here.ended || stop_here.item.is_some(); do return 16; fi
+  val not_yet = stream.late<int>();
+  if not_yet.ended || !not_yet.late || not_yet.item.is_some(); do return 20; fi
+
+  // A due time that comes first says so, and the stream keeps its place.
+  val Channel<int> slow = Channel.new<int>(1);
+  val Channel<int> idle = Channel.new<int>(1);
+  val waits = stream.map<int, int>(stream.from_ch<int>(slow), |int x| -> x + 1);
+  val too_soon = await waits.next_until(process.monotonic_ns() + 2000000);
+  if !too_soon.late || too_soon.ended || too_soon.item.is_some(); do return 21; fi
+  writech slow, 6;
+  val in_time = await waits.next_until(process.monotonic_ns() + 30000000000);
+  if in_time.late || in_time.item.unwrap_or(0) != 7; do return 22; fi
+  // An item can come before the due time. The wait that it ended still counts for
+  // the next call with that due time.
+  val int due = process.monotonic_ns() + 3000000000;
+  val Future<int> writer = task { await sleep(20); writech slow, 8; return 1; };
+  val before_due = await waits.next_until(due);
+  if before_due.item.unwrap_or(0) != 9; do return 25; fi
+  val at_due = await waits.next_until(due);
+  if !at_due.late || process.monotonic_ns() < due; do return 26; fi
+  val wrote = await writer;
+  val both = two_merged(slow, idle);
+  val neither = await both.next_until(process.monotonic_ns() + 2000000);
+  if !neither.late; do return 23; fi
+  writech idle, 4;
+  val from_idle = await both.next();
+  if from_idle.item.unwrap_or(0) != 4; do return 24; fi
+  // What an operator calls: the same due time, and a bell if it has one.
+  val handed = await waits.next_for(process.monotonic_ns() + 2000000, None);
+  if !handed.late || handed.ended; do return 39; fi
+
+  // merge goes on waiting for a silent side after the other one has ended.
+  for (let int side = 0; side < 2; set side <- side + 1) {
+    val Channel<int> late = Channel.new<int>(1);
+    val Channel<int> full = numbers(3);
+    val merged = if side == 0 then two_merged(late, full) else two_merged(full, late) fi;
+    for (let int want = 1; want <= 3; set want <- want + 1) {
+      val got = await merged.next();
+      if got.item.unwrap_or(0) != want; do return 17; fi
+    }
+    writech late, 9;
+    late.close();
+    val last = await merged.next();
+    if last.item.unwrap_or(0) != 9; do return 18; fi
+    val over_now = await merged.next();
+    if !over_now.ended; do return 19; fi
+  }
+
+  // A cancelled next() takes nothing, whether it waits for one channel or several.
+  val Channel<int> left_a = Channel.new<int>(2);
+  val Channel<int> left_b = Channel.new<int>(2);
+  let Future<int> nested = task { return await next_of_nested(left_a, left_b); };
+  await sleep(20);
+  nested.cancel();
+  val nested_end = await Future.settle(nested);
+  writech left_a, 1;
+  writech left_b, 2;
+  if nested_end.is_ok() || (readch left_a) != 1 || (readch left_b) != 2; do return 27; fi
+  let Future<int> pairing = task { return await next_pair(left_a, left_b); };
+  await sleep(20);
+  pairing.cancel();
+  val pairing_end = await Future.settle(pairing);
+  writech left_a, 3;
+  writech left_b, 4;
+  if pairing_end.is_ok() || (readch left_a) != 3 || (readch left_b) != 4; do return 28; fi
+
+  // A merge of merges and of operators wakes up for whichever side gets an item.
+  let Future<int> woken = task { return await next_of_nested(left_a, left_b); };
+  await sleep(20);
+  writech left_b, 1;
+  writech left_b, 5;
+  if await woken != 5; do return 29; fi
+
+  // Items that arrive while nobody asks keep their order and are all delivered.
+  val Channel<int> west = Channel.new<int>(9);
+  val Channel<int> east = Channel.new<int>(9);
+  val sides = two_merged(west, east);
+  let Future<int> feeder = task {
+    for (let int i = 0; i < 200; set i <- i + 1) {
+      writech west, 2 * i;
+      if Integer.rem(i, 7) == 0; do await sleep(1); fi
+      writech east, 2 * i + 1;
+    }
+    west.close();
+    east.close();
+    return 0;
+  };
+  let mut int even = 0;
+  let mut int odd = 1;
+  while true {
+    val step = await sides.next();
+    if step.ended; do break; fi
+    val int n = step.item.unwrap_or(0 - 1);
+    if Integer.rem(n, 2) == 0; do
+      if n != even; do return 30; fi
+      set even <- even + 2;
+    else
+      if n != odd; do return 31; fi
+      set odd <- odd + 2;
+    fi
+  }
+  if even != 400 || odd != 401 || await feeder != 0; do return 32; fi
+
+  // A failing source fails the merge when its turn comes.
+  let mut int before = 0;
+  let mut bool merge_failed = false;
+  val faulty = stream.merge<int>([stream.map<int, int>(stream.from_ch<int>(numbers(3)), refuse_two), stream.from_ch<int>(numbers(3))]);
+  try {
+    while true {
+      val step = await faulty.next();
+      if step.ended; do break; fi
+      set before <- digits(before, step.item.unwrap_or(0 - 1));
+    }
+  } catch (e) { set merge_failed <- e.message == "two"; }
+  if !merge_failed || before != 11; do return 33; fi
+
+  // zip_all gives whole rows only, and stops at the shortest source.
+  val rows = stream.zip_all<int>([stream.from_ch<int>(numbers(3)), stream.from_ch<int>(numbers(2)), stream.from_ch<int>(numbers(3))]);
+  if await rows.fold<int>(0, |int acc, Array<int> row| -> acc * 1000 + row[0] * 100 + row[1] * 10 + row[2]) != 111222; do return 34; fi
+  for (let int which = 0; which < 4; set which <- which + 1) {
+    if !count_refused(which); do return 35; fi
+  }
+
+  // Steps without an item, for sources that are written outside this module.
+  val step_later = stream.late_until<int>(9);
+  if !step_later.late || step_later.ended || step_later.again_ns != 9 || step_later.item.is_some(); do return 36; fi
+  val step_idle = stream.no_item<int>(true, 9);
+  val step_over = stream.no_item<int>(false, 0);
+  if !step_idle.late || step_idle.ended || step_idle.again_ns != 9 || step_over.late || !step_over.ended; do return 37; fi
+  if stream.earlier(0, 5) != 5 || stream.earlier(5, 0) != 5 || stream.earlier(5, 3) != 3 || stream.earlier(3, 5) != 3; do return 38; fi
+  return 42;
+}

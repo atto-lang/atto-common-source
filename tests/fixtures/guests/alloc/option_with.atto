@@ -1,0 +1,53 @@
+fnc add_one(int x): int { return x + 1; }
+fnc is_big(int x): bool { return x > 10; }
+fnc half(int x): Option<int> {
+  if (x & 1) != 0 do return None; fi
+  return Some(Integer.div_trunc(x, 2));
+}
+fnc seven(): int { return 7; }
+fnc some_seven(): Option<int> { return Some(7); }
+
+pub fnc main(): int {
+  // map changes the value, and may change its type
+  if option_with.unwrap_or<int>(option_with.map<int, int>(Some(20), add_one), 0) != 21 do return 2; fi
+  if !option_with.unwrap_or<bool>(option_with.map<int, bool>(Some(20), is_big), false) do return 3; fi
+  if option_with.unwrap_or<int>(option_with.map<int, int>(None, add_one), 5) != 5 do return 4; fi
+  // and_then may turn a value into None
+  if option_with.unwrap_or<int>(option_with.and_then<int, int>(Some(20), half), 0) != 10 do return 5; fi
+  if option_with.unwrap_or<int>(option_with.and_then<int, int>(Some(21), half), 9) != 9 do return 6; fi
+  if option_with.unwrap_or<int>(option_with.and_then<int, int>(None, half), 9) != 9 do return 7; fi
+  // the or forms keep a value that is there
+  if option_with.unwrap_or<int>(option_with.or_else<int>(Some(1), some_seven), 0) != 1 do return 8; fi
+  if option_with.unwrap_or<int>(option_with.or_else<int>(None, some_seven), 0) != 7 do return 9; fi
+  if option_with.unwrap_or_else<int>(Some(1), seven) != 1 do return 10; fi
+  if option_with.unwrap_or_else<int>(None, seven) != 7 do return 11; fi
+  // ok_or names the error for None
+  match option_with.ok_or<int, int>(Some(3), 4) over
+    on Ok(value) -> { if value != 3 do return 12; fi }
+    on Err(code) -> { return 13; }
+  end
+  match option_with.ok_or<int, int>(None, 4) over
+    on Ok(value) -> { return 14; }
+    on Err(code) -> { if code != 4 do return 15; fi }
+  end
+  match option_with.ok_or_else<int, int>(None, seven) over
+    on Ok(value) -> { return 16; }
+    on Err(code) -> { if code != 7 do return 17; fi }
+  end
+  // flatten and transpose move the layers around
+  if option_with.unwrap_or<int>(option_with.flatten<int>(Some(Some(6))), 0) != 6 do return 18; fi
+  if option_with.unwrap_or<int>(option_with.flatten<int>(Some(None)), 1) != 1 do return 19; fi
+  match option_with.transpose<int, int>(Some(Ok(8))) over
+    on Ok(inner) -> { if option_with.unwrap_or<int>(take! inner, 0) != 8 do return 20; fi }
+    on Err(code) -> { return 21; }
+  end
+  match option_with.transpose<int, int>(Some(Err(9))) over
+    on Ok(inner) -> { return 22; }
+    on Err(code) -> { if code != 9 do return 23; fi }
+  end
+  match option_with.transpose<int, int>(None) over
+    on Ok(inner) -> { if option_with.unwrap_or<int>(take! inner, 3) != 3 do return 24; fi }
+    on Err(code) -> { return 25; }
+  end
+  return 42;
+}

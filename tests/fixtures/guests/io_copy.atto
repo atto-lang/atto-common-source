@@ -1,0 +1,103 @@
+// Guest for stdlib/alloc/io_copy.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+define pub class Buffer implements io.ByteBlock as
+  let mut Array<int> cells = new Array<int>();
+  pub constructor(int length) {
+    for (let int i = 0; i < length; set i <- i + 1) do self.cells.add(0); done
+  }
+  pub byte_len(): int { return self.cells.size; }
+  pub byte_at(int offset): int {
+    if !io.range_valid(self.cells.size, offset, 1) do return -1; fi
+    return self.cells.get(offset);
+  }
+  pub set_byte(mut self)(int offset, int value): bool {
+    if !io.range_valid(self.cells.size, offset, 1) do return false; fi
+    self.cells.set(offset, value);
+    return true;
+  }
+end
+
+// Yields 1..last. Refuses once with would_block() before the byte `pause`.
+define pub class Source implements io.Reader as
+  let mut int next = 1;
+  let int last;
+  let mut int pause;
+  pub constructor(int last, int pause) { self.last = last; self.pause = pause; }
+  pub read(mut self)(mut io.ByteTarget dest, int offset, int count): Result<Option<int>, int> {
+    if self.next > self.last do return Ok(None); fi
+    if self.next == self.pause do self.pause = 0; return Err(io.would_block()); fi
+    let mut int n = 0;
+    while n < count && self.next <= self.last && self.next != self.pause do
+      if !dest.set_byte(offset + n, self.next) do return Err(io.io_failure()); fi
+      self.next = self.next + 1;
+      set n <- n + 1;
+    done
+    return Ok(Some(n));
+  }
+end
+
+// Takes at most `most` bytes per call and refuses every `every`th call.
+define pub class Digits implements io.Writer as
+  let mut int seen = 0;
+  let mut int calls = 0;
+  let int most;
+  let int every;
+  pub constructor(int most, int every) { self.most = most; self.every = every; }
+  pub write(mut self)(io.ByteSource source, int offset, int count): Result<int, int> {
+    self.calls = self.calls + 1;
+    if self.calls == self.every do self.calls = 0; return Err(io.would_block()); fi
+    let mut int n = 0;
+    while n < count && n < self.most do
+      self.seen = self.seen * 10 + source.byte_at(offset + n);
+      set n <- n + 1;
+    done
+    return Ok(n);
+  }
+  pub value(): int { return self.seen; }
+end
+
+fnc code(Result<int, int> r): int {
+  match r over on Ok(n) -> { return n; } on Err(e) -> { return -e; } end
+}
+
+pub fnc main(): int {
+  let mut Buffer three = new Buffer(3);
+  // A buffer smaller than the input, and a writer slower than the buffer.
+  let mut Source plain = new Source(8, 0);
+  let mut Digits out = new Digits(2, 0);
+  let mut io_copy.ByteCopy all = io_copy.copy_state();
+  if code(all.run(borrow! plain, borrow! out, borrow! three)) != 8 || out.value() != 12345678 do return 2; fi
+  if !all.finished() || all.total() != 8 || all.pending() != 0 do return 3; fi
+  // Finished stays finished.
+  if code(all.run(borrow! plain, borrow! out, borrow! three)) != 8 || out.value() != 12345678 do return 4; fi
+
+  // Both sides refuse from time to time. Every byte still arrives once, in order.
+  let mut Source fits = new Source(9, 5);
+  let mut Digits slow = new Digits(1, 3);
+  let mut io_copy.ByteCopy again = io_copy.copy_state();
+  let mut int tries = 1;
+  let mut int kept = 0;
+  while code(again.run(borrow! fits, borrow! slow, borrow! three)) == -5003 do
+    if again.finished() do return 5; fi
+    set kept <- kept + again.pending();
+    set tries <- tries + 1;
+    if tries > 30 do return 6; fi
+  done
+  if slow.value() != 123456789 || again.total() != 9 || tries < 4 || kept == 0 do return 7; fi
+
+  // No input, an empty buffer, and a writer that accepts nothing.
+  let mut Source none = new Source(0, 0);
+  let mut io_copy.ByteCopy empty = io_copy.copy_state();
+  if code(empty.run(borrow! none, borrow! out, borrow! three)) != 0 || !empty.finished() do return 8; fi
+  let mut Buffer nothing = new Buffer(0);
+  let mut io_copy.ByteCopy bad = io_copy.copy_state();
+  if code(bad.run(borrow! plain, borrow! out, borrow! nothing)) != -1001 || bad.finished() do return 9; fi
+  let mut Source one = new Source(1, 0);
+  let mut Digits deaf = new Digits(0, 0);
+  let mut io_copy.ByteCopy stuck = io_copy.copy_state();
+  if code(stuck.run(borrow! one, borrow! deaf, borrow! three)) != -3000 || stuck.pending() != 1 do return 10; fi
+  // A smaller buffer cannot hold what is still pending.
+  if code(stuck.run(borrow! one, borrow! out, borrow! nothing)) != -1001 || stuck.pending() != 1 do return 11; fi
+  return 42;
+}

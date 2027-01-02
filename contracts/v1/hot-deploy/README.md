@@ -1,4 +1,4 @@
-# Atto hot deploy contract v1 (shared core / alloc / std)
+# Atto hot deploy contract v1 (shared core / actor)
 
 Status: **shared reference + one compiled-guest backend (LLVM)**. Other
 backends must run the same vectors before claiming parity.
@@ -11,8 +11,11 @@ executable images, turn-boundary adoption).
 | Layer | Module | Owns |
 | --- | --- | --- |
 | core | `stdlib/core/deploy_route.atto` | keyed bucket (`deploy_bucket_v1`), basis-point routing rule, epoch CAS, non-wrapping generations, code-ABI compatibility (state schema, DATA protocol, parent CONTROL contract, field count) |
-| alloc | `stdlib/alloc/code_lease.atto` | `CodeImageLedger`: leases + cohort references per loaded image; retirement only at zero, never resurrected |
-| std | `stdlib/std/deployment.atto` | `CohortRouting`: stage / set_traffic / promote / abort decisions and the restart routing rule |
+| core | `stdlib/core/canary_control.atto` | automatic canary decisions, in one process or several, and message admission |
+| core | `stdlib/core/deploy_receipt.atto` | operation IDs: run once, replay, conflict, expiry |
+| core | `stdlib/core/deploy_upgrade.atto` | may this image replace that one: seam, heap layout, derived or written migration, way back, when to switch, which sends to admit meanwhile |
+| actor | `stdlib/actor/code_lease.atto` | `CodeImageLedger`: leases + cohort references per loaded image; retirement only at zero, never resurrected |
+| actor | `stdlib/actor/deployment.atto` | `CohortRouting`: stage / set_traffic / promote / abort decisions and the restart routing rule |
 
 ## Routing
 
@@ -21,6 +24,30 @@ candidate iff `bucket < candidate_bps` (100 bps = 1%). Stateful canaries
 select keys (actors), not individual messages, so 1% of keys need not be 1%
 of requests. `bucket-vectors-v1.txt` is normative: every backend runtime and
 every compiled `deploy_route.atto` guest must reproduce it exactly.
+
+### Which actors move together
+
+By default an actor's key is its own address, so each actor is chosen by itself.
+An operator can name one argument of the actor's constructor instead, such as a
+customer, when the version is staged. Actors with equal values then always run
+the same version during a canary.
+
+- **The value is the one from the first start.** A restart and an upgrade keep
+  it. State would not do: it changes, and a key must not.
+- **`int`:** the key is the value itself, as 64 bits in two's complement
+  (`deploy_int_key_hi`, `deploy_int_key_lo`).
+- **`String`:** the key is the first 8 bytes of the SHA-256 of its UTF-8 bytes,
+  most significant first. Nothing is normalized. No other type can be a key.
+- **Same salt, same customers.** If the salt comes from the version, every
+  process chooses the same customers. So do all actor types in that version, if
+  each is given the same share and the same kind of key.
+- **No arguments yet:** an actor whose mailbox is open but which has not started
+  runs the candidate only at 10000. It is placed by its key when it starts.
+- A share is a share of customers, not of actors or messages. One customer with
+  many actors moves all of them at once.
+
+`key-vectors-v1.txt` is normative for the keys. How the operator names the
+argument belongs to each host; the language needs no new syntax for it.
 
 ## Supervisor / actor seam
 
@@ -35,9 +62,16 @@ that would break the seam is refused at staging.
 
 ## State schema changes
 
-A candidate with a different state schema (same DATA protocol and parent
-CONTROL contract) may stage only with a **derived migration** (atto-spec
-#662 §3, #684):
+`stdlib/core/deploy_upgrade.atto` holds these rules, and
+`upgrade-vectors-v1.txt` is normative for it. A candidate must have the same
+DATA protocol and parent CONTROL contract. If its state schema, field count or
+slot capacity differs, its state comes from the first of these that exists:
+
+1. the candidate's `upgrade from` block for the running schema;
+2. the running image's `downgrade to` block for the candidate's schema;
+3. a **derived migration** (atto-spec #662 §3, #684).
+
+Otherwise it is refused. In a derived migration:
 
 - a field with the same name and type is carried;
 - a newly added field takes its compile-time constant initializer;
@@ -49,16 +83,193 @@ CONTROL contract) may stage only with a **derived migration** (atto-spec
 The migration runs on the actor's own lane between turns, into a fresh heap
 of the same incarnation, and is published together with the new code (the
 per-actor commit point of atto-spec #680). Failure keeps the old heap and
-route. With no reverse migrator the candidate is **promote-all or
+route, and the actor then takes only code for the schema it kept.
+Without a written block that leads back, the candidate is **promote-all or
 abort-before-routing**: `set_traffic` with partial traffic, or reducing
 traffic once members migrated, returns `9 ROLLBACK_UNAVAILABLE` (#662 §5).
-`CohortRouting.stage_migrating` models this.
+`CohortRouting.stage_migrating` models this case only; it has no input yet for
+a candidate that can go back.
+
+## Waiting for the old code
+
+Chapter 27 of atto-spec, rules 10 to 13 and 19, and the owner decision of
+2026-12-31. `upgrade-wait-vectors-v1.txt` is normative for `upgrade_wait` and
+`upgrade_send`, and `upgrade-cleanup-vectors-v1.txt` for `upgrade_cleanup`.
+
+`upgrade_wait` decides when an upgrade may switch. Invocations that are running
+or suspended finish on the old code, and so does mail that was accepted before
+the upgrade and that the candidate cannot read, in mailbox order up to the last
+such message. Accepted means that `send` returned Ok, even if the sender's turn
+has not ended and the message is not in the mailbox yet. One time limit covers
+both. When it runs out, the supervisor's policy decides:
+
+- **roll back:** the actor stays on the old version and keeps all of its mail;
+- **cancel:** the invocations are cancelled, and the old code handles no more mail.
+  `upgrade_cleanup` decides what follows.
+
+The cancelled invocations run their cleanup on the old code, and that gets the
+same time once more, counted from the cancel. So an upgrade waits at most twice
+its time limit, under either policy. Nothing is cancelled a second time.
+
+- When they have ended, the actor switches. Old mail that is left is then a
+  counted, reported loss. Mail that the candidate can read is kept.
+- If the time runs out first, the actor stays on the old version after all and
+  keeps all of its mail. What was cancelled stays cancelled. The mail is also
+  kept if the migration fails (owner decision of 2027-01-01).
+
+`upgrade_send` decides about a message that is sent during the wait. It is
+admitted only if both versions can read it. `CLOSED` means that the candidate
+cannot read it; `FULL` means that only the candidate can, so the sender may try
+again. The host finds out which version can read a message. For an enum, a
+variant with the same name and payload is the same, wherever it stands.
+A request also promises the type of its answer: if only that type changed, the
+candidate cannot read the request.
+
+`upgrade_mail` is `upgrade_wait` for mail alone under roll back. Hosts that
+require the same DATA protocol have no old mail and refuse no send for this
+reason.
+
+## Automatic canary control
+
+`stdlib/core/canary_control.atto` decides; the backend gathers evidence and
+applies the decision. `canary-vectors-v1.txt` is normative for `canary_decide`.
+
+- **Attribution:** a turn counts for the image that ran it, not for the image
+  currently routed. Backends differ in when a route is adopted (at the next
+  message, or eagerly when idle), so a turn finished by the old image after a
+  routing change is neither a candidate sample nor a candidate failure.
+- **Failures:** a failed or crashed turn (even with no reply), a refused
+  adoption, a failed host health check, and any restart of a candidate member
+  while a rollout runs. Failures accumulate over the whole rollout; samples
+  are counted per step.
+- **Already dead when routed:** an actor that had stopped before it was routed
+  to the candidate never received that image. Its earlier turns, its crash and
+  the restart that replaces it are neither samples nor failures. Its
+  replacement counts normally.
+- **Image unknown:** if a live actor was routed and then lost, and the backend
+  can no longer tell which image ran last, it may count one failure at once
+  instead of at the restart. It is never counted twice.
+- **Rollback must survive a crash:** a stopped member cannot adopt a route.
+  Reassign it without publishing, so its restart uses the stable image, and
+  never let it block the other members' rollback. If a rollback fails partway,
+  members already moved to stable stay there and the rollback is retried.
+- **No way back:** a schema-changing candidate cannot roll back (9). Its only
+  step is 10000, and on ROLLBACK the controller fences it and reports HALTED
+  for an operator.
+- **Admission:** eligibility is rechecked for each message sent through the
+  cohort. A member on a fenced candidate, or with a failure of its own, gets
+  `10 NO_ELIGIBLE_ROUTE`; the message is never silently sent elsewhere.
+  Messages already accepted are not recalled.
+
+## One canary in several processes
+
+A controller can move the canaries of several processes together. Each process
+starts a **held** canary with the same steps. `canary_held_decide` is applied
+to what `canary_decide` says, and `canary-held-vectors-v1.txt` is normative
+for it.
+
+- A step that has passed does not advance. The process reports that it waits,
+  and the controller releases it when every process waits.
+- A release names the routing epoch of the step. Every step has its own, so a
+  late release cannot move a later step (3 `STALE_EPOCH`). A step that does
+  not wait cannot be released (4 `BUSY`).
+- Failures count while the canary waits, and after the release until the step
+  advances.
+- **Without a controller the candidate goes back.** The deadline of the step
+  also ends the wait. No separate lease or heartbeat is needed.
+- **Release and deadline:** both are decided in the process, one after the
+  other. A release that came first advances the step even if the deadline
+  passes before the next check. After the rollback a release is refused, and
+  its receipt says so.
+- The last step can still end differently in two processes: one promotes, and
+  the other fails before its release arrives. The controller must report that.
+  Sending the same operation again repeats its receipt and starts nothing.
+
+## Operation receipts
+
+A controller that loses the reply to a deployment request can send it again.
+`stdlib/core/deploy_receipt.atto` decides what happens, and
+`receipt-vectors-v1.txt` is normative for it.
+
+- The runtime issues each operation ID: a namespace unique to the runtime
+  instance, and a sequence number that only goes up.
+- The same ID with the same request returns the first receipt and changes
+  nothing. With a different request it returns 11.
+- A refusal is recorded too, so a retry gets the same refusal. To try again
+  after fixing the cause, get a new ID.
+- Receipts live in a fixed table. After eviction the highest sequence run
+  still blocks the ID (12), so it can never run twice.
+- An ID from another instance, for example before a process restart, returns
+  13. Its outcome is unknown: inspect the current state, do not resend blindly.
+- Checking the ID, running the operation and recording the receipt happen
+  under one lock.
+
+## Signed images
+
+The SHA-256 of an image shows that a process loaded the intended bytes. A
+signature also shows that someone with a deploy key wanted them there. This is
+the signature that atto-spec `architecture/actor-deployment-api-v1.md` asks for.
+`image-signature-vectors-v1.txt` is normative for which signatures are valid.
+
+- **Signed text:** UTF-8, with a tab between name and value and a newline after
+  each of the three lines. The cohort is the name that the operator deploys to,
+  so a signature for one actor type does not fit another.
+
+  ```text
+  atto-actor-image/1
+  sha256	DIGEST
+  cohort	COHORT
+  ```
+
+- **Algorithm:** ECDSA on P-256 with SHA-256. Java, .NET and the usual key
+  services have it. Keys and signatures are written as lower-case hex: a public
+  key is `04`, x and y (130 digits), a signature is r and s (128 digits).
+- **Trusted keys:** the host gives the process a file with one key per line,
+  `p256 KEY NAME`. The name is for people. Empty lines and lines that start with
+  `#` are ignored. Any other line, a point that is not on the curve, a file
+  without a key, or one that its group or others can write stops the start of the
+  program. A process takes at least 16 keys. It must not run without the check.
+- **The rule:** with trusted keys, `stage` needs a signature by one of them.
+  Otherwise the answer is 1 `INVALID_ARTIFACT`, before any code of the image is
+  loaded. Without trusted keys the process checks only the digest, as before.
+- **Only `stage` needs a key:** whoever may connect can still move traffic,
+  promote, abort and roll back what was staged.
+- **Never ignored:** a process without trusted keys, or one that cannot check
+  signatures for this cohort, refuses a request that carries one (7
+  `INVALID_ARGUMENT`). Otherwise an operator could believe that it was checked.
+  The inventory says for each cohort how many keys apply (`trusted_keys`), so a controller knows
+  before it sends anything.
+- **Before the operation ID:** the signature is checked first. A refusal for it is
+  not recorded, and the ID can be used again. The signature is not part of the
+  request that a receipt compares, because it says who allowed the change and
+  not what the change is.
+- **Every way in:** the rule holds for each path by which an operator can load an
+  image. A path that cannot carry a signature is closed while keys are trusted.
+- **After a restart:** a store keeps the signature in the record of the promoted
+  image, as the line `signature<TAB>HEX` before `end`. With trusted keys the next
+  process checks it again, and runs its built-in version if it is missing or not
+  valid. So a key that is no longer trusted takes its versions with it. A record
+  of an image without a signature looks as before.
+- **Two keys during a change:** trust the old and the new key, sign with the new
+  one, then remove the old one at the next release.
+
+What it stops, and what it does not:
+
+- **An image that was replaced on its way**, together with its digest: in a build
+  system, a file store or a script. This is the main case.
+- **Someone who may connect but has no key.** This holds only if they can change
+  neither the file with the keys nor how the program is started, for example
+  because both belong to another user. Whoever can trace the process, or start
+  it in another way, does not need the endpoint.
+- **Not an old image.** One that was signed once stays valid while its key is
+  trusted, also if a later version fixed a fault in it. There is no date.
 
 ## Status codes (shared by every backend's native ABI)
 
 `0 OK, 1 INVALID_ARTIFACT, 2 INCOMPATIBLE, 3 STALE_EPOCH, 4 BUSY,
 5 NO_CANDIDATE, 6 BAD_MEMBER, 7 INVALID_ARGUMENT, 8 RESOURCE_LIMIT,
-9 ROLLBACK_UNAVAILABLE`
+9 ROLLBACK_UNAVAILABLE, 10 NO_ELIGIBLE_ROUTE, 11 OPERATION_CONFLICT,
+12 RECEIPT_EXPIRED, 13 OUTCOME_UNKNOWN`
 
 ## Evidence
 
@@ -69,5 +280,23 @@ traffic once members migrated, returns `9 ROLLBACK_UNAVAILABLE` (#662 §5).
   with the LLVM backend and runs it against these vectors when
   `ATTO_COMMON_SOURCE` points at this repository, next to the native
   same-process deploy end-to-end test.
+- Host: `tests/deploy-image-signature.test.mjs` checks the signature vectors with
+  Node and with its own curve arithmetic.
+- Runtimes: atto-source.llvm (#2908, also used by atto-source.cranelift),
+  atto-source.net (#1481) and atto-source.java (#4321) check the same signature
+  vectors, and their deploy tests cover refusals and restarts with other keys.
+- Host: `tests/deploy-upgrade.test.mjs` compares the field rules with a model of
+  whole schemas, and the wait, cleanup and send rules with a simulation of whole
+  upgrades.
+- Compiled guest, LLVM: atto-source.llvm
+  `scripts/test-atto-stdlib-deploy-upgrade-v1.sh` compiles `deploy_upgrade.atto`
+  and compares it with that backend's runtime for actors with int state.
+- Running actors, LLVM: atto-source.llvm
+  `tests/general_actor_upgrade_rules_v1.mjs` compiles `upgrade_wait` and
+  `upgrade_send`, and compares them with what its live general actors do
+  while an upgrade waits. No backend's test reads
+  `upgrade-cleanup-vectors-v1.txt` yet.
+- No backend calls `deploy_upgrade.atto` at run time. Each still has its own
+  copy of these rules.
 - `alloc` / `std` modules are structurally admitted only (NOT_EXECUTED);
   the LLVM scalar subset does not yet compile class methods.

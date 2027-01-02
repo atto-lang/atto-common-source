@@ -1,0 +1,49 @@
+// Guest for stdlib/alloc/arena.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+pub fnc main(): int {
+  for (let int used = -1; used <= 9; set used <- used + 1) do
+    for (let int capacity = -1; capacity <= 12; set capacity <- capacity + 1) do
+      let int left = 0;
+      if used >= 0 && capacity > used do set left <- capacity - used; fi
+      if arena.remaining(used, capacity) != left do return 2; fi
+      for (let int size = -1; size <= 5; set size <- size + 1) do
+        for (let int align = 0; align <= 8; set align <- align + 1) do
+          let int at = -1;
+          if used >= 0 && size >= 0 && (align == 1 || align == 2 || align == 4 || align == 8) do
+            set at <- used;
+            while Integer.rem(at, align) != 0 do
+              set at <- at + 1;
+            done
+            if at + size > capacity do set at <- -1; fi
+          fi
+          if at >= 0 do
+            if !some(arena.place(used, capacity, size, align), at) || arena.advance(used, capacity, size, align) != at + size do return 3; fi
+          else
+            // A refused block leaves the cursor where it was.
+            if !none(arena.place(used, capacity, size, align)) || arena.advance(used, capacity, size, align) != used do return 4; fi
+          fi
+        done
+      done
+    done
+  done
+  val int top = 9223372036854775807;
+  if !none(arena.place(top, top, 1, 1)) || !some(arena.place(top, top, 0, 1), top) || !none(arena.place(1, top, top, 1)) || !none(arena.place(top - 2, top, 1, 8)) do return 5; fi
+  if !some(arena.place(top - 7, top, 7, 8), top - 7) || !none(arena.place(top - 7, top, 8, 8)) || arena.remaining(0, top) != top || arena.reset() != 0 do return 6; fi
+  return 42;
+}

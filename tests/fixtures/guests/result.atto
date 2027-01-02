@@ -1,0 +1,52 @@
+// Guest for stdlib/core/result.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+fnc good(int value): Result<int, int> {
+  return Ok(value);
+}
+
+fnc bad(int code): Result<int, int> {
+  return Err(code);
+}
+
+// True only for Ok(expected).
+fnc is_value(Result<int, int> outcome, int expected): bool {
+  match outcome over
+    on Ok(v) -> { return v == expected; }
+    on Err(e) -> { return false; }
+  end
+}
+
+// True only for Err(expected).
+fnc is_code(Result<int, int> outcome, int expected): bool {
+  match outcome over
+    on Ok(v) -> { return false; }
+    on Err(e) -> { return e == expected; }
+  end
+}
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  if !result.is_ok(good(5)) || result.is_ok(bad(5)) do return 2; fi
+  if result.is_err(good(5)) || !result.is_err(bad(5)) do return 3; fi
+  if result.unwrap_or(good(5), 9) != 5 || result.unwrap_or(bad(5), 9) != 9 || result.unwrap_or(good(0), 9) != 0 do return 4; fi
+  if !some(result.ok(good(5)), 5) || !none(result.ok(bad(5))) || !some(result.ok(good(0)), 0) do return 5; fi
+  if !is_value(result.or(good(1), good(2)), 1) || !is_value(result.or(good(1), bad(2)), 1) do return 6; fi
+  if !is_value(result.or(bad(1), good(2)), 2) || !is_code(result.or(bad(1), bad(2)), 2) do return 7; fi
+  return 42;
+}

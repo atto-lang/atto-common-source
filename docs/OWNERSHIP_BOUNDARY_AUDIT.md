@@ -38,9 +38,9 @@ scopes require separate continuation, cancellation and ownership proofs.
 | `rt borrow` / `rt borrow mut` | Rooted shared/exclusive loan; no ownership upgrade, untracked escape or suspension |
 | `rt take` | Transfer a live owner; reject borrowed inputs and conflicting loans; projected move-only extraction needs place/partial-move/drop tracking |
 | `rt copy` | Primitive/Copy behavior or a verified copy protocol; no shallow mutable alias disguised as a new owner |
-| `rt share` | Existing safe Copy handle or a verified owning shared capability; no manufacturing of shared mutable aliases |
+| `share!` | Existing safe Copy handle or a verified owning shared capability; no manufacturing of shared mutable aliases |
 
-Java/Graal main currently fails closed for move-only `rt copy` and `rt share`.
+Java/Graal main currently fails closed for move-only `rt copy` and `share!`.
 This audit does not invent their missing protocol/shared-handle implementations.
 LLVM's admitted native scalar and bounded class subset has separate place/drop
 tracking. Unsupported forms must fail without emitting executable IR.
@@ -82,7 +82,7 @@ contains `OwnershipFiftyProgramBoundaryMatrixTest`: 50 distinct Oreslang
 programs covering five callable kinds, `await`, `rt cooperate`,
 blocking `readch`/`writech`, static/dynamic `select`, synchronous and
 asynchronous generator `yield`, nonblocking registration, ending lexical
-loans, and `rt copy`/`rt share`/`rt take`. Each negative requires
+loans, and `rt copy`/`share!`/`rt take`. Each negative requires
 successful parsing first and the intended ownership diagnostic; positive
 fixtures must be admitted.
 
@@ -163,7 +163,7 @@ this includes explicitly declared `T` bindings and inferred declarations.
 Conditional expressions merging borrowed and owned branches, or joining
 borrowed paths without trackable provenance, also fail closed until
 path-dependent borrow sets/lifetimes exist. Genuine owned casts and Copy-only
-`rt copy`/`rt share` operations remain legal positive controls.
+`rt copy`/`share!` operations remain legal positive controls.
 
 Cross-branch integration must run the full type-checker, not only the standalone
 `OwnershipChecker`: the critical/effect checker branch is stacked over the

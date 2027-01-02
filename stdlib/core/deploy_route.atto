@@ -64,35 +64,35 @@ fnc u64_add_lo(int al, int bl) -> int {
 // admits (atto-source.rs / Wasm reject a variable divisor outright).
 // (l >> s) and (h << (32 - s)) occupy disjoint bits, so + equals OR.
 fnc u64_xorshr30_hi(int h) -> int {
-  return h ^^ (h / 1073741824);
+  return h ^^ Integer.div_trunc(h, 1073741824);
 }
 
 fnc u64_xorshr30_lo(int h, int l) -> int {
-  return l ^^ (((l / 1073741824) + (h * 4)) & 4294967295);
+  return l ^^ ((Integer.div_trunc(l, 1073741824) + (h * 4)) & 4294967295);
 }
 
 fnc u64_xorshr27_hi(int h) -> int {
-  return h ^^ (h / 134217728);
+  return h ^^ Integer.div_trunc(h, 134217728);
 }
 
 fnc u64_xorshr27_lo(int h, int l) -> int {
-  return l ^^ (((l / 134217728) + (h * 32)) & 4294967295);
+  return l ^^ ((Integer.div_trunc(l, 134217728) + (h * 32)) & 4294967295);
 }
 
 fnc u64_xorshr31_hi(int h) -> int {
-  return h ^^ (h / 2147483648);
+  return h ^^ Integer.div_trunc(h, 2147483648);
 }
 
 fnc u64_xorshr31_lo(int h, int l) -> int {
-  return l ^^ (((l / 2147483648) + (h * 2)) & 4294967295);
+  return l ^^ ((Integer.div_trunc(l, 2147483648) + (h * 2)) & 4294967295);
 }
 
 // (h:l) mod 10000, using 2^32 mod 10000. Literal divisors only.
 fnc u64_mod_10000(int h, int l) -> int {
-  val two32 = 4294967296 - (4294967296 / 10000) * 10000;
-  val hm = h - (h / 10000) * 10000;
+  val two32 = 4294967296 - Integer.div_trunc(4294967296, 10000) * 10000;
+  val hm = h - Integer.div_trunc(h, 10000) * 10000;
   val sum = hm * two32 + l;
-  return sum - (sum / 10000) * 10000;
+  return sum - Integer.div_trunc(sum, 10000) * 10000;
 }
 
 fnc splitmix_bucket(int salt_hi, int salt_lo, int key_hi, int key_lo) -> int {
@@ -124,6 +124,16 @@ pub fnc deploy_bucket_v1(int salt_hi, int salt_lo, int key_hi, int key_lo) -> in
     return -1;
   fi
   return splitmix_bucket(salt_hi, salt_lo, key_hi, key_lo);
+}
+
+// An int that chooses an actor, such as a customer number, is the key as it
+// stands: 64 bits in two's complement. These are its halves.
+pub fnc deploy_int_key_hi(int key) -> int {
+  return key >>> 32;
+}
+
+pub fnc deploy_int_key_lo(int key) -> int {
+  return key & 4294967295;
 }
 
 pub fnc deploy_bps_valid(int bps) -> bool {

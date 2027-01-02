@@ -67,3 +67,21 @@ The source identity ledger under `library/` is distinct from the structural laye
 ## Shared-library wave 1 inventory (2026-12-11)
 
 The inventory now registers 71 checked-in `.atto` paths: the v1 catalog units from #310/#311 and the 42 wave 1 units in [STDLIB_SHARING_PLAN_V1.md](STDLIB_SHARING_PLAN_V1.md). Units may sit one domain level below their layer (`stdlib/<layer>/policy/`, `stdlib/std/net/`). The layer stays the first path segment, so the existing `layerOf` rule classifies them without new aliases. The structural guard admits all 71 sources. The plan lists 21 wave 1 units that the guard would also admit at a lower layer, for review in wave 2. Every entry remains NOT_EXECUTED.
+
+## Planning explicit compiler imports
+
+Use the pinned Rust tool's `profile` and `check-profile` gates described in
+[shared stdlib source](SHARED_STDLIB.md). Pass the resulting eligibility JSON
+and checked adoption lock to `planCompilerImports` in `src/library-layers.mjs`.
+Read the layer manifest and source tree from the same trusted upstream revision.
+The compiler supplies its backend name, the requested layer ceiling, resolved
+canonical source paths for **all** imports before pruning, and explicit target
+grants. Do not accept this policy from the guest.
+
+The plan orders dependencies before importers and rejects missing transitive
+adoptions, upward imports, mismatched pins and missing grants. A pure hosted
+module still requires the std profile. A pure module depending on alloc still
+requires the allocator grant. The lower-level `planLibraryImports` checks the
+source graph without establishing backend eligibility. Neither API validates
+binary linkage, supplies an allocator, verifies local variant semantics or
+grants runtime access. Their execution status remains NOT_EXECUTED.

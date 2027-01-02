@@ -126,12 +126,13 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 .map(|(l, n)| format!("{l}={n}"))
                 .collect();
             println!(
-                "ATTO_STDLIB_SHARE ratio={:.4} shared_lines={} local_lines={} shared_units={} variant_units={} shared_by_layer={}",
+                "ATTO_STDLIB_SHARE ratio={:.4} shared_lines={} local_lines={} shared_units={} variant_units={} test_programs={} shared_by_layer={}",
                 r.ratio(),
                 r.shared_lines,
                 r.local_lines,
                 r.shared_units,
                 r.variant_units,
+                r.test_programs,
                 if layers.is_empty() { "-".into() } else { layers.join(",") }
             );
             for (path, lines) in r.local_files.iter().take(list) {

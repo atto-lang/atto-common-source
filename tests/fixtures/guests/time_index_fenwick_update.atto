@@ -1,0 +1,42 @@
+// Guest for stdlib/core/time_index_fenwick_update.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// True only for Some(expected).
+fnc some(Option<int> value, int expected): bool {
+  match value over
+    on Some(v) -> { return v == expected; }
+    on None -> { return false; }
+  end
+}
+
+fnc none(Option<int> value): bool {
+  match value over
+    on Some(v) -> { return false; }
+    on None -> { return true; }
+  end
+}
+
+
+pub fnc main(): int {
+  val int top = 9223372036854775807;
+  val int low = (-9223372036854775807 - 1);
+  for (let int cell = -4; cell <= 4; set cell <- cell + 1) do
+    for (let int before = -4; before <= 4; set before <- before + 1) do
+      if !some(time_fenwick_add_delta(cell, before), cell + before) do return 2; fi
+      for (let int after = -4; after <= 4; set after <- after + 1) do
+        if !some(time_fenwick_replace_cell(cell, before, after), cell - before + after) do return 3; fi
+      done
+    done
+  done
+  if !none(time_fenwick_add_delta(top, 1)) || !some(time_fenwick_add_delta(top, 0), top) || !some(time_fenwick_add_delta(top - 1, 1), top) do return 4; fi
+  if !none(time_fenwick_add_delta(low, -1)) || !some(time_fenwick_add_delta(low, 0), low) || !some(time_fenwick_add_delta(low + 1, -1), low) do return 5; fi
+  if !none(time_fenwick_add_delta(-1, low)) || !some(time_fenwick_add_delta(0, low), low) || !some(time_fenwick_add_delta(low, top), -1) do return 6; fi
+  // Replacing old by new must be exact even where cell - old or new - old overflows.
+  if !some(time_fenwick_replace_cell(top, top, low), low) || !some(time_fenwick_replace_cell(low, low, top), top) do return 7; fi
+  if !some(time_fenwick_replace_cell(-1, low, 0), top) || !none(time_fenwick_replace_cell(-1, low, 1)) || !none(time_fenwick_replace_cell(0, low, 0)) do return 8; fi
+  if !none(time_fenwick_replace_cell(0, top, low)) || !some(time_fenwick_replace_cell(-1, top, 0), low) || !none(time_fenwick_replace_cell(-2, top, 0)) do return 9; fi
+  if !none(time_fenwick_replace_cell(top, 1, 2)) || !some(time_fenwick_replace_cell(top, 2, 1), top - 1) || !none(time_fenwick_replace_cell(low, 2, 1)) do return 10; fi
+  if !some(time_fenwick_replace_cell(top, top, top), top) || !some(time_fenwick_replace_cell(low, low, low), low) do return 11; fi
+  if !none(time_fenwick_replace_cell(-1, top, -1)) || !some(time_fenwick_replace_cell(0, top, -1), low) do return 12; fi
+  return 42;
+}

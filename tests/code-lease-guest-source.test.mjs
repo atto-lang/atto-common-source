@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {blob,emit,emitCanonical} from '../scripts/emit-code-lease-guest.mjs';
-const source=readFileSync(new URL('../stdlib/alloc/code_lease.atto',import.meta.url));
+const source=readFileSync(new URL('../stdlib/actor/code_lease.atto',import.meta.url));
 const vectors=readFileSync(new URL('../contracts/v1/hot-deploy/lease-vectors-v1.json',import.meta.url));
 test('exact canonical source and deterministic generated guest',()=>{
   const guest=emitCanonical();
   assert.ok(guest.startsWith(source.toString('utf8')));
   assert.equal(guest,emit(source,vectors));
-  assert.equal(blob(Buffer.from(guest)),'a620fda408add99222e02db3b0f75c1070e9753f');
+  assert.equal(blob(Buffer.from(guest)),'cfdcfe4c184e91da5cf1cebf00788f7a11d55e1d');
 });
 test('all 42 vector operations are called once and checked in order',()=>{
   const guest=emitCanonical();

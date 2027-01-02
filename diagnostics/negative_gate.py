@@ -17,6 +17,8 @@ PROFILES = {
     'llvm-isolated': ('llvm', 'atto-source.llvm', '0.2.0', 'wasm32-isolated'),
     'forge': ('forge', 'forge-scalar', 'diagnostics-v3', 'scalar'),
     'llvm-lexer': ('llvm', 'atto-source.llvm', 'lexer-v4', 'native'),
+    'net-lexer': ('net', 'atto-source.net', 'lexer-v4', 'cil'),
+    'cranelift-frontend': ('cranelift', 'atto-source.cranelift', 'frontend-v4', 'scalar'),
     'java-lexer': ('java', 'atto-source.java', 'lexer-v4', 'jvm'),
 }
 PENDING = ['java-compiler', 'llvm-native', 'net', 'cranelift']
@@ -40,17 +42,35 @@ def verify(result, source, expected, code, profile):
     if result.returncode != 1 or result.stderr or len(result.stdout) > 524288:
         raise ValueError('unexpected exit, stderr or oversized output')
     report = json.loads(result.stdout.decode(), object_pairs_hook=unique)
-    version = 4 if profile in ('java-lexer', 'llvm-lexer') else 3
+    version = 4 if profile in ('java-lexer', 'llvm-lexer', 'net-lexer', 'cranelift-frontend') else 3
     if (not isinstance(report, dict) or report.get('schema') != f'atto-compiler-diagnostics-v{version}'
             or report.get('outcome') != 'rejected'
             or any(report.get(k) != v for k, v in expected.items())
             or [d['code'] for d in report['diagnostics']] != [code]
             or report['diagnostics'][0]['severity'] != 'error'):
         raise ValueError('wrong verdict, identity or code')
+    if version == 4:
+        # The fixture contains one offending statement after optional trivia.
+        raw = source.encode()
+        end = raw.index(b';')
+        if code == 'E_REMOVED_RT_FAIL':
+            start = raw.index(b'fail') if profile == 'java-lexer' else raw.index(b'rt')
+            if profile == 'cranelift-frontend':
+                end = start + 2
+        else:
+            end = raw.index(b'!') + 1
+            start = end - 1
+            while start and raw[start-1:start].isalpha():
+                start -= 1
+        item = report['diagnostics'][0]
+        if (item.get('primary_span') != dict(start_byte=start, end_byte=end)
+                or item.get('phase') != 'lex' or item.get('category') != 'syntax'
+                or item.get('related') != []):
+            raise ValueError('wrong lexical span or classification')
     return 'checked', dict(source=source, expected=expected, report=report)
 
 
-def run_one(name, tool, sha, source, code):
+def run_one(name, tool, sha, source, code, verifier=verify):
     unit = 'main.atto'
     backend, compiler, version, target = PROFILES[name]
     raw = source.encode()
@@ -60,7 +80,7 @@ def run_one(name, tool, sha, source, code):
         root = Path(tmp)
         if name in ('js', 'hdl'):
             cmd = ['node', tool, unit, sha]
-        elif name == 'llvm-lexer':
+        elif name in ('llvm-lexer', 'net-lexer', 'cranelift-frontend'):
             cmd = [tool, sha]
         elif name == 'java-lexer':
             cmd = ['java', '-cp', tool, 'LexerDiagnosticsV4', sha]
@@ -79,7 +99,21 @@ def run_one(name, tool, sha, source, code):
             (root/unit).unlink()
         if any(root.iterdir()):
             raise ValueError('artifact left in working directory')
-        return verify(result, source, expected, code, name)
+        return verifier(result, source, expected, code, name)
+
+
+def audit_batch(index, batch, diagnostic_count=None):
+    audit = subprocess.run([index, 'diagnostics', 'audit'], text=True,
+                           input='\n'.join(batch), capture_output=True, timeout=360)
+    if audit.returncode:
+        raise ValueError(audit.stderr[:200] or 'audit failed')
+    receipt = json.loads(audit.stdout, object_pairs_hook=unique)
+    counts = dict(reports_checked=len(batch), diagnostics_checked=(
+        len(batch) if diagnostic_count is None else diagnostic_count))
+    if not isinstance(receipt, dict) or any(
+            type(receipt.get(k)) is not int or receipt[k] != counts[k]
+            for k in counts):
+        raise ValueError('audit count mismatch')
 
 
 def main():
@@ -107,12 +141,11 @@ def main():
             except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError) as exc:
                 row['failures'].append([key, str(exc)[:200]])
         if batch:
-            audit = subprocess.run([args.index,'diagnostics','audit'], text=True,
-                input='\n'.join(batch), capture_output=True, timeout=120)
-            if audit.returncode == 0 and json.loads(audit.stdout)['reports_checked'] == len(batch):
+            try:
+                audit_batch(args.index, batch)
                 row['checked'] = len(batch)
-            else:
-                row['failures'].append(['audit',audit.stderr[:200]])
+            except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                row['failures'].append(['audit', str(exc)[:200]])
         if not row['failures']:
             row['status'] = 'unsupported' if row['unsupported'] else 'passed'
     complete = args.full and all(row['status']=='passed' for row in rows.values())

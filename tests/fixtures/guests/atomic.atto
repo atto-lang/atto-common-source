@@ -1,0 +1,22 @@
+// Guest for stdlib/core/atomic.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+pub fnc main(): int {
+  if default_order() != 4 do return 2; fi
+  // 0 relaxed, 1 acquire, 2 release, 3 acquire-release, 4 sequentially consistent.
+  for (let int order = -2; order <= 6; set order <- order + 1) do
+    val bool known = order >= 0 && order <= 4;
+    if valid_load_order(order) != (known && order != 2 && order != 3) do return 3; fi
+    if valid_store_order(order) != (known && order != 1 && order != 3) do return 4; fi
+    if valid_rmw_order(order) != known || valid_fence_order(order) != (known && order != 0) do return 5; fi
+    // What a failed exchange may still use: the load half of the success order.
+    let int load_half = order;
+    if order == 2 do set load_half <- 0; fi
+    if order == 3 do set load_half <- 1; fi
+    for (let int failure = -2; failure <= 6; set failure <- failure + 1) do
+      val bool expected = known && valid_load_order(failure) && failure <= load_half;
+      if valid_compare_exchange_orders(order, failure) != expected do return 6; fi
+    done
+  done
+  return 42;
+}

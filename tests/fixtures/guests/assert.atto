@@ -1,0 +1,33 @@
+// Guest for stdlib/std/assert.atto. Append this file to the unit, compile, and call
+// main(): 42 is success, any other value names the failing check.
+
+// Runs one assertion and says whether it threw.
+fnc refused(int which): bool {
+  try {
+    if which == 1 do assert.true(false); fi
+    if which == 2 do assert.false(true); fi
+    if which == 3 do assert.equal(1, 2); fi
+    if which == 4 do assert.not_equal(7, 7); fi
+    if which == 5 do assert.equal("a", "A"); fi
+    if which == 6 do assert.not_equal("é", "é"); fi
+    if which == 7 do assert.equal(true, false); fi
+    if which == 8 do assert.fail("why"); fi
+    if which == 9 do assert.true(1 eq 1); fi
+    if which == 10 do assert.false(1 eq 2); fi
+    if which == 11 do assert.equal(9223372036854775807, 9223372036854775807); fi
+    if which == 12 do assert.not_equal(42, 43); fi
+    if which == 13 do assert.equal("é", "é"); fi
+    if which == 14 do assert.not_equal(true, false); fi
+    return false;
+  } catch (e) {
+    return true;
+  }
+}
+
+pub fnc main(): int {
+  // 1 to 8 must throw, 9 to 14 must not.
+  for (let int which = 1; which <= 14; set which <- which + 1) do
+    if refused(which) != (which <= 8) do return which + 1; fi
+  done
+  return 42;
+}
